@@ -31,8 +31,8 @@
 | 3 | Supabase por capas, material del reto cargado e importador `pnpm importar` | ✅ |
 | 4a | **Herramientas del agente** `src/herramientas` (9 herramientas, guardián y 19 tests) | ✅ |
 | 4b | Bucle con Claude `src/agente` (streaming, auditor de cifras, traza) y `pnpm chat`; 73 tests | ✅ con Claude simulado · ⏳ prueba real cuando haya `ANTHROPIC_API_KEY` |
-| 5a | **Servidor MCP** `src/mcp` (stdio y Streamable HTTP, prompt `faro`, `comprobar_cifras`); 86 tests | ✅ · ⏳ prueba del usuario en Claude Desktop/Code |
-| 5b | Interfaz Next.js (chat del cliente y consola del gestor) | ⏳ |
+| 5a | **Servidor MCP** `src/mcp` (stdio y Streamable HTTP, prompt `faro`, `comprobar_cifras`) | ✅ · ⏳ prueba del usuario en Claude Desktop/Code |
+| 5b | **Web** `apps/web` (Next.js 16): chat del cliente por SSE, consola del gestor y `/api/mcp`; 88 tests | ✅ con Claude simulado · rama `feat/web` · ⏳ prueba con Claude real |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
@@ -147,8 +147,24 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - Tests: `tests/mcp.test.ts` (cliente MCP en memoria) y `tests/mcp-http.test.ts` (cliente HTTP con un fetch que llama al manejador).
 - Pendiente: OAuth para conectarlo desde claude.ai (necesita URL pública) y guardar propuestas y consultas en Supabase.
 
-## 7b. Después
-- **Paso 5b:** web Next.js con el chat del cliente (eventos de `responder` por SSE: `texto`, `herramienta`, `resultado`, `reescribiendo`, `fin`) y la consola del gestor, siguiendo el canvas. `/api/mcp` con `crearManejadorMcp()`.
+## 7b. La web (paso 5b, hecho con Claude simulado)
+
+`pnpm web` (o `pnpm --filter @faro/web dev`). Espacio de trabajo pnpm: el núcleo sigue en `src/` como paquete `faro` (mapa `exports`) y `apps/web` lo importa con `transpilePackages`. Ver `docs/decisiones.md` §22.
+
+- **Entrada de demo** (`/entrar`): Lucía M., Pablo R., Cliente B y la gestora Marta R. Sesión en cookie firmada con HMAC (`FARO_SESION_SECRETO`; si no está, una aleatoria por proceso y las sesiones caen al reiniciar). El cliente sale siempre de la sesión.
+- **Cliente** (`/cliente`): panel con saldo, perfil frente al modelo y posiciones (sale de las herramientas, no del modelo) y el chat.
+  - `/api/chat` (POST) emite por SSE los eventos de `responder()`: `inicio`, `texto`, `herramienta`, `resultado`, `reescribiendo`, `fin` (texto, cifras con fuente y traza) y `error`. Una pregunta a la vez por sesión (409). DELETE empieza otra conversación.
+  - El chat pinta las consultas al motor en vivo, tira el borrador si llega `reescribiendo`, subraya cada cifra citada y la abre con su fuente, y enseña los chips de fuentes y la traza.
+- **Gestor** (`/gestor`): patrimonio total, bandeja de propuestas (aprobar o rechazar con nota; cada paso queda en `historial`), consultas derivadas y tabla de clientes con interruptores (proponer, fiscalidad, pausa). Los interruptores valen en el chat y en `/api/mcp` al momento.
+- **`/api/mcp`:** el mismo `crearManejadorMcp()` con los tokens de `FARO_MCP_TOKENS`; los controles se pasan como función y se leen en cada petición.
+- **Claude simulado** (`FARO_CLAUDE=simulado`, `apps/web/lib/simulado.ts`): elige herramientas por palabras clave y redacta con lo que devuelven, también una propuesta ("Prepárame una propuesta…"). Pasa por el mismo guardián y auditor, y la interfaz lo dice en pantalla. Sin `ANTHROPIC_API_KEY` ni simulado, el chat responde con un aviso de credenciales.
+- **Estado en memoria** (`apps/web/lib/servidor.ts`, en `globalThis`): conversaciones, propuestas e interruptores se pierden al reiniciar hasta que exista `DatosSupabase`. Tras cambiar `DatosLocales` hay que reiniciar el servidor de desarrollo.
+- `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
+
+## 7c. Después
+- **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
+- **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
+- Decidir con el usuario si `feat/mcp` y `feat/web` se fusionan en `main`.
 - **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
@@ -164,5 +180,8 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - **No lances `pnpm chat` por tu cuenta sin que el usuario lo pida:** gasta en su cuenta.
 - **MCP por stdio:** stdout es del protocolo. Usa `pnpm --silent` y escribe los registros por stderr. La raíz de `datos/` sale de la ruta del script, no del directorio de trabajo, porque el harness lo lanza desde cualquier sitio.
 - **Claude Desktop** no hereda el PATH: `command` con la ruta absoluta de pnpm y `env.PATH` con la carpeta de node.
+- **Next.js 16** crea un `AGENTS.md` en `apps/web` si no se lo impides: está desactivado con `agentRules: false` y `experimental.agentUpgrade: false` en `next.config.ts`.
+- El puerto 3000 lo usa otro programa del usuario: la web arranca en el primero libre (no fijes `-p 3000`).
+- **Un test lento con la web compilando al lado** (el PDF de 61 páginas) pasaba de 5 s: tiene 30 s.
 - Cómo se trabaja: un commit por pieza, todos a nombre del usuario, y `git push` al terminar.
 

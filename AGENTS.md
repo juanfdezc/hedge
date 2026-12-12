@@ -35,6 +35,7 @@ pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta de
 pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KEY en .env o `ant auth login`; gasta)
 pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness). Ver docs/mcp.md
 pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS)
+pnpm web                             # la web en el primer puerto libre; FARO_CLAUDE=simulado pnpm web para probarla sin API
 ```
 
 Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
@@ -48,6 +49,8 @@ src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): gu
                   consulta.ts, simulacion.ts y gestion.ts; cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)
+apps/web/         Next.js 16: app/cliente y app/gestor, app/api/chat (SSE) y app/api/mcp; lib/servidor.ts (estado en memoria),
+                  lib/sesion.ts (cookie HMAC), lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx
 scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
 datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
@@ -56,7 +59,7 @@ supabase/seed/        carga del material del reto
 docs/             arquitectura, decisiones y datos
 ```
 
-Cuando llegue la web, `src/motor` pasa a `packages/motor` y `src/herramientas` a `packages/herramientas`, que usarán tanto `apps/web` (chat) como `apps/mcp` (servidor MCP).
+El núcleo no se movió a `packages/`: `src/` es el paquete `faro` del espacio de trabajo y `apps/web` lo importa (`faro/herramientas`, `faro/agente`, `faro/mcp`, `faro/mcp/http`, `faro/motor`). Ver `docs/decisiones.md` §22. La web no calcula cifras: las pide a las herramientas, como el chat.
 
 Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada con `Registro` (en `datos` solo van sueltos los valores leídos tal cual de una fila, con su número de fila), indica `servicios` y `porCartera`, añádela a `HERRAMIENTAS` **al final** (el orden fijo protege la caché del prompt) y escribe su test en `tests/herramientas.test.ts`.
 

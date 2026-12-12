@@ -1,8 +1,9 @@
-!.env.example
 *.log
 .DS_Store
 .env
 .env.*
+# Va después de .env.*: si no, esta la anula y el ejemplo no se sube.
+!.env.example
 .next/
 .vercel/
 coverage/

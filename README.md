@@ -19,7 +19,7 @@ Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el c
 | 3 | Datos e ingesta (Supabase por capas, Excel/PDF nuevos) | ✅ esquema, material del reto e importador (`pnpm importar`) · 36 tests |
 | 4 | Agente (herramientas, bucle con streaming, guardián, auditor de cifras) | ✅ `pnpm chat` · 73 tests con Claude simulado · falta la prueba con Claude real |
 | 5 | Servidor MCP (stdio y HTTP) con las mismas herramientas y el mismo guardián | ✅ `pnpm mcp` · se prueba con una suscripción de Claude, ver [`docs/mcp.md`](docs/mcp.md) |
-| 5 | Interfaz (chat del cliente, consola del gestor) | ⏳ |
+| 5 | Web: chat del cliente con fuentes, consola del gestor y `/api/mcp` | ✅ `pnpm web` · 88 tests · probada con Claude simulado (`FARO_CLAUDE=simulado`) |
 | 6 | Evals, despliegue, vídeo y entrega | ⏳ |
 
 ## Documentos
@@ -36,14 +36,14 @@ Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el c
 Next.js (TypeScript) en Vercel · Supabase (Postgres + pgvector + Storage) · API de Claude con bucle propio
 (Claude Opus 5.5 para razonar, Claude Haiku 5.5 para tareas baratas) · servidor MCP con las mismas herramientas.
 
-## Estructura prevista
+## Estructura
 
 ```
-apps/web/          chat del cliente, consola del gestor, /api/chat (SSE), /api/mcp
-packages/engine/   motor determinista puro: movimientos, lotes, fiscalidad, rentabilidad, pesos
-packages/agent/    prompts, herramientas, bucle, guardián, auditor de cifras
-packages/ingest/   Excel/CSV → movimientos · PDF → páginas, hechos y pasajes
+src/               núcleo, paquete `faro`: motor/, ingesta/, herramientas/, agente/, mcp/
+apps/web/          Next.js: chat del cliente, consola del gestor, /api/chat (SSE), /api/mcp
+scripts/           CLI: importar, chat, mcp, mcp-http, herramienta
 supabase/          migraciones por capa (ref, bronze, silver, gold, sec, agent) y semillas
-evals/             preguntas doradas, adversariales y runner
+tests/             vitest
+evals/             preguntas doradas, adversariales y runner (paso 6)
 docs/              arquitectura y decisiones
 ```

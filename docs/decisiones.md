@@ -72,4 +72,11 @@ Formato: fecha · decisión · por qué.
     - **Qué acepta el auditor:** el redondeo que se ve en el texto ("unos 28.910 €" vale, "casi 29.000 €" no) y no mira el signo ("una pérdida de 8,07 €"). Las constantes de la ley (tramos y 19 %) se pueden citar sin herramienta.
     - **Qué pasa con un borrador malo:** no se guarda; se pide reescribirlo con un mensaje `system`, como mucho dos veces, y después se bloquea con un texto prudente. Mejor no responder que inventar.
     - **Sistema fijo y cacheado igual para todos.** La ficha del cliente va como mensaje `system` detrás de su primera pregunta. En el prompt solo viaja el alias, nunca el nombre.
-
+22. **Web: espacio de trabajo pnpm sin mover el núcleo** (`apps/web`, Next.js 16).
+    - El plan era pasar `src/` a `packages/`. Se quedó en `src/` como paquete `faro` con mapa `exports`, y `apps/web` lo importa con `transpilePackages`. Mover todo a tres días de la entrega rompía rutas de scripts, tests y documentación sin ganar nada.
+    - **Una sola fuente de cifras:** el panel del cliente y la consola del gestor llaman a las mismas herramientas que el modelo. Nada se calcula en la interfaz salvo sumar patrimonios con `decimal.js`.
+    - **SSE en lugar de WebSocket:** el chat solo necesita servidor → cliente, y así funciona igual en Vercel.
+    - **Las fuentes se enseñan desde el servidor:** el evento `fin` trae las cifras citadas con su evidencia; la interfaz subraya cada cifra en el texto y la abre con su fuente, sin depender de que el modelo cite bien. Si una herramienta se repite, cada cifra se cita una vez (la más reciente).
+    - **Interruptores en vivo:** el gestor los cambia en la consola y valen ya en el chat y en las sesiones MCP abiertas (`controles` como función).
+    - **Bandeja con historial:** cada propuesta guarda quién y cuándo la creó, aprobó o rechazó, con nota. Solo se decide una vez. Faro no ejecuta nada: si se aprueba, la tramita el gestor en el banco.
+    - **Claude simulado** para enseñar y probar la web sin créditos, avisado en pantalla. No sustituye la prueba con Claude real.
