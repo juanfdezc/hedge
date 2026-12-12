@@ -1,3 +1,4 @@
+import { colocarGrafico, ejecutarGrafico, type EstadoGraficos, HERRAMIENTA_GRAFICO, NOMBRE_HERRAMIENTA_GRAFICO } from './graficos';
 import Anthropic from '@anthropic-ai/sdk';
 import type {
   BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTool, BetaToolResultBlockParam, BetaToolUseBlock,
@@ -26,6 +27,10 @@ export interface Conversacion {
   evidencias: Evidencias;
   /** Quién respondió el último turno: el código (respuesta fija) o el modelo. Un «¿y en…?» tras el modelo sigue con el modelo. */
   carril?: 'fijo' | 'modelo';
+  /** Lo que la última respuesta fija ofreció hacer (una plantilla): un «sí» lo hace. */
+  oferta?: string;
+  /** Gráficos que el modelo ya enseñó (`tipo:cartera`), para no repetirlos sin motivo. */
+  graficos?: string[];
 }
 
 export const nuevaConversacion = (): Conversacion => ({ mensajes: [], evidencias: { cifras: [], datos: [], usuario: [], gestor: [] } });
@@ -131,11 +136,16 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
   const primera = sinFicha(conv);
+  const herramientas = catalogo(ficha, op.controles);
+  // El gráfico de esta respuesta (uno como mucho). Lo pide el modelo, lo construye el código; va el último para no romper la caché.
+  const graficos: EstadoGraficos = { bloque: null, vistos: (conv.graficos ??= []) };
+  const ejecutar = (nombre: string, entrada: unknown) => ejecutarHerramienta(nombre, entrada, ctx);
   return bucle(conv, pregunta, op, {
     sistema: SISTEMA,
     versionPrompt: VERSION_PROMPT,
-    herramientas: catalogo(ficha, op.controles),
-    ejecutar: (nombre, entrada) => ejecutarHerramienta(nombre, entrada, ctx),
+    herramientas: herramientas.length ? [...herramientas, HERRAMIENTA_GRAFICO] : herramientas,
+    ejecutar: (nombre, entrada) => (nombre === NOMBRE_HERRAMIENTA_GRAFICO ? ejecutarGrafico(entrada, graficos, ejecutar) : ejecutar(nombre, entrada)),
+    finalizar: (texto) => colocarGrafico(texto, graficos.bloque),
     pausado: op.controles?.pausado ? 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' : null,
     apertura: !!op.apertura,
     async notas() {
@@ -214,6 +224,8 @@ interface Puesto {
   apertura: boolean;
   /** Notas de sistema de este turno (ficha en la primera, novedades…). */
   notas(): Promise<string[]>;
+  /** El texto final antes del auditor (coloca el gráfico que pidió el modelo). */
+  finalizar?(texto: string): string;
   textos: { rechazo: string; bloqueo: string; largo: string };
   /** Quién habla, para el auditor: el Faro de la gestora tampoco puede decir que ha enviado nada. */
   voz: Voz;
@@ -311,7 +323,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
     }
 
     // Respuesta final: pasa por el auditor antes de guardarse.
-    const texto = textoDe(msg);
+    const texto = p.finalizar ? p.finalizar(textoDe(msg)) : textoDe(msg);
     const auditoria = auditar(texto, conv.evidencias, p.voz);
     if (auditoria.ok) {
       conv.mensajes.push({ role: 'assistant', content: msg.content });

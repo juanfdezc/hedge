@@ -89,6 +89,8 @@ export interface EventoCalendario {
   evento: string;
   esperamos: string;
   impacto: string;
+  /** Lo mismo en lenguaje claro, para el cliente (sin cifras). Si falta, se usan `esperamos` e `impacto`. */
+  paraCliente?: string;
   tipo: 'banco_central' | 'comite' | 'dato' | 'mercado' | 'politica';
   clases: Clase[];
 }

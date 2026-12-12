@@ -38,6 +38,9 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (!resultados && /d[ií]selo|dile|av[ií]sa|pregunta(le)? a mi gest|habla con mi gest|quiero hablar con|p[aá]sale/.test(pregunta)) {
     return usar([['derivar_a_gestor', { motivo: 'pide_gestor', resumen: ultimaPregunta(params.messages).slice(0, 1200).padEnd(10, '.') }]]);
   }
+  // Un gráfico lo pide el modelo y lo construye el código (mostrar_grafico).
+  if (!resultados && /gr[aá]fic|evoluci[oó]n|c[oó]mo ha ido|hist[oó]ric/.test(pregunta)) return usar([['mostrar_grafico', { tipo: 'evolucion' }]]);
+  if (!resultados && /reparto|repartid|en qu[eé] estoy invertid|distribu/.test(pregunta)) return usar([['mostrar_grafico', { tipo: 'reparto' }]]);
   if (!resultados) {
     const herramientas = ['resumen_cartera'];
     if (/hacienda|impuesto|irpf|fiscal|pagar|declaraci/.test(pregunta)) herramientas.push('fiscalidad');
@@ -185,10 +188,15 @@ function redactar(rs: Resultado[]): string {
   const partes = ['(Respuesta de prueba: Claude simulado, sin API.)'];
   for (const r of rs) {
     if (!r.ok) {
-      partes.push(`Una de las consultas no se ha podido hacer: ${r.mensaje}`);
+      // Un gráfico que no merece la pena no se menciona.
+      partes.push(/^Sin gráfico/.test(r.mensaje ?? '') ? 'Eso se dice mejor con palabras que con un gráfico: pregúntame por tu cartera y te lo cuento.' : `Una de las consultas no se ha podido hacer: ${r.mensaje}`);
       continue;
     }
     const d = r.datos!;
+    if (typeof d.marca === 'string') {
+      partes.push(`Aquí lo tienes: ${String(d.titulo).toLowerCase()}. Toca una barra o un punto para ver de dónde sale cada cifra.\n\n${d.marca}`);
+      continue;
+    }
     if (Array.isArray(d.paraProponer)) {
       partes.push(`Para acercarte a tu perfil: ${d.operaciones.map((o: any) => `${o.tipo === 'traspaso' ? 'traspasar' : 'vender'} ${eur(o.importe_estimado)} de ${o.origen}${o.destino_nombre ? ` a ${o.destino_nombre}` : ''}`).join('; ')}. Pagarías ${eur(d.simulacion.impuestoAdicional)} más de IRPF${d.simulacion.distanciaModelo ? ` y la parte fuera del modelo pasaría del ${pct(d.simulacion.distanciaModelo.antes)} al ${pct(d.simulacion.distanciaModelo.despues)}` : ''}.${d.idoneidad?.idonea === false ? ' No encaja con tu perfil: no se lo envío a tu gestor como propuesta.' : ''}`);
     } else if (Array.isArray(d.temas)) {

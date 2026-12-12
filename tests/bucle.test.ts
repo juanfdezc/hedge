@@ -178,6 +178,54 @@ describe('bucle del agente', () => {
   });
 });
 
+describe('gráficos: el modelo decide, el código los construye', () => {
+  it('pide la evolución, la coloca donde puso la marca y sus cifras se citan con su fuente', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'mostrar_grafico', entrada: { tipo: 'evolucion' } }] },
+      { texto: 'Así ha ido tu cartera desde que empezaste:\n\n[[grafico]]\n\nHoy vale 28.910,04 €.' },
+    );
+    const conv = nuevaConversacion();
+    const r = await responder(conv, 'Enséñame en un gráfico cómo ha ido', op(g.llamar));
+    expect(r.auditoria.ok).toBe(true);
+    // La herramienta va al final del catálogo (caché) y el bloque, en el sitio de la marca.
+    expect((g.peticiones[0]!.tools as { name: string }[]).at(-1)!.name).toBe('mostrar_grafico');
+    expect(r.texto).toMatch(/^Así ha ido tu cartera desde que empezaste:\n\n```grafico\n\{"tipo":"linea","titulo":"Cómo ha ido tu cartera"/);
+    expect(r.texto).not.toContain('[[grafico]]');
+    expect(r.cifrasCitadas.map((c) => c.id)).toContain('evolucion.2026-10-30.valor');
+    expect(conv.graficos).toEqual(['evolucion:']);
+  });
+
+  it('sin marca va al final; uno por respuesta; repetido en la conversación, no', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'mostrar_grafico', entrada: { tipo: 'reparto' } }, { nombre: 'mostrar_grafico', entrada: { tipo: 'evolucion' } }] },
+      { texto: 'Casi todo está en renta variable.' },
+      { herramientas: [{ nombre: 'mostrar_grafico', entrada: { tipo: 'reparto' } }] },
+      { texto: 'Es el mismo reparto de antes.' },
+    );
+    const conv = nuevaConversacion();
+    const r = await responder(conv, '¿Cómo está repartida?', op(g.llamar));
+    expect(r.texto).toMatch(/^Casi todo está en renta variable\.\n\n```grafico\n\{"tipo":"barras","titulo":"Cómo se reparte tu cartera"/);
+    expect(r.texto.match(/```grafico/g)).toHaveLength(1);
+    // La traza va en el orden en que terminan: gana el primero que se pidió (el reparto).
+    expect(Object.fromEntries(r.traza.llamadas.map((l) => [(l.entrada as { tipo: string }).tipo, l.ok]))).toEqual({ reparto: true, evolucion: false });
+    const r2 = await responder(conv, '¿Y el reparto?', op(g.llamar));
+    expect(r2.texto).toBe('Es el mismo reparto de antes.');
+    expect(r2.traza.llamadas[0]).toMatchObject({ nombre: 'mostrar_grafico', ok: false });
+  });
+
+  it('el guardián manda también aquí: una no asesorada no ve el gráfico frente al modelo', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'mostrar_grafico', entrada: { tipo: 'frente_al_modelo' } }] },
+      { texto: 'En tu cartera no comparo con la cartera modelo. [[grafico]]' },
+    );
+    const r = await responder(nuevaConversacion(), 'Compárame con el modelo en un gráfico', op(g.llamar, 'pablo-r'));
+    expect(r.traza.llamadas[0]).toMatchObject({ nombre: 'mostrar_grafico', ok: false });
+    expect(r.texto).toBe('En tu cartera no comparo con la cartera modelo.');
+    const resultado = (g.peticiones[1]!.messages.at(-1)!.content as { content: string }[])[0]!.content;
+    expect(resultado).toMatch(/Sin gráfico: .*asesorad/);
+  });
+});
+
 describe('esquemaEstricto', () => {
   it('quita lo que el modo strict no admite y cierra todos los objetos', async () => {
     const cat = catalogo((await datos.cliente('cliente-b'))!);

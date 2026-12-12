@@ -5,7 +5,7 @@ import {
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar } from './auditor';
-import { bloqueGrafico } from './grafico';
+import { bloqueDe } from './graficos';
 import type { Conversacion, Evento, Respuesta } from './bucle';
 import { APERTURA, type Novedades } from './prompt';
 
@@ -35,30 +35,6 @@ const fallo = (rs: Resultados, nombre: string): string | null => {
   const r = rs.get(nombre);
   return r && !r.ok ? r.mensaje : null;
 };
-const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-/** "2026-10-30" → "oct 2026" (el auditor lo lee como fecha, no como cifra). */
-const mesAnio = (iso: string) => `${MES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-/** El id si la herramienta lo devolvió en este turno; si no, null (el gráfico deja ese hueco). */
-const idCifra = (rs: Resultados, nombre: string, id: string): string | null => {
-  const r = rs.get(nombre);
-  return r?.ok && r.cifras.some((c) => c.id === id) ? id : null;
-};
-
-/** «Cómo ha ido»: valor frente a lo aportado a fin de cada mes, de la herramienta `evolucion`. */
-function graficoEvolucion(rs: Resultados): string | null {
-  const e = ok(rs, 'evolucion');
-  if (!e || e.puntos.length < 2) return null;
-  return bloqueGrafico({
-    tipo: 'linea', titulo: 'Cómo ha ido tu cartera', unidad: 'EUR',
-    etiquetas: e.puntos.map((p: Obj) => mesAnio(p.fecha)),
-    series: [
-      { nombre: 'Valor', cifras: e.puntos.map((p: Obj) => idCifra(rs, 'evolucion', `evolucion.${p.fecha}.valor`)) },
-      { nombre: 'Aportado', cifras: e.puntos.map((p: Obj) => idCifra(rs, 'evolucion', `evolucion.${p.fecha}.aportado`)) },
-    ],
-    nota: 'A fin de cada mes. El extracto solo trae el precio de cada operación: entre una y otra, el valor no se mueve.',
-  });
-}
-
 const punto = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 
 /**
@@ -68,9 +44,12 @@ const punto = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.
 function cita(x: Obj, pesos?: Record<string, string>, dichos = new Set<string>()): string {
   const toca = ((x.clases ?? []) as (keyof typeof CLASE)[]).filter((cl) => pesos?.[cl] && Number(pesos[cl]) > 0);
   // El peso de cada clase, solo la primera vez que sale.
-  const tuyo = toca.length ? ` Te toca por tu ${toca.map((cl) => `${CLASE[cl].toLowerCase()}${dichos.has(cl) ? '' : ` (${pct(pesos![cl]!)} de tu cartera)`}`).join(' y tu ')}.` : '';
+  const tuyo = toca.length
+    ? ` Afecta a tu ${toca.map((cl) => `${CLASE[cl].toLowerCase()}${dichos.has(cl) ? '' : ` (${pct(pesos![cl]!)} de tu cartera)`}`).join(' y a tu ')}.`
+    : '';
   for (const cl of toca) dichos.add(cl);
-  return `- **${fecha(x.fecha).slice(0, 5)}${x.aproximada ? ' (aprox.)' : ''}** · ${x.evento}. Lo que espera el banco: ${minus(punto(x.esperamos))} Qué puede mover: ${minus(punto(x.impacto))}${tuyo}`;
+  const que = x.paraCliente ?? `El banco espera: ${minus(punto(x.esperamos))} ${punto(x.impacto)}`;
+  return `- **${fecha(x.fecha).slice(0, 5)}${x.aproximada ? ' (aprox.)' : ''} · ${x.evento}.** ${que}${tuyo}`;
 }
 /** El reparto por clase si el cliente tiene una sola cartera con extracto (con varias, no se mezcla). */
 const pesosDe = (r: Obj | null): Record<string, string> | undefined => (r?.carteras?.length === 1 ? r.carteras[0].porClase : undefined);
@@ -101,6 +80,8 @@ interface Plantilla {
   canal?: Canal;
   llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
   redactar(rs: Resultados, ficha: FichaCliente): string;
+  /** Lo que la respuesta ofrece al final (otra plantilla), para que un «sí» lo haga. Solo si el texto lo pregunta así. */
+  oferta?(rs: Resultados, ficha: FichaCliente): string | null;
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
@@ -128,9 +109,10 @@ const COMO_VOY: Plantilla = {
       if (Number(t.dias) < 365) partes.push('Como es menos de un año, la cifra anual extrapola: mira mejor la del periodo.');
     }
     if (r.carteras.some((k: Obj) => k.resultado)) partes.push('Está valorada al precio de la última operación de cada producto, porque el extracto no trae cotizaciones de hoy.');
-    const g = graficoEvolucion(rs);
+    const g = bloqueDe('evolucion', rs);
     return [partes.join(' '), ...(g ? [g] : []), '¿Quieres ver cómo va cada producto?'].join('\n\n');
   },
+  oferta: () => 'cada_producto',
 };
 
 const HACIENDA: Plantilla = {
@@ -188,25 +170,18 @@ const PERFIL: Plantilla = {
   redactar(rs, ficha) {
     const c = ok(rs, 'comparar_con_modelo');
     if (!c) return `Ahora no puedo compararlo: ${fallo(rs, 'comparar_con_modelo')}`;
-    const clases: Clase[] = c.clases.filter((k: Obj) => k.cartera !== '0.0' || k.modelo !== '0').map((k: Obj) => k.clase);
     const mayor = c.clases.find((k: Obj) => k.clase === c.mayorDesvio);
-    const partes = [
+    const partes: string[] = [
       `Comparo tu cartera con la cartera modelo del banco para un perfil ${perfilTexto(c.perfil).toLowerCase()} (comité del ${fecha(c.comite)}):`,
-      bloqueGrafico({
-        tipo: 'barras', titulo: 'Tu reparto frente a la cartera modelo', unidad: '%',
-        etiquetas: clases.map((cl) => CLASE[cl]),
-        series: [
-          { nombre: 'Tú', cifras: clases.map((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.cartera`)) },
-          { nombre: 'Modelo', cifras: clases.map((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.modelo`)) },
-        ],
-      }),
+      ...[bloqueDe('frente_al_modelo', rs)].filter((g): g is string => !!g),
     ];
     if (mayor) partes.push(`Lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: ${puntos(mayor.desvio)} puntos ${mayor.desvio.startsWith('-') ? 'por debajo' : 'por encima'} del modelo.`);
     partes.push(servicios(ficha).has('asesorada')
-      ? 'Si quieres, preparo una propuesta para acercarla a tu perfil, con lo que costaría en impuestos, y se la paso a tu gestor.'
+      ? '¿Quieres que calcule cómo volver a tu perfil, con lo que costaría en impuestos?'
       : 'En tu cartera discrecional, cómo acercarla al modelo lo decide tu gestor dentro del mandato. Si quieres, le pregunto por qué está así.');
     return partes.join('\n\n');
   },
+  oferta: (_rs, ficha) => (servicios(ficha).has('asesorada') ? 'volver' : null),
 };
 
 const COMITE: Plantilla = {
@@ -342,18 +317,8 @@ const VOLVER: Plantilla = {
     const t = d.simulacion;
     const imp = Number(t.impuestoAdicional);
     partes.push(`${imp > 0 ? `En impuestos, tu IRPF de este año subiría ${eur(t.impuestoAdicional)}.` : 'No pagarías impuestos por esto.'}${t.distanciaModelo ? ` La parte de tu cartera fuera del modelo pasaría del ${pct(t.distanciaModelo.antes)} al ${pct(t.distanciaModelo.despues)}.` : ''}`);
-    const clases = CLASES.filter((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.modelo`));
-    if (clases.length) {
-      partes.push(bloqueGrafico({
-        tipo: 'barras', titulo: 'Tu reparto: hoy, con el plan y en el modelo', unidad: '%',
-        etiquetas: clases.map((cl) => CLASE[cl]),
-        series: [
-          { nombre: 'Hoy', cifras: clases.map((cl) => idCifra(rs, 'plan_al_modelo', `plan.simulacion.peso.${cl}.antes`)) },
-          { nombre: 'Con el plan', cifras: clases.map((cl) => idCifra(rs, 'plan_al_modelo', `plan.simulacion.peso.${cl}.despues`)) },
-          { nombre: 'Modelo', cifras: clases.map((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.modelo`)) },
-        ],
-      }));
-    }
+    const g = bloqueDe('plan', rs);
+    if (g) partes.push(g);
     for (const x of d.sinCubrir) partes.push(`Aún faltarían ${eur(x.falta)} en ${CLASE[x.clase as keyof typeof CLASE].toLowerCase()}: ${minus(x.porque)}`);
     const avisos = (d.idoneidad?.comprobaciones ?? []).filter((c: Obj) => c.resultado !== 'cumple').map((c: Obj) => c.texto);
     if (d.idoneidad?.idonea === false) partes.push(`Como propuesta no encajaría con tu perfil: ${avisos.join(' ')} Si quieres, se lo comento a tu gestor.`);
@@ -404,14 +369,8 @@ function porClase(cl: Clase): Plantilla {
           if (cl === 'liquidez') partes.push('Es el efectivo que no está invertido en ningún producto.');
           const suyas = (pos?.posiciones ?? []).filter((p: Obj) => p.clase === cl);
           if (suyas.length) partes.push(tablaPosiciones(suyas));
-          const conDinero = CLASES.filter((x) => k.importePorClase[x] !== '0.00');
-          if (!varias && conDinero.length > 1) {
-            partes.push(bloqueGrafico({
-              tipo: 'barras', titulo: 'Cómo se reparte tu cartera', unidad: 'EUR',
-              etiquetas: conDinero.map((x) => CLASE[x]),
-              series: [{ nombre: 'Tu cartera', cifras: conDinero.map((x) => idCifra(rs, 'resumen_cartera', `resumen.${k.id}.importe.${x}`)) }],
-            }));
-          }
+          const g = varias ? null : bloqueDe('reparto', rs, k.id);
+          if (g) partes.push(g);
         } else if (pos?.porGrupo) {
           // El informe dice tipos de producto. Si un grupo se llama como la clase, eso sí lo dice el banco.
           const igual = pos.porGrupo.find((g: Obj) => normal(g.grupo) === normal(CLASE[cl]));
@@ -423,11 +382,13 @@ function porClase(cl: Clase): Plantilla {
         } else partes.push(`De la ${k.nombre} no tengo el detalle de lo que contiene.`);
       }
       if (r.carteras.some((k: Obj) => k.importePorClase)) partes.push('Valorado al precio de la última operación de cada producto: el extracto no trae cotizaciones de hoy.');
-      if (!varias && servicios(ficha).has('asesorada')) partes.push('¿Quieres compararlo con lo que lleva la cartera modelo de tu perfil?');
+      if (ofreceComparar(r, ficha)) partes.push('¿Quieres compararlo con la cartera modelo de tu perfil?');
       return partes.join('\n\n');
     },
+    oferta: (rs, ficha) => (ofreceComparar(ok(rs, 'resumen_cartera'), ficha) ? 'perfil' : null),
   };
 }
+const ofreceComparar = (r: Obj | null, ficha: FichaCliente) => r?.carteras?.length === 1 && servicios(ficha).has('asesorada');
 const POR_CLASE = CLASES.map(porClase);
 
 /** «¿Cómo va cada producto?»: la tabla de posiciones de cada cartera, sin opinar sobre ninguno. */
@@ -445,7 +406,7 @@ const CADA_PRODUCTO: Plantilla = {
         partes.push(`${varias ? `De la ${k.nombre}: ` : ''}ahora no puedo mirarlo (${fallo(rs, `posiciones:${k.id}`)}).`);
         continue;
       }
-      partes.push(`${varias ? `**${k.nombre}**, ` : ''}datos a ${fecha(d.fechaDatos)}${d.fuente ? ', según el informe del banco' : ''}:`);
+      partes.push(`${varias ? `**${k.nombre}**, con` : 'Tus productos, con'} datos a ${fecha(d.fechaDatos)}${d.fuente ? ' según el informe del banco' : ''}:`);
       partes.push(tablaPosiciones(d.posiciones));
       if (d.fuente) partes.push('El informe no trae lo que costó cada producto, así que no puedo decirte cuánto ganas en cada uno.');
     }
@@ -475,7 +436,10 @@ interface OpcionesFijas {
 /** Un turno sin modelo: llama a las herramientas, redacta con la plantilla, audita y lo guarda en la historia como cualquier otro. */
 async function turnoFijo(
   conv: Conversacion,
-  t: { pregunta: string; apertura: boolean; llamadas: [string, Record<string, unknown>][]; ejecutar(n: string, e: unknown): Promise<ResultadoHerramienta>; redactar(rs: Resultados): string },
+  t: {
+    pregunta: string; apertura: boolean; llamadas: [string, Record<string, unknown>][]; ejecutar(n: string, e: unknown): Promise<ResultadoHerramienta>; redactar(rs: Resultados): string;
+    oferta?(rs: Resultados): string | null;
+  },
   op: OpcionesFijas,
 ): Promise<Respuesta> {
   const t0 = Date.now();
@@ -513,6 +477,10 @@ async function turnoFijo(
   emitir({ tipo: 'texto', delta: texto });
   conv.mensajes.push({ role: 'assistant', content: texto });
   if (!t.apertura) conv.carril = 'fijo';
+  // Lo que ofrece al final, para que un «sí» lo haga. Si se ha bloqueado, no ofrece nada.
+  const oferta = traza.bloqueada ? null : t.oferta?.(rs);
+  if (oferta) conv.oferta = oferta;
+  else delete conv.oferta;
   traza.ms = Date.now() - t0;
   const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
   const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
@@ -550,7 +518,10 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
   if (op.controles?.pausado) {
     return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => porSuCuenta(ficha) ? 'Faro está en pausa por ahora. Tus datos siguen en la app de tu entidad.' : 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' }, op);
   }
-  return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha) }, op);
+  return turnoFijo(conv, {
+    pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha),
+    oferta: (rs) => ((o) => (o && plantillaValida(o, ficha) ? o : null))(p.oferta?.(rs, ficha) ?? null),
+  }, op);
 }
 
 /**
@@ -559,30 +530,39 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
  */
 export async function responderApertura(conv: Conversacion, n: Novedades, op: OpcionesPlantilla): Promise<Respuesta> {
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const ficha = await op.datos.cliente(op.cliente);
   const llamadas: [string, Record<string, unknown>][] = [];
   if (n.extractos.length || n.citas) llamadas.push(['resumen_cartera', {}]);
   if (n.citas) llamadas.push(['eventos', { dias: n.dias }]);
+  // Si su cartera se aleja del perfil y puede verlo, Faro le ofrece cómo volver: un «sí» lo calcula.
+  const ofreceVolver = (rs: Resultados) => !!ok(rs, 'eventos')?.desvios?.length && !!ficha && plantillaValida('volver', ficha);
   return turnoFijo(conv, {
     pregunta: APERTURA, apertura: true, llamadas, ejecutar: (nombre, e) => ejecutarHerramienta(nombre, e, ctx),
     redactar(rs) {
-      const partes = [`Hola. Te cuento lo importante ${n.ultimaVisita ? `desde tu última visita, el ${fecha(n.ultimaVisita.slice(0, 10)).slice(0, 5)}` : 'antes de empezar'}:`];
+      const partes: string[] = [];
       const r = ok(rs, 'resumen_cartera');
       if (n.extractos.length) {
         const confirma = n.extractos.some((e) => e.confirmaPropuesta);
-        partes.push(`- Tu banco ha mandado un extracto nuevo${confirma ? ', y ya trae lo que le propusiste a tu gestor' : ''}.${r ? ` Con él, tu cartera vale ${eur(r.carteras[0].valor)} a ${fecha(r.carteras[0].fechaDatos)}.` : ''}`);
+        partes.push(`**Tu banco ha mandado un extracto nuevo**${confirma ? ' y ya trae lo que le propusiste a tu gestor' : ''}.${r ? ` Con él, tu cartera vale ${eur(r.carteras[0].valor)} a ${fecha(r.carteras[0].fechaDatos)}.` : ''}`);
       }
       const e = ok(rs, 'eventos');
-      for (const d of e?.desvios ?? []) partes.push(`- Tu renta variable pesa un ${pct(d.rentaVariable)}, frente al ${pct(d.modelo)} de la cartera modelo de tu perfil.`);
+      for (const d of e?.desvios ?? []) {
+        partes.push(`**Tu cartera se aleja de tu perfil.** La renta variable pesa un ${pct(d.rentaVariable)}${(e?.desvios?.length ?? 0) > 1 ? ` en la ${d.nombre}` : ''}, y la cartera modelo de tu perfil lleva un ${pct(d.modelo)}.`);
+      }
       const conCitas = !!e?.proximos.length;
       // Si al final no hay nada que contar (por ejemplo, el calendario no está disponible para este cliente), no se finge.
-      if (partes.length === 1 && !conCitas) return 'Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?';
-      const texto = [partes.length > 1 ? partes.join('\n') : partes[0]!];
+      if (!partes.length && !conCitas) return 'Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?';
+      const texto = [`Hola. Te cuento lo importante ${n.ultimaVisita ? `desde tu última visita, el ${fecha(n.ultimaVisita.slice(0, 10)).slice(0, 5)}` : 'antes de empezar'}.`, ...partes];
       if (conCitas) {
-        texto.push(`**Lo que viene**, según el calendario del banco (p. ${e!.proximos[0].fuente.pagina}):\n${((d) => e!.proximos.slice(0, 3).map((x: Obj) => cita(x, pesosDe(r), d)))(new Set<string>()).join('\n')}`);
-        texto.push('Son previsiones del banco, no certezas. ¿Quieres que lo miremos con calma?');
-      } else texto.push('¿Quieres que lo miremos con calma?');
+        // Si ya ha dicho cuánto pesa la renta variable, no lo repite en cada cita.
+        const dichos = new Set<string>(e?.desvios?.length ? ['renta_variable'] : []);
+        texto.push(`**Lo que viene**, según el calendario del banco (p. ${e!.proximos[0].fuente.pagina}):\n${e!.proximos.slice(0, 3).map((x: Obj) => cita(x, pesosDe(r), dichos)).join('\n')}`);
+        texto.push('Son previsiones del banco, no certezas.');
+      }
+      if (ofreceVolver(rs)) texto.push('¿Quieres ver cómo volvería tu cartera a tu perfil?');
       return texto.join('\n\n');
     },
+    oferta: (rs) => (ofreceVolver(rs) ? 'volver' : null),
   }, op);
 }
 

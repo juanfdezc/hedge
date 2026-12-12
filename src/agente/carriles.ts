@@ -15,5 +15,6 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
   }
   const r = await responder(conv, pregunta, op);
   conv.carril = 'modelo';
+  delete conv.oferta;
   return r;
 }

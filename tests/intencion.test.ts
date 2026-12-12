@@ -106,3 +106,30 @@ describe('la respuesta, con tabla y sin modelo', () => {
     await expect(responderCliente(nuevaConversacion(), '¿Debería tener más renta fija?', op('lucia-m'))).rejects.toThrow('ha llamado al modelo');
   });
 });
+
+describe('un «sí» hace lo que Faro acaba de ofrecer', () => {
+  it('después de «¿Cómo voy?», «sí» enseña cada producto; un «gracias» suelto no es un sí', async () => {
+    const conv = nuevaConversacion();
+    await responderCliente(conv, '¿Cómo voy?', op('lucia-m'));
+    expect(conv.oferta).toBe('cada_producto');
+    const r = await responderCliente(conv, 'Sí, por favor', op('lucia-m'));
+    expect(r.traza.modelo).toBe(MODELO_PLANTILLA);
+    expect(r.texto).toMatch(/^Tus productos, con datos a 30\/10\/2026:/);
+    // Cada producto no ofrece nada: otro «sí» ya no es una respuesta fija.
+    expect(conv.oferta).toBeUndefined();
+    await expect(responderCliente(conv, 'vale', op('lucia-m'))).rejects.toThrow('ha llamado al modelo');
+    expect(reconocerPregunta('gracias', () => true, { oferta: 'perfil' })).toBeNull();
+    expect(reconocerPregunta('vale, gracias', () => true, { oferta: 'perfil' })).toBe('perfil');
+  });
+
+  it('perfil → «sí» calcula cómo volver; en una no asesorada no se ofrece', async () => {
+    const conv = nuevaConversacion();
+    const p = await responderCliente(conv, '¿Me alejo de mi perfil?', op('lucia-m'));
+    expect(p.texto).toMatch(/¿Quieres que calcule cómo volver a tu perfil/);
+    const v = await responderCliente(conv, 'claro que sí', op('lucia-m'));
+    expect(v.texto).toMatch(/Así se acercaría tu cartera al modelo moderado/);
+    const pablo = nuevaConversacion();
+    await responderCliente(pablo, '¿Cuánto tengo en renta fija?', op('pablo-r'));
+    expect(pablo.oferta).toBeUndefined();
+  });
+});

@@ -89,6 +89,11 @@ const INTENCIONES: Intencion[] = [
   { plantilla: 'que_puedo', frases: ['que puedo hacer'], admite: ['puedo', 'hacer', 'cada'] },
 ];
 
+/** Un «sí» suelto, con o sin cortesía: «sí», «vale, gracias», «claro que sí», «venga, adelante». */
+const SI = 'si|vale|claro|ok|okay|venga|dale|adelante|perfecto|de acuerdo|bueno|a ver|me interesa|ensenamelo|muestramelo|dimelo|hazlo|calculalo|que si|claro que si|por supuesto|genial';
+// «Gracias» o «por favor» solo acompañan: solos no son un sí.
+const AFIRMATIVO = new RegExp(`^(${SI})( (${SI}|gracias|por favor|porfa))*$`);
+
 /** Sin tildes ni signos, en minúsculas y con un espacio entre palabras. */
 export function normalizar(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -108,9 +113,11 @@ function encaja(q: string, i: Intencion): boolean {
  * La plantilla que contesta la pregunta, o `null` para que vaya al modelo.
  * `vale(id)` dice si esa plantilla sirve para este cliente (servicio y canal): si no, al modelo, que sabe explicar por qué.
  */
-export function reconocerPregunta(pregunta: string, vale: (plantilla: string) => boolean, conv?: Pick<Conversacion, 'carril'>): string | null {
+export function reconocerPregunta(pregunta: string, vale: (plantilla: string) => boolean, conv?: Pick<Conversacion, 'carril' | 'oferta'>): string | null {
   const q = normalizar(pregunta);
   if (!q || q.length > 120) return null;
+  // «Sí» a lo que Faro acaba de ofrecer («¿Quieres ver cómo va cada producto?»): eso.
+  if (conv?.oferta && AFIRMATIVO.test(q)) return vale(conv.oferta) ? conv.oferta : null;
   // «¿Y en renta variable?» justo después de una simulación habla de la simulación: lo sigue el modelo.
   if (conv?.carril === 'modelo' && /^y /.test(q)) return null;
   const candidatas = INTENCIONES.filter((i) => encaja(q, i)).map((i) => i.plantilla);

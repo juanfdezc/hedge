@@ -303,7 +303,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         return;
       }
       for await (const { evento, datos } of leerSse(r)) {
-        if (evento === 'texto') actualizar((t) => ({ ...t, texto: t.texto + datos.delta }));
+        // La marca del gráfico no se enseña mientras llega el texto: al final, el bloque ocupa su sitio.
+        if (evento === 'texto') actualizar((t) => ({ ...t, texto: (t.texto + datos.delta).replace('[[grafico]]', '') }));
         else if (evento === 'herramienta') actualizar((t) => ({ ...t, texto: '', pasos: [...t.pasos, { id: datos.id, nombre: datos.nombre }] }));
         else if (evento === 'resultado') actualizar((t) => ({ ...t, pasos: t.pasos.map((p) => (p.id === datos.id ? { ...p, ok: datos.ok, mensaje: datos.mensaje } : p)) }));
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
