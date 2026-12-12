@@ -33,7 +33,7 @@ export function isinValido(isin: string): boolean {
 export const aliasDe = (nombre: string) =>
   normalizar(nombre.replace(/\(.*?\)/g, '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const PERFILES = ['conservador', 'moderado', 'equilibrado', 'dinamico', 'agresivo'] as const;
+export const PERFILES = ['conservador', 'moderado', 'equilibrado', 'dinamico', 'agresivo'] as const;
 export type Perfil = (typeof PERFILES)[number];
 
 /** Lee un perfil de riesgo en texto libre ("Moderado", "Perfil dinámico"...). */

@@ -18,6 +18,24 @@ const SIGLAS: Record<string, string> = { renta_variable: 'RV', renta_fija: 'RF',
  * Panel izquierdo del cliente: saldo, perfil frente al modelo y posiciones. Cada cifra sale de las mismas
  * herramientas que usa Faro (el motor), no de la página: si el motor cambia, el panel cambia con él.
  */
+const VISION: Record<string, { texto: string; fondo: string; color: string }> = {
+  sobreponderar: { texto: 'Comité: sobreponderar', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
+  neutral: { texto: 'Comité: neutral', fondo: 'var(--fondo)', color: 'var(--gris)' },
+  infraponderar: { texto: 'Comité: infraponderar', fondo: 'var(--naranja-claro)', color: '#7A2E0A' },
+};
+
+/** La visión del comité sobre la línea de la matriz en la que, por su nombre, cae el producto (supuesto), con su página. */
+function Vision({ v }: { v: { linea: string | null; vision?: string; antes?: string; pagina?: number } }) {
+  const e = VISION[v.vision ?? 'neutral']!;
+  const cambio = v.antes && v.antes !== v.vision ? ` (antes ${v.antes})` : '';
+  return (
+    <span title={`${v.linea}: así lo encuadra Faro por el nombre del producto (supuesto). Comité de inversiones, p. ${v.pagina}.`}
+      className="mono" style={{ display: 'inline-block', marginTop: 4, fontSize: 11, padding: '2px 8px', borderRadius: 8, background: e.fondo, color: e.color, fontWeight: 400 }}>
+      {e.texto}{cambio} · p. {v.pagina}
+    </span>
+  );
+}
+
 export async function Panel({ cliente }: { cliente: string }) {
   const resumen = await datosPanel<Resumen>(cliente, 'resumen_cartera');
   if (!resumen) return <section className="tarjeta">No hay datos de este cliente.</section>;
@@ -25,6 +43,9 @@ export async function Panel({ cliente }: { cliente: string }) {
   const principal = resumen.carteras[0]!;
   const comparacion = varias ? null : await datosPanel<Comparacion>(cliente, 'comparar_con_modelo');
   const posiciones = varias ? null : await datosPanel<{ posiciones: Posicion[] }>(cliente, 'posiciones');
+  // Lo que dice el comité de cada producto (solo asesoradas y discrecionales: la herramienta no cruza las no asesoradas).
+  const comite = varias ? null : await datosPanel<{ tusProductos: { productos: { producto: string; linea: string | null; vision?: string; antes?: string; pagina?: number }[] }[] }>(cliente, 'vision_comite');
+  const vision = new Map((comite?.tusProductos[0]?.productos ?? []).filter((p) => p.linea).map((p) => [p.producto, p]));
   const perfil = `${perfilTexto(resumen.perfil).toUpperCase()}${resumen.perfilEscala ? ` · ${resumen.perfilEscala}` : ''}`;
 
   return (
@@ -111,6 +132,7 @@ export async function Panel({ cliente }: { cliente: string }) {
                   {p.nombre}
                   <br />
                   <span style={{ fontSize: 12, color: 'var(--gris)', fontWeight: 400 }}>{p.tipo === 'etf' ? 'ETF' : 'Fondo'} · {CLASE[p.clase as keyof typeof CLASE] ?? p.clase} · {pct(p.peso)}</span>
+                  {vision.get(p.nombre) && <Vision v={vision.get(p.nombre)!} />}
                 </span>
                 <span style={{ textAlign: 'right', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>
                   {eur(p.valor)}

@@ -1,0 +1,40 @@
+{
+  "fuente": "Orvenza, «Comité de Inversiones», 18/11/2026. Visiones de las pp. 3 y 4 (matriz de preferencias), mensaje de la p. 2, ideas de la p. 6 y próximo comité de la p. 7. Motivos resumidos y sin cifras. Las «palabras» asignan cada producto a una línea de la matriz por su nombre: es un supuesto y así se dice.",
+  "fichero": "04_Orvenza_Comite_Inversiones_18nov2026.pdf",
+  "fecha": "2026-11-18",
+  "resumen": { "texto": "Mantenemos el riesgo neutral, pero cambiamos su composición: más plazo en renta fija euro, más Europa y menos EE. UU. en bolsa.", "pagina": 1 },
+  "mensaje": { "texto": "Seguimos invertidos con un nivel de riesgo neutral. Aprovechamos que los bonos vuelven a pagar rentas atractivas para fijar rentabilidades a varios años y, en bolsa, repartimos mejor el riesgo: menos dependencia de un puñado de grandes tecnológicas estadounidenses y más peso en Europa.", "pagina": 2 },
+  "proximo": { "fecha": "2026-12-16", "texto": "El próximo comité revisará la decisión de la Fed, la inflación de la eurozona, el petróleo, la prima de riesgo francesa, la bolsa de EE. UU., el yen y el crédito ligado a la IA.", "pagina": 7 },
+  "vistas": [
+    { "id": "semiconductores", "activo": "Semiconductores y hardware de IA", "vision": "infraponderar", "antes": "neutral", "motivo": "Expectativas exigentes y cada decepción penaliza con fuerza: el comité recoge beneficios", "pagina": 4, "palabras": ["semiconductor", "\\bchips?\\b", "\\bsoxx?\\b"] },
+    { "id": "energia", "activo": "Energía", "vision": "neutral", "antes": "sobreponderar", "motivo": "Se prevé un excedente de crudo en 2027", "pagina": 4, "palabras": ["energ", "\\boil\\b", "petr[oó]le"] },
+    { "id": "bancos", "activo": "Bancos europeos", "vision": "sobreponderar", "antes": "sobreponderar", "motivo": "Márgenes apoyados por tipos altos y balances sólidos", "pagina": 4, "palabras": ["\\bbank", "\\bbanc[oa]s?\\b", "financial"] },
+    { "id": "utilities", "activo": "Utilities y redes eléctricas", "vision": "sobreponderar", "antes": "neutral", "motivo": "Los centros de datos disparan la demanda eléctrica", "pagina": 4, "palabras": ["utilit", "infraestructur", "infrastructure", "el[eé]ctric"] },
+    { "id": "salud", "activo": "Salud", "vision": "sobreponderar", "antes": "sobreponderar", "motivo": "Defensivo, con valoración por debajo de su media", "pagina": 4, "palabras": ["health", "salud", "pharma", "farma"] },
+    { "id": "espana", "activo": "Renta variable España", "vision": "sobreponderar", "antes": "sobreponderar", "motivo": "Crecimiento y peso de bancos y utilities", "pagina": 4, "clase": "renta_variable", "palabras": ["spain", "espa[nñ]", "\\bibex"] },
+    { "id": "china", "activo": "Renta variable China", "vision": "infraponderar", "antes": "infraponderar", "motivo": "Demanda interna débil y tensiones comerciales con la UE", "pagina": 4, "clase": "renta_variable", "palabras": ["china", "chinese"] },
+    { "id": "emergentes", "activo": "Renta variable emergente (sin China)", "vision": "neutral", "antes": "neutral", "motivo": "Selectivos; sensibles al dólar", "pagina": 4, "clase": "renta_variable", "palabras": ["emerg"] },
+    { "id": "japon", "activo": "Renta variable Japón", "vision": "neutral", "antes": "neutral", "motivo": "El yen débil y la economía floja se compensan", "pagina": 4, "clase": "renta_variable", "palabras": ["japan", "jap[oó]n", "nikkei", "topix"] },
+    { "id": "europa", "activo": "Renta variable Europa", "vision": "sobreponderar", "antes": "neutral", "motivo": "Crecimiento alemán, bancos y entrada de dinero", "pagina": 4, "clase": "renta_variable", "palabras": ["europe", "europa", "stoxx", "eurozone", "eurozona", "\\bdax\\b", "cac ?40"] },
+    { "id": "eeuu", "activo": "Renta variable EE. UU.", "vision": "infraponderar", "antes": "neutral", "motivo": "Concentración en pocas tecnológicas: el comité prefiere el índice equiponderado", "pagina": 4, "clase": "renta_variable", "palabras": ["\\bu\\.?s\\.?\\b", "s&p", "\\busa?\\b", "estados unidos", "nasdaq", "america", "dow jones"] },
+    { "id": "francia", "activo": "Deuda de Francia", "vision": "infraponderar", "antes": "neutral", "motivo": "Riesgo político hasta las presidenciales", "pagina": 3, "clase": "renta_fija", "palabras": ["france", "francia", "french", "\\boat\\b"] },
+    { "id": "tips", "activo": "Bonos de EE. UU. ligados a la inflación (cubiertos)", "vision": "sobreponderar", "antes": "neutral", "motivo": "Protegen frente a una inflación más persistente", "pagina": 3, "clase": "renta_fija", "palabras": ["\\btips\\b", "inflation", "inflaci"] },
+    { "id": "high_yield", "activo": "High yield", "vision": "infraponderar", "antes": "infraponderar", "motivo": "Diferenciales insuficientes para el riesgo de ciclo", "pagina": 3, "clase": "renta_fija", "palabras": ["high yield", "alto rendimiento"] },
+    { "id": "credito", "activo": "Crédito grado de inversión", "vision": "neutral", "antes": "neutral", "motivo": "Financieros senior; evitar emisores ligados al gasto en IA", "pagina": 3, "clase": "renta_fija", "palabras": ["corporate", "cr[eé]dito", "credit", "investment grade"] },
+    { "id": "monetario", "activo": "Liquidez y monetario", "vision": "infraponderar", "antes": "neutral", "motivo": "Financia alargar el plazo de la renta fija", "pagina": 3, "palabras": ["monetari", "money market", "\\bletras\\b", "s[eé]curit[eé]", "short.?term", "corto plazo", "tesorer"] },
+    { "id": "oro", "activo": "Oro", "vision": "neutral", "antes": "sobreponderar", "motivo": "Tipos reales altos; peso estratégico sin aumentar", "pagina": 4, "palabras": ["\\bgold\\b", "\\boro\\b"] },
+    { "id": "renta_fija", "activo": "Renta fija", "vision": "sobreponderar", "antes": "neutral", "motivo": "La deuda euro de calidad a medio plazo vuelve a pagar rentas atractivas", "pagina": 3, "clase": "renta_fija", "palabras": ["deuda p[uú]blica", "government", "\\bbonos?\\b", "\\bbond", "renta fija", "fixed income"] },
+    { "id": "renta_variable", "activo": "Renta variable", "vision": "neutral", "antes": "neutral", "motivo": "Beneficios sólidos, pero valoración y concentración altas", "pagina": 3, "clase": "renta_variable", "palabras": ["renta variable", "equity", "\\bacciones\\b", "\\bstock"] },
+    { "id": "alternativos", "activo": "Alternativos", "vision": "sobreponderar", "antes": "sobreponderar", "motivo": "Infraestructuras y retorno absoluto como diversificadores", "pagina": 3, "clase": "alternativos", "palabras": [] },
+    { "id": "liquidez", "activo": "Liquidez", "vision": "infraponderar", "antes": "neutral", "motivo": "Financia alargar el plazo de la renta fija", "pagina": 3, "clase": "liquidez", "palabras": [] }
+  ],
+  "ideas": [
+    { "entra": true, "idea": "Deuda pública periférica a medio plazo", "perfilMinimo": "conservador", "pagina": 6 },
+    { "entra": true, "idea": "Bonos de EE. UU. ligados a la inflación con divisa cubierta", "perfilMinimo": "moderado", "pagina": 6 },
+    { "entra": true, "idea": "Bancos de la eurozona", "perfilMinimo": "equilibrado", "pagina": 6 },
+    { "entra": true, "idea": "Infraestructura eléctrica y redes", "perfilMinimo": "moderado", "pagina": 6 },
+    { "entra": true, "idea": "S&P 500 equiponderado", "perfilMinimo": "equilibrado", "pagina": 6 },
+    { "entra": false, "idea": "Semiconductores", "motivo": "Concentración y expectativas exigentes", "pagina": 6 },
+    { "entra": false, "idea": "Energía como sobreponderación", "motivo": "Excedente de crudo en 2027", "pagina": 6 }
+  ]
+}

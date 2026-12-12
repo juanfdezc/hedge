@@ -20,6 +20,7 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   // lo que falta para llegar al modelo en renta fija (sin pasarse del fondo). Las cifras de la propuesta las calcula el motor.
   const propuesta = quierePropuesta && resultados ? entradaPropuesta(resultados) : null;
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
+  if (!resultados && /comit[eé]|qu[eé] (piensa|opina|dice) (el|mi) banco|visi[oó]n del banco|matriz/.test(pregunta)) return usar([['vision_comite', {}]]);
   // Lo que el cliente quiere decirle a su gestor, o lo que este le ha contestado.
   if (!resultados && /contestado|respondido|me ha dicho|qu[eé] (me )?dice|en qu[eé] qued/.test(pregunta)) return usar([['mensajes_gestor', {}]]);
   if (!resultados && /qu[eé] viene|pr[oó]xim|calendario|deba saber|mientras|eventos|bce|fed\b/.test(pregunta)) return usar([['eventos', {}]]);
@@ -29,7 +30,7 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (!resultados) {
     const herramientas = ['resumen_cartera'];
     if (/hacienda|impuesto|irpf|fiscal|pagar|declaraci/.test(pregunta)) herramientas.push('fiscalidad');
-    if (/modelo|perfil|riesgo|comit|recomiend|voy bien/.test(pregunta)) herramientas.push('comparar_con_modelo');
+    if (/modelo|perfil|riesgo|recomiend|voy bien/.test(pregunta)) herramientas.push('comparar_con_modelo');
     return usar(herramientas.map((h) => [h, {}]));
   }
   const texto = redactar(resultados);
@@ -97,6 +98,14 @@ function redactar(rs: Resultado[]): string {
     } else if (Array.isArray(d.clases)) {
       const mayor = d.clases.find((c: any) => c.clase === d.mayorDesvio);
       if (mayor) partes.push(`Frente a la cartera modelo de tu perfil, lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: tienes un ${pct(mayor.cartera)} y el modelo lleva un ${pct(mayor.modelo)}.`);
+    } else if (Array.isArray(d.vistas)) {
+      partes.push(`El comité del banco del ${fecha(d.comite)} dice (p. ${d.resumen.pagina}): «${d.resumen.texto}»`);
+      for (const k of d.tusProductos) {
+        const con = k.productos.filter((p: any) => p.linea && p.vision !== 'neutral');
+        if (con.length) partes.push(`De lo que tienes, por su nombre: ${con.map((p: any) => `${p.producto} (${pct(p.peso)} de tu cartera) cae en «${p.linea}», que el comité ${p.vision === 'sobreponderar' ? 'sobrepondera' : 'infrapondera'} (p. ${p.pagina})`).join('; ')}.`);
+      }
+      if (!d.tusProductos.length) partes.push('En una cartera no asesorada te cuento la visión general del comité, pero no la cruzo con tus productos.');
+      partes.push(`El próximo comité es el ${fecha(d.proximo.fecha)}.`);
     } else if (Array.isArray(d.proximos)) {
       const dia = (x: any) => `${x.aproximada ? 'hacia el ' : 'el '}${fecha(x.fecha).slice(0, 5)}`;
       partes.push(d.proximos.length ? `Según el calendario del banco (p. ${d.proximos[0].fuente.pagina}), lo próximo es: ${d.proximos.slice(0, 3).map((x: any) => `${dia(x)}, ${x.evento} (${x.esperamos})`).join('; ')}. Son previsiones del comité, no certezas.` : 'No hay citas del banco en las próximas semanas.');

@@ -98,3 +98,9 @@ Formato: fecha · decisión · por qué.
     - El cliente ve «Mientras no mirabas» al entrar (extractos nuevos desde su última visita, desvío y lo que viene), solo si el gestor deja a Faro avisar de eventos. El gestor ve las mismas cosas como alertas.
     - Vencimientos: ningún extracto ni informe del reto trae fechas de vencimiento; cuando una fuente las traiga, irán como un evento más.
     - Arreglo: `cargarCartera` guardaba el cálculo por id de cartera y, como un extracto nuevo conserva el id, seguía enseñando la cartera vieja. Ahora la caché va por lista de movimientos.
+26. **Visión del comité con su página** (12/12).
+    - `vision_comite` (al final de `HERRAMIENTAS`) devuelve lo que opina el comité del 18/11/2026: la matriz de preferencias (pp. 3 y 4) con lo que ha cambiado, el mensaje para el cliente (p. 2), las ideas que entran y salen (p. 6), el próximo comité (p. 7) y la cartera modelo del perfil (p. 5, como cifras).
+    - La matriz está en `datos/ref/comite.json`, resumida del PDF y sin cifras en los motivos. Los 6 informes de estrategia están ahora en `datos/estrategia/` para poder abrir la página citada.
+    - En asesoradas y discrecionales cruza la visión con cada producto: lo asigna a una línea de la matriz por palabras de su nombre o, si no, por su clase. Es un supuesto y se dice así; lo que no encaja (planes, seguros, mixtos) queda sin línea, sin inventarle una visión.
+    - En una no asesorada solo cuenta la visión general: cruzarla con sus productos, o filtrar las ideas por su perfil, sería una recomendación personalizada.
+    - Las ideas que entran llevan el perfil mínimo del comité: Faro dice si encajan con el perfil del cliente (primer paso de la idoneidad, decisión 27).

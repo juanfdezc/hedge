@@ -88,6 +88,30 @@ export interface Calendario {
   eventos: EventoCalendario[];
 }
 
+export type Vision = 'infraponderar' | 'neutral' | 'sobreponderar';
+
+/** Una línea de la matriz de preferencias del comité. `palabras` (regex) asigna productos por su nombre: es un supuesto. */
+export interface VistaComite {
+  id: string;
+  activo: string;
+  vision: Vision;
+  antes: Vision;
+  motivo: string;
+  pagina: number;
+  clase?: Clase;
+  palabras: string[];
+}
+
+export interface Comite {
+  fichero: string;
+  fecha: string;
+  resumen: { texto: string; pagina: number };
+  mensaje: { texto: string; pagina: number };
+  proximo: { fecha: string; texto: string; pagina: number };
+  vistas: VistaComite[];
+  ideas: { entra: boolean; idea: string; perfilMinimo?: Perfil; motivo?: string; pagina: number }[];
+}
+
 export interface CarteraModelo {
   comite: string;
   fichero: string;
@@ -169,6 +193,8 @@ export interface Datos {
   carteraModelo(perfil: Perfil): Promise<CarteraModelo | null>;
   /** Calendario de eventos del último informe de estrategia del banco. */
   calendario(): Promise<Calendario | null>;
+  /** Decisiones del último comité de inversiones (matriz de preferencias, mensaje e ideas). */
+  comite(): Promise<Comite | null>;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
   /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */

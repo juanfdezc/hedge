@@ -251,6 +251,39 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(p.cifras).toEqual([]);
   });
 
+  it('vision_comite: la matriz del comité con su página, cruzada con los productos solo en asesoradas y discrecionales', async () => {
+    const l = ok(await llamar('lucia-m', 'vision_comite'));
+    const d = l.datos as { vistas: { id: string; vision: string; cambio: string | null; pagina: number }[]; tusProductos: { productos: { producto: string; peso: string; linea: string | null; vision?: string; pagina?: number }[] }[]; ideas: { idea: string; encajaEnTuPerfil?: boolean }[]; carteraModelo: { pesos: Record<string, string>; pagina: number } };
+    expect(d.vistas.find((v) => v.id === 'semiconductores')).toMatchObject({ vision: 'infraponderar', cambio: 'empeora', pagina: 4 });
+    expect(d.vistas.find((v) => v.id === 'europa')).toMatchObject({ vision: 'sobreponderar', cambio: 'mejora' });
+    expect(d.tusProductos[0]!.productos.map((p) => [p.producto.split(' ')[0], p.linea, p.vision])).toEqual([
+      ['Fidelity', 'Renta variable', 'neutral'],
+      ['Vanguard', 'Renta variable EE. UU.', 'infraponderar'],
+      ['Vanguard', 'Renta fija', 'sobreponderar'],
+      ['VanEck', 'Semiconductores y hardware de IA', 'infraponderar'],
+      ['Vanguard', 'Renta variable Europa', 'sobreponderar'],
+    ]);
+    // El peso de cada producto es una cifra con su evidencia (las filas del extracto); el modelo, la p. 5 del comité.
+    expect(cifra(l, 'comite.lucia.IE00BMC38736.peso').valor).toBe('13.1');
+    expect(d.carteraModelo).toMatchObject({ pagina: 5, pesos: { renta_variable: '25' } });
+    // Ideas con perfil mínimo: los bancos de la eurozona piden un perfil equilibrado y Lucía es moderada.
+    expect(d.ideas.find((i) => i.idea === 'Bancos de la eurozona')?.encajaEnTuPerfil).toBe(false);
+    expect(l.avisos.join(' ')).toMatch(/por su nombre/);
+
+    // Pablo (no asesorada): la visión general, sin cruzarla con sus productos ni filtrar ideas por su perfil.
+    const p = ok(await llamar('pablo-r', 'vision_comite'));
+    expect((p.datos as typeof d).tusProductos).toEqual([]);
+    expect((p.datos as typeof d).ideas.every((i) => i.encajaEnTuPerfil === undefined)).toBe(true);
+    expect(p.avisos.join(' ')).toMatch(/recomendación personalizada/);
+
+    // Cliente B: lo que el informe agrupa como cuentas y depósitos es liquidez; un plan de pensiones no tiene línea propia.
+    const b = ok(await llamar('cliente-b', 'vision_comite', { cartera: 'b-asesorada' }));
+    const prod = (b.datos as typeof d).tusProductos[0]!.productos;
+    expect(prod.find((x) => x.producto === 'Libreta Estrella')?.linea).toBe('Liquidez');
+    expect(prod.find((x) => x.producto.startsWith('Cabk Destino'))?.linea).toBeNull();
+    expect(b.avisos.join(' ')).toMatch(/sin inventarle una visión/);
+  });
+
   it('el catálogo sale en JSON Schema para Claude y para MCP', async () => {
     const cat = catalogo((await datos.cliente('cliente-b'))!);
     const sim = cat.find((h) => h.nombre === 'simular_operacion')!;

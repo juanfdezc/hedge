@@ -7,7 +7,7 @@ import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import type { Calendario, CarteraModelo, Datos, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
+import type { Calendario, CarteraModelo, Comite, Datos, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -79,6 +79,7 @@ export class DatosLocales implements Datos {
     private modelo: { comite: string; fichero: string; pagina: number; perfiles: Record<Perfil, CarteraModelo['pesos']> },
     private raiz: string,
     private agenda: Calendario | null = null,
+    private decisiones: Comite | null = null,
   ) {}
 
   static async crear(raiz = process.cwd()): Promise<DatosLocales> {
@@ -102,7 +103,8 @@ export class DatosLocales implements Datos {
       }
     }
     const agenda = existsSync(join(raiz, 'datos/ref/calendario.json')) ? (leer('datos/ref/calendario.json') as Calendario) : null;
-    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda);
+    const decisiones = existsSync(join(raiz, 'datos/ref/comite.json')) ? (leer('datos/ref/comite.json') as Comite) : null;
+    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda, decisiones);
   }
 
   async cliente(alias: string): Promise<FichaCliente | null> {
@@ -154,6 +156,10 @@ export class DatosLocales implements Datos {
 
   async calendario() {
     return this.agenda;
+  }
+
+  async comite() {
+    return this.decisiones;
   }
 
   async abrirHilo(h: HiloNuevo) {

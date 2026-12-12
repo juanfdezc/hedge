@@ -7,3 +7,4 @@ export { importarCliente, type InformeImportacion, type OpcionesImportar } from 
 export { CarpetaEntidad, type EstadoFichero, FICHAS, type FichaEntidad, type Novedad, type OpcionesFuentes } from './fuentes';
 export { confirmarConExtracto, filasDeOperaciones, movimientosNuevos } from './confirmar';
 export { UMBRAL_DESVIO } from './eventos';
+export { vistaDe } from './comite';
