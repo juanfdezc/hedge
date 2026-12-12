@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, paso 4b hecho; falta probarlo con Claude de verdad.
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, servidor MCP hecho (rama `feat/mcp`); falta probarlo con Claude de verdad, por MCP con la suscripción o con la API.
 
 ## 1. El encargo
 
@@ -31,7 +31,8 @@
 | 3 | Supabase por capas, material del reto cargado e importador `pnpm importar` | ✅ |
 | 4a | **Herramientas del agente** `src/herramientas` (9 herramientas, guardián y 19 tests) | ✅ |
 | 4b | Bucle con Claude `src/agente` (streaming, auditor de cifras, traza) y `pnpm chat`; 73 tests | ✅ con Claude simulado · ⏳ prueba real cuando haya `ANTHROPIC_API_KEY` |
-| 5 | Interfaz Next.js (chat del cliente y consola del gestor) y servidor MCP (Streamable HTTP) | ⏳ |
+| 5a | **Servidor MCP** `src/mcp` (stdio y Streamable HTTP, prompt `faro`, `comprobar_cifras`); 86 tests | ✅ · ⏳ prueba del usuario en Claude Desktop/Code |
+| 5b | Interfaz Next.js (chat del cliente y consola del gestor) | ⏳ |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
@@ -132,8 +133,22 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 3. Herramientas de estrategia: `vision_comite` y `buscar_informes`, que citan página, y luego `eventos_y_riesgos` y `escenarios`. Necesitan las páginas de los PDF cargadas.
 4. Riesgo conocido: el texto que el modelo escriba antes de llamar a una herramienta no se audita. En Opus 5.5 ese texto suele llegar como bloques `thinking`.
 
+## 7a. El servidor MCP (paso 5a, hecho)
+
+Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el modelo lo pone el harness. Cómo conectarlo y qué preguntar: [`docs/mcp.md`](docs/mcp.md).
+
+- `src/mcp/servidor.ts` tiene `crearServidorMcp({datos, cliente, controles})`:
+  - `tools/list` sale de `catalogo()` y `tools/call` va por `ejecutarHerramienta()`. El guardián es el mismo que en el chat.
+  - Cada cifra viaja con su `fuente` en texto (`textoEvidencia()` de `cifras.ts`), porque por MCP no hay auditor obligatorio.
+  - `instructions` lleva las reglas cortas y la ficha. El prompt `faro` lleva el `SISTEMA` del chat, con la frase del auditor cambiada por "pasa el borrador por comprobar_cifras" (`instrucciones.ts`; si cambia esa frase en `prompt.ts`, falla al cargar).
+  - `comprobar_cifras` es el auditor como herramienta, contra las cifras y datos devueltos en la sesión. Es voluntario: el bucle es del harness.
+- `src/mcp/http.ts` tiene `crearManejadorMcp({datos, tokens})`, un manejador `Request → Response` que valdrá tal cual en `/api/mcp` de Next.js. El token Bearer decide el cliente y sus interruptores. Cada sesión tiene su servidor y solo la usa el token que la abrió.
+- Scripts: `pnpm --silent mcp --cliente <alias> [--sin proponer|fiscalidad] [--pausado]` (stdio) y `pnpm mcp:http` (tokens en `FARO_MCP_TOKENS=alias:token,…`).
+- Tests: `tests/mcp.test.ts` (cliente MCP en memoria) y `tests/mcp-http.test.ts` (cliente HTTP con un fetch que llama al manejador).
+- Pendiente: OAuth para conectarlo desde claude.ai (necesita URL pública) y guardar propuestas y consultas en Supabase.
+
 ## 7b. Después
-- **Paso 5:** web Next.js con el chat del cliente (eventos de `responder` por SSE: `texto`, `herramienta`, `resultado`, `reescribiendo`, `fin`) y la consola del gestor, siguiendo el canvas. Servidor MCP con `catalogo()` → `tools/list` y `ejecutarHerramienta()` → `tools/call`, con el cliente sacado de la autenticación y nunca de la entrada.
+- **Paso 5b:** web Next.js con el chat del cliente (eventos de `responder` por SSE: `texto`, `herramienta`, `resultado`, `reescribiendo`, `fin`) y la consola del gestor, siguiendo el canvas. `/api/mcp` con `crearManejadorMcp()`.
 - **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
@@ -147,5 +162,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 - **Opus 5.5:** forzar `tool_choice` (`any`/`tool`) da 400. Usa `auto` y guía con el prompt. El pensamiento no se puede desactivar: el control es `output_config.effort`. Los bloques `thinking` se devuelven tal cual en la historia, y la historia solo crece.
 - **Mensajes `system` a mitad de conversación:** tienen que ir detrás de un mensaje `user` y ser el último o ir seguidos de `assistant`. Por eso el aviso del auditor se añade al `system` final si ya lo hay.
 - **No lances `pnpm chat` por tu cuenta sin que el usuario lo pida:** gasta en su cuenta.
+- **MCP por stdio:** stdout es del protocolo. Usa `pnpm --silent` y escribe los registros por stderr. La raíz de `datos/` sale de la ruta del script, no del directorio de trabajo, porque el harness lo lanza desde cualquier sitio.
+- **Claude Desktop** no hereda el PATH: `command` con la ruta absoluta de pnpm y `env.PATH` con la carpeta de node.
 - Cómo se trabaja: un commit por pieza, todos a nombre del usuario, y `git push` al terminar.
 

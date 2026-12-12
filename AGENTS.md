@@ -33,6 +33,8 @@ pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
 pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R.
 pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
 pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KEY en .env o `ant auth login`; gasta)
+pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness). Ver docs/mcp.md
+pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS)
 ```
 
 Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
@@ -45,7 +47,8 @@ src/ingesta/      importador: excel.ts y pdf.ts leen y validan, preparar.ts arma
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
                   consulta.ts, simulacion.ts y gestion.ts; cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts
-scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba) y probar-herramientas.ts
+src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)
+scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
 datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS

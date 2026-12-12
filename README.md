@@ -18,7 +18,8 @@ Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el c
 | 2 | Motor determinista (FIFO, traspasos, rentabilidad, fiscalidad ES) | ✅ |
 | 3 | Datos e ingesta (Supabase por capas, Excel/PDF nuevos) | ✅ esquema, material del reto e importador (`pnpm importar`) · 36 tests |
 | 4 | Agente (herramientas, bucle con streaming, guardián, auditor de cifras) | ✅ `pnpm chat` · 73 tests con Claude simulado · falta la prueba con Claude real |
-| 5 | Interfaz (chat del cliente, consola del gestor) y servidor MCP | ⏳ |
+| 5 | Servidor MCP (stdio y HTTP) con las mismas herramientas y el mismo guardián | ✅ `pnpm mcp` · se prueba con una suscripción de Claude, ver [`docs/mcp.md`](docs/mcp.md) |
+| 5 | Interfaz (chat del cliente, consola del gestor) | ⏳ |
 | 6 | Evals, despliegue, vídeo y entrega | ⏳ |
 
 ## Documentos
@@ -26,6 +27,7 @@ Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el c
 - [`docs/arquitectura.html`](docs/arquitectura.html): arquitectura, hallazgos del material, herramientas, datos, ideas y plan.
 - [`docs/decisiones.md`](docs/decisiones.md): registro de decisiones.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos (bronze → silver → motor → gold).
+- [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo probar Faro desde Claude Desktop o Claude Code.
 - [`AGENTS.md`](AGENTS.md): reglas para agentes de código que trabajen en el repo.
 - [`CONTEXTO.md`](CONTEXTO.md): estado, cifras de referencia y siguiente paso, para retomar el trabajo con cualquier modelo.
 
