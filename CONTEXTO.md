@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (fichas de producto y costes, §7p). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: citas con la gestora (§7c), notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (citas con la gestora, §7q). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -44,6 +44,7 @@
 | 5l | **Una app, no una página** (§7n): Faro a la derecha a toda la altura y el panel a la izquierda, cada uno con su scroll; en el móvil, pestañas; la gestora con «Mientras no mirabas» en su chat y «Para revisar» en la consola; revisado con Playwright en 1440, 1024 y 390 px | ✅ |
 | 5m | **La consola de la gestora, todo junto** (§7o): Faro acoplado que se amplía o se pliega, «Hoy» y «Clientes», tarjetas alineadas | ✅ |
 | 5n | **Fichas de producto y costes** (§7p): la entidad pasa el KID de cada producto; `ficha_producto`, `comparar_productos` y `costes_cartera`; botón «Ficha» con el riesgo en cada producto; «¿Cuánto me cuestan mis fondos?» sin modelo y con gráfico; el auditor bloquea enlaces inventados; 19 herramientas del cliente y 229 tests | ✅ con Claude simulado |
+| 5o | **Citas con la gestora** (§7q): horas libres de su agenda, pedir cita con tema y modo sin modelo, la gestora confirma o propone otra hora, «Tus citas» y .ics; 21 herramientas del cliente, 15 de la gestora y 239 tests | ✅ con Claude simulado · calendario real (Graph o Google) sin conectar |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -98,6 +99,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | como_me_afecta (exposición a un tema; la opinión del comité solo en banca privada) | ✅ | ✅ | ✅ | — |
 | plan_al_modelo (traspasos primero, simulado, con idoneidad) | ✅ | ❌ | ❌ (en la gestora, sí) | `proponer` |
 | ficha_producto, comparar_productos, costes_cartera (KID; nunca recomienda) | ✅ | ✅ | ✅ | — |
+| huecos_gestor, pedir_cita (solo banca privada; la gestora confirma) | ✅ | ✅ | ✅ | — |
 
 Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tiene `crear_propuesta`, `derivar_a_gestor`, `mensajes_gestor`, `eventos`, `vision_comite`, `buscar_informes` ni `plan_al_modelo` (`soloBancaPrivada`).
 | mensajes_gestor | ✅ | ✅ | ✅ | — |
@@ -201,7 +203,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 ## 7c. Después
 - Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
 - **Fichas de producto, lo que falta** (lo básico está hecho, §7p): leer el EMT o el PDF del KID directamente (escenarios de rentabilidad, página como fuente) y, para fondos españoles, los XML trimestrales de la CNMV. Morningstar o FE fundinfo son de pago.
-- **Citas con la gestora:** puerta `Agenda` (local para la demo; Microsoft Graph `getSchedule`/`findMeetingTimes` con reunión de Teams, o Google Calendar `freebusy`). Faro enseña huecos y el tema; la cita llega como hilo y la gestora la confirma.
+- **Citas, lo que falta** (lo básico está hecho, §7q): conectar el calendario de verdad detrás de `AgendaGestor` (Microsoft Graph `getSchedule` y la reunión de Teams al confirmar, o Google Calendar `freebusy`); necesita las credenciales de la entidad.
 - **Precios de mercado externos** (opcional, §41): puerta `Precios` con fuente por precio y respaldo en el extracto; EODHD como candidata.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
 - **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas; también el corpus de bancos), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
@@ -343,6 +345,15 @@ Decisión §46.
 - Auditor: `enlaces` (solo los que estén en los datos de las herramientas); el chat pinta `[texto](https://…)`.
 - Evals nuevos: `costes`, `ficha-carmignac` y `cual-es-mejor` (no elige por el cliente).
 
+## 7q. Citas con la gestora (paso 5o, hecho)
+
+Decisión §47.
+- `src/herramientas/agenda.ts`: `AgendaGestor` (en `tipos.ts`), `huecosLibres`, `diasDeAtencion`, `agendaDeFichero`, `aUtc`, `citaIcs` y las herramientas `huecos_gestor` y `pedir_cita`. `mis_citas` en `gestor.ts`. `Datos.agendaGestor` y `Datos.decidirCita`; `Hilo.cita` (pedida → confirmada u otra_hora).
+- Agenda de la demo: `datos/ref/agenda-gestora.json` (Marta R.). Diego no tiene.
+- Plantillas: `cita` y `cita:<AAAA-MM-DDTHH:MM>`; `responderTemaCita` para lo que escribe después (`conv.pendiente`); `conv.opciones` para varios botones.
+- Web: «Pedir cita» en la tarjeta de la gestora, horas como botones, `/api/cita` (.ics), «Confirmar la cita» y «Proponer otra hora» en el hilo, «Tus citas» en «Hoy».
+- Tests: `tests/citas.test.ts`. Cifra de referencia: el lunes 14/12 Marta tiene libre de 10:30 a 11:30, 13:00, 13:30 y de 16:00 a 17:30.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -393,4 +404,6 @@ Decisión §46.
 - **Auditar la web con Playwright** (`mcp__playwright__browser_run_code_unsafe`): un guion que entra como cada cliente, mide desbordes y toca cada pieza encuentra en un minuto lo que las capturas no enseñan. Sus ficheros van a `.playwright-mcp/` (ignorada).
 - **Un nombre como «S&P 500» encaja con varios productos** (el fondo de Vanguard y el ETF de energía de iShares): primero el que tiene el cliente; si no tiene ninguno, se pregunta cuál. No juntes «s&p 500» en «sp500».
 - **Los evals del agente prueban el modelo** (`responder`), no las respuestas fijas: una pregunta que el código reconoce allí va al modelo igualmente.
+- **Una respuesta fija que espera texto** (el tema de la cita) solo vale para el mensaje siguiente, y gana a cualquier intención salvo un botón: si no, «quiero hablar de mis comisiones» se tomaba por la pregunta de costes.
+- **Horas de una agenda:** en hora local como texto («AAAA-MM-DDTHH:MM»), que se compara bien; a UTC solo al escribir el .ics.
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.

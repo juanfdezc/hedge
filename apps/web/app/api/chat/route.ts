@@ -80,7 +80,7 @@ export async function POST(req: Request) {
         const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientesDe(s.usuario) };
         if (novedades) await responderApertura(conv, novedades, delCliente);
         // La ficha de un producto se pide desde el panel: en la historia queda con el nombre que vio el cliente.
-        else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, { ...delCliente, ...(fija.startsWith('ficha:') && pregunta && pregunta.length <= 200 ? { pregunta } : {}) }));
+        else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, { ...delCliente, ...(/^(ficha|cita):/.test(fija) && pregunta && pregunta.length <= 200 ? { pregunta } : {}) }));
         else if (gestora) await responderGestor(conv, pregunta, deLaGestora);
         // Lo escrito: si el código reconoce la pregunta, plantilla sin modelo; si no, Claude.
         else await responderCliente(conv, pregunta, delCliente);
@@ -98,6 +98,7 @@ export async function POST(req: Request) {
             })),
             // Lo que Faro acaba de ofrecer: el chat lo enseña como botón, que responde sin modelo.
             oferta: !gestora && conv.oferta ? { plantilla: conv.oferta, texto: textoOferta(conv.oferta) } : null,
+            opciones: !gestora ? conv.opciones ?? [] : [],
             traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: r.traza.modelo === MODELO_PLANTILLA || !simulado() ? r.traza.modelo : 'simulado' },
           });
         }

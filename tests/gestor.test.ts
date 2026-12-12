@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-8)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-9)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas']);
   });
 });
 

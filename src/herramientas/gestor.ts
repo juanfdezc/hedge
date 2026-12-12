@@ -9,6 +9,7 @@ import { PERFILES } from '../ingesta/comun';
 import { pct } from '../formato';
 import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
 import { eventos } from './eventos';
+import { cuandoTexto, MODOS } from './agenda';
 import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
@@ -160,6 +161,7 @@ const mensajesClientes = herramienta({
         hilo: h.id, cliente: h.cliente, cartera: h.cartera, tipo: h.tipo, motivo: h.motivo, estado: h.estado, creado: h.creado,
         mensajes: h.mensajes.slice(-6).map((m) => ({ de: m.de, texto: m.texto, cuando: m.cuando })),
         ...(p ? { propuesta: { operaciones: p.operaciones, idoneidad: p.idoneidad } } : {}),
+        ...(h.cita ? { cita: { cuando: cuandoTexto(h.cita.inicio), inicio: h.cita.inicio, fin: h.cita.fin, modo: h.cita.modo, tema: h.cita.tema, estado: h.cita.estado } } : {}),
         ...(h.borrador ? { borradorPreparado: true } : {}),
       };
     });
@@ -601,7 +603,24 @@ const costesDeCliente = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente];
+/** Sus citas con clientes desde hoy: las que le han pedido (por confirmar) y las confirmadas, por orden. */
+const misCitas = herramienta({
+  nombre: 'mis_citas',
+  descripcion:
+    'Tus citas con clientes pedidas a través de Faro, desde hoy: las que esperan tu confirmación y las confirmadas, con el cliente, la hora, cómo (videollamada, teléfono u oficina) y el tema. Para "¿qué citas tengo?" o "¿quién me ha pedido cita?". Para preparar una, usa preparar_reunion.',
+  entrada: z.object({ cliente: cliente.optional() }),
+  async ejecutar(e, ctx) {
+    if (e.cliente) await fichaDe(ctx, e.cliente);
+    const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
+    const citas = (await ctx.datos.hilos(e.cliente ? { cliente: e.cliente } : {}))
+      .filter((h) => ctx.clientes.includes(h.cliente) && h.cita && h.cita.estado !== 'otra_hora' && h.cita.inicio.slice(0, 10) >= hoy)
+      .sort((a, b) => a.cita!.inicio.localeCompare(b.cita!.inicio))
+      .map((h) => ({ hilo: h.id, cliente: h.cliente, cuando: cuandoTexto(h.cita!.inicio), inicio: h.cita!.inicio, fin: h.cita!.fin, modo: MODOS[h.cita!.modo], tema: h.cita!.tema, estado: h.cita!.estado === 'pedida' ? 'por confirmar' : 'confirmada' }));
+    return { datos: { citas }, cifras: [], avisos: citas.length ? [] : ['No tienes citas pedidas a través de Faro desde hoy.'] };
+  },
+});
+
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

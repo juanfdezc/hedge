@@ -1,6 +1,6 @@
 import { type Conversacion, type OpcionesAgente, type Respuesta, responder } from './bucle';
 import { reconocerBoton, reconocerPregunta } from './intencion';
-import { plantillaValida, responderPlantilla, sugerenciasCliente } from './plantillas';
+import { plantillaValida, responderPlantilla, responderTemaCita, sugerenciasCliente } from './plantillas';
 
 /**
  * Lo que el cliente escribe, por el carril que toca. Si el código reconoce la pregunta (ver `intencion.ts`), la responde una
@@ -10,11 +10,18 @@ import { plantillaValida, responderPlantilla, sugerenciasCliente } from './plant
 export async function responderCliente(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
   const ficha = await op.datos.cliente(op.cliente);
   if (ficha) {
-    const plantilla = reconocerBoton(pregunta, sugerenciasCliente(ficha)) ?? reconocerPregunta(pregunta, (id) => plantillaValida(id, ficha), conv);
+    // Después de elegir una hora, lo que escribe es el tema de la cita (salvo que pulse otro botón).
+    const pendiente = conv.pendiente;
+    delete conv.pendiente;
+    const boton = reconocerBoton(pregunta, sugerenciasCliente(ficha));
+    if (pendiente?.tipo === 'cita' && !boton) return responderTemaCita(conv, pregunta, pendiente.inicio, { ...op, pregunta });
+    const plantilla = boton ?? reconocerPregunta(pregunta, (id) => plantillaValida(id, ficha), conv);
     if (plantilla) return responderPlantilla(conv, plantilla, { ...op, pregunta });
   }
   const r = await responder(conv, pregunta, op);
   conv.carril = 'modelo';
   delete conv.oferta;
+  delete conv.opciones;
+  delete conv.pendiente;
   return r;
 }

@@ -13,3 +13,4 @@ export { type HojaVisor, hojasParaVisor } from './visor';
 export { catalogoGestor, type ContextoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR, UMBRAL_FUERA_DE_PERFIL } from './gestor';
 export { buscar, buscarEnInformes, leerInformeBanco, normalizar, terminos } from './informes';
 export { buscarFicha, type CatalogoFichas, costeAnual, type FichaProducto, leerFichasProducto, RIESGO } from './fichas';
+export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, huecosLibres, MODOS } from './agenda';

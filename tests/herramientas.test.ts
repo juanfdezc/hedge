@@ -574,7 +574,9 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
       const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre);
-      expect(nombres.slice(-3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
+      expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
+      // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
+      expect(nombres.slice(-2)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
     }
     const { ejecutarHerramientaGestor } = await import('../src/herramientas');
     const g = await ejecutarHerramientaGestor('ficha_producto', { producto: 'IE0007472115' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'] });

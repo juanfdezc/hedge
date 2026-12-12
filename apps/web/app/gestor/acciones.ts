@@ -1,5 +1,6 @@
 'use server';
 
+import { cuandoTexto, MODOS } from 'faro/herramientas';
 import { revalidatePath } from 'next/cache';
 import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
@@ -49,5 +50,32 @@ export async function responder(formData: FormData) {
   const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200);
   if (!texto) return;
   await (await datos()).responderHilo(String(formData.get('id')), { quien: s.usuario, texto });
+  revalidatePath('/gestor');
+}
+
+/**
+ * La gestora confirma una cita que le ha pedido un cliente: queda en su agenda y el texto le llega al cliente, con la cita
+ * para añadir a su calendario. Si no escribe nada, se manda una confirmación con la hora.
+ */
+export async function confirmarCita(formData: FormData) {
+  const s = await gestor();
+  const id = String(formData.get('id'));
+  const d = await datos();
+  const h = (await d.hilos()).find((x) => x.id === id);
+  if (!h?.cita || !esSuyo(h.cliente, s.usuario)) return;
+  const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200) || `Confirmada: ${cuandoTexto(h.cita.inicio)}, ${MODOS[h.cita.modo]}. Hablamos entonces.`;
+  await d.decidirCita?.(id, { quien: s.usuario, decision: 'confirmar', texto });
+  revalidatePath('/gestor');
+}
+
+/** La hora no le va: la propone en su texto (obligatorio) y la hora pedida queda libre. */
+export async function otraHora(formData: FormData) {
+  const s = await gestor();
+  const id = String(formData.get('id'));
+  const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200);
+  const d = await datos();
+  const h = (await d.hilos()).find((x) => x.id === id);
+  if (!texto || !h?.cita || !esSuyo(h.cliente, s.usuario)) return;
+  await d.decidirCita?.(id, { quien: s.usuario, decision: 'otra_hora', texto });
   revalidatePath('/gestor');
 }

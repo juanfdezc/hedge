@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import type { Cifra, Evidencia, Hilo } from 'faro/herramientas';
+import { type Cifra, cuandoTexto, type Evidencia, type Hilo, MODOS } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -14,7 +14,8 @@ import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import { controlesPropios, datos, fuentes, novedades, pausaGeneral } from '@/lib/servidor';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
-import { cambiarControl, cambiarPausaGeneral, marcarVisto, responder } from './acciones';
+import { PedirAFaro } from '@/components/PedirAFaro';
+import { cambiarControl, cambiarPausaGeneral, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,6 +82,7 @@ export default async function Gestor() {
         )}
         {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
       </section>
+      <TusCitas hilos={hilos} />
       <Alertas clientes={clientes} />
     </>
   );
@@ -264,6 +266,35 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
   return tarjetas.sort((a, b) => Number(b.etiquetas.some((e) => e.tono === 'perfil')) - Number(a.etiquetas.some((e) => e.tono === 'perfil')));
 }
 
+/** Sus citas con clientes desde hoy, pedidas a través de Faro: las confirmadas y las que esperan su respuesta. */
+function TusCitas({ hilos }: { hilos: Hilo[] }) {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const citas = hilos.filter((h) => h.cita && h.cita.estado !== 'otra_hora' && h.cita.inicio.slice(0, 10) >= hoy).sort((a, b) => a.cita!.inicio.localeCompare(b.cita!.inicio));
+  if (!citas.length) return null;
+  return (
+    <section className="tarjeta" style={{ borderRadius: 26, padding: '20px 24px' }}>
+      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Tus citas</h2>
+      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las que te han pedido tus clientes a través de Faro, en tus horas libres. Las confirmas tú; Faro no reserva nada.</p>
+      {citas.map((h) => {
+        const c = h.cita!;
+        const nombre = usuario(h.cliente)?.nombre ?? h.cliente;
+        return (
+          <div key={h.id} className="fila-cita">
+            <span className="mono chip-cita" data-estado={c.estado}>{c.estado === 'pedida' ? 'POR CONFIRMAR' : 'CONFIRMADA'}</span>
+            <span style={{ flex: 1, minWidth: 0 }}><b>{nombre}</b>, {cuandoTexto(c.inicio).replace(/^el /, '')}, {MODOS[c.modo]}. <span style={{ color: 'var(--gris)' }}>«{c.tema}»</span></span>
+            {c.estado === 'confirmada' && (
+              <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <PedirAFaro texto={`Prepárame la reunión con ${nombre}`} plantilla={`reunion:${h.cliente}`}>Prepárame la reunión</PedirAFaro>
+                <a className="boton" href={`/api/cita?hilo=${encodeURIComponent(h.id)}`} download>Al calendario</a>
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 /** Las próximas citas del calendario del banco (la gestora ve la página: abre el original). */
 function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEventos | null }[] }) {
   const hoy = new Date().toISOString().slice(0, 10);
@@ -309,8 +340,8 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
       <summary style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '16px 22px' }}>
         <span className="avatar" style={{ width: 40, height: 40, boxShadow: 'none', cursor: 'default' }}>{cu?.iniciales ?? '?'}</span>
         <span style={{ display: 'flex', flexDirection: 'column' }}>
-          <b style={{ fontWeight: 600, fontSize: 16 }}>{cu?.nombre ?? h.cliente} · {h.tipo === 'propuesta' ? 'propone un cambio' : MOTIVO[h.motivo] ?? 'consulta'}</b>
-          <span style={{ fontSize: 13, color: 'var(--gris)' }}>{cartera ?? 'Todas sus carteras'}{h.tipo === 'propuesta' ? ` · ${h.motivo}` : ''}</span>
+          <b style={{ fontWeight: 600, fontSize: 16 }}>{cu?.nombre ?? h.cliente} · {h.tipo === 'propuesta' ? 'propone un cambio' : h.tipo === 'cita' ? 'pide una cita' : MOTIVO[h.motivo] ?? 'consulta'}</b>
+          <span style={{ fontSize: 13, color: 'var(--gris)' }}>{h.cita ? `${cuandoTexto(h.cita.inicio).replace(/^el /, '')} · ${MODOS[h.cita.modo]}` : cartera ?? 'Todas sus carteras'}{h.tipo === 'propuesta' ? ` · ${h.motivo}` : ''}</span>
         </span>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, padding: '6px 12px', borderRadius: 12, background: e.fondo, color: e.color }}>{e.texto}</span>
         <span className="ultimo">{h.mensajes.at(-1)?.texto}</span>
@@ -334,6 +365,20 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
 
         {h.propuesta && <DetallePropuesta d={h.propuesta.datos as DatosPropuesta} cifras={h.propuesta.cifras} />}
 
+        {h.cita && (
+          <div className="cita-pedida" data-estado={h.cita.estado}>
+            <span className="mono">{h.cita.estado === 'pedida' ? 'CITA PEDIDA · EN UNA HORA LIBRE DE TU AGENDA' : h.cita.estado === 'confirmada' ? 'CITA CONFIRMADA' : 'HAS PROPUESTO OTRA HORA · ESTA QUEDA LIBRE'}</span>
+            <b>{cuandoTexto(h.cita.inicio).replace(/^el /, '').replace(/^./, (x) => x.toUpperCase())} – {h.cita.fin.slice(11)} · {MODOS[h.cita.modo]}</b>
+            <span>Tema: «{h.cita.tema}»</span>
+            {h.cita.estado === 'confirmada' && (
+              <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                <PedirAFaro texto={`Prepárame la reunión con ${cu?.nombre ?? h.cliente}`} plantilla={`reunion:${h.cliente}`}>Prepárame la reunión</PedirAFaro>
+                <a className="boton" href={`/api/cita?hilo=${encodeURIComponent(h.id)}`} download>Añadir a mi calendario</a>
+              </span>
+            )}
+          </div>
+        )}
+
           <form action={responder} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input type="hidden" name="id" value={h.id} />
             <label htmlFor={`resp-${h.id}`} className="oculto">Tu respuesta a {cu?.nombre ?? h.cliente}</label>
@@ -342,9 +387,14 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
                 <span className="punto" style={{ background: 'var(--violeta)' }} />BORRADOR DE FARO · {hora(h.borrador.cuando)} · REVÍSALO Y ENVÍALO TÚ
               </span>
             )}
-            <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={`Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
+            <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={h.cita?.estado === 'pedida' ? `Confirma sin escribir nada, o escribe la hora que propones a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}` : `Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-              <button className="boton primario">Responder</button>
+              {h.cita?.estado === 'pedida' ? (
+                <>
+                  <button className="boton primario" formAction={confirmarCita}>Confirmar la cita</button>
+                  <button className="boton" formAction={otraHora}>Proponer otra hora</button>
+                </>
+              ) : <button className="boton primario">Responder</button>}
               {h.estado === 'nuevo' && <button className="boton" formAction={marcarVisto} style={{ color: 'var(--gris)' }}>Marcar como leído</button>}
             </div>
           </form>

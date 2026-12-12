@@ -18,7 +18,10 @@ export async function GET() {
     avisos: nuevos.map((m) => {
       const h = hilos.get(m.hilo);
       return {
-        id: m.id, hilo: m.hilo, de: m.de, quien: m.de === 'faro' ? 'Faro' : (usuario(m.quien)?.nombre ?? m.quien), texto: m.texto, cuando: m.cuando, sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '',
+        id: m.id, hilo: m.hilo, de: m.de, quien: m.de === 'faro' ? 'Faro' : (usuario(m.quien)?.nombre ?? m.quien), texto: m.texto, cuando: m.cuando,
+        sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : h?.tipo === 'cita' ? 'tu cita' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '',
+        // Una cita confirmada se puede añadir a su calendario (.ics).
+        ...(h?.cita?.estado === 'confirmada' ? { calendario: `/api/cita?hilo=${encodeURIComponent(h.id)}` } : {}),
       };
     }),
   });

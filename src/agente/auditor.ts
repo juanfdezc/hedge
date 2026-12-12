@@ -117,7 +117,9 @@ const NO_CIFRAS: RegExp[] = [
   new RegExp(`\\b(?:${MESES})\\.?\\s+(?:de\\s+)?\\d{4}\\b`, 'giu'),
   /\b(?:arts?|artículos?|art[ií]culo|LIRPF|RIRPF|LIS|DGT|V)\.?\s*[\d.]+[a-z]?(?:\s*(?:,|y|e)\s*[\d.]+[a-z]?)*(?:\.[a-z]\b)?/giu,
   /\b(?:p|pp|pág|págs|página|páginas|fila|filas|hoja)\.?\s*\d+(?:\s*(?:-|–|,|y|a)\s*\d+)*/giu,
-  /\b\d+\s+(?:meses|mes|años|año|días|día|semanas|semana)\b/giu,
+  /\b\d+\s+(?:meses|mes|años|año|días|día|semanas|semana|minutos|minuto|horas|hora)\b/giu,
+  // Horas del día: «a las 10:30».
+  /\b\d{1,2}:\d{2}\b/g,
   /\b[A-Z]{2}[A-Z0-9]{9}\d\b/g,
   /\bLey\s+\d+\/\d{4}\b/giu,
   /^\s*\d+[.)]\s/gmu,

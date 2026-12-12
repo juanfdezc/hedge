@@ -383,3 +383,18 @@ button { font-family: inherit; }
   .ficha-cliente summary { grid-template-columns: auto minmax(0, 1fr) auto; }
   .ficha-cliente .rv { grid-column: 2 / -1; grid-row: 2; }
 }
+
+/* Citas con la gestora: la que pide un cliente, en su hilo, y la lista de «Tus citas». */
+.cita-pedida { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border-radius: 18px; background: var(--violeta-claro); font-size: 14px; }
+.cita-pedida > .mono { font-size: 11px; color: var(--violeta-osc); }
+.cita-pedida > b { font-size: 16px; font-weight: 600; }
+.cita-pedida[data-estado='confirmada'] { background: var(--cian-claro); }
+.cita-pedida[data-estado='confirmada'] > .mono { color: var(--cian-osc); }
+.cita-pedida[data-estado='otra_hora'] { background: var(--suave); }
+.fila-cita { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linea); font-size: 14px; }
+.chip-cita { flex: none; font-size: 11px; padding: 3px 8px; border-radius: 8px; background: var(--violeta-claro); color: var(--violeta-osc); }
+.chip-cita[data-estado='confirmada'] { background: var(--cian-claro); color: var(--cian-osc); }
+.oferta.opciones .boton { font-variant-numeric: tabular-nums; }
+.gestora > .botones-gestora { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.botones-gestora .boton { flex: 1 1 0; min-width: 120px; }
+a.boton { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }

@@ -15,7 +15,7 @@ interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: str
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
-interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string }
+interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string }
 interface Turno {
   aviso?: AvisoGestor;
   /** Faro ha abierto la conversación sin que el cliente preguntara («Mientras no mirabas»). */
@@ -28,6 +28,8 @@ interface Turno {
   traza?: Traza;
   /** Lo que Faro acaba de ofrecer («¿Quieres ver…?»): un botón con el «sí» ya escrito, que responde sin modelo. */
   oferta?: { plantilla: string; texto: string } | null;
+  /** Varias respuestas fijas para elegir (las horas libres de su gestora): un botón cada una. */
+  opciones?: { plantilla: string; texto: string }[];
   /** El cliente ha dicho «Ahora no»: el botón se va. */
   sinOferta?: boolean;
   error?: string;
@@ -52,6 +54,12 @@ const NOMBRES: Record<string, string> = {
   borrador_respuesta: 'Borrador para que lo revises',
   quien_tiene: 'Quién lo tiene',
   oportunidades_fiscales: 'Ganancias y pérdidas por compensar',
+  ficha_producto: 'Ficha del producto (KID)',
+  comparar_productos: 'Comparación de costes',
+  costes_cartera: 'Costes de tus productos',
+  huecos_gestor: 'Agenda de tu gestora',
+  pedir_cita: 'Petición de cita',
+  mis_citas: 'Tus citas',
 };
 
 /** Faro de la gestora: habla de sus clientes por alias (el modelo no ve nombres) y la pantalla pone el nombre. */
@@ -224,6 +232,7 @@ function Aviso({ a }: { a: AvisoGestor }) {
       </div>
       {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--violeta)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
       <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
+      {a.calendario && <a className="boton" href={a.calendario} download style={{ alignSelf: 'flex-start' }}>Añadir a mi calendario</a>}
       <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual. Puedes preguntarme lo que quieras sobre ello.</p>
     </div>
   );
@@ -373,7 +382,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
         else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
         else if (evento === 'fin') {
-          actualizar((t) => ({ ...t, texto: datos.texto, cifras: datos.cifras, traza: datos.traza, oferta: datos.oferta ?? null, hecho: true }));
+          actualizar((t) => ({ ...t, texto: datos.texto, cifras: datos.cifras, traza: datos.traza, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], hecho: true }));
           // Ha dejado un borrador en un hilo: la consola lo enseña en el cuadro de respuesta.
           if (gestor && (datos.traza?.llamadas as { nombre: string; ok: boolean }[] | undefined)?.some((l) => l.nombre === 'borrador_respuesta' && l.ok)) router.refresh();
         }
@@ -520,6 +529,12 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               <div className="entra oferta" role="group" aria-label="Lo que te ofrece Faro">
                 <button className="boton oscuro" disabled={ocupado} onClick={() => preguntar(t.oferta!.texto, t.oferta!.plantilla)}>{t.oferta.texto}</button>
                 <button className="boton" disabled={ocupado} onClick={() => setTurnos((ts) => ts.map((x) => (x === t ? { ...x, sinOferta: true } : x)))}>Ahora no</button>
+              </div>
+            )}
+
+            {!gestor && t.hecho && !!t.opciones?.length && !t.sinOferta && i === turnos.length - 1 && (
+              <div className="entra oferta opciones" role="group" aria-label="Elige una">
+                {t.opciones.map((o) => <button key={o.plantilla} className="boton" disabled={ocupado} onClick={() => preguntar(o.texto, o.plantilla)}>{o.texto}</button>)}
               </div>
             )}
 

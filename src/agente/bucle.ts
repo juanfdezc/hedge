@@ -31,6 +31,16 @@ export interface Conversacion {
   oferta?: string;
   /** Gráficos que el modelo ya enseñó (`tipo:cartera`), para no repetirlos sin motivo. */
   graficos?: string[];
+  /** Varias respuestas fijas que la última ofrece como botones (las horas libres de su gestor). */
+  opciones?: Opcion[];
+  /** Lo que la última respuesta fija espera que escriba el cliente: el tema de la cita en la hora elegida. */
+  pendiente?: { tipo: 'cita'; inicio: string };
+}
+
+/** Un botón que responde sin modelo: el texto que queda escrito y la respuesta fija. */
+export interface Opcion {
+  texto: string;
+  plantilla: string;
 }
 
 export const nuevaConversacion = (): Conversacion => ({ mensajes: [], evidencias: { cifras: [], datos: [], usuario: [], gestor: [] } });
@@ -132,7 +142,7 @@ const sinFicha = (conv: Conversacion) => !conv.mensajes.some((m) => (m.role as s
  */
 
 export async function responder(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
-  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy };
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
   const primera = sinFicha(conv);

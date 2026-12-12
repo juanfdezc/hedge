@@ -35,6 +35,8 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   // Lo que el cliente quiere decirle a su gestor, o lo que este le ha contestado.
   if (!resultados && /contestado|respondido|me ha dicho|qu[eé] (me )?dice|en qu[eé] qued/.test(pregunta)) return usar([['mensajes_gestor', {}]]);
   if (!resultados && /qu[eé] viene|pr[oó]xim|calendario|deba saber|mientras|eventos|bce|fed\b/.test(pregunta)) return usar([['eventos', {}]]);
+  // Citas: «quiero una cita», «¿cuándo me puede atender?», «¿tiene hueco el jueves?».
+  if (!resultados && /\bcita\b|reuni[oó]n con mi gest|cu[aá]ndo (me )?puede atender|\bhuecos?\b|horas? libres?/.test(pregunta)) return usar([['huecos_gestor', {}]]);
   if (!resultados && /d[ií]selo|dile|av[ií]sa|pregunta(le)? a mi gest|habla con mi gest|quiero hablar con|p[aá]sale/.test(pregunta)) {
     return usar([['derivar_a_gestor', { motivo: 'pide_gestor', resumen: ultimaPregunta(params.messages).slice(0, 1200).padEnd(10, '.') }]]);
   }
@@ -209,6 +211,11 @@ function redactar(rs: Resultado[]): string {
       for (const t of d.temas) {
         partes.push(!t.expuesto ? `No tienes productos ligados directamente a ${t.nombre.toLowerCase()}. ${t.indirecta}` : `${t.porque} Tienes: ${t.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)} (${pct(p.peso)})`)).join('; ')}. No hago previsiones.`);
       }
+    } else if (Array.isArray(d.dias) && d.gestor) {
+      const dias = d.dias.filter((x: any) => x.huecos.length);
+      partes.push(d.yaPedida ? `Ya le has pedido una cita a ${d.gestor} ${d.yaPedida.cuando}; espera su respuesta.` : dias.length ? `${d.gestor} tiene libre: ${dias.map((x: any) => `el ${x.dia} a las ${x.huecos.slice(0, 3).map((h: any) => h.hora).join(', ')}`).join('; ')}. Pulsa «Pedir cita» en su tarjeta para elegir una hora.` : `${d.gestor} no tiene horas libres en los próximos días.`);
+    } else if (d.estado === 'pedida' && d.cuando) {
+      partes.push(`Le he pedido a ${d.gestor} una cita ${d.cuando}. No es una cita hasta que ella la confirme.`);
     } else if (d.riesgo && d.costes && d.kid) {
       partes.push(`${d.nombre}, de ${d.gestora}: riesgo ${d.riesgo.nivel} de 7 (${d.riesgo.texto}), plazo recomendado de ${d.plazoRecomendadoAnios} años y unos costes de cada año del ${pct(d.costes.anualPct)}.`);
       for (const t of d.enCartera) partes.push(`En tu cartera vale ${eur(t.valor)} y te cuesta unos ${eur(t.costeAnual)} al año.`);

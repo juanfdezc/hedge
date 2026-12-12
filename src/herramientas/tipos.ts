@@ -195,15 +195,32 @@ export interface PasoHilo {
   cuando: string;
 }
 
+/** Cómo quiere el cliente la cita con su gestor. */
+export type ModoCita = 'videollamada' | 'telefono' | 'oficina';
+
+/**
+ * Una cita que el cliente pide a su gestor en una hora libre de su agenda. Faro no la reserva: la pide en un hilo y es el
+ * gestor quien la confirma (o propone otra hora). Horas en hora local de la agenda, «AAAA-MM-DDTHH:MM».
+ */
+export interface CitaHilo {
+  inicio: string;
+  fin: string;
+  modo: ModoCita;
+  tema: string;
+  /** pedida: espera al gestor (y ocupa la hora); confirmada: está en su agenda; otra_hora: el gestor propone otra y la hora queda libre. */
+  estado: 'pedida' | 'confirmada' | 'otra_hora';
+}
+
 export interface HiloNuevo {
   cliente: string;
   cartera: string | null;
-  tipo: 'propuesta' | 'consulta';
-  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro. */
+  tipo: 'propuesta' | 'consulta' | 'cita';
+  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro; cita: cita. */
   motivo: string;
   /** Lo que el cliente quiere decir a su gestor, redactado por Faro. */
   texto: string;
   propuesta?: PropuestaHilo;
+  cita?: CitaHilo;
 }
 
 export interface Hilo extends Omit<HiloNuevo, 'texto'> {
@@ -234,6 +251,31 @@ export interface InformeBanco {
   paginas: string[];
 }
 
+/** Una franja de una agenda, en hora local («AAAA-MM-DDTHH:MM»). */
+export interface Franja {
+  inicio: string;
+  fin: string;
+}
+
+/**
+ * La agenda del gestor de un cliente: su horario de atención y lo que tiene ocupado. Faro solo ve horas, nunca qué hay en
+ * ellas. Hoy es un fichero de la demo; con la entidad conectada, su calendario (Microsoft 365 o Google) con la misma interfaz.
+ */
+export interface AgendaGestor {
+  gestor: string;
+  nombre: string;
+  /** De dónde salen las horas, en palabras. */
+  fuente: string;
+  /** Zona horaria de las horas («Europe/Madrid»). */
+  zona: string;
+  duracionMin: number;
+  /** Franjas de atención por día de la semana (1 = lunes … 7 = domingo): «09:00-14:00». */
+  horario: Record<string, string[]>;
+  festivos: string[];
+  /** Lo ocupado entre dos días (AAAA-MM-DD, los dos incluidos). */
+  ocupado(desde: string, hasta: string): Promise<Franja[]>;
+}
+
 /** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
 export interface Datos {
   cliente(alias: string): Promise<FichaCliente | null>;
@@ -253,6 +295,10 @@ export interface Datos {
   fichasProducto?(): Promise<CatalogoFichas | null>;
   /** Temas de mercado («el petróleo», «los tipos»…) y qué productos tocan, para como_me_afecta y a_quien_llamar. */
   temas?(): Promise<Tema[]>;
+  /** La agenda del gestor de este cliente (null si invierte por su cuenta o la entidad no la comparte). */
+  agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
+  /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */
+  decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }): Promise<Hilo | null>;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
   /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */

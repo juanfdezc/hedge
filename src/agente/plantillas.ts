@@ -1,12 +1,12 @@
 import { CLASE, eur, fecha, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
-  type Canal, type Clase, CLASES, porSuCuenta, type ResultadoHerramienta, type Servicio,
+  type Canal, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar } from './auditor';
 import { bloqueDe } from './graficos';
-import type { Conversacion, Evento, Respuesta } from './bucle';
+import type { Conversacion, Evento, Opcion, Respuesta } from './bucle';
 import { APERTURA, type Novedades } from './prompt';
 
 /**
@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-12.f2';
+export const VERSION_PLANTILLAS = '2026-12-12.f3';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -82,6 +82,10 @@ interface Plantilla {
   redactar(rs: Resultados, ficha: FichaCliente): string;
   /** Lo que la respuesta ofrece al final (otra plantilla), para que un «sí» lo haga. Solo si el texto lo pregunta así. */
   oferta?(rs: Resultados, ficha: FichaCliente): string | null;
+  /** Varias respuestas fijas para elegir, como botones (las horas libres de su gestor). */
+  opciones?(rs: Resultados, ficha: FichaCliente): Opcion[];
+  /** Lo que espera que escriba el cliente a continuación (el tema de la cita). */
+  pendiente?(rs: Resultados): Conversacion['pendiente'] | null;
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
@@ -504,12 +508,110 @@ function fichaDe(isin: string): Plantilla {
   };
 }
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER];
+/** «Lunes 14/12, 10:30». */
+const horaBoton = (h: Obj, dia: string) => `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${h.hora}`;
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Las horas para elegir: la primera de la mañana y la primera de la tarde de cada día, hasta seis. */
+function horasBoton(d: Obj | null): Opcion[] {
+  if (!d || d.yaPedida) return [];
+  return (d.dias as Obj[]).flatMap((x) => {
+    const manana = x.huecos.find((h: Obj) => h.hora < '14:00');
+    const tarde = x.huecos.find((h: Obj) => h.hora >= '14:00');
+    return [manana, tarde].filter(Boolean).map((h: Obj) => ({ texto: horaBoton(h, x.dia), plantilla: `cita:${h.inicio}` }));
+  }).slice(0, 6);
+}
+
+/** Lo que dice si ya tiene una cita esperando a su gestor. */
+const yaPedida = (d: Obj) => `Ya le has pedido una cita a ${d.gestor} ${d.yaPedida.cuando} para hablar de «${d.yaPedida.tema}». Te avisaré aquí en cuanto conteste; hasta entonces no puedo pedirte otra.`;
+
+/**
+ * «Quiero una cita con mi gestora»: sus horas libres de los próximos días, como botones. Al elegir una, Faro pregunta el
+ * tema; lo que escriba después se lo pide en un hilo (`responderTemaCita`). La cita existe cuando la gestora la confirma.
+ */
+const CITA: Plantilla = {
+  id: 'cita',
+  pregunta: 'Quiero una cita con mi gestora',
+  para: () => true,
+  canal: 'banca_privada',
+  llamadas: () => [['huecos_gestor', { dias: 3 }]],
+  redactar(rs) {
+    const d = ok(rs, 'huecos_gestor');
+    if (!d) return `Ahora no puedo ver su agenda: ${fallo(rs, 'huecos_gestor')}`;
+    if (d.yaPedida) return yaPedida(d);
+    const dias = (d.dias as Obj[]).filter((x) => x.huecos.length);
+    if (!dias.length) return `${d.gestor} no tiene horas libres en los próximos días. Si quieres, escríbele y te propondrá una.`;
+    return [
+      `Estas son las horas libres de **${d.gestor}** en los próximos días, para hablar ${d.duracionMin} minutos:`,
+      dias.map((x) => `- **${mayuscula(x.dia)}:** ${x.huecos.slice(0, 8).map((h: Obj) => h.hora).join(', ')}${x.huecos.length > 8 ? '…' : ''}`).join('\n'),
+      'Elige una y después me dices de qué quieres hablar. Si ninguna te va, dime qué día prefieres.',
+    ].join('\n\n');
+  },
+  opciones: (rs) => horasBoton(ok(rs, 'huecos_gestor')),
+};
+
+/** La hora elegida (`cita:<AAAA-MM-DDTHH:MM>`): si sigue libre, pregunta el tema; si no, vuelve a dar las horas. */
+function citaEn(inicio: string): Plantilla {
+  const libre = (d: Obj | null) => (d?.dias as Obj[] | undefined)?.some((x) => x.huecos.some((h: Obj) => h.inicio === inicio));
+  return {
+    id: `cita:${inicio}`,
+    pregunta: 'Esa hora me va bien',
+    para: () => true,
+    canal: 'banca_privada',
+    llamadas: () => [['huecos_gestor', { dias: 10 }]],
+    redactar(rs) {
+      const d = ok(rs, 'huecos_gestor');
+      if (!d) return `Ahora no puedo ver su agenda: ${fallo(rs, 'huecos_gestor')}`;
+      if (d.yaPedida) return yaPedida(d);
+      if (!libre(d)) return 'Esa hora ya no está libre. Elige otra de estas:';
+      const dia = (d.dias as Obj[]).find((x) => x.fecha === inicio.slice(0, 10))!.dia;
+      return `**${mayuscula(dia)} a las ${inicio.slice(11, 16)}** con ${d.gestor}, ${d.duracionMin} minutos.\n\n¿De qué quieres hablar? Escríbelo en una frase y se la pido con esta hora. Será por videollamada; si prefieres por teléfono o en la oficina, dilo en la misma frase.`;
+    },
+    opciones: (rs) => (libre(ok(rs, 'huecos_gestor')) ? [] : horasBoton(ok(rs, 'huecos_gestor'))),
+    pendiente: (rs) => (libre(ok(rs, 'huecos_gestor')) && !ok(rs, 'huecos_gestor')?.yaPedida ? { tipo: 'cita', inicio } : null),
+  };
+}
+
+/** Cómo quiere la cita, por lo que escribe: «por teléfono», «en la oficina»; si no lo dice, videollamada. */
+export function modoDeTexto(t: string): keyof typeof MODOS {
+  if (/tel[eé]fono|ll[aá]m(a|ame|adme|ada)\b|por llamada/i.test(t)) return 'telefono';
+  if (/oficina|en persona|presencial|sucursal|despacho/i.test(t)) return 'oficina';
+  return 'videollamada';
+}
+
+const NO_SIGAS = /^\s*(no|nada|cancela\w*|d[eé]jalo|olv[ií]dalo|mejor no|ahora no|otro d[ií]a)\b/i;
+
+/**
+ * Lo que escribe el cliente después de elegir una hora es el tema: Faro pide la cita con `pedir_cita`, sin modelo.
+ * Un «no» lo deja estar; una frase de menos de cuatro letras vuelve a preguntar.
+ */
+export async function responderTemaCita(conv: Conversacion, texto: string, inicio: string, op: OpcionesPlantilla): Promise<Respuesta> {
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}) };
+  const ejecutar = (n: string, e: unknown) => ejecutarHerramienta(n, e, ctx);
+  if (NO_SIGAS.test(texto)) return turnoFijo(conv, { pregunta: texto, apertura: false, llamadas: [], ejecutar, redactar: () => 'De acuerdo, no le pido nada. Si cambias de idea, pídeme una cita.' }, op);
+  const tema = texto.trim().replace(/\s+/g, ' ');
+  if (tema.replace(/[^\p{L}]/gu, '').length < 4) {
+    return turnoFijo(conv, { pregunta: texto, apertura: false, llamadas: [], ejecutar, redactar: () => 'Dime en una frase de qué quieres hablar con ella y se la pido.', pendiente: () => ({ tipo: 'cita', inicio }) }, op);
+  }
+  return turnoFijo(conv, {
+    pregunta: texto, apertura: false, ejecutar,
+    llamadas: [['pedir_cita', { inicio, tema: tema.length > 300 ? `${tema.slice(0, 299)}…` : tema, modo: modoDeTexto(tema) }]],
+    redactar(rs) {
+      const d = ok(rs, 'pedir_cita');
+      if (!d) return `No he podido pedirla: ${fallo(rs, 'pedir_cita')}`;
+      return `Hecho: le he pedido a **${d.gestor}** una cita **${d.cuando}**, ${MODOS[d.modo as keyof typeof MODOS]}, para hablar de «${d.tema}».\n\nNo es una cita hasta que ella la confirme: su respuesta te llegará aquí. Si no le va bien esa hora, te propondrá otra.`;
+    },
+  }, op);
+}
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, CITA];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE];
 const plantillaDeCliente = (id: string) => {
   const m = /^ficha:([A-Z]{2}[A-Z0-9]{9}\d)$/.exec(id);
   if (m) return fichaDe(m[1]!);
+  const c = /^cita:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/.exec(id);
+  if (c) return citaEn(c[1]!);
   return [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].find((x) => x.id === id);
 };
 
@@ -533,6 +635,8 @@ async function turnoFijo(
   t: {
     pregunta: string; apertura: boolean; llamadas: [string, Record<string, unknown>][]; ejecutar(n: string, e: unknown): Promise<ResultadoHerramienta>; redactar(rs: Resultados): string;
     oferta?(rs: Resultados): string | null;
+    opciones?(rs: Resultados): Opcion[];
+    pendiente?(rs: Resultados): Conversacion['pendiente'] | null;
   },
   op: OpcionesFijas,
 ): Promise<Respuesta> {
@@ -575,6 +679,12 @@ async function turnoFijo(
   const oferta = traza.bloqueada ? null : t.oferta?.(rs);
   if (oferta) conv.oferta = oferta;
   else delete conv.oferta;
+  const opciones = traza.bloqueada ? [] : t.opciones?.(rs) ?? [];
+  if (opciones.length) conv.opciones = opciones;
+  else delete conv.opciones;
+  const pendiente = traza.bloqueada ? null : t.pendiente?.(rs);
+  if (pendiente) conv.pendiente = pendiente;
+  else delete conv.pendiente;
   traza.ms = Date.now() - t0;
   const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
   const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
@@ -612,13 +722,15 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
   const fija = plantillaDeCliente(id);
   const p = fija && sirve(fija, ficha) ? { ...fija, pregunta: op.pregunta ?? fija.pregunta } : null;
   if (!p) throw new Error(`No hay respuesta fija «${id}» para este cliente`);
-  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}) };
   if (op.controles?.pausado) {
     return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => porSuCuenta(ficha) ? 'Faro está en pausa por ahora. Tus datos siguen en la app de tu entidad.' : 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' }, op);
   }
   return turnoFijo(conv, {
     pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha),
     oferta: (rs) => ((o) => (o && plantillaValida(o, ficha) ? o : null))(p.oferta?.(rs, ficha) ?? null),
+    opciones: (rs) => p.opciones?.(rs, ficha) ?? [],
+    pendiente: (rs) => p.pendiente?.(rs) ?? null,
   }, op);
 }
 
@@ -627,7 +739,7 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
  * viene en el calendario del banco), con las cifras de las herramientas. La aplicación decide si hay algo que contar.
  */
 export async function responderApertura(conv: Conversacion, n: Novedades, op: OpcionesPlantilla): Promise<Respuesta> {
-  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}) };
   const ficha = await op.datos.cliente(op.cliente);
   const llamadas: [string, Record<string, unknown>][] = [];
   if (n.extractos.length || n.citas) llamadas.push(['resumen_cartera', {}]);

@@ -115,9 +115,12 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
           <span className="avatar" aria-hidden="true" style={{ cursor: 'default', boxShadow: '0 0 0 3px #fff, 0 0 0 5px var(--violeta)' }}>{gestora.split(' ').map((x) => x[0]).join('')}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <b style={{ display: 'block', fontSize: 15 }}>{gestora}, tu gestora</b>
-            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>Faro le lleva lo que quieras decirle. Te contesta aquí, en el chat.</span>
+            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>Faro le lleva lo que quieras decirle o te busca una hora en su agenda. Te contesta aquí, en el chat.</span>
           </div>
-          <button className="boton" onClick={() => escribir('Quiero decirle a mi gestora que ')}>Escribirle</button>
+          <div className="botones-gestora">
+            <button className="boton oscuro" onClick={() => window.dispatchEvent(new CustomEvent('faro:preguntar', { detail: { texto: 'Quiero una cita con mi gestora', plantilla: 'cita' } }))}>Pedir cita</button>
+            <button className="boton" onClick={() => escribir('Quiero decirle a mi gestora que ')}>Escribirle</button>
+          </div>
         </section>
       ) : porSuCuenta && (
         <section className="tarjeta gestora">

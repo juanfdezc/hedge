@@ -8,12 +8,14 @@ import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
+import { type AgendaFichero, agendaDeFichero } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
-import type { Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import type { AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
+const AGENDA_GESTORA = 'datos/ref/agenda-gestora.json';
 
 interface CarteraJson {
   id: string;
@@ -180,6 +182,25 @@ export class DatosLocales implements Datos {
       return d ? leerFichasProducto(d.fichero, d.bytes) : null;
     })();
     return this.fichas;
+  }
+
+  private agenda_?: AgendaGestor | null;
+  /** La agenda de la gestora de la demo (la de todos los clientes de banca privada). Uno que invierte por su cuenta no tiene. */
+  async agendaGestor(cliente: string) {
+    const c = this.clientes.find((x) => x.alias === cliente);
+    if (!c || c.canal === 'por_su_cuenta') return null;
+    if (this.agenda_ === undefined) {
+      const f = join(this.raiz, AGENDA_GESTORA);
+      this.agenda_ = existsSync(f) ? agendaDeFichero(JSON.parse(readFileSync(f, 'utf8')) as AgendaFichero) : null;
+    }
+    return this.agenda_;
+  }
+
+  async decidirCita(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }) {
+    const h = this.bandeja.find((x) => x.id === id);
+    if (!h?.cita || h.cita.estado !== 'pedida' || !d.texto.trim()) return null;
+    h.cita.estado = d.decision === 'confirmar' ? 'confirmada' : 'otra_hora';
+    return this.responderHilo(id, { quien: d.quien, texto: d.texto });
   }
 
   async movimientos(cartera: string) {
