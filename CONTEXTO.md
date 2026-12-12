@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluidos fuentes de la entidad, hilos confirmados por el extracto, «Faro, bajo control», eventos, comité e idoneidad (§7f). Siguiente: paso 6 (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluido el Faro de la gestora, el visor del original, las respuestas fijas sin modelo y `buscar_informes` (§7g). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: paso 6 (§7c).
 
 ## 1. El encargo
 
@@ -36,6 +36,7 @@
 | 5c | **Ingesta universal** (§7d): Excel/CSV de cualquier banco, movimientos o posiciones, productos sin ISIN, tipos nuevos en el motor, mapeo asistido por modelo comprobado y guardado, informe PDF cuadrado, alta desde la web; 136 tests | ✅ · migraciones `20261212160000` y `20261212170000` **sin aplicar** (esperan el visto bueno del usuario) |
 | 5d | **Hilos cliente ↔ gestor** (§7e): sin botón de aprobar; el gestor contesta y el siguiente extracto confirma lo hecho | ✅ con Claude simulado · migración `20261212180000` **sin aplicar** |
 | 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; Faro abre el chat con las novedades, rentabilidad por posición y portada de demo; 12 herramientas y 146 tests | ✅ con Claude simulado · en `main` |
+| 5f | **Dos Faros y tres carriles** (§7g): el cliente ve la fuente de cada cifra en palabras y el gestor la traza y el original (extracto como en Excel, PDF en su página); el Faro de la gestora con sus clientes; botones y saludo sin modelo; «¿qué me recomiendas vender?» bien contestado; `buscar_informes`; 13 herramientas del cliente y 167 tests | ✅ con Claude simulado · en `main` |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
@@ -66,6 +67,9 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
   - `simulacion.ts` tiene `simular_operacion`. Añade las operaciones como movimientos ficticios (fila 900001+) y vuelve a pasar todo por el motor, así que FIFO, traspasos y recompra son los mismos que en la cartera real.
   - `gestion.ts` tiene `crear_propuesta` (recalcula con el motor, pasa la idoneidad y abre un hilo), `derivar_a_gestor` y `mensajes_gestor`.
   - `eventos.ts` tiene `eventos` (calendario del banco y desvíos), `comite.ts` tiene `vision_comite` e `idoneidad.ts` tiene la evaluación MiFID de las propuestas.
+  - `informes.ts` tiene `buscar_informes` (BM25 por página sobre los PDF de `datos/estrategia/`, trozo literal con informe y página).
+  - `gestor.ts` es la puerta de la gestora (`ejecutarHerramientaGestor`): `mis_clientes`, `mensajes_clientes`, `borrador_respuesta`, `quien_tiene`, `oportunidades_fiscales`, las del cliente con un campo `cliente` y `buscar_informes`. Solo sus clientes.
+  - `fuente-cliente.ts` dice la fuente de una cifra en palabras para el cliente; `visor.ts` prepara un extracto para verlo como en Excel.
   - `fuentes.ts` lee la carpeta que pasa la entidad (`CarpetaEntidad`). `confirmar.ts` reconoce en un extracto nuevo lo que se propuso.
   - `datos-locales.ts` lee los ficheros de `datos/` (clientes.json, productos.json, ref/cartera_modelo.json, ref/calendario.json, ref/comite.json y los Excel). Falta la versión contra Supabase, con la misma interfaz `Datos`.
 - **Probar a mano:** `pnpm herramienta <cliente> <herramienta> '<json>'`, o el agente entero con `pnpm chat --cliente lucia-m` (necesita credenciales de Claude). Por ejemplo: `pnpm herramienta lucia-m simular_operacion '{"operaciones":[{"tipo":"venta","isin":"IE0032620787","todo":true}]}'`.
@@ -81,6 +85,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | crear_propuesta (solo si es idónea) | ✅ | ❌ | ❌ | `proponer` |
 | eventos (calendario; desvíos solo asesorada y discrecional) | ✅ | ✅ | ✅ | `eventos` (en la web) |
 | vision_comite (cruce con sus productos solo asesorada y discrecional) | ✅ | ✅ (visión general) | ✅ | — |
+| buscar_informes (no se cruza con su cartera) | ✅ | ✅ | ✅ | — |
 | mensajes_gestor | ✅ | ✅ | ✅ | — |
 | derivar_a_gestor | ✅ | ✅ | ✅ | — |
 
@@ -138,7 +143,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 **Pendiente del paso 4:**
 1. Que el usuario ponga `ANTHROPIC_API_KEY` en `.env` (o haga `ant auth login`) y probar `pnpm chat` con las preguntas del reto. Ajustar el prompt si hace falta y subir `VERSION_PROMPT`.
 2. `DatosSupabase` (la misma interfaz `Datos`) y guardar trazas, propuestas y consultas en `agent.*`. Necesita `SUPABASE_SERVICE_ROLE_KEY`.
-3. Herramientas de estrategia: `vision_comite` y `buscar_informes`, que citan página, y luego `eventos_y_riesgos` y `escenarios`. Necesitan las páginas de los PDF cargadas.
+3. Herramientas de estrategia: `vision_comite` y `buscar_informes` ya están (leen `datos/`). Quedan `eventos_y_riesgos` y `escenarios`, si hacen falta.
 4. Riesgo conocido: el texto que el modelo escriba antes de llamar a una herramienta no se audita. En Opus 5.5 ese texto suele llegar como bloques `thinking`.
 
 ## 7a. El servidor MCP (paso 5a, hecho)
@@ -170,7 +175,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
 
 ## 7c. Después
-- Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF. Además, `buscar_informes`: buscar en el texto de los 6 PDF de `datos/estrategia/` y citar la página.
+- Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
 - **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas; también el corpus de bancos), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
 
@@ -218,6 +223,16 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
   - pasar todo el fondo de deuda al S&P 500 no es idóneo: la parte fuera del modelo pasa del 54,0 % al 71,8 %;
   - pasar todo el MSCI World a Euro Gov la baja al 23,3 % (traspaso de 8.850,95 €, sin impuestos).
 
+## 7g. Dos Faros y tres carriles (paso 5f, hecho con Claude simulado)
+
+- **Lo que ve cada uno** (`docs/decisiones.md` §29-30). El cliente ve la respuesta y, al tocar una cifra, de dónde sale en palabras («Tu extracto del banco: la compra del 18/11/2025 de…»). El gestor ve además las consultas al motor, el auditor, la traza y un botón por fuente que abre el original: el extracto como en Excel con las filas citadas resaltadas, o el PDF en su página (`/api/documento`, solo gestor, el fichero se busca por nombre, nunca por ruta).
+- **El Faro de la gestora** (§31): a la derecha de su consola. `responderGestor()` usa el mismo bucle con `SISTEMA_GESTOR` y `ejecutarHerramientaGestor`. Prepara borradores (`borrador_respuesta`, auditados) que aparecen en el cuadro de respuesta del hilo; nunca envía. Su saludo se calcula en la consola, sin modelo.
+- **Tres carriles** (§32): botones y saludo «Mientras no mirabas» con respuestas fijas (`src/agente/plantillas.ts`: `responderPlantilla`, `responderApertura`, `responderPlantillaGestor`, `sugerenciasCliente`, `sugerenciasGestora`); lo escrito, al modelo; cifras, permisos y confirmaciones, nunca al modelo. La ruta recibe `{plantilla}` o `{apertura: true}`. La ficha llega al modelo en su primer turno aunque antes hubiera botones.
+- «¿Qué me recomiendas vender?» solo es botón en no asesoradas: explica por qué no, da cómo va cada producto, ofrece calcular y pasar la pregunta al gestor. Los rechazos del guardián por servicio dicen también qué sí se puede.
+- **`buscar_informes`** (§33): para «¿qué dice el banco de…?». BM25 por página, sin embeddings; quita cabeceras y pies; apunta los porcentajes del trozo con su página.
+- `src/formato.ts` (`faro/formato`) es el formato español común a la web y a las respuestas fijas.
+- Versiones: `VERSION_PROMPT = '2026-12-12.4'`, `VERSION_PROMPT_GESTOR = '2026-12-12.g2'`, `VERSION_PLANTILLAS = '2026-12-12.f1'`.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -248,4 +263,6 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
 - El puerto 3000 lo usa otro programa del usuario: la web arranca en el primero libre (no fijes `-p 3000`).
 - **Un test lento con la web compilando al lado** (el PDF de 61 páginas) pasaba de 5 s: tiene 30 s.
 - Cómo se trabaja: un commit por pieza, todos a nombre del usuario, y `git push` al terminar.
-
+- **vitest no enseña `console.log`** con la configuración del repo: para mirar resultados a mano, escribe a un fichero del scratchpad desde un test temporal y bórralo después.
+- **Subrayar cifras en el chat:** primero la forma exacta (con decimales) y luego la redondeada, y nunca dentro de una fecha (`20/10` no es 20,84 €).
+- **Tras cambiar `src/`**, reinicia el servidor de la web: Next no recarga el paquete `faro` en todos los casos.
