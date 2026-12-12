@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-12.f1';
+export const VERSION_PLANTILLAS = '2026-12-12.f2';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -420,10 +420,98 @@ const CADA_PRODUCTO: Plantilla = {
   },
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER];
-/** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`). */
+/** «Cuánto» dicho en claro: «no cobra» si es cero. */
+const coste = (v: string) => (Number(v) === 0 ? 'no cobra' : pct(v));
+
+/**
+ * «¿Cuánto me cuestan mis fondos?»: lo que cuesta al año cada producto (valor × costes de cada año de su KID) y el total.
+ * Ofrece la ficha del que más cuesta en porcentaje, para ver de dónde sale.
+ */
+const COSTES: Plantilla = {
+  id: 'costes',
+  pregunta: '¿Cuánto me cuestan mis fondos?',
+  para: (s) => s.size === 1,
+  llamadas: () => [['costes_cartera', {}]],
+  redactar(rs, ficha) {
+    const d = ok(rs, 'costes_cartera');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'costes_cartera')}`;
+    const partes: string[] = [];
+    const varias = d.carteras.length > 1;
+    for (const k of d.carteras as Obj[]) {
+      if (k.sinDetalle) {
+        partes.push(`${varias ? `De la ${k.nombre}: ` : ''}${k.sinDetalle}`);
+        continue;
+      }
+      if (!k.productos.length) {
+        partes.push(`${varias ? `De la ${k.nombre}, ` : ''}tu banco no tiene la ficha de ninguno de tus productos, así que no puedo decirte lo que cuestan.`);
+        continue;
+      }
+      partes.push(`${varias ? `**${k.nombre}.** ` : ''}Tus productos te cuestan **${eur(k.total)}** al año, un ${pct(k.sobreLoInvertido)} de lo que tienes en ellos (datos a ${fecha(k.fechaDatos)}):`);
+      partes.push(tabla(['Producto', 'Valor', 'Costes cada año', 'Al año'], k.productos.map((p: Obj) => [p.nombre, eur(p.valor), pct(p.anualPct), eur(p.costeAnual)]), [1, 2, 3]));
+      if (k.sinFicha.length) partes.push(`Sin ficha, y fuera del total: ${k.sinFicha.map((p: Obj) => p.nombre).join(', ')}.`);
+      const g = varias ? null : bloqueDe('costes', rs, k.id);
+      if (g) partes.push(g);
+    }
+    partes.push('Salen de la ficha oficial de cada producto (su KID) y ya van descontados de su precio: no te llegan como un cargo aparte. Lo que cobre el banco por su servicio va aparte.');
+    const caro = masCaro(d);
+    if (caro && plantillaValida(`ficha:${caro.isin}`, ficha)) partes.push(`¿Quieres ver la ficha de ${caro.nombre}, el que más cuesta por cada euro?`);
+    return partes.join('\n\n');
+  },
+  oferta: (rs) => {
+    const caro = masCaro(ok(rs, 'costes_cartera'));
+    return caro ? `ficha:${caro.isin}` : null;
+  },
+};
+/** El producto con más costes de cada año en porcentaje (de una sola cartera). */
+function masCaro(d: Obj | null): Obj | null {
+  const ks = (d?.carteras ?? []).filter((k: Obj) => k.productos?.length);
+  if (ks.length !== 1) return null;
+  return [...ks[0].productos].sort((a: Obj, b: Obj) => Number(b.anualPct) - Number(a.anualPct))[0] ?? null;
+}
+
+/** La ficha de un producto (`ficha:<ISIN>`): riesgo, plazo, costes, lo que le cuesta y el enlace al KID. Se abre desde «Tu cartera». */
+function fichaDe(isin: string): Plantilla {
+  return {
+    id: `ficha:${isin}`,
+    pregunta: 'Enséñame la ficha de este producto',
+    para: () => true,
+    llamadas: () => [['ficha_producto', { producto: isin }]],
+    redactar(rs, ficha) {
+      const f = ok(rs, 'ficha_producto');
+      if (!f) return `Ahora no puedo enseñártela: ${fallo(rs, 'ficha_producto')}`;
+      const c = f.costes;
+      const TIPO: Record<string, string> = { fondo: 'un fondo', etf: 'un fondo cotizado (ETF)', etc: 'un producto cotizado (ETC)' };
+      const partes = [
+        `**${f.nombre}** es ${TIPO[f.tipo] ?? 'un producto'} de ${f.gestora}. Su riesgo es **${f.riesgo.nivel} de 7** (${f.riesgo.texto}) y el plazo que recomienda la gestora, ${f.plazoRecomendadoAnios} ${f.plazoRecomendadoAnios === 1 ? 'año' : 'años'}.`,
+        tabla(['Coste', 'Cuánto'], [
+          ['Gestión y otros, cada año', coste(c.corrientesPct)],
+          ['De operación, cada año', coste(c.operacionPct)],
+          ['De entrada (máximo)', coste(c.entradaPct)],
+          ['De salida (máximo)', coste(c.salidaPct)],
+          ['De rendimiento', coste(c.rendimientoPct)],
+          ['**Cada año, en total**', `**${pct(c.anualPct)}**`],
+        ], [1]),
+      ];
+      for (const t of f.enCartera as Obj[]) partes.push(`En tu cartera vale ${eur(t.valor)}: te cuesta unos **${eur(t.costeAnual)}** al año.`);
+      if (f.ejemplo) partes.push(`No lo tienes. Por cada ${eur(f.ejemplo.importe)} invertidos costaría unos **${eur(f.ejemplo.costeAnual)}** al año.`);
+      const nota = (rs.get('ficha_producto') as Extract<ResultadoHerramienta, { ok: true }>).avisos.find((a) => !/^Es información|^Valorado/.test(a));
+      if (nota) partes.push(nota);
+      partes.push(`Los costes ya van descontados del precio: no te llegan como un cargo aparte. Datos de la ficha oficial (KID) de la gestora${f.kid.fecha ? ` del ${fecha(f.kid.fecha)}` : ''}: [Abrir el KID](${f.kid.url})`);
+      if (plantillaValida('costes', ficha) && f.enCartera.length) partes.push('¿Quieres ver lo que te cuesta toda tu cartera?');
+      return partes.join('\n\n');
+    },
+    oferta: (rs) => (ok(rs, 'ficha_producto')?.enCartera?.length ? 'costes' : null),
+  };
+}
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER];
+/** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE];
-const plantillaDeCliente = (id: string) => [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].find((x) => x.id === id);
+const plantillaDeCliente = (id: string) => {
+  const m = /^ficha:([A-Z]{2}[A-Z0-9]{9}\d)$/.exec(id);
+  if (m) return fichaDe(m[1]!);
+  return [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].find((x) => x.id === id);
+};
 
 /** Los botones del chat del cliente, según el servicio y el tipo de cliente. Enviar una propuesta va al modelo: hay que confirmar qué quiere decir. */
 export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
@@ -502,8 +590,8 @@ export interface OpcionesPlantilla extends Contexto, OpcionesFijas {
 
 /** ¿Vale la plantilla para estas carteras y este tipo de cliente? */
 /** Lo que dice en el chat el botón de una oferta: el «sí» ya escrito. */
-const BOTON_OFERTA: Record<string, string> = { cada_producto: 'Sí, producto a producto', volver: 'Sí, calcúlalo', perfil: 'Sí, compáralo con mi perfil' };
-export const textoOferta = (id: string): string => BOTON_OFERTA[id] ?? 'Sí, por favor';
+const BOTON_OFERTA: Record<string, string> = { cada_producto: 'Sí, producto a producto', volver: 'Sí, calcúlalo', perfil: 'Sí, compáralo con mi perfil', costes: 'Sí, toda mi cartera' };
+export const textoOferta = (id: string): string => BOTON_OFERTA[id] ?? (id.startsWith('ficha:') ? 'Sí, enséñame la ficha' : 'Sí, por favor');
 
 export function plantillaValida(id: string, ficha: FichaCliente): boolean {
   const p = plantillaDeCliente(id);

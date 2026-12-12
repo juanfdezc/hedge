@@ -128,3 +128,16 @@ describe('gráficos: solo con cifras que ha calculado el motor', () => {
     expect(avisoAuditor(auditar(g([{ nombre: 'Tú', cifras: ['x', null] }]), ev))).toMatch(/AUDITOR DE GRÁFICOS/);
   });
 });
+
+describe('enlaces', () => {
+  it('un enlace solo pasa si lo ha dado una herramienta; sus dígitos no son cifras', async () => {
+    const { auditar } = await import('../src/agente/auditor');
+    const kid = 'https://fund-docs.vanguard.com/ie0032620787_priipskid_chen.pdf';
+    const ev = { cifras: [], datos: [{ herramienta: 'ficha_producto', datos: { kid: { url: kid } } }], usuario: [] };
+    expect(auditar(`Aquí tienes el KID: [Abrir el KID](${kid}).`, ev).ok).toBe(true);
+    const otro = auditar('Mira [esta web](https://inventada.example/fondo-2026.pdf) o https://otra.example.', ev);
+    expect(otro.ok).toBe(false);
+    expect(otro.enlaces).toEqual(['https://inventada.example/fondo-2026.pdf', 'https://otra.example']);
+    expect(otro.huerfanos).toEqual([]);
+  });
+});

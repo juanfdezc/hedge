@@ -172,3 +172,40 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(sugerenciasCliente((await datos.cliente('lucia-m'))!).map((x) => x.plantilla)).not.toContain('afecta_petroleo');
   });
 });
+
+describe('fichas y costes sin modelo', () => {
+  it('«¿Cuánto me cuestan mis fondos?» de Lucía: tabla, total, gráfico y la ficha del que más cuesta como oferta', async () => {
+    const conv = nuevaConversacion();
+    const r = await responderPlantilla(conv, 'costes', op('lucia-m'));
+    expect(r.auditoria.ok, r.texto).toBe(true);
+    expect(r.texto).toContain('**44,84 €** al año, un 0,16 %');
+    expect(r.texto).toContain('| VanEck Semiconductor UCITS ETF | 3.792,36 € | 0,35 % | 13,27 € |');
+    expect(r.texto).toMatch(/```grafico/);
+    expect(r.texto).toMatch(/descontados de su precio/);
+    expect(conv.oferta).toBe('ficha:IE00BMC38736');
+  });
+
+  it('la ficha de un producto: riesgo, costes, lo que le cuesta y el enlace al KID, que el auditor deja pasar porque lo da la herramienta', async () => {
+    const conv = nuevaConversacion();
+    const r = await responderPlantilla(conv, 'ficha:IE0032620787', op('lucia-m'));
+    expect(r.auditoria.ok, r.texto).toBe(true);
+    expect(r.texto).toContain('**4 de 7** (medio)');
+    expect(r.texto).toContain('| Gestión y otros, cada año | 0,10 % |');
+    expect(r.texto).toContain('| De entrada (máximo) | no cobra |');
+    expect(r.texto).toContain('te cuesta unos **7,92 €** al año');
+    expect(r.texto).toContain('[Abrir el KID](https://fund-docs.vanguard.com/ie0032620787_priipskid_chen.pdf)');
+    expect(conv.oferta).toBe('costes');
+    // Un producto que no tiene: por cada 10.000 €.
+    const p = await responderPlantilla(nuevaConversacion(), 'ficha:FR0010149120', op('pablo-r'));
+    expect(p.auditoria.ok, p.texto).toBe(true);
+    expect(p.texto).toContain('Por cada 10.000,00 € invertidos costaría unos **122,00 €** al año');
+    expect(p.texto).toMatch(/quien lo vende podría/);
+  });
+
+  it('el Cliente B no tiene el botón (tres carteras) y sus informes no traen ISIN', async () => {
+    const ficha = (await datos.cliente('cliente-b'))!;
+    expect(sugerenciasCliente(ficha).map((s) => s.plantilla)).not.toContain('costes');
+    expect(await plantillaCliente(datos, 'lucia-m', 'ficha:IE0032620787')).not.toBeNull();
+    expect(await plantillaCliente(datos, 'lucia-m', 'ficha:nada')).toBeNull();
+  });
+});

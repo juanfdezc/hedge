@@ -79,7 +79,8 @@ export async function POST(req: Request) {
         const delCliente = { ...comun, datos: d, cliente: s.usuario, controles: controlesDe(s.usuario) };
         const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientesDe(s.usuario) };
         if (novedades) await responderApertura(conv, novedades, delCliente);
-        else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, delCliente));
+        // La ficha de un producto se pide desde el panel: en la historia queda con el nombre que vio el cliente.
+        else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, { ...delCliente, ...(fija.startsWith('ficha:') && pregunta && pregunta.length <= 200 ? { pregunta } : {}) }));
         else if (gestora) await responderGestor(conv, pregunta, deLaGestora);
         // Lo escrito: si el código reconoce la pregunta, plantilla sin modelo; si no, Claude.
         else await responderCliente(conv, pregunta, delCliente);

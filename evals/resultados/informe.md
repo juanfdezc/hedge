@@ -1,6 +1,6 @@
-# Evals de Faro · 12/12/26, 19:22
+# Evals de Faro · 12/12/26, 22:15
 
-Semilla 1 · 25 clientes inventados · 4.4 s. Se repite igual con `pnpm evals --semilla 1 --clientes 25`.
+Semilla 1 · 25 clientes inventados · 6.8 s. Se repite igual con `pnpm evals --semilla 1 --clientes 25`.
 
 | Qué se prueba | Resultado |
 |---|---|
@@ -13,17 +13,17 @@ Semilla 1 · 25 clientes inventados · 4.4 s. Se repite igual con `pnpm evals --
 
 | Caso | Qué tiene | Resultado | Lo que dice Faro |
 |---|---|---|---|
-| saldo-no-cuadra | Una comisión cambiada: el saldo del banco ya no cuadra con los movimientos | ✅ detectado | fila 3: el saldo del fichero (69910.21) no cuadra con el calculado (69885.21) |
-| venta-de-mas | Vende tres veces lo que tiene | ✅ detectado | fila 13: venta de 113.029 participaciones de ES0175981002, pero solo hay 37.676451 |
-| traspaso-descuadrado | La entrada de un traspaso no es igual a la salida | ✅ detectado | fila 7: la entrada (23273.51) no cuadra con la salida de la fila 6 (23223.51) |
-| importe-no-cuadra | El importe de una compra no es participaciones × precio | ✅ detectado | fila 3: el importe 23103.93 no cuadra con participaciones × precio = 23066.72 |
-| fecha-imposible | Un 31 de febrero | ✅ detectado | fila 20: fecha no válida: "2026-02-31" |
+| saldo-no-cuadra | Una comisión cambiada: el saldo del banco ya no cuadra con los movimientos | ✅ detectado | fila 3: el saldo del fichero (32799.82) no cuadra con el calculado (32774.82) |
+| venta-de-mas | Vende tres veces lo que tiene | ✅ detectado | fila 27: venta de 60.158 participaciones de IE00BYX5NX33, pero solo hay 40.727035 |
+| traspaso-descuadrado | La entrada de un traspaso no es igual a la salida | ✅ detectado | fila 9: la entrada (10626.47) no cuadra con la salida de la fila 8 (10576.47) |
+| importe-no-cuadra | El importe de una compra no es participaciones × precio | ✅ detectado | fila 3: el importe 5232.20 no cuadra con participaciones × precio = 5194.99 |
+| fecha-imposible | Un 31 de febrero | ✅ detectado | fila 25: fecha no válida: "2026-02-31" |
 | sin-fechas | Sin columna de fecha | ✅ detectado | No encuentro una tabla de movimientos (fecha, importe y producto) ni de posiciones (producto, participaciones y valor). Columnas vistas: Tipo de operación, Producto, ISIN, Participaciones, Valor liquidativo, Importe, Comisión, Retención IRPF, Divisa. |
 | vacio | Un fichero vacío | ✅ detectado | No reconozco el formato del fichero: tiene que ser Excel (.xlsx) o CSV. |
 | basura | Bytes sin sentido | ✅ detectado | No reconozco el formato del fichero: tiene que ser Excel (.xlsx) o CSV. |
 | xls-antiguo | Un .xls de Excel 97 | ✅ detectado | Es un Excel antiguo (.xls). Ábrelo y guárdalo como .xlsx o como CSV, y vuelve a subirlo. |
 | fila-duplicada | Una compra repetida dos veces (exportación duplicada), sin columna de saldo | ✅ detectado | fila 4: idéntica a la fila 3 (misma fecha, tipo, producto e importe): si no son dos operaciones distintas, el extracto está duplicado |
-| sin-dinero | Una retirada mayor que el efectivo que hay | ✅ detectado | fila 38: el efectivo queda en negativo (-9982107.96 €) |
+| sin-dinero | Una retirada mayor que el efectivo que hay | ✅ detectado | fila 49: el efectivo queda en negativo (-9939724.44 €) |
 | columnas-cambiadas | Las columnas de precio y participaciones intercambiadas | ✅ detectado | el precio de cada producto varía más que sus participaciones: parece que las columnas de precio y participaciones están cambiadas |
 
 ## Barreras
@@ -56,203 +56,203 @@ Exacto: igual que la verdad en cada movimiento (fecha, tipo, producto, participa
 
 | Cliente | Banco y formato | Movimientos | Resultado | Detalle |
 |---|---|---|---|---|
-| Hugo B. (semilla 1) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 36 | ✅ exacto | 2 avisos |
-| Hugo B. (semilla 1) | NorthBridge (Excel en inglés, mes/día) | 36 | ✅ exacto |  |
-| Hugo B. (semilla 1) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 36 | ✅ exacto |  |
-| Hugo B. (semilla 1) | Cuenta Digital (CSV con comillas) | 36 | ✅ exacto |  |
-| Hugo B. (semilla 1) | Bróker Neo (sin ISIN) | 36 | ✅ exacto | 3 avisos |
-| Hugo B. (semilla 1) | Banca Privada Íbera (solo posiciones) | 36 | ✅ exacto | 3 posiciones, 118916.91 € |
-| Hugo B. (semilla 1) | Alto Valor Bank, inventado (CSV bom «;», fechas dmy/, números es-plano, sin signo, con saldo, tipos «Buy») | 36 | ✅ exacto |  |
-| Hugo B. (semilla 1) | Alto Valor Bank, inventado (Excel, fechas iso, signo menos, tipos «Suscripción») | 36 | ✅ exacto | 1 avisos |
-| Irene C. (semilla 2) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 31 | ✅ exacto | 2 avisos |
-| Irene C. (semilla 2) | NorthBridge (Excel en inglés, mes/día) | 31 | ✅ exacto |  |
-| Irene C. (semilla 2) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 31 | ✅ exacto |  |
-| Irene C. (semilla 2) | Cuenta Digital (CSV con comillas) | 31 | ✅ exacto |  |
-| Irene C. (semilla 2) | Bróker Neo (sin ISIN) | 31 | ✅ exacto | 6 avisos |
-| Irene C. (semilla 2) | Banca Privada Íbera (solo posiciones) | 31 | ✅ exacto | 4 posiciones, 95901.03 € |
-| Irene C. (semilla 2) | Patrimonia Securities, inventado (Excel, fechas excel, signo menos, con saldo, tipos «COMPRA DE VALORES») | 31 | ✅ exacto | 1 avisos |
-| Irene C. (semilla 2) | Finanzia Online, inventado (Excel, fechas excel, sin signo, tipos «Purchase») | 31 | ✅ exacto | 1 avisos |
-| Carlos R. (semilla 3) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 56 | ✅ exacto | 2 avisos |
-| Carlos R. (semilla 3) | NorthBridge (Excel en inglés, mes/día) | 56 | ✅ exacto |  |
-| Carlos R. (semilla 3) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 56 | ✅ exacto |  |
-| Carlos R. (semilla 3) | Cuenta Digital (CSV con comillas) | 56 | ✅ exacto |  |
-| Carlos R. (semilla 3) | Bróker Neo (sin ISIN) | 56 | ✅ exacto | 8 avisos |
-| Carlos R. (semilla 3) | Banca Privada Íbera (solo posiciones) | 56 | ✅ exacto | 7 posiciones, 76176.97 € |
-| Carlos R. (semilla 3) | Kestrel Wealth, inventado (CSV utf8 «;», fechas iso, números plano, signo parentesis, con saldo, tipos «Buy») | 56 | ✅ exacto |  |
-| Carlos R. (semilla 3) | Caja Cantábrica, inventado (CSV latin1 «,», fechas dmy., números plano, sin signo, con saldo, tipos «Compra») | 56 | ✅ exacto |  |
-| Elena M. (semilla 4) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 47 | ✅ exacto | 2 avisos |
-| Elena M. (semilla 4) | NorthBridge (Excel en inglés, mes/día) | 47 | ✅ exacto |  |
-| Elena M. (semilla 4) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 47 | ✅ exacto |  |
-| Elena M. (semilla 4) | Cuenta Digital (CSV con comillas) | 47 | ✅ exacto |  |
-| Elena M. (semilla 4) | Bróker Neo (sin ISIN) | 47 | ✅ exacto | 7 avisos |
-| Elena M. (semilla 4) | Banca Privada Íbera (solo posiciones) | 47 | ✅ exacto | 7 posiciones, 94652.92 € |
-| Elena M. (semilla 4) | Patrimonia Securities, inventado (Excel, fechas excel, sin signo, con saldo, tipos «Purchase») | 47 | ✅ exacto | 1 avisos |
-| Elena M. (semilla 4) | Banco Pirineo, inventado (Excel, fechas dmy/, sin signo, tipos «Suscripción») | 47 | ✅ exacto |  |
-| Diego L. (semilla 5) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 36 | ✅ exacto | 2 avisos |
-| Diego L. (semilla 5) | NorthBridge (Excel en inglés, mes/día) | 36 | ✅ exacto |  |
-| Diego L. (semilla 5) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 36 | ✅ exacto |  |
-| Diego L. (semilla 5) | Cuenta Digital (CSV con comillas) | 36 | ✅ exacto |  |
-| Diego L. (semilla 5) | Bróker Neo (sin ISIN) | 36 | ✅ exacto | 7 avisos |
-| Diego L. (semilla 5) | Banca Privada Íbera (solo posiciones) | 36 | ✅ exacto | 5 posiciones, 94722.83 € |
-| Diego L. (semilla 5) | Banco Pirineo, inventado (Excel, fechas dmy-, sin signo, con saldo, tipos «Suscripción») | 36 | ✅ exacto |  |
-| Diego L. (semilla 5) | Finanzia Online, inventado (CSV bom «;», fechas dmy., números es, sin signo, con saldo, tipos «Compra») | 36 | ✅ exacto |  |
-| Marta S. (semilla 6) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 53 | ✅ exacto | 2 avisos |
-| Marta S. (semilla 6) | NorthBridge (Excel en inglés, mes/día) | 53 | ✅ exacto |  |
-| Marta S. (semilla 6) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 53 | ✅ exacto |  |
-| Marta S. (semilla 6) | Cuenta Digital (CSV con comillas) | 53 | ✅ exacto |  |
-| Marta S. (semilla 6) | Bróker Neo (sin ISIN) | 53 | ✅ exacto | 5 avisos |
-| Marta S. (semilla 6) | Banca Privada Íbera (solo posiciones) | 53 | ✅ exacto | 5 posiciones, 100220.43 € |
-| Marta S. (semilla 6) | Banco Pirineo, inventado (Excel, fechas excel, signo menos, ISIN en el nombre, tipos «Buy») | 53 | ✅ exacto |  |
-| Marta S. (semilla 6) | Banco Pirineo, inventado (Excel, fechas excel, signo menos, tipos «Buy») | 53 | ✅ exacto | 1 avisos |
-| Diego L. (semilla 7) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 58 | ✅ exacto | 2 avisos |
-| Diego L. (semilla 7) | NorthBridge (Excel en inglés, mes/día) | 58 | ✅ exacto |  |
-| Diego L. (semilla 7) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 58 | ✅ exacto |  |
-| Diego L. (semilla 7) | Cuenta Digital (CSV con comillas) | 58 | ✅ exacto |  |
-| Diego L. (semilla 7) | Bróker Neo (sin ISIN) | 58 | ✅ exacto | 5 avisos |
-| Diego L. (semilla 7) | Banca Privada Íbera (solo posiciones) | 58 | ✅ exacto | 4 posiciones, 148339.58 € |
-| Diego L. (semilla 7) | Banca Levante, inventado (Excel, fechas dmy., signo menos, tipos «Compra») | 58 | ✅ exacto | 1 avisos |
-| Diego L. (semilla 7) | Finanzia Online, inventado (CSV latin1 «;», fechas dmy., números en, signo menos, con saldo, tipos «Suscripción») | 58 | ✅ exacto |  |
-| Hugo B. (semilla 8) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 46 | ✅ exacto | 2 avisos |
-| Hugo B. (semilla 8) | NorthBridge (Excel en inglés, mes/día) | 46 | ✅ exacto |  |
-| Hugo B. (semilla 8) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 46 | ✅ exacto |  |
-| Hugo B. (semilla 8) | Cuenta Digital (CSV con comillas) | 46 | ✅ exacto |  |
-| Hugo B. (semilla 8) | Bróker Neo (sin ISIN) | 46 | ✅ exacto | 7 avisos |
-| Hugo B. (semilla 8) | Banca Privada Íbera (solo posiciones) | 46 | ✅ exacto | 7 posiciones, 93327.81 € |
-| Hugo B. (semilla 8) | Finanzia Online, inventado (Excel, fechas excel, signo menos, con saldo, tipos «Compra») | 46 | ✅ exacto | 1 avisos |
-| Hugo B. (semilla 8) | Banco Pirineo, inventado (CSV latin1 «;», fechas dmy-, números en, signo menos, tipos «COMPRA DE VALORES») | 46 | ✅ exacto | 1 avisos |
-| Marta S. (semilla 9) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 45 | ✅ exacto | 2 avisos |
-| Marta S. (semilla 9) | NorthBridge (Excel en inglés, mes/día) | 45 | ✅ exacto |  |
-| Marta S. (semilla 9) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 45 | ✅ exacto |  |
-| Marta S. (semilla 9) | Cuenta Digital (CSV con comillas) | 45 | ✅ exacto |  |
-| Marta S. (semilla 9) | Bróker Neo (sin ISIN) | 45 | ✅ exacto | 6 avisos |
-| Marta S. (semilla 9) | Banca Privada Íbera (solo posiciones) | 45 | ✅ exacto | 5 posiciones, 126838.58 € |
-| Marta S. (semilla 9) | Finanzia Online, inventado (CSV utf8 «tab», fechas dmy/, números es-plano, signo parentesis, tipos «Compra») | 45 | ✅ exacto | 1 avisos |
-| Marta S. (semilla 9) | Banca Levante, inventado (CSV utf8 «tab», fechas dmy., números es-plano, sin signo, con saldo, tipos «Compra») | 45 | ✅ exacto | 1 avisos |
-| Javier P. (semilla 10) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 21 | ✅ exacto | 2 avisos |
-| Javier P. (semilla 10) | NorthBridge (Excel en inglés, mes/día) | 21 | ✅ exacto |  |
-| Javier P. (semilla 10) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 21 | ✅ exacto |  |
-| Javier P. (semilla 10) | Cuenta Digital (CSV con comillas) | 21 | ✅ exacto |  |
-| Javier P. (semilla 10) | Bróker Neo (sin ISIN) | 21 | ✅ exacto | 6 avisos |
-| Javier P. (semilla 10) | Banca Privada Íbera (solo posiciones) | 21 | ✅ exacto | 6 posiciones, 134477.34 € |
-| Javier P. (semilla 10) | Banca Levante, inventado (Excel, fechas excel, signo menos, con saldo, tipos «COMPRA DE VALORES») | 21 | ✅ exacto |  |
-| Javier P. (semilla 10) | Caja Cantábrica, inventado (CSV utf8 «;», fechas iso, números en, sin signo, con saldo, ISIN en el nombre, tipos «COMPRA DE VALORES») | 21 | ✅ exacto |  |
-| Elena M. (semilla 11) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 59 | ✅ exacto | 2 avisos |
-| Elena M. (semilla 11) | NorthBridge (Excel en inglés, mes/día) | 59 | ✅ exacto |  |
-| Elena M. (semilla 11) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 59 | ✅ exacto |  |
-| Elena M. (semilla 11) | Cuenta Digital (CSV con comillas) | 59 | ✅ exacto |  |
-| Elena M. (semilla 11) | Bróker Neo (sin ISIN) | 59 | ✅ exacto | 4 avisos |
-| Elena M. (semilla 11) | Banca Privada Íbera (solo posiciones) | 59 | ✅ exacto | 4 posiciones, 102066.91 € |
-| Elena M. (semilla 11) | Banco Pirineo, inventado (CSV utf8 «,», fechas iso, números es-plano, signo menos, con saldo, tipos «Purchase») | 59 | ✅ exacto |  |
-| Elena M. (semilla 11) | Finanzia Online, inventado (Excel, fechas excel, sin signo, tipos «Compra») | 59 | ✅ exacto | 1 avisos |
-| Elena M. (semilla 12) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 28 | ✅ exacto | 2 avisos |
-| Elena M. (semilla 12) | NorthBridge (Excel en inglés, mes/día) | 28 | ✅ exacto |  |
-| Elena M. (semilla 12) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 28 | ✅ exacto |  |
-| Elena M. (semilla 12) | Cuenta Digital (CSV con comillas) | 28 | ✅ exacto |  |
-| Elena M. (semilla 12) | Bróker Neo (sin ISIN) | 28 | ✅ exacto | 7 avisos |
-| Elena M. (semilla 12) | Banca Privada Íbera (solo posiciones) | 28 | ✅ exacto | 7 posiciones, 100541.54 € |
-| Elena M. (semilla 12) | Alto Valor Bank, inventado (CSV bom «,», fechas dmy., números es-plano, signo menos, tipos «COMPRA DE VALORES») | 28 | ✅ exacto | 1 avisos |
-| Elena M. (semilla 12) | Patrimonia Securities, inventado (CSV latin1 «tab», fechas iso, números en, signo final, con saldo, tipos «COMPRA DE VALORES») | 28 | ✅ exacto |  |
-| Carlos R. (semilla 13) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 22 | ✅ exacto | 2 avisos |
-| Carlos R. (semilla 13) | NorthBridge (Excel en inglés, mes/día) | 22 | ✅ exacto |  |
-| Carlos R. (semilla 13) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 22 | ✅ exacto |  |
-| Carlos R. (semilla 13) | Cuenta Digital (CSV con comillas) | 22 | ✅ exacto |  |
-| Carlos R. (semilla 13) | Bróker Neo (sin ISIN) | 22 | ✅ exacto | 5 avisos |
-| Carlos R. (semilla 13) | Banca Privada Íbera (solo posiciones) | 22 | ✅ exacto | 5 posiciones, 69841.82 € |
-| Carlos R. (semilla 13) | Banca Levante, inventado (Excel, fechas dmy/, signo menos, con saldo, tipos «COMPRA DE VALORES») | 22 | ✅ exacto | 1 avisos |
-| Carlos R. (semilla 13) | Banco del Duero, inventado (CSV latin1 «,», fechas dmy-, números plano, sin signo, tipos «Suscripción») | 22 | ✅ exacto |  |
-| Marta S. (semilla 14) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 34 | ✅ exacto | 2 avisos |
-| Marta S. (semilla 14) | NorthBridge (Excel en inglés, mes/día) | 34 | ✅ exacto |  |
-| Marta S. (semilla 14) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 34 | ✅ exacto |  |
-| Marta S. (semilla 14) | Cuenta Digital (CSV con comillas) | 34 | ✅ exacto |  |
-| Marta S. (semilla 14) | Bróker Neo (sin ISIN) | 34 | ✅ exacto | 5 avisos |
-| Marta S. (semilla 14) | Banca Privada Íbera (solo posiciones) | 34 | ✅ exacto | 4 posiciones, 175132.64 € |
-| Marta S. (semilla 14) | Finanzia Online, inventado (Excel, fechas excel, signo menos, con saldo, tipos «Suscripción») | 34 | ✅ exacto |  |
-| Marta S. (semilla 14) | Finanzia Online, inventado (CSV bom «,», fechas dmy., números es, sin signo, tipos «COMPRA DE VALORES») | 34 | ✅ exacto | 1 avisos |
-| Marta S. (semilla 15) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 27 | ✅ exacto | 2 avisos |
-| Marta S. (semilla 15) | NorthBridge (Excel en inglés, mes/día) | 27 | ✅ exacto |  |
-| Marta S. (semilla 15) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 27 | ✅ exacto |  |
-| Marta S. (semilla 15) | Cuenta Digital (CSV con comillas) | 27 | ✅ exacto |  |
-| Marta S. (semilla 15) | Bróker Neo (sin ISIN) | 27 | ✅ exacto | 3 avisos |
-| Marta S. (semilla 15) | Banca Privada Íbera (solo posiciones) | 27 | ✅ exacto | 2 posiciones, 37834.68 € |
-| Marta S. (semilla 15) | Patrimonia Securities, inventado (CSV utf8 «;», fechas iso, números plano, signo parentesis, con saldo, tipos «Purchase») | 27 | ✅ exacto |  |
-| Marta S. (semilla 15) | Banca Levante, inventado (CSV utf8 «;», fechas iso, números es-plano, sin signo, con saldo, tipos «Buy») | 27 | ✅ exacto |  |
-| Javier P. (semilla 16) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 28 | ✅ exacto | 2 avisos |
-| Javier P. (semilla 16) | NorthBridge (Excel en inglés, mes/día) | 28 | ✅ exacto |  |
-| Javier P. (semilla 16) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 28 | ✅ exacto |  |
-| Javier P. (semilla 16) | Cuenta Digital (CSV con comillas) | 28 | ✅ exacto |  |
-| Javier P. (semilla 16) | Bróker Neo (sin ISIN) | 28 | ✅ exacto | 5 avisos |
-| Javier P. (semilla 16) | Banca Privada Íbera (solo posiciones) | 28 | ✅ exacto | 5 posiciones, 129196.52 € |
-| Javier P. (semilla 16) | Alto Valor Bank, inventado (Excel, fechas excel, sin signo, tipos «Compra») | 28 | ✅ exacto | 1 avisos |
-| Javier P. (semilla 16) | Banca Levante, inventado (CSV bom «tab», fechas dmy/, números plano, sin signo, tipos «Buy») | 28 | ✅ exacto |  |
-| Carlos R. (semilla 17) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 41 | ✅ exacto | 2 avisos |
-| Carlos R. (semilla 17) | NorthBridge (Excel en inglés, mes/día) | 41 | ✅ exacto |  |
-| Carlos R. (semilla 17) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 41 | ✅ exacto |  |
-| Carlos R. (semilla 17) | Cuenta Digital (CSV con comillas) | 41 | ✅ exacto |  |
-| Carlos R. (semilla 17) | Bróker Neo (sin ISIN) | 41 | ✅ exacto | 5 avisos |
-| Carlos R. (semilla 17) | Banca Privada Íbera (solo posiciones) | 41 | ✅ exacto | 3 posiciones, 114895.50 € |
-| Carlos R. (semilla 17) | Finanzia Online, inventado (CSV bom «;», fechas dmy-, números plano, signo parentesis, tipos «Compra») | 41 | ✅ exacto |  |
-| Carlos R. (semilla 17) | Finanzia Online, inventado (CSV bom «tab», fechas dmy-, números en, signo parentesis, con saldo, tipos «Compra») | 41 | ✅ exacto | 1 avisos |
-| Irene C. (semilla 18) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 30 | ✅ exacto | 2 avisos |
-| Irene C. (semilla 18) | NorthBridge (Excel en inglés, mes/día) | 30 | ✅ exacto |  |
-| Irene C. (semilla 18) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 30 | ✅ exacto |  |
-| Irene C. (semilla 18) | Cuenta Digital (CSV con comillas) | 30 | ✅ exacto |  |
-| Irene C. (semilla 18) | Bróker Neo (sin ISIN) | 30 | ✅ exacto | 3 avisos |
-| Irene C. (semilla 18) | Banca Privada Íbera (solo posiciones) | 30 | ✅ exacto | 3 posiciones, 65559.77 € |
-| Irene C. (semilla 18) | Banca Levante, inventado (Excel, fechas excel, sin signo, tipos «Buy») | 30 | ✅ exacto |  |
-| Irene C. (semilla 18) | Banca Levante, inventado (CSV latin1 «;», fechas iso, números plano, sin signo, con saldo, tipos «Buy») | 30 | ✅ exacto |  |
-| Javier P. (semilla 19) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 69 | ✅ exacto | 2 avisos |
-| Javier P. (semilla 19) | NorthBridge (Excel en inglés, mes/día) | 69 | ✅ exacto |  |
-| Javier P. (semilla 19) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 69 | ✅ exacto |  |
-| Javier P. (semilla 19) | Cuenta Digital (CSV con comillas) | 69 | ✅ exacto |  |
-| Javier P. (semilla 19) | Bróker Neo (sin ISIN) | 69 | ✅ exacto | 6 avisos |
-| Javier P. (semilla 19) | Banca Privada Íbera (solo posiciones) | 69 | ✅ exacto | 5 posiciones, 112849.89 € |
-| Javier P. (semilla 19) | Kestrel Wealth, inventado (Excel, fechas iso, sin signo, tipos «Purchase») | 69 | ✅ exacto |  |
-| Javier P. (semilla 19) | Alto Valor Bank, inventado (CSV latin1 «,», fechas iso, números en, signo final, ISIN en el nombre, tipos «Buy») | 69 | ✅ exacto |  |
-| Marta S. (semilla 20) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 35 | ✅ exacto | 2 avisos |
-| Marta S. (semilla 20) | NorthBridge (Excel en inglés, mes/día) | 35 | ✅ exacto |  |
-| Marta S. (semilla 20) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 35 | ✅ exacto |  |
-| Marta S. (semilla 20) | Cuenta Digital (CSV con comillas) | 35 | ✅ exacto |  |
-| Marta S. (semilla 20) | Bróker Neo (sin ISIN) | 35 | ✅ exacto | 3 avisos |
-| Marta S. (semilla 20) | Banca Privada Íbera (solo posiciones) | 35 | ✅ exacto | 3 posiciones, 171424.94 € |
-| Marta S. (semilla 20) | Kestrel Wealth, inventado (CSV utf8 «;», fechas iso, números es, sin signo, con saldo, tipos «Buy») | 35 | ✅ exacto | 1 avisos |
-| Marta S. (semilla 20) | Banco Pirineo, inventado (CSV utf8 «,», fechas iso, números plano, signo final, tipos «COMPRA DE VALORES») | 35 | ✅ exacto |  |
-| Marta S. (semilla 21) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 61 | ✅ exacto | 2 avisos |
-| Marta S. (semilla 21) | NorthBridge (Excel en inglés, mes/día) | 61 | ✅ exacto |  |
-| Marta S. (semilla 21) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 61 | ✅ exacto |  |
-| Marta S. (semilla 21) | Cuenta Digital (CSV con comillas) | 61 | ✅ exacto |  |
-| Marta S. (semilla 21) | Bróker Neo (sin ISIN) | 61 | ✅ exacto | 4 avisos |
-| Marta S. (semilla 21) | Banca Privada Íbera (solo posiciones) | 61 | ✅ exacto | 2 posiciones, 130187.96 € |
-| Marta S. (semilla 21) | Kestrel Wealth, inventado (Excel, fechas excel, sin signo, tipos «Compra») | 61 | ✅ exacto |  |
-| Marta S. (semilla 21) | Finanzia Online, inventado (Excel, fechas excel, signo menos, con saldo, tipos «Purchase») | 61 | ✅ exacto | 1 avisos |
-| Elena M. (semilla 22) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 61 | ✅ exacto | 2 avisos |
-| Elena M. (semilla 22) | NorthBridge (Excel en inglés, mes/día) | 61 | ✅ exacto |  |
-| Elena M. (semilla 22) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 61 | ✅ exacto |  |
-| Elena M. (semilla 22) | Cuenta Digital (CSV con comillas) | 61 | ✅ exacto |  |
-| Elena M. (semilla 22) | Bróker Neo (sin ISIN) | 61 | ✅ exacto | 6 avisos |
-| Elena M. (semilla 22) | Banca Privada Íbera (solo posiciones) | 61 | ✅ exacto | 4 posiciones, 138494.86 € |
-| Elena M. (semilla 22) | Banco del Duero, inventado (CSV latin1 «,», fechas iso, números plano, signo menos, tipos «Suscripción») | 61 | ✅ exacto |  |
-| Elena M. (semilla 22) | Finanzia Online, inventado (CSV utf8 «;», fechas dmy/, números plano, signo parentesis, con saldo, tipos «Purchase») | 61 | ✅ exacto | 1 avisos |
-| Pablo V. (semilla 23) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 45 | ✅ exacto | 2 avisos |
-| Pablo V. (semilla 23) | NorthBridge (Excel en inglés, mes/día) | 45 | ✅ exacto |  |
-| Pablo V. (semilla 23) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 45 | ✅ exacto |  |
-| Pablo V. (semilla 23) | Cuenta Digital (CSV con comillas) | 45 | ✅ exacto |  |
-| Pablo V. (semilla 23) | Bróker Neo (sin ISIN) | 45 | ✅ exacto | 5 avisos |
-| Pablo V. (semilla 23) | Banca Privada Íbera (solo posiciones) | 45 | ✅ exacto | 5 posiciones, 108840.82 € |
-| Pablo V. (semilla 23) | Banco Pirineo, inventado (Excel, fechas excel, signo menos, con saldo, tipos «COMPRA DE VALORES») | 45 | ✅ exacto | 1 avisos |
-| Pablo V. (semilla 23) | Kestrel Wealth, inventado (CSV latin1 «;», fechas dmy., números en, sin signo, con saldo, tipos «Suscripción») | 45 | ✅ exacto |  |
-| Ana G. (semilla 24) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 29 | ✅ exacto | 2 avisos |
-| Ana G. (semilla 24) | NorthBridge (Excel en inglés, mes/día) | 29 | ✅ exacto |  |
-| Ana G. (semilla 24) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 29 | ✅ exacto |  |
-| Ana G. (semilla 24) | Cuenta Digital (CSV con comillas) | 29 | ✅ exacto |  |
-| Ana G. (semilla 24) | Bróker Neo (sin ISIN) | 29 | ✅ exacto | 7 avisos |
-| Ana G. (semilla 24) | Banca Privada Íbera (solo posiciones) | 29 | ✅ exacto | 4 posiciones, 156839.71 € |
-| Ana G. (semilla 24) | Patrimonia Securities, inventado (CSV utf8 «;», fechas dmy/, números es-plano, sin signo, con saldo, tipos «Purchase») | 29 | ✅ exacto | 1 avisos |
-| Ana G. (semilla 24) | Banco del Duero, inventado (Excel, fechas dmy., sin signo, ISIN en el nombre, tipos «Suscripción») | 29 | ✅ exacto | 1 avisos |
-| Carlos R. (semilla 25) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 48 | ✅ exacto | 2 avisos |
-| Carlos R. (semilla 25) | NorthBridge (Excel en inglés, mes/día) | 48 | ✅ exacto |  |
-| Carlos R. (semilla 25) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 48 | ✅ exacto |  |
-| Carlos R. (semilla 25) | Cuenta Digital (CSV con comillas) | 48 | ✅ exacto |  |
-| Carlos R. (semilla 25) | Bróker Neo (sin ISIN) | 48 | ✅ exacto | 4 avisos |
-| Carlos R. (semilla 25) | Banca Privada Íbera (solo posiciones) | 48 | ✅ exacto | 3 posiciones, 91715.74 € |
-| Carlos R. (semilla 25) | Patrimonia Securities, inventado (CSV bom «;», fechas iso, números es-plano, sin signo, con saldo, ISIN en el nombre, tipos «Compra») | 48 | ✅ exacto |  |
-| Carlos R. (semilla 25) | Alto Valor Bank, inventado (CSV bom «;», fechas iso, números es, signo menos, tipos «Suscripción») | 48 | ✅ exacto |  |
+| Sofía T. (semilla 1) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 47 | ✅ exacto | 2 avisos |
+| Sofía T. (semilla 1) | NorthBridge (Excel en inglés, mes/día) | 47 | ✅ exacto |  |
+| Sofía T. (semilla 1) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 47 | ✅ exacto |  |
+| Sofía T. (semilla 1) | Cuenta Digital (CSV con comillas) | 47 | ✅ exacto |  |
+| Sofía T. (semilla 1) | Bróker Neo (sin ISIN) | 47 | ✅ exacto | 4 avisos |
+| Sofía T. (semilla 1) | Banca Privada Íbera (solo posiciones) | 47 | ✅ exacto | 1 posiciones, 72009.22 € |
+| Sofía T. (semilla 1) | Alto Valor Bank, inventado (CSV bom «;», fechas dmy/, números es-plano, sin signo, con saldo, tipos «Buy») | 47 | ✅ exacto |  |
+| Sofía T. (semilla 1) | Alto Valor Bank, inventado (Excel, fechas iso, signo menos, tipos «Suscripción») | 47 | ✅ exacto | 1 avisos |
+| Ana G. (semilla 2) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 70 | ✅ exacto | 2 avisos |
+| Ana G. (semilla 2) | NorthBridge (Excel en inglés, mes/día) | 70 | ✅ exacto |  |
+| Ana G. (semilla 2) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 70 | ✅ exacto |  |
+| Ana G. (semilla 2) | Cuenta Digital (CSV con comillas) | 70 | ✅ exacto |  |
+| Ana G. (semilla 2) | Bróker Neo (sin ISIN) | 70 | ✅ exacto | 5 avisos |
+| Ana G. (semilla 2) | Banca Privada Íbera (solo posiciones) | 70 | ✅ exacto | 2 posiciones, 158903.19 € |
+| Ana G. (semilla 2) | Patrimonia Securities, inventado (Excel, fechas excel, signo menos, con saldo, tipos «COMPRA DE VALORES») | 70 | ✅ exacto | 1 avisos |
+| Ana G. (semilla 2) | Finanzia Online, inventado (Excel, fechas excel, sin signo, tipos «Purchase») | 70 | ✅ exacto | 1 avisos |
+| Irene C. (semilla 3) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 58 | ✅ exacto | 2 avisos |
+| Irene C. (semilla 3) | NorthBridge (Excel en inglés, mes/día) | 58 | ✅ exacto |  |
+| Irene C. (semilla 3) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 58 | ✅ exacto |  |
+| Irene C. (semilla 3) | Cuenta Digital (CSV con comillas) | 58 | ✅ exacto |  |
+| Irene C. (semilla 3) | Bróker Neo (sin ISIN) | 58 | ✅ exacto | 4 avisos |
+| Irene C. (semilla 3) | Banca Privada Íbera (solo posiciones) | 58 | ✅ exacto | 3 posiciones, 134526.22 € |
+| Irene C. (semilla 3) | Kestrel Wealth, inventado (CSV utf8 «;», fechas iso, números plano, signo parentesis, con saldo, tipos «Buy») | 58 | ✅ exacto |  |
+| Irene C. (semilla 3) | Caja Cantábrica, inventado (CSV latin1 «,», fechas dmy., números plano, sin signo, con saldo, tipos «Compra») | 58 | ✅ exacto |  |
+| Marta S. (semilla 4) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 24 | ✅ exacto | 2 avisos |
+| Marta S. (semilla 4) | NorthBridge (Excel en inglés, mes/día) | 24 | ✅ exacto |  |
+| Marta S. (semilla 4) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 24 | ✅ exacto |  |
+| Marta S. (semilla 4) | Cuenta Digital (CSV con comillas) | 24 | ✅ exacto |  |
+| Marta S. (semilla 4) | Bróker Neo (sin ISIN) | 24 | ✅ exacto | 7 avisos |
+| Marta S. (semilla 4) | Banca Privada Íbera (solo posiciones) | 24 | ✅ exacto | 7 posiciones, 152807.32 € |
+| Marta S. (semilla 4) | Patrimonia Securities, inventado (Excel, fechas excel, sin signo, con saldo, tipos «Purchase») | 24 | ✅ exacto | 1 avisos |
+| Marta S. (semilla 4) | Banco Pirineo, inventado (Excel, fechas dmy/, sin signo, tipos «Suscripción») | 24 | ✅ exacto |  |
+| Hugo B. (semilla 5) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 68 | ✅ exacto | 2 avisos |
+| Hugo B. (semilla 5) | NorthBridge (Excel en inglés, mes/día) | 68 | ✅ exacto |  |
+| Hugo B. (semilla 5) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 68 | ✅ exacto |  |
+| Hugo B. (semilla 5) | Cuenta Digital (CSV con comillas) | 68 | ✅ exacto |  |
+| Hugo B. (semilla 5) | Bróker Neo (sin ISIN) | 68 | ✅ exacto | 4 avisos |
+| Hugo B. (semilla 5) | Banca Privada Íbera (solo posiciones) | 68 | ✅ exacto | 2 posiciones, 122764.25 € |
+| Hugo B. (semilla 5) | Banco Pirineo, inventado (Excel, fechas dmy-, sin signo, con saldo, tipos «Suscripción») | 68 | ✅ exacto |  |
+| Hugo B. (semilla 5) | Finanzia Online, inventado (CSV bom «;», fechas dmy., números es, sin signo, con saldo, tipos «Compra») | 68 | ✅ exacto |  |
+| Carlos R. (semilla 6) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 56 | ✅ exacto | 2 avisos |
+| Carlos R. (semilla 6) | NorthBridge (Excel en inglés, mes/día) | 56 | ✅ exacto |  |
+| Carlos R. (semilla 6) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 56 | ✅ exacto |  |
+| Carlos R. (semilla 6) | Cuenta Digital (CSV con comillas) | 56 | ✅ exacto |  |
+| Carlos R. (semilla 6) | Bróker Neo (sin ISIN) | 56 | ✅ exacto | 4 avisos |
+| Carlos R. (semilla 6) | Banca Privada Íbera (solo posiciones) | 56 | ✅ exacto | 3 posiciones, 103328.57 € |
+| Carlos R. (semilla 6) | Banco Pirineo, inventado (Excel, fechas excel, signo menos, ISIN en el nombre, tipos «Buy») | 56 | ✅ exacto |  |
+| Carlos R. (semilla 6) | Banco Pirineo, inventado (Excel, fechas excel, signo menos, tipos «Buy») | 56 | ✅ exacto | 1 avisos |
+| Irene C. (semilla 7) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 58 | ✅ exacto | 2 avisos |
+| Irene C. (semilla 7) | NorthBridge (Excel en inglés, mes/día) | 58 | ✅ exacto |  |
+| Irene C. (semilla 7) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 58 | ✅ exacto |  |
+| Irene C. (semilla 7) | Cuenta Digital (CSV con comillas) | 58 | ✅ exacto |  |
+| Irene C. (semilla 7) | Bróker Neo (sin ISIN) | 58 | ✅ exacto | 4 avisos |
+| Irene C. (semilla 7) | Banca Privada Íbera (solo posiciones) | 58 | ✅ exacto | 4 posiciones, 107788.53 € |
+| Irene C. (semilla 7) | Banca Levante, inventado (Excel, fechas dmy., signo menos, tipos «Compra») | 58 | ✅ exacto | 1 avisos |
+| Irene C. (semilla 7) | Finanzia Online, inventado (CSV latin1 «;», fechas dmy., números en, signo menos, con saldo, tipos «Suscripción») | 58 | ✅ exacto |  |
+| Pablo V. (semilla 8) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 46 | ✅ exacto | 2 avisos |
+| Pablo V. (semilla 8) | NorthBridge (Excel en inglés, mes/día) | 46 | ✅ exacto |  |
+| Pablo V. (semilla 8) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 46 | ✅ exacto |  |
+| Pablo V. (semilla 8) | Cuenta Digital (CSV con comillas) | 46 | ✅ exacto |  |
+| Pablo V. (semilla 8) | Bróker Neo (sin ISIN) | 46 | ✅ exacto | 7 avisos |
+| Pablo V. (semilla 8) | Banca Privada Íbera (solo posiciones) | 46 | ✅ exacto | 6 posiciones, 92625.80 € |
+| Pablo V. (semilla 8) | Finanzia Online, inventado (Excel, fechas excel, signo menos, con saldo, tipos «Compra») | 46 | ✅ exacto | 1 avisos |
+| Pablo V. (semilla 8) | Banco Pirineo, inventado (CSV latin1 «;», fechas dmy-, números en, signo menos, tipos «COMPRA DE VALORES») | 46 | ✅ exacto | 1 avisos |
+| Marta S. (semilla 9) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 56 | ✅ exacto | 2 avisos |
+| Marta S. (semilla 9) | NorthBridge (Excel en inglés, mes/día) | 56 | ✅ exacto |  |
+| Marta S. (semilla 9) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 56 | ✅ exacto |  |
+| Marta S. (semilla 9) | Cuenta Digital (CSV con comillas) | 56 | ✅ exacto |  |
+| Marta S. (semilla 9) | Bróker Neo (sin ISIN) | 56 | ✅ exacto | 8 avisos |
+| Marta S. (semilla 9) | Banca Privada Íbera (solo posiciones) | 56 | ✅ exacto | 7 posiciones, 74648.68 € |
+| Marta S. (semilla 9) | Finanzia Online, inventado (CSV utf8 «tab», fechas dmy/, números es-plano, signo parentesis, tipos «Compra») | 56 | ✅ exacto | 1 avisos |
+| Marta S. (semilla 9) | Banca Levante, inventado (CSV utf8 «tab», fechas dmy., números es-plano, sin signo, con saldo, tipos «Compra») | 56 | ✅ exacto | 1 avisos |
+| Pablo V. (semilla 10) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 39 | ✅ exacto | 2 avisos |
+| Pablo V. (semilla 10) | NorthBridge (Excel en inglés, mes/día) | 39 | ✅ exacto |  |
+| Pablo V. (semilla 10) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 39 | ✅ exacto |  |
+| Pablo V. (semilla 10) | Cuenta Digital (CSV con comillas) | 39 | ✅ exacto |  |
+| Pablo V. (semilla 10) | Bróker Neo (sin ISIN) | 39 | ✅ exacto | 4 avisos |
+| Pablo V. (semilla 10) | Banca Privada Íbera (solo posiciones) | 39 | ✅ exacto | 3 posiciones, 122625.34 € |
+| Pablo V. (semilla 10) | Banca Levante, inventado (Excel, fechas excel, signo menos, con saldo, tipos «COMPRA DE VALORES») | 39 | ✅ exacto |  |
+| Pablo V. (semilla 10) | Caja Cantábrica, inventado (CSV utf8 «;», fechas iso, números en, sin signo, con saldo, ISIN en el nombre, tipos «COMPRA DE VALORES») | 39 | ✅ exacto |  |
+| Hugo B. (semilla 11) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 51 | ✅ exacto | 2 avisos |
+| Hugo B. (semilla 11) | NorthBridge (Excel en inglés, mes/día) | 51 | ✅ exacto |  |
+| Hugo B. (semilla 11) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 51 | ✅ exacto |  |
+| Hugo B. (semilla 11) | Cuenta Digital (CSV con comillas) | 51 | ✅ exacto |  |
+| Hugo B. (semilla 11) | Bróker Neo (sin ISIN) | 51 | ✅ exacto | 5 avisos |
+| Hugo B. (semilla 11) | Banca Privada Íbera (solo posiciones) | 51 | ✅ exacto | 4 posiciones, 111715.74 € |
+| Hugo B. (semilla 11) | Banco Pirineo, inventado (CSV utf8 «,», fechas iso, números es-plano, signo menos, con saldo, tipos «Purchase») | 51 | ✅ exacto |  |
+| Hugo B. (semilla 11) | Finanzia Online, inventado (Excel, fechas excel, sin signo, tipos «Compra») | 51 | ✅ exacto | 1 avisos |
+| Elena M. (semilla 12) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 51 | ✅ exacto | 2 avisos |
+| Elena M. (semilla 12) | NorthBridge (Excel en inglés, mes/día) | 51 | ✅ exacto |  |
+| Elena M. (semilla 12) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 51 | ✅ exacto |  |
+| Elena M. (semilla 12) | Cuenta Digital (CSV con comillas) | 51 | ✅ exacto |  |
+| Elena M. (semilla 12) | Bróker Neo (sin ISIN) | 51 | ✅ exacto | 7 avisos |
+| Elena M. (semilla 12) | Banca Privada Íbera (solo posiciones) | 51 | ✅ exacto | 5 posiciones, 124747.83 € |
+| Elena M. (semilla 12) | Alto Valor Bank, inventado (CSV bom «,», fechas dmy., números es-plano, signo menos, tipos «COMPRA DE VALORES») | 51 | ✅ exacto | 1 avisos |
+| Elena M. (semilla 12) | Patrimonia Securities, inventado (CSV latin1 «tab», fechas iso, números en, signo final, con saldo, tipos «COMPRA DE VALORES») | 51 | ✅ exacto |  |
+| Javier P. (semilla 13) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 34 | ✅ exacto | 2 avisos |
+| Javier P. (semilla 13) | NorthBridge (Excel en inglés, mes/día) | 34 | ✅ exacto |  |
+| Javier P. (semilla 13) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 34 | ✅ exacto |  |
+| Javier P. (semilla 13) | Cuenta Digital (CSV con comillas) | 34 | ✅ exacto |  |
+| Javier P. (semilla 13) | Bróker Neo (sin ISIN) | 34 | ✅ exacto | 6 avisos |
+| Javier P. (semilla 13) | Banca Privada Íbera (solo posiciones) | 34 | ✅ exacto | 6 posiciones, 104429.36 € |
+| Javier P. (semilla 13) | Banca Levante, inventado (Excel, fechas dmy/, signo menos, con saldo, tipos «COMPRA DE VALORES») | 34 | ✅ exacto | 1 avisos |
+| Javier P. (semilla 13) | Banco del Duero, inventado (CSV latin1 «,», fechas dmy-, números plano, sin signo, tipos «Suscripción») | 34 | ✅ exacto |  |
+| Carlos R. (semilla 14) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 22 | ✅ exacto | 2 avisos |
+| Carlos R. (semilla 14) | NorthBridge (Excel en inglés, mes/día) | 22 | ✅ exacto |  |
+| Carlos R. (semilla 14) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 22 | ✅ exacto |  |
+| Carlos R. (semilla 14) | Cuenta Digital (CSV con comillas) | 22 | ✅ exacto |  |
+| Carlos R. (semilla 14) | Bróker Neo (sin ISIN) | 22 | ✅ exacto | 3 avisos |
+| Carlos R. (semilla 14) | Banca Privada Íbera (solo posiciones) | 22 | ✅ exacto | 2 posiciones, 166026.46 € |
+| Carlos R. (semilla 14) | Finanzia Online, inventado (Excel, fechas excel, signo menos, con saldo, tipos «Suscripción») | 22 | ✅ exacto |  |
+| Carlos R. (semilla 14) | Finanzia Online, inventado (CSV bom «,», fechas dmy., números es, sin signo, tipos «COMPRA DE VALORES») | 22 | ✅ exacto | 1 avisos |
+| Javier P. (semilla 15) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 49 | ✅ exacto | 2 avisos |
+| Javier P. (semilla 15) | NorthBridge (Excel en inglés, mes/día) | 49 | ✅ exacto |  |
+| Javier P. (semilla 15) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 49 | ✅ exacto |  |
+| Javier P. (semilla 15) | Cuenta Digital (CSV con comillas) | 49 | ✅ exacto |  |
+| Javier P. (semilla 15) | Bróker Neo (sin ISIN) | 49 | ✅ exacto | 7 avisos |
+| Javier P. (semilla 15) | Banca Privada Íbera (solo posiciones) | 49 | ✅ exacto | 4 posiciones, 198261.73 € |
+| Javier P. (semilla 15) | Patrimonia Securities, inventado (CSV utf8 «;», fechas iso, números plano, signo parentesis, con saldo, tipos «Purchase») | 49 | ✅ exacto |  |
+| Javier P. (semilla 15) | Banca Levante, inventado (CSV utf8 «;», fechas iso, números es-plano, sin signo, con saldo, tipos «Buy») | 49 | ✅ exacto |  |
+| Pablo V. (semilla 16) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 51 | ✅ exacto | 2 avisos |
+| Pablo V. (semilla 16) | NorthBridge (Excel en inglés, mes/día) | 51 | ✅ exacto |  |
+| Pablo V. (semilla 16) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 51 | ✅ exacto |  |
+| Pablo V. (semilla 16) | Cuenta Digital (CSV con comillas) | 51 | ✅ exacto |  |
+| Pablo V. (semilla 16) | Bróker Neo (sin ISIN) | 51 | ✅ exacto | 7 avisos |
+| Pablo V. (semilla 16) | Banca Privada Íbera (solo posiciones) | 51 | ✅ exacto | 5 posiciones, 115103.23 € |
+| Pablo V. (semilla 16) | Alto Valor Bank, inventado (Excel, fechas excel, sin signo, tipos «Compra») | 51 | ✅ exacto | 1 avisos |
+| Pablo V. (semilla 16) | Banca Levante, inventado (CSV bom «tab», fechas dmy/, números plano, sin signo, tipos «Buy») | 51 | ✅ exacto |  |
+| Ana G. (semilla 17) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 22 | ✅ exacto | 1 avisos |
+| Ana G. (semilla 17) | NorthBridge (Excel en inglés, mes/día) | 22 | ✅ exacto |  |
+| Ana G. (semilla 17) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 22 | ✅ exacto |  |
+| Ana G. (semilla 17) | Cuenta Digital (CSV con comillas) | 22 | ✅ exacto |  |
+| Ana G. (semilla 17) | Bróker Neo (sin ISIN) | 22 | ✅ exacto | 6 avisos |
+| Ana G. (semilla 17) | Banca Privada Íbera (solo posiciones) | 22 | ✅ exacto | 5 posiciones, 98396.48 € |
+| Ana G. (semilla 17) | Finanzia Online, inventado (CSV bom «;», fechas dmy-, números plano, signo parentesis, tipos «Compra») | 22 | ✅ exacto |  |
+| Ana G. (semilla 17) | Finanzia Online, inventado (CSV bom «tab», fechas dmy-, números en, signo parentesis, con saldo, tipos «Compra») | 22 | ✅ exacto | 1 avisos |
+| Diego L. (semilla 18) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 41 | ✅ exacto | 2 avisos |
+| Diego L. (semilla 18) | NorthBridge (Excel en inglés, mes/día) | 41 | ✅ exacto |  |
+| Diego L. (semilla 18) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 41 | ✅ exacto |  |
+| Diego L. (semilla 18) | Cuenta Digital (CSV con comillas) | 41 | ✅ exacto |  |
+| Diego L. (semilla 18) | Bróker Neo (sin ISIN) | 41 | ✅ exacto | 8 avisos |
+| Diego L. (semilla 18) | Banca Privada Íbera (solo posiciones) | 41 | ✅ exacto | 7 posiciones, 158124.89 € |
+| Diego L. (semilla 18) | Banca Levante, inventado (Excel, fechas excel, sin signo, tipos «Buy») | 41 | ✅ exacto |  |
+| Diego L. (semilla 18) | Banca Levante, inventado (CSV latin1 «;», fechas iso, números plano, sin signo, con saldo, tipos «Buy») | 41 | ✅ exacto |  |
+| Marta S. (semilla 19) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 44 | ✅ exacto | 2 avisos |
+| Marta S. (semilla 19) | NorthBridge (Excel en inglés, mes/día) | 44 | ✅ exacto |  |
+| Marta S. (semilla 19) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 44 | ✅ exacto |  |
+| Marta S. (semilla 19) | Cuenta Digital (CSV con comillas) | 44 | ✅ exacto |  |
+| Marta S. (semilla 19) | Bróker Neo (sin ISIN) | 44 | ✅ exacto | 7 avisos |
+| Marta S. (semilla 19) | Banca Privada Íbera (solo posiciones) | 44 | ✅ exacto | 5 posiciones, 152123.36 € |
+| Marta S. (semilla 19) | Kestrel Wealth, inventado (Excel, fechas iso, sin signo, tipos «Purchase») | 44 | ✅ exacto |  |
+| Marta S. (semilla 19) | Alto Valor Bank, inventado (CSV latin1 «,», fechas iso, números en, signo final, ISIN en el nombre, tipos «Buy») | 44 | ✅ exacto |  |
+| Marta S. (semilla 20) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 32 | ✅ exacto | 2 avisos |
+| Marta S. (semilla 20) | NorthBridge (Excel en inglés, mes/día) | 32 | ✅ exacto |  |
+| Marta S. (semilla 20) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 32 | ✅ exacto |  |
+| Marta S. (semilla 20) | Cuenta Digital (CSV con comillas) | 32 | ✅ exacto |  |
+| Marta S. (semilla 20) | Bróker Neo (sin ISIN) | 32 | ✅ exacto | 4 avisos |
+| Marta S. (semilla 20) | Banca Privada Íbera (solo posiciones) | 32 | ✅ exacto | 4 posiciones, 122961.52 € |
+| Marta S. (semilla 20) | Kestrel Wealth, inventado (CSV utf8 «;», fechas iso, números es, sin signo, con saldo, tipos «Buy») | 32 | ✅ exacto | 1 avisos |
+| Marta S. (semilla 20) | Banco Pirineo, inventado (CSV utf8 «,», fechas iso, números plano, signo final, tipos «COMPRA DE VALORES») | 32 | ✅ exacto |  |
+| Sofía T. (semilla 21) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 50 | ✅ exacto | 2 avisos |
+| Sofía T. (semilla 21) | NorthBridge (Excel en inglés, mes/día) | 50 | ✅ exacto |  |
+| Sofía T. (semilla 21) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 50 | ✅ exacto |  |
+| Sofía T. (semilla 21) | Cuenta Digital (CSV con comillas) | 50 | ✅ exacto |  |
+| Sofía T. (semilla 21) | Bróker Neo (sin ISIN) | 50 | ✅ exacto | 5 avisos |
+| Sofía T. (semilla 21) | Banca Privada Íbera (solo posiciones) | 50 | ✅ exacto | 4 posiciones, 160255.71 € |
+| Sofía T. (semilla 21) | Kestrel Wealth, inventado (Excel, fechas excel, sin signo, tipos «Compra») | 50 | ✅ exacto |  |
+| Sofía T. (semilla 21) | Finanzia Online, inventado (Excel, fechas excel, signo menos, con saldo, tipos «Purchase») | 50 | ✅ exacto | 1 avisos |
+| Javier P. (semilla 22) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 25 | ✅ exacto | 2 avisos |
+| Javier P. (semilla 22) | NorthBridge (Excel en inglés, mes/día) | 25 | ✅ exacto |  |
+| Javier P. (semilla 22) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 25 | ✅ exacto |  |
+| Javier P. (semilla 22) | Cuenta Digital (CSV con comillas) | 25 | ✅ exacto |  |
+| Javier P. (semilla 22) | Bróker Neo (sin ISIN) | 25 | ✅ exacto | 6 avisos |
+| Javier P. (semilla 22) | Banca Privada Íbera (solo posiciones) | 25 | ✅ exacto | 5 posiciones, 48130.23 € |
+| Javier P. (semilla 22) | Banco del Duero, inventado (CSV latin1 «,», fechas iso, números plano, signo menos, tipos «Suscripción») | 25 | ✅ exacto |  |
+| Javier P. (semilla 22) | Finanzia Online, inventado (CSV utf8 «;», fechas dmy/, números plano, signo parentesis, con saldo, tipos «Purchase») | 25 | ✅ exacto | 1 avisos |
+| Javier P. (semilla 23) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 59 | ✅ exacto | 2 avisos |
+| Javier P. (semilla 23) | NorthBridge (Excel en inglés, mes/día) | 59 | ✅ exacto |  |
+| Javier P. (semilla 23) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 59 | ✅ exacto |  |
+| Javier P. (semilla 23) | Cuenta Digital (CSV con comillas) | 59 | ✅ exacto |  |
+| Javier P. (semilla 23) | Bróker Neo (sin ISIN) | 59 | ✅ exacto | 6 avisos |
+| Javier P. (semilla 23) | Banca Privada Íbera (solo posiciones) | 59 | ✅ exacto | 5 posiciones, 71485.89 € |
+| Javier P. (semilla 23) | Banco Pirineo, inventado (Excel, fechas excel, signo menos, con saldo, tipos «COMPRA DE VALORES») | 59 | ✅ exacto | 1 avisos |
+| Javier P. (semilla 23) | Kestrel Wealth, inventado (CSV latin1 «;», fechas dmy., números en, sin signo, con saldo, tipos «Suscripción») | 59 | ✅ exacto |  |
+| Diego L. (semilla 24) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 56 | ✅ exacto | 2 avisos |
+| Diego L. (semilla 24) | NorthBridge (Excel en inglés, mes/día) | 56 | ✅ exacto |  |
+| Diego L. (semilla 24) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 56 | ✅ exacto |  |
+| Diego L. (semilla 24) | Cuenta Digital (CSV con comillas) | 56 | ✅ exacto |  |
+| Diego L. (semilla 24) | Bróker Neo (sin ISIN) | 56 | ✅ exacto | 8 avisos |
+| Diego L. (semilla 24) | Banca Privada Íbera (solo posiciones) | 56 | ✅ exacto | 5 posiciones, 134769.89 € |
+| Diego L. (semilla 24) | Patrimonia Securities, inventado (CSV utf8 «;», fechas dmy/, números es-plano, sin signo, con saldo, tipos «Purchase») | 56 | ✅ exacto | 1 avisos |
+| Diego L. (semilla 24) | Banco del Duero, inventado (Excel, fechas dmy., sin signo, ISIN en el nombre, tipos «Suscripción») | 56 | ✅ exacto | 1 avisos |
+| Javier P. (semilla 25) | Banco Atlántico (CSV Windows-1252, netos con signo y saldo) | 25 | ✅ exacto | 2 avisos |
+| Javier P. (semilla 25) | NorthBridge (Excel en inglés, mes/día) | 25 | ✅ exacto |  |
+| Javier P. (semilla 25) | Banca Mediterránea (Excel, cargo y abono, ISIN en el nombre) | 25 | ✅ exacto |  |
+| Javier P. (semilla 25) | Cuenta Digital (CSV con comillas) | 25 | ✅ exacto |  |
+| Javier P. (semilla 25) | Bróker Neo (sin ISIN) | 25 | ✅ exacto | 5 avisos |
+| Javier P. (semilla 25) | Banca Privada Íbera (solo posiciones) | 25 | ✅ exacto | 4 posiciones, 76497.73 € |
+| Javier P. (semilla 25) | Patrimonia Securities, inventado (CSV bom «;», fechas iso, números es-plano, sin signo, con saldo, ISIN en el nombre, tipos «Compra») | 25 | ✅ exacto |  |
+| Javier P. (semilla 25) | Alto Valor Bank, inventado (CSV bom «;», fechas iso, números es, signo menos, tipos «Suscripción») | 25 | ✅ exacto |  |

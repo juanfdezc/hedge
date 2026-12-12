@@ -133,3 +133,12 @@ describe('un «sí» hace lo que Faro acaba de ofrecer', () => {
     expect(pablo.oferta).toBeUndefined();
   });
 });
+
+describe('costes, sin modelo', () => {
+  it('«¿Cuánto pago en comisiones?» y parecidas van a la plantilla de costes; Hacienda sigue siendo Hacienda', async () => {
+    const vale = () => true;
+    for (const q of ['¿Cuánto pago en comisiones?', '¿Cuánto me cuestan mis fondos al año?', 'costes', '¿Qué me cobran?', 'gastos de mis fondos']) expect(reconocerPregunta(q, vale), q).toBe('costes');
+    expect(reconocerPregunta('¿Cuánto pago a Hacienda?', vale)).toBe('hacienda');
+    expect(reconocerPregunta('¿Qué comisiones tiene el Carmignac?', vale)).toBeNull();
+  });
+});

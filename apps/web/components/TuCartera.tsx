@@ -4,7 +4,11 @@ import { CLASE, eur, fecha, pct } from 'faro/formato';
 import { useState } from 'react';
 
 export interface Capsula { clase: string; importe: string; peso: string }
-export interface Producto { isin: string; nombre: string; tipo: string; clase: string; valor: string; peso: string; latente: string; rentabilidad: string | null }
+export interface Producto {
+  isin: string; nombre: string; tipo: string; clase: string; valor: string; peso: string; latente: string; rentabilidad: string | null;
+  /** Indicador de riesgo de su ficha (KID), de 1 a 7, si la entidad la ha pasado. */
+  riesgo?: number;
+}
 export interface Mov { fila: number; fecha: string; tipo: string; producto: string; importe: string }
 export interface CarteraResumen { id: string; nombre: string; servicio: string; valor: string; rentabilidadAnioPct?: string }
 
@@ -14,6 +18,8 @@ const ENTRA = new Set(['Ingreso', 'Venta', 'Traspaso entrada', 'Dividendo', 'Cup
 
 /** Deja una pregunta escrita en el chat. El cliente la lee y la envía él: el panel nunca pregunta por su cuenta. */
 const escribir = (texto: string) => window.dispatchEvent(new CustomEvent('faro:escribir', { detail: texto }));
+/** La ficha de un producto: es una respuesta fija (sin modelo), así que se pide directamente. */
+const verFicha = (p: Producto) => window.dispatchEvent(new CustomEvent('faro:preguntar', { detail: { texto: `Enséñame la ficha de ${p.nombre}`, plantilla: `ficha:${p.isin}` } }));
 
 /**
  * «Tu cartera», a la derecha del chat (debajo, en el móvil). Las cifras llegan ya calculadas por las herramientas del motor;
@@ -66,10 +72,11 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
         {!varias && vista === 'productos' && (
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 10 }}>
             {productos.map((p) => (
-              <button key={p.isin} className="fila-producto" onClick={() => escribir(`¿Cómo va ${p.nombre}?`)} title="Preguntar a Faro por este producto">
+              <div key={p.isin} className="fila-ficha">
+              <button className="fila-producto" onClick={() => escribir(`¿Cómo va ${p.nombre}?`)} title="Preguntar a Faro por este producto">
                 <span className="nombre">
                   <b>{p.nombre}</b>
-                  <small>{p.tipo === 'etf' ? 'ETF' : p.tipo === 'fondo' ? 'Fondo' : p.tipo} · {pct(p.peso)} de tu cartera</small>
+                  <small>{p.tipo === 'etf' ? 'ETF' : p.tipo === 'fondo' ? 'Fondo' : p.tipo.toUpperCase()} · {pct(p.peso)} de tu cartera</small>
                   <span className="peso"><i style={{ width: `${(Number(p.peso) / max) * 100}%`, background: COLOR[p.clase] ?? 'var(--violeta)' }} /></span>
                 </span>
                 <span className="cifras">
@@ -79,6 +86,13 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
                   </small>
                 </span>
               </button>
+              {p.riesgo !== undefined && (
+                <button className="ficha-boton" onClick={() => verFicha(p)} title="Su ficha oficial (KID): riesgo, plazo y costes" aria-label={`Ficha de ${p.nombre}: riesgo ${p.riesgo} de 7`}>
+                  <span className="escala" aria-hidden="true">{[1, 2, 3, 4, 5, 6, 7].map((n) => <i key={n} className={n <= p.riesgo! ? 'lleno' : undefined} />)}</span>
+                  Ficha
+                </button>
+              )}
+              </div>
             ))}
           </div>
         )}

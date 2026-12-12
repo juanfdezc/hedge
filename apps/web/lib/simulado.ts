@@ -39,6 +39,12 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     return usar([['derivar_a_gestor', { motivo: 'pide_gestor', resumen: ultimaPregunta(params.messages).slice(0, 1200).padEnd(10, '.') }]]);
   }
   // Un gráfico lo pide el modelo y lo construye el código (mostrar_grafico).
+  // Fichas y costes: comparar dos productos, la ficha de uno («la ficha del Carmignac», «¿qué comisiones tiene el…?») o lo que cuesta la cartera.
+  const compara = /compar\w*\s+(?:el |la |los |las )?(.+?)\s+(?:con|y|frente a)\s+(?:el |la |los |las )?(.+?)[?.!]*$/.exec(pregunta);
+  if (!resultados && compara) return usar([['comparar_productos', { productos: [compara[1]!, compara[2]!] }]]);
+  const deUno = /(?:ficha|kid|riesgo|comisiones|costes)\s+(?:de |del |tiene )(?:el |la |los |las )?(.{3,60}?)[?.!]*$/.exec(pregunta);
+  if (!resultados && deUno && !/^mis? |^tus? |^la cartera/.test(deUno[1]!)) return usar([['ficha_producto', { producto: deUno[1]! }]]);
+  if (!resultados && /comisi|costes?\b|me cuesta|me cobra|gastos/.test(pregunta)) return usar([['costes_cartera', {}]]);
   if (!resultados && /gr[aá]fic|evoluci[oó]n|c[oó]mo ha ido|hist[oó]ric/.test(pregunta)) return usar([['mostrar_grafico', { tipo: 'evolucion' }]]);
   if (!resultados && /reparto|repartid|en qu[eé] estoy invertid|distribu/.test(pregunta)) return usar([['mostrar_grafico', { tipo: 'reparto' }]]);
   if (!resultados) {
@@ -203,6 +209,15 @@ function redactar(rs: Resultado[]): string {
       for (const t of d.temas) {
         partes.push(!t.expuesto ? `No tienes productos ligados directamente a ${t.nombre.toLowerCase()}. ${t.indirecta}` : `${t.porque} Tienes: ${t.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)} (${pct(p.peso)})`)).join('; ')}. No hago previsiones.`);
       }
+    } else if (d.riesgo && d.costes && d.kid) {
+      partes.push(`${d.nombre}, de ${d.gestora}: riesgo ${d.riesgo.nivel} de 7 (${d.riesgo.texto}), plazo recomendado de ${d.plazoRecomendadoAnios} años y unos costes de cada año del ${pct(d.costes.anualPct)}.`);
+      for (const t of d.enCartera) partes.push(`En tu cartera vale ${eur(t.valor)} y te cuesta unos ${eur(t.costeAnual)} al año.`);
+      if (d.ejemplo) partes.push(`Por cada ${eur(d.ejemplo.importe)} costaría unos ${eur(d.ejemplo.costeAnual)} al año.`);
+      partes.push(`[Abrir el KID](${d.kid.url})`);
+    } else if (Array.isArray(d.productos) && d.diferencia) {
+      partes.push(`Para ${eur(d.importe)}, de menos a más coste: ${d.productos.map((p: any) => `${p.nombre}, ${eur(p.costeAnual)} al año (riesgo ${p.riesgo.nivel} de 7)`).join('; ')}. La diferencia es de ${eur(d.diferencia)} al año. No es una recomendación: el riesgo y el plazo también cuentan.`);
+    } else if (Array.isArray(d.carteras) && /^fichas/.test(d.fuente ?? '')) {
+      for (const k of d.carteras) partes.push(k.sinDetalle ? `${k.nombre}: ${k.sinDetalle}` : k.total ? `Los productos de ${k.nombre} te cuestan ${eur(k.total)} al año, un ${pct(k.sobreLoInvertido)} de lo que tienes en ellos. Ya van descontados de su precio.` : `De ${k.nombre} no hay fichas.`);
     } else if (Array.isArray(d.carteras)) {
       for (const k of d.carteras) {
         let t = `${k.nombre} vale ${eur(k.valor)} con datos a ${fecha(k.fechaDatos)}`;

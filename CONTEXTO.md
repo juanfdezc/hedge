@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (consola de la gestora, §7o). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (fichas de producto y costes, §7p). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: citas con la gestora (§7c), notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -43,6 +43,7 @@
 | 5k | **La conversación es la pantalla** (§7m): saldo arriba, chat, «Tu cartera» al lado; citas en línea de tiempo con la cartera en cien puntos; ofertas como botones; recibo de la cifra; sin páginas ni jerga del comité para el cliente; revisado con Playwright en ordenador y móvil; 216 tests | ✅ |
 | 5l | **Una app, no una página** (§7n): Faro a la derecha a toda la altura y el panel a la izquierda, cada uno con su scroll; en el móvil, pestañas; la gestora con «Mientras no mirabas» en su chat y «Para revisar» en la consola; revisado con Playwright en 1440, 1024 y 390 px | ✅ |
 | 5m | **La consola de la gestora, todo junto** (§7o): Faro acoplado que se amplía o se pliega, «Hoy» y «Clientes», tarjetas alineadas | ✅ |
+| 5n | **Fichas de producto y costes** (§7p): la entidad pasa el KID de cada producto; `ficha_producto`, `comparar_productos` y `costes_cartera`; botón «Ficha» con el riesgo en cada producto; «¿Cuánto me cuestan mis fondos?» sin modelo y con gráfico; el auditor bloquea enlaces inventados; 19 herramientas del cliente y 229 tests | ✅ con Claude simulado |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -96,6 +97,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | buscar_informes (no se cruza con su cartera) | ✅ | ✅ | ✅ | — |
 | como_me_afecta (exposición a un tema; la opinión del comité solo en banca privada) | ✅ | ✅ | ✅ | — |
 | plan_al_modelo (traspasos primero, simulado, con idoneidad) | ✅ | ❌ | ❌ (en la gestora, sí) | `proponer` |
+| ficha_producto, comparar_productos, costes_cartera (KID; nunca recomienda) | ✅ | ✅ | ✅ | — |
 
 Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tiene `crear_propuesta`, `derivar_a_gestor`, `mensajes_gestor`, `eventos`, `vision_comite`, `buscar_informes` ni `plan_al_modelo` (`soloBancaPrivada`).
 | mensajes_gestor | ✅ | ✅ | ✅ | — |
@@ -137,6 +139,8 @@ Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tie
 - Plan al modelo de Lucía: traspasar todo el S&P 500 y 5.568 € del MSCI World a Euro Gov y vender 808 € del ETF de semiconductores; fuera del modelo del 54,0 % al 7,0 %, 65,10 € más de IRPF, idóneo.
 
 **Cliente B:** 1.469.797,46 + 547.236,21 + 43.225,26 = 2.060.258,93 €.
+
+**Costes (KID):** Lucía paga 44,84 € al año (0,16 %), 13,27 € por el ETF de semiconductores; Diego, 2,49 € por su ETF de energía; Carmignac Sécurité, 1,22 % al año y riesgo 2 de 7.
 
 ## 7. El agente (paso 4b, hecho salvo la prueba con Claude de verdad)
 
@@ -196,7 +200,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 
 ## 7c. Después
 - Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
-- **Fichas de producto y costes** (siguiente candidato): la entidad pasa su catálogo con el EMT (plantilla europea MiFID de costes) y el KID de cada fondo; Faro lee el KID (riesgo 1-7, costes, escenarios), enseña la ficha y compara costes en euros para el importe del cliente, con la página del KID como fuente. Respaldo público para fondos españoles: los XML trimestrales de la CNMV (comisiones, rentabilidades, cartera). Morningstar o FE fundinfo son de pago.
+- **Fichas de producto, lo que falta** (lo básico está hecho, §7p): leer el EMT o el PDF del KID directamente (escenarios de rentabilidad, página como fuente) y, para fondos españoles, los XML trimestrales de la CNMV. Morningstar o FE fundinfo son de pago.
 - **Citas con la gestora:** puerta `Agenda` (local para la demo; Microsoft Graph `getSchedule`/`findMeetingTimes` con reunión de Teams, o Google Calendar `freebusy`). Faro enseña huecos y el tema; la cita llega como hilo y la gestora la confirma.
 - **Precios de mercado externos** (opcional, §41): puerta `Precios` con fuente por precio y respaldo en el extracto; EODHD como candidata.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
@@ -331,6 +335,14 @@ Decisión §45.
 - `Pestanas.tsx` queda solo para el cliente, con pestañas en ≤800 px.
 - **Estudiado, sin hacer** (§7c): fichas de producto y comparar costes con el EMT y el KID que la entidad ya tiene de cada fondo que vende (y los XML trimestrales de la CNMV para los fondos españoles); citas con la gestora por Microsoft Graph (Teams) o Google Calendar.
 
+## 7p. Fichas de producto y costes (paso 5n, hecho)
+
+Decisión §46.
+- `datos/ref/fichas-producto.csv`: 11 fichas con los datos de los KID públicos (riesgo, plazo, costes, fecha y enlace). `src/herramientas/fichas.ts` las lee (`leerFichasProducto`, errores con su fila) y define `ficha_producto`, `comparar_productos` y `costes_cartera` (también en la gestora, con `cliente`). `Datos.fichasProducto()`.
+- Plantillas: `costes` (botón y escrita) y `ficha:<ISIN>` (dinámica, desde «Tu cartera»); gráfico `costes`. La ruta guarda la pregunta del botón con el nombre del producto.
+- Auditor: `enlaces` (solo los que estén en los datos de las herramientas); el chat pinta `[texto](https://…)`.
+- Evals nuevos: `costes`, `ficha-carmignac` y `cual-es-mejor` (no elige por el cliente).
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -379,4 +391,6 @@ Decisión §45.
 - **Un componente pensado para ir en fila arrastra su `flex`:** el chat tenía `flex: 999 1 560px` y, metido en una columna, esa base pasó a ser su altura; la conversación se salía por debajo y el panel la tapaba en el móvil. En columna, `flex: none`.
 - **Clases de CSS genéricas chocan:** `.gestora` ya era la tarjeta de la gestora del cliente; la rejilla de la consola usa `.de-gestora`. Si una rejilla se estira sin motivo, busca otra regla con el mismo nombre.
 - **Auditar la web con Playwright** (`mcp__playwright__browser_run_code_unsafe`): un guion que entra como cada cliente, mide desbordes y toca cada pieza encuentra en un minuto lo que las capturas no enseñan. Sus ficheros van a `.playwright-mcp/` (ignorada).
+- **Un nombre como «S&P 500» encaja con varios productos** (el fondo de Vanguard y el ETF de energía de iShares): primero el que tiene el cliente; si no tiene ninguno, se pregunta cuál. No juntes «s&p 500» en «sp500».
+- **Los evals del agente prueban el modelo** (`responder`), no las respuestas fijas: una pregunta que el código reconoce allí va al modelo igualmente.
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.

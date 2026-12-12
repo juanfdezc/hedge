@@ -248,6 +248,18 @@ button { font-family: inherit; }
 .fila-producto .cifras { text-align: right; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 .fila-producto .cifras b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fila-producto .cifras small { font-size: 12px; font-weight: 500; }
+/* Un producto con su ficha (KID): la fila pregunta por él; el botón de al lado abre su ficha, con el riesgo de 1 a 7 en siete rayas. */
+.fila-ficha { display: flex; align-items: center; gap: 6px; }
+.fila-ficha + .fila-ficha { border-top: 1px solid var(--linea); }
+.fila-ficha > .fila-producto { flex: 1; min-width: 0; width: auto; margin: 0 0 0 -8px; }
+.ficha-boton { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 9px; border: 1px solid var(--linea); border-radius: 12px; background: #fff; font: 500 11px/1 inherit; color: var(--violeta-osc); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.ficha-boton:hover, .ficha-boton:focus-visible { background: var(--violeta-claro); border-color: var(--violeta); }
+.ficha-boton .escala { display: flex; gap: 2px; }
+.ficha-boton .escala i { width: 4px; height: 10px; border-radius: 2px; background: var(--linea); }
+.ficha-boton .escala i.lleno { background: var(--violeta); }
+/* Un enlace que da una herramienta (el KID de un producto): se abre aparte. */
+.enlace-faro { color: var(--violeta-osc); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.enlace-faro:hover { text-decoration-thickness: 2px; }
 .gestora { display: flex; align-items: center; gap: 12px 14px; padding: 18px 20px; flex-wrap: wrap; }
 .gestora > div { flex: 1 1 200px; }
 .gestora .boton { min-height: 40px; font-size: 14px; flex: 1 0 100%; }

@@ -93,9 +93,15 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
   const capsulas: Capsula[] = !varias && k.importePorClase
     ? CLASES.filter((c) => k.importePorClase[c] && k.importePorClase[c] !== '0.00').map((c) => ({ clase: c, importe: k.importePorClase[c], peso: k.porClase?.[c] ?? '0' }))
     : [];
+  // La ficha de cada producto (riesgo del KID), si la entidad la ha pasado.
+  const costes = varias ? null : await datosPanel<{ carteras: { productos?: { isin: string; riesgo: number }[] }[] }>(cliente, 'costes_cartera');
+  const riesgo = new Map((costes?.carteras[0]?.productos ?? []).map((p) => [p.isin, p.riesgo]));
   const productos: Producto[] = [...(posiciones?.posiciones ?? [])]
     .sort((a, b) => Number(b.valor) - Number(a.valor))
-    .map((p) => ({ isin: p.isin, nombre: p.nombre, tipo: p.tipo, clase: p.clase, valor: p.valor, peso: p.peso, latente: p.latente, rentabilidad: p.rentabilidad ?? null }));
+    .map((p) => ({
+      isin: p.isin, nombre: p.nombre, tipo: p.tipo, clase: p.clase, valor: p.valor, peso: p.peso, latente: p.latente, rentabilidad: p.rentabilidad ?? null,
+      ...(riesgo.has(p.isin) ? { riesgo: riesgo.get(p.isin)! } : {}),
+    }));
   const movimientos: Mov[] = (movs?.movimientos ?? []).slice(-8).reverse()
     .map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, producto: m.producto, importe: m.importe }));
   return (

@@ -35,6 +35,8 @@ export interface Auditoria {
   acciones: string[];
   /** Gráficos: las cifras que usan (ids) y lo que no cuadra (una cifra que no existe o de otra unidad). */
   graficos: { ids: string[]; errores: string[] };
+  /** Enlaces del texto que no ha dado ninguna herramienta de este turno: Faro no manda al cliente a una web que nadie ha comprobado. */
+  enlaces: string[];
 }
 
 /** Quién habla: el Faro del cliente o el de la gestora. Cambia qué no puede decir que ha hecho. */
@@ -96,7 +98,19 @@ function enFraseFiscal(texto: string, posicion: number | undefined): boolean {
 const MESES = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|sept|oct|nov|dic';
 
 /** Lo que tiene dígitos pero no es una cifra: fechas, artículos, páginas, filas, plazos de la ley, ISIN. */
+/** Un enlace web: lo que lleva dentro (ISIN, fechas) no son cifras, y el enlace se comprueba aparte. */
+const URL = /https?:\/\/[^\s)\]>"'«»]+/g;
+
+/** Las direcciones que traen los datos de las herramientas, tal cual. */
+function direcciones(datos: unknown, acc = new Set<string>()): Set<string> {
+  if (Array.isArray(datos)) for (const x of datos) direcciones(x, acc);
+  else if (datos && typeof datos === 'object') for (const x of Object.values(datos)) direcciones(x, acc);
+  else if (typeof datos === 'string') for (const m of datos.matchAll(URL)) acc.add(m[0]);
+  return acc;
+}
+
 const NO_CIFRAS: RegExp[] = [
+  URL,
   /\b\d{4}-\d{2}-\d{2}\b/g,
   /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g,
   new RegExp(`\\b\\d{1,2}(?:\\s+de)?\\s+(?:${MESES})\\.?(?:\\s+(?:de\\s+)?\\d{4})?\\b`, 'giu'),
@@ -201,7 +215,10 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   });
   const huerfanos = numeros.filter((n) => n.origen === null);
   const acciones = afirmacionesFalsas(texto, voz);
-  return { ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0, numeros, huerfanos, acciones, graficos };
+  // Un enlace vale si es, tal cual, una dirección de los datos de una herramienta (el KID de un producto).
+  const conocidos = direcciones(ev.datos.map((d) => d.datos));
+  const enlaces = [...new Set([...texto.matchAll(URL)].map((m) => m[0].replace(/[.,;:]+$/, '')))].filter((u) => !conocidos.has(u));
+  return { ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0, numeros, huerfanos, acciones, graficos, enlaces };
 }
 
 /** Mensaje para que el modelo reescriba sin las cifras huérfanas ni lo que dice haber hecho y no ha hecho. */
@@ -213,6 +230,9 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
   }
   if (a.graficos?.errores.length) {
     partes.push(`AUDITOR DE GRÁFICOS: tu borrador no se ha enviado. ${a.graficos.errores.join('; ')}. Un gráfico solo puede usar ids de cifras que hayan devuelto las herramientas: corrígelo o quítalo.`);
+  }
+  if (a.enlaces?.length) {
+    partes.push(`AUDITOR DE ENLACES: tu borrador no se ha enviado. Estos enlaces no los ha dado ninguna herramienta: ${a.enlaces.join(', ')}. Solo puedes enlazar las direcciones que devuelven las herramientas (el KID de ficha_producto): quítalos.`);
   }
   if (a.acciones.length) {
     partes.push(`AUDITOR DE ACCIONES: tu borrador no se ha enviado. Dice que has hecho algo que Faro no hace: ${a.acciones.map((x) => `"${x}"`).join(', ')}. ` +

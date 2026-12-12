@@ -82,7 +82,17 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
   // La cita del calendario que el cliente ha tocado: el gráfico de puntos enciende lo que puede mover.
   const [foco, setFoco] = useState<string | null>(null);
   const marcadas = new Set<string>();
-  const enlinea = (t: string, k: string) => {
+  const enlinea = (t: string, k: string): React.ReactNode[] => {
+    // Enlaces [texto](https://…): solo los que ha dado una herramienta (el auditor no deja pasar otros). Se abren aparte.
+    const conEnlace = t.split(/(\[[^\]]+\]\(https:\/\/[^\s)]+\))/g);
+    if (conEnlace.length > 1) {
+      return conEnlace.map((trozo, i) => {
+        const m = /^\[([^\]]+)\]\((https:\/\/[^\s)]+)\)$/.exec(trozo);
+        return m
+          ? <a key={`${k}-e${i}`} className="enlace-faro" href={m[2]} target="_blank" rel="noopener noreferrer">{m[1]}<span aria-hidden> ↗</span></a>
+          : <Fragment key={`${k}-e${i}`}>{enlinea(trozo, `${k}-e${i}`)}</Fragment>;
+      });
+    }
     // Negritas **…** y, dentro, las cifras.
     return t.split(/(\*\*[^*]+\*\*)/g).map((trozo, i) => {
       const negrita = trozo.startsWith('**') && trozo.endsWith('**');

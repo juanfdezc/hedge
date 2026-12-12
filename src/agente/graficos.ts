@@ -16,7 +16,7 @@ type Obj = Record<string, any>;
 /** Resultados de las herramientas, por nombre (y por `nombre:cartera` si se pidieron para una cartera). */
 export type Resultados = Map<string, ResultadoHerramienta>;
 
-export const TIPOS_GRAFICO = ['evolucion', 'reparto', 'frente_al_modelo', 'plan', 'productos', 'puntos'] as const;
+export const TIPOS_GRAFICO = ['evolucion', 'reparto', 'frente_al_modelo', 'plan', 'productos', 'puntos', 'costes'] as const;
 export type TipoGrafico = (typeof TIPOS_GRAFICO)[number];
 
 /** Lo que dice el gráfico, para el modelo: cuándo enseñarlo. */
@@ -27,6 +27,7 @@ export const PARA_QUE: Record<TipoGrafico, string> = {
   plan: 'su reparto hoy, con el plan para volver al perfil y en el modelo (después de plan_al_modelo)',
   productos: 'cuánto vale cada producto («¿qué tengo?», «¿cómo va cada producto?»)',
   puntos: 'su cartera en cien puntos por clase de activo, para ver qué parte toca algo (lo que viene en el calendario, un tema)',
+  costes: 'cuánto le cuesta al año cada producto, en euros, según su ficha (KID) («¿cuánto me cuestan mis fondos?», «¿cuánto pago en comisiones?»)',
 };
 
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -178,6 +179,26 @@ const DEFINICIONES: Record<TipoGrafico, Definicion> = {
           tipo: 'barras', titulo: pos.length > 10 ? 'Tus 10 productos que más valen' : 'Cuánto vale cada producto', unidad: 'EUR',
           etiquetas: orden.map((x) => (x.nombre.length > 60 ? `${x.nombre.slice(0, 57)}…` : x.nombre)),
           series: [{ nombre: 'Valor', cifras: orden.map((x) => x.id) }],
+        },
+      };
+    },
+  },
+  costes: {
+    llamadas: (c) => [['costes_cartera', conCartera(c)]],
+    construir(rs, c) {
+      const d = ok(rs, 'costes_cartera', c);
+      if (!d) return { motivo: fallo(rs, 'costes_cartera', c) };
+      const k = (d.carteras as Obj[]).find((x) => x.id === c) ?? (d.carteras.length === 1 ? d.carteras[0] : null);
+      if (!k) return { motivo: 'Tiene varias carteras: di de cuál (cartera).' };
+      if (k.sinDetalle) return { motivo: k.sinDetalle };
+      const ps = [...(k.productos as Obj[])].sort((a, b) => Number(b.costeAnual) - Number(a.costeAnual));
+      if (ps.length < 2) return { motivo: 'Solo hay un producto con ficha: no hay nada que comparar.' };
+      return {
+        grafico: {
+          tipo: 'barras', titulo: 'Lo que te cuesta al año cada producto', unidad: 'EUR',
+          etiquetas: ps.map((p) => (p.nombre.length > 60 ? `${p.nombre.slice(0, 57)}…` : p.nombre)),
+          series: [{ nombre: 'Al año', cifras: ps.map((p) => id(rs, 'costes_cartera', `costes.${k.id}.${p.isin}.anual`, c)) }],
+          nota: 'Valor de cada producto por sus costes de cada año, según su ficha oficial (KID).',
         },
       };
     },
