@@ -165,10 +165,16 @@ export interface Datos {
 }
 
 /** Interruptores del gestor (decisión 16). */
+/** Lo que el gestor deja hacer a Faro con un cliente («Faro, bajo control»). Sin valor, está permitido. */
 export interface Controles {
+  /** Faro no contesta nada (ni en el chat ni por MCP) hasta que el gestor lo reactive. */
   pausado?: boolean;
+  /** Preparar propuestas de cambio (solo en carteras asesoradas). */
   proponer?: boolean;
+  /** Responder sobre impuestos y simular operaciones, con el motor fiscal y su fuente. */
   fiscalidad?: boolean;
+  /** Avisar al cliente, sin que pregunte, de vencimientos, del comité y de desvíos de su perfil. */
+  eventos?: boolean;
 }
 
 export interface Contexto {

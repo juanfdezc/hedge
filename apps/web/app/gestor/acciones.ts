@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { controlesDe, datos, ponerControles } from '@/lib/servidor';
+import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
 
 async function gestor() {
@@ -17,11 +17,18 @@ export async function cambiarControl(formData: FormData) {
   await gestor();
   const cliente = String(formData.get('cliente'));
   const control = String(formData.get('control'));
-  if (!esCliente(cliente) || !['proponer', 'fiscalidad', 'pausado'].includes(control)) return;
-  const c = { ...controlesDe(cliente) };
+  if (!esCliente(cliente) || !['proponer', 'fiscalidad', 'eventos', 'pausado'].includes(control)) return;
+  const c = { ...controlesPropios(cliente) };
   if (control === 'pausado') c.pausado = !c.pausado;
-  else c[control as 'proponer' | 'fiscalidad'] = c[control as 'proponer' | 'fiscalidad'] === false;
+  else c[control as 'proponer' | 'fiscalidad' | 'eventos'] = c[control as 'proponer' | 'fiscalidad' | 'eventos'] === false;
   ponerControles(cliente, c);
+  revalidatePath('/gestor');
+}
+
+/** «Pausar Faro»: lo para (o lo reactiva) con todos los clientes a la vez. */
+export async function cambiarPausaGeneral() {
+  await gestor();
+  ponerPausaGeneral(!pausaGeneral());
   revalidatePath('/gestor');
 }
 

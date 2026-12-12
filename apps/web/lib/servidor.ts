@@ -14,6 +14,8 @@ interface Estado {
   conversaciones: Map<string, Conversacion>;
   /** Interruptores del gestor por cliente. */
   controles: Map<string, Controles>;
+  /** «Pausar Faro»: el gestor lo para con todos sus clientes de un toque. */
+  pausaGeneral?: boolean;
   /** La carpeta de entrada de la entidad (lib/fuentes): lo que le pasa a Faro, sincronizado solo. */
   fuentes?: CarpetaEntidad;
   sincronizando?: Promise<void> | null;
@@ -64,5 +66,13 @@ export async function datos() {
   return d;
 }
 export const conversaciones = estado.conversaciones;
-export const controlesDe = (cliente: string): Controles => estado.controles.get(cliente) ?? {};
+/** Los interruptores de un cliente, con la pausa general encima. */
+export const controlesDe = (cliente: string): Controles => {
+  const c = estado.controles.get(cliente) ?? {};
+  return estado.pausaGeneral ? { ...c, pausado: true } : c;
+};
+/** Solo los del cliente, sin la pausa general (para la consola). */
+export const controlesPropios = (cliente: string): Controles => estado.controles.get(cliente) ?? {};
+export const pausaGeneral = () => !!estado.pausaGeneral;
+export const ponerPausaGeneral = (v: boolean) => void (estado.pausaGeneral = v);
 export const ponerControles = (cliente: string, c: Controles) => void estado.controles.set(cliente, c);

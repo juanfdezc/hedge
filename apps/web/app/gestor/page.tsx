@@ -5,10 +5,11 @@ import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
-import { controlesDe, datos, fuentes } from '@/lib/servidor';
+import Link from 'next/link';
+import { controlesPropios, datos, fuentes, pausaGeneral } from '@/lib/servidor';
 import { clientes as listaClientes, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
-import { cambiarControl, marcarVisto, responder } from './acciones';
+import { cambiarControl, cambiarPausaGeneral, marcarVisto, responder } from './acciones';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,20 +18,76 @@ const UMBRAL_PP = 10;
 
 const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-function Interruptor({ cliente, control, activo, etiqueta, deshabilitado = false }: { cliente: string; control: string; activo: boolean; etiqueta: string; deshabilitado?: boolean }) {
+function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado = false }: { cliente: string; control: string; activo: boolean; titulo: string; detalle: string; deshabilitado?: boolean }) {
   return (
-    <form action={cambiarControl} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <form action={cambiarControl} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 0', borderTop: '1px solid var(--linea)', opacity: deshabilitado ? 0.55 : 1 }}>
       <input type="hidden" name="cliente" value={cliente} />
       <input type="hidden" name="control" value={control} />
-      <button className="sw" role="switch" aria-checked={activo} aria-label={`${etiqueta} · ${usuario(cliente)?.nombre ?? cliente}`} disabled={deshabilitado}><i /></button>
-      <span style={{ fontSize: 13 }}>{etiqueta}</span>
+      <span style={{ flex: 1 }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{titulo}</span>
+        <span style={{ display: 'block', fontSize: 13, color: 'var(--gris)' }}>{detalle}</span>
+      </span>
+      <button className="sw" role="switch" aria-checked={activo} aria-label={`${titulo} · ${usuario(cliente)?.nombre ?? cliente}`} disabled={deshabilitado}><i /></button>
     </form>
   );
 }
 
-export default async function Gestor() {
+/** «Faro, bajo control»: qué puede hacer Faro con cada cliente, y el botón para pararlo con todos. Lo aplica el guardián, no el prompt. */
+function BajoControl({ clientes, elegido }: { clientes: { alias: string; servicios: Set<string>; pausado: boolean }[]; elegido: string }) {
+  const general = pausaGeneral();
+  const c = controlesPropios(elegido);
+  const cu = usuario(elegido)!;
+  const asesorada = clientes.find((x) => x.alias === elegido)?.servicios.has('asesorada') ?? false;
+  const apagado = general || !!c.pausado;
+  return (
+    <section id="bajo-control" className="tarjeta" style={{ borderRadius: 32, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <Mascota estado={general ? 'dormido' : 'quieto'} />
+        <div>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Faro, bajo control</h2>
+          <p style={{ fontSize: 14, color: 'var(--gris)' }}>Decide qué puede hacer. Páralo con un toque. Vale al momento en el chat y en el MCP.</p>
+        </div>
+      </div>
+      <nav aria-label="Cliente" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {clientes.map((x) => {
+          const u = usuario(x.alias)!;
+          const sel = x.alias === elegido;
+          return (
+            <Link key={x.alias} href={`/gestor?control=${x.alias}#bajo-control`} scroll={false} aria-current={sel ? 'true' : undefined}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 999, fontSize: 14, textDecoration: 'none', border: '1px solid var(--linea)', background: sel ? 'var(--tinta)' : 'transparent', color: sel ? '#fff' : 'var(--tinta)' }}>
+              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: general || x.pausado ? 'var(--gris)' : 'var(--cian)' }} />
+              {u.nombre}
+            </Link>
+          );
+        })}
+      </nav>
+      <div>
+        <Interruptor cliente={elegido} control="proponer" activo={c.proponer !== false && asesorada} deshabilitado={apagado || !asesorada}
+          titulo="Proponer cambios" detalle={asesorada ? 'Solo en carteras asesoradas. Tú decides y lo haces en el banco.' : `Solo en carteras asesoradas: ${cu.nombre} no tiene ninguna.`} />
+        <Interruptor cliente={elegido} control="eventos" activo={c.eventos !== false} deshabilitado={apagado}
+          titulo="Avisar al cliente de eventos" detalle="Vencimientos, comité, desvíos de su perfil. Sin que pregunte." />
+        <Interruptor cliente={elegido} control="fiscalidad" activo={c.fiscalidad !== false} deshabilitado={apagado}
+          titulo="Responder sobre fiscalidad" detalle="Con el motor fiscal y su fuente. También las simulaciones." />
+        <Interruptor cliente={elegido} control="pausado" activo={!c.pausado} deshabilitado={general}
+          titulo={`Faro con ${cu.nombre}`} detalle={c.pausado ? 'En pausa: no contesta nada a este cliente.' : 'Activo con este cliente.'} />
+      </div>
+      <form action={cambiarPausaGeneral}>
+        <button className="boton" style={{ width: '100%', justifyContent: 'center', padding: '16px 20px', fontSize: 16, fontWeight: 600, borderRadius: 20, background: general ? 'var(--violeta)' : 'var(--tinta)', color: '#fff', border: 0 }}>
+          {general ? 'Reactivar Faro' : 'Pausar Faro'}
+        </button>
+        <p style={{ fontSize: 12, color: 'var(--gris)', textAlign: 'center', marginTop: 8 }}>
+          {general ? 'Faro está parado con todos tus clientes. Tus hilos y los datos siguen aquí.' : 'Lo para con todos tus clientes a la vez, en el chat y por MCP.'}
+        </p>
+      </form>
+    </section>
+  );
+}
+
+export default async function Gestor({ searchParams }: { searchParams: Promise<{ control?: string }> }) {
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') redirect('/entrar');
+  const { control } = await searchParams;
+  const general = pausaGeneral();
   const u = usuario(s.usuario)!;
   const d = await datos();
 
@@ -38,7 +95,7 @@ export default async function Gestor() {
     const resumen = await datosPanel<Resumen>(alias, 'resumen_cartera');
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
-    return { alias, resumen, rv, controles: controlesDe(alias) };
+    return { alias, resumen, rv, controles: controlesPropios(alias) };
   }));
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
@@ -92,15 +149,16 @@ export default async function Gestor() {
           {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
         </section>
 
+        <BajoControl
+          clientes={clientes.map((c) => ({ alias: c.alias, servicios: new Set(c.resumen?.carteras.map((k) => k.servicio)), pausado: !!c.controles.pausado }))}
+          elegido={clientes.some((c) => c.alias === control) ? control! : clientes[0]!.alias} />
+
         <ResumenFuentes />
 
         <section className="tarjeta" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '20px 24px 8px', display: 'flex', alignItems: 'center', gap: 14 }}>
-            <Mascota estado={clientes.every((c) => c.controles.pausado) ? 'dormido' : 'quieto'} />
-            <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Clientes y Faro, bajo control</h2>
-              <p style={{ fontSize: 13, color: 'var(--gris)' }}>Decide qué puede hacer Faro con cada cliente. Lo aplica el guardián en el chat y en el MCP, no el prompt.</p>
-            </div>
+          <div style={{ padding: '20px 24px 8px' }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Clientes</h2>
+            <p style={{ fontSize: 13, color: 'var(--gris)' }}>Los que te ha pasado la entidad, con la fecha de sus datos.</p>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 14 }}>
@@ -148,10 +206,9 @@ export default async function Gestor() {
                         ) : <span style={{ fontSize: 12, color: 'var(--gris)' }}>{servicios.has('asesorada') ? 'Sin detalle de posiciones en el informe' : 'Sin cartera modelo: no asesorada'}</span>}
                       </td>
                       <td style={{ padding: '14px 24px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          <Interruptor cliente={alias} control="proponer" activo={controles.proponer !== false && servicios.has('asesorada')} etiqueta={servicios.has('asesorada') ? 'Proponer cambios' : 'Proponer (sin asesorada)'} deshabilitado={!!controles.pausado || !servicios.has('asesorada')} />
-                          <Interruptor cliente={alias} control="fiscalidad" activo={controles.fiscalidad !== false} etiqueta="Fiscalidad y simulaciones" deshabilitado={!!controles.pausado} />
-                          <Interruptor cliente={alias} control="pausado" activo={!controles.pausado} etiqueta={controles.pausado ? 'Faro en pausa' : 'Faro activo'} />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+                          <span>{general || controles.pausado ? 'En pausa' : [controles.proponer === false || !servicios.has('asesorada') ? null : 'propone', controles.fiscalidad === false ? null : 'fiscalidad', controles.eventos === false ? null : 'avisos'].filter(Boolean).join(' · ') || 'Solo consulta'}</span>
+                          <Link href={`/gestor?control=${alias}#bajo-control`} scroll={false} style={{ color: 'var(--violeta-osc)' }}>Cambiar</Link>
                         </div>
                       </td>
                     </tr>
