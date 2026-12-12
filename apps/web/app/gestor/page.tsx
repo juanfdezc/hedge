@@ -3,10 +3,11 @@ import type { Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
+import { type DatosEventos, diaCita } from '@/components/MientrasNoMirabas';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import Link from 'next/link';
-import { controlesPropios, datos, fuentes, pausaGeneral } from '@/lib/servidor';
+import { controlesPropios, datos, fuentes, novedades, pausaGeneral } from '@/lib/servidor';
 import { clientes as listaClientes, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { cambiarControl, cambiarPausaGeneral, marcarVisto, responder } from './acciones';
@@ -65,7 +66,7 @@ function BajoControl({ clientes, elegido }: { clientes: { alias: string; servici
         <Interruptor cliente={elegido} control="proponer" activo={c.proponer !== false && asesorada} deshabilitado={apagado || !asesorada}
           titulo="Proponer cambios" detalle={asesorada ? 'Solo en carteras asesoradas. Tú decides y lo haces en el banco.' : `Solo en carteras asesoradas: ${cu.nombre} no tiene ninguna.`} />
         <Interruptor cliente={elegido} control="eventos" activo={c.eventos !== false} deshabilitado={apagado}
-          titulo="Avisar al cliente de eventos" detalle="Vencimientos, comité, desvíos de su perfil. Sin que pregunte." />
+          titulo="Avisar al cliente de eventos" detalle="Comité, bancos centrales, desvíos de su perfil. Sin que pregunte, al entrar." />
         <Interruptor cliente={elegido} control="fiscalidad" activo={c.fiscalidad !== false} deshabilitado={apagado}
           titulo="Responder sobre fiscalidad" detalle="Con el motor fiscal y su fuente. También las simulaciones." />
         <Interruptor cliente={elegido} control="pausado" activo={!c.pausado} deshabilitado={general}
@@ -95,7 +96,8 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
     const resumen = await datosPanel<Resumen>(alias, 'resumen_cartera');
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
-    return { alias, resumen, rv, controles: controlesPropios(alias) };
+    const eventos = await datosPanel<DatosEventos>(alias, 'eventos');
+    return { alias, resumen, rv, eventos, controles: controlesPropios(alias) };
   }));
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
@@ -134,6 +136,8 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
             </div>
           </div>
         </section>
+
+        <Alertas clientes={clientes} />
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ margin: '8px 4px 0' }}>
@@ -220,6 +224,49 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * Alertas del gestor: carteras que se alejan del perfil (motor), extractos nuevos de la entidad y lo que confirman,
+ * y las próximas citas del calendario del banco. Todo sale de las herramientas y de las fuentes, no del modelo.
+ */
+function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEventos | null }[] }) {
+  const nombre = (a: string) => usuario(a)?.nombre ?? a;
+  const desvios = clientes.flatMap((c) => (c.eventos?.desvios ?? []).map((d) => ({ ...d, alias: c.alias })));
+  const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const extractos = novedades().filter((n) => n.cuando >= semana && (n.movimientos.length || n.confirmados.length || n.nuevo)).reverse();
+  const hoy = new Date().toISOString().slice(0, 10);
+  const citas = (clientes.find((c) => c.eventos)?.eventos?.proximos ?? []).filter((x) => x.fecha <= new Date(Date.parse(hoy) + 10 * 86_400_000).toISOString().slice(0, 10) && ['comite', 'banco_central'].includes(x.tipo));
+  if (!desvios.length && !extractos.length && !citas.length) return null;
+  const fila = { display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderTop: '1px solid var(--linea)', fontSize: 14 } as const;
+  const chip = (texto: string, fondo: string, color: string) => <span className="mono" style={{ flex: 'none', fontSize: 11, padding: '3px 8px', borderRadius: 8, background: fondo, color }}>{texto}</span>;
+  return (
+    <section className="tarjeta" style={{ borderRadius: 28, padding: '22px 26px' }}>
+      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Alertas</h2>
+      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Lo que Faro ha visto en los datos y en el calendario del banco. A tus clientes se lo cuenta en «Mientras no mirabas» si les dejas avisar de eventos.</p>
+      {extractos.map((n) => (
+        <div key={n.cuando + n.alias} style={fila}>
+          {chip(n.nuevo ? 'CLIENTE NUEVO' : 'EXTRACTO', 'var(--cian-claro)', 'var(--cian-osc)')}
+          <span>
+            <b>{nombre(n.alias)}</b>: {n.nuevo ? `la entidad ha pasado sus datos (${n.fichero}).` : `extracto nuevo (${n.fichero}) con ${n.movimientos.length === 1 ? 'un movimiento nuevo' : `${n.movimientos.length} movimientos nuevos`}.`}
+            {n.confirmados.length ? ` Confirma lo que propuso (${n.confirmados.join(', ')}): ya se lo he dicho.` : ''}
+          </span>
+        </div>
+      ))}
+      {desvios.map((d) => (
+        <div key={d.alias + d.cartera} style={fila}>
+          {chip('FUERA DE PERFIL', 'var(--naranja-claro)', '#7A2E0A')}
+          <span><b>{nombre(d.alias)}</b> · {d.nombre}: renta variable {pct(d.rentaVariable)} frente al {pct(d.modelo)} del modelo ({SERVICIO[d.servicio as keyof typeof SERVICIO].toLowerCase()}).</span>
+        </div>
+      ))}
+      {citas.map((x) => (
+        <div key={x.fecha + x.evento} style={fila}>
+          {chip(diaCita(x).toUpperCase(), 'var(--violeta-claro)', 'var(--violeta-osc)')}
+          <span><b>{x.evento}</b>: {x.esperamos}. <span style={{ color: 'var(--gris)' }}>{x.impacto}. Calendario del banco, p. {x.fuente.pagina}.</span></span>
+        </div>
+      ))}
+    </section>
   );
 }
 

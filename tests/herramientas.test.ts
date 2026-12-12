@@ -235,6 +235,22 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect((await datos.hilos({ cliente: 'pablo-r' }))[0]).toMatchObject({ tipo: 'consulta', motivo: 'recomendacion', estado: 'nuevo' });
   });
 
+  it('eventos: próximas citas del banco con su página y el desvío de perfil de las asesoradas (no de las no asesoradas)', async () => {
+    const l = ok(await llamar('lucia-m', 'eventos', {}, { hoy: '2026-12-12' }));
+    const d = l.datos as { proximos: { fecha: string; evento: string; aproximada?: boolean; fuente: { pagina: number } }[]; desvios: { cartera: string; rentaVariable: string; modelo: string; desvio: string }[] };
+    expect(d.proximos.map((x) => x.fecha)).toEqual(['2026-12-15', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-31', '2027-01-15']);
+    expect(d.proximos.find((x) => x.fecha === '2026-12-16')).toMatchObject({ evento: 'Comité de Inversiones de Orvenza', fuente: { pagina: 2 } });
+    // Sin cifras en el calendario: el auditor solo deja pasar las del desvío, que vienen del motor.
+    expect(d.desvios).toEqual([expect.objectContaining({ cartera: 'lucia', rentaVariable: '79.0', modelo: '25', desvio: '54.0' })]);
+    expect(cifra(l, 'eventos.lucia.renta_variable.desvio').evidencias).toContainEqual({ tipo: 'pdf', fichero: '04_Orvenza_Comite_Inversiones_18nov2026.pdf', pagina: 5 });
+    // Con otro horizonte, otras citas.
+    expect((ok(await llamar('lucia-m', 'eventos', { dias: 3 }, { hoy: '2026-12-14' })).datos as typeof d).proximos.map((x) => x.evento)).toEqual(['Banco de Inglaterra y Banco de Japón', 'Conferencia Central de Trabajo Económico de China', 'Comité de Inversiones de Orvenza', 'Reunión del BCE y nuevas proyecciones']);
+    // Pablo es no asesorada: ve el calendario, pero no se le compara con la cartera modelo.
+    const p = ok(await llamar('pablo-r', 'eventos', {}, { hoy: '2026-12-12' }));
+    expect((p.datos as typeof d).desvios).toEqual([]);
+    expect(p.cifras).toEqual([]);
+  });
+
   it('el catálogo sale en JSON Schema para Claude y para MCP', async () => {
     const cat = catalogo((await datos.cliente('cliente-b'))!);
     const sim = cat.find((h) => h.nombre === 'simular_operacion')!;

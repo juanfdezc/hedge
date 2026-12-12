@@ -16,6 +16,8 @@ interface Estado {
   controles: Map<string, Controles>;
   /** «Pausar Faro»: el gestor lo para con todos sus clientes de un toque. */
   pausaGeneral?: boolean;
+  /** Última vez que cada cliente abrió su página, para «Mientras no mirabas». */
+  visitas?: Map<string, string>;
   /** La carpeta de entrada de la entidad (lib/fuentes): lo que le pasa a Faro, sincronizado solo. */
   fuentes?: CarpetaEntidad;
   sincronizando?: Promise<void> | null;
@@ -74,5 +76,12 @@ export const controlesDe = (cliente: string): Controles => {
 /** Solo los del cliente, sin la pausa general (para la consola). */
 export const controlesPropios = (cliente: string): Controles => estado.controles.get(cliente) ?? {};
 export const pausaGeneral = () => !!estado.pausaGeneral;
+/** Apunta que el cliente ha entrado ahora y devuelve cuándo entró la vez anterior (null la primera). */
+export function visita(cliente: string): string | null {
+  estado.visitas ??= new Map();
+  const antes = estado.visitas.get(cliente) ?? null;
+  estado.visitas.set(cliente, new Date().toISOString());
+  return antes;
+}
 export const ponerPausaGeneral = (v: boolean) => void (estado.pausaGeneral = v);
 export const ponerControles = (cliente: string, c: Controles) => void estado.controles.set(cliente, c);

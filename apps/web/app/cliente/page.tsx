@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
+import { MientrasNoMirabas } from '@/components/MientrasNoMirabas';
 import { Panel } from '@/components/Panel';
 import { datos } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
@@ -27,6 +28,7 @@ export default async function Cliente() {
         ))}
       </Cabecera>
       <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
+        <MientrasNoMirabas cliente={s.usuario} />
         <Panel cliente={s.usuario} />
         <Chat nombre={u.nombre} nota={nota(servicios)} sugerencias={sugerencias(servicios)} simulado={process.env.FARO_CLAUDE === 'simulado'} />
       </div>
@@ -45,8 +47,8 @@ function nota(s: Set<Servicio>): string {
 }
 
 function sugerencias(s: Set<Servicio>): string[] {
-  const base = ['¿Cómo voy?', '¿Cuánto pagaría a Hacienda este año?'];
-  if (s.size > 1) return ['¿Cuánto vale cada una de mis carteras?', '¿Qué puedo hacer en cada cartera?', '¿Puedo meter dinero en la discrecional?'];
+  const base = ['¿Cómo voy?', '¿Cuánto pagaría a Hacienda este año?', '¿Qué viene estas semanas?'];
+  if (s.size > 1) return ['¿Cuánto vale cada una de mis carteras?', '¿Qué puedo hacer en cada cartera?', '¿Puedo meter dinero en la discrecional?', '¿Qué viene estas semanas?'];
   if (s.has('asesorada')) return [...base, '¿Me alejo mucho de mi perfil?', 'Prepárame una propuesta para acercarme a mi perfil'];
   if (s.has('no_asesorada')) return [...base, '¿Qué me recomiendas vender?'];
   return base;

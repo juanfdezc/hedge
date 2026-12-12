@@ -69,6 +69,25 @@ export interface PosicionDeInforme {
   pagina: number;
 }
 
+/** Una cita del calendario del banco (informe de estrategia), sin cifras: el texto es del comité. */
+export interface EventoCalendario {
+  fecha: string;
+  /** El documento solo dice «inicio» o «mediados» de mes. */
+  aproximada?: boolean;
+  evento: string;
+  esperamos: string;
+  impacto: string;
+  tipo: 'banco_central' | 'comite' | 'dato' | 'mercado' | 'politica';
+  clases: Clase[];
+}
+
+export interface Calendario {
+  fichero: string;
+  pagina: number;
+  publicado: string;
+  eventos: EventoCalendario[];
+}
+
 export interface CarteraModelo {
   comite: string;
   fichero: string;
@@ -148,6 +167,8 @@ export interface Datos {
   productos(): Promise<Catalogo>;
   valoraciones(cartera: string): Promise<ValoracionInforme[]>;
   carteraModelo(perfil: Perfil): Promise<CarteraModelo | null>;
+  /** Calendario de eventos del último informe de estrategia del banco. */
+  calendario(): Promise<Calendario | null>;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
   /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */
@@ -173,7 +194,7 @@ export interface Controles {
   proponer?: boolean;
   /** Responder sobre impuestos y simular operaciones, con el motor fiscal y su fuente. */
   fiscalidad?: boolean;
-  /** Avisar al cliente, sin que pregunte, de vencimientos, del comité y de desvíos de su perfil. */
+  /** Avisar al cliente, sin que pregunte, del calendario del banco (comité, bancos centrales) y de desvíos de su perfil («Mientras no mirabas»). */
   eventos?: boolean;
 }
 
@@ -182,6 +203,8 @@ export interface Contexto {
   /** Cliente de la conversación: las herramientas solo ven sus carteras. */
   cliente: string;
   controles?: Controles;
+  /** Fecha de hoy (AAAA-MM-DD) para lo que depende del calendario; si falta, la del sistema. */
+  hoy?: string;
 }
 
 export interface Herramienta<E extends z.ZodType = z.ZodType> {

@@ -46,6 +46,9 @@ describe('Fuentes de la entidad: la carpeta que Faro sincroniza sola', () => {
     const r = await ejecutarHerramienta('crear_propuesta', { motivo: 'Bajar renta variable sin pagar impuestos', operaciones: [traspaso] }, { datos, cliente: 'ana-p' });
     expect(r.ok).toBe(true);
     const [hilo] = await datos.hilos({ cliente: 'ana-p' });
+    // Faro ya ha calculado la cartera antes de que llegue el extracto nuevo (la caché no puede quedarse con la vieja).
+    const fechaDatos = async () => ((await ejecutarHerramienta('resumen_cartera', {}, { datos, cliente: 'ana-p' })) as unknown as { datos: { carteras: { fechaDatos: string }[] } }).datos.carteras[0]!.fechaDatos;
+    expect(await fechaDatos()).toBe('2026-10-30');
 
     // Un extracto con otra cosa nueva no la confirma.
     const conFila = (filas: string) => csv.replace(/^Saldo final/m, `${filas}Saldo final`);
@@ -65,6 +68,7 @@ describe('Fuentes de la entidad: la carpeta que Faro sincroniza sola', () => {
     expect(h!.estado).toBe('confirmado');
     expect(h!.mensajes.at(-1)).toMatchObject({ de: 'faro', evidencia: { fichero: 'ana.csv', filas: [expect.any(Number), expect.any(Number)] } });
     expect((await datos.avisosCliente('ana-p')).map((m) => m.de)).toEqual(['faro']);
+    expect(await fechaDatos()).toBe('2026-12-16');
   });
 
   it('una ficha mal escrita se dice, y un fichero ilegible queda como error sin cargar nada', async () => {

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type Perfil } from '../ingesta/comun';
 import { leerExcel } from '../ingesta/excel';
@@ -7,7 +7,7 @@ import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import type { CarteraModelo, Datos, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
+import type { Calendario, CarteraModelo, Datos, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -78,6 +78,7 @@ export class DatosLocales implements Datos {
     private catalogo: Catalogo,
     private modelo: { comite: string; fichero: string; pagina: number; perfiles: Record<Perfil, CarteraModelo['pesos']> },
     private raiz: string,
+    private agenda: Calendario | null = null,
   ) {}
 
   static async crear(raiz = process.cwd()): Promise<DatosLocales> {
@@ -100,7 +101,8 @@ export class DatosLocales implements Datos {
         movs.set(k.id, { fichero: basename(k.movimientos), movimientos: ex.movimientos });
       }
     }
-    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz);
+    const agenda = existsSync(join(raiz, 'datos/ref/calendario.json')) ? (leer('datos/ref/calendario.json') as Calendario) : null;
+    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda);
   }
 
   async cliente(alias: string): Promise<FichaCliente | null> {
@@ -148,6 +150,10 @@ export class DatosLocales implements Datos {
   async carteraModelo(perfil: Perfil): Promise<CarteraModelo | null> {
     const pesos = this.modelo.perfiles[perfil];
     return pesos ? { comite: this.modelo.comite, fichero: this.modelo.fichero, pagina: this.modelo.pagina, pesos } : null;
+  }
+
+  async calendario() {
+    return this.agenda;
   }
 
   async abrirHilo(h: HiloNuevo) {

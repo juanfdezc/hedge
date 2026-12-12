@@ -22,6 +22,7 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
   // Lo que el cliente quiere decirle a su gestor, o lo que este le ha contestado.
   if (!resultados && /contestado|respondido|me ha dicho|qu[eé] (me )?dice|en qu[eé] qued/.test(pregunta)) return usar([['mensajes_gestor', {}]]);
+  if (!resultados && /qu[eé] viene|pr[oó]xim|calendario|deba saber|mientras|eventos|bce|fed\b/.test(pregunta)) return usar([['eventos', {}]]);
   if (!resultados && /d[ií]selo|dile|av[ií]sa|pregunta(le)? a mi gest|habla con mi gest|quiero hablar con|p[aá]sale/.test(pregunta)) {
     return usar([['derivar_a_gestor', { motivo: 'pide_gestor', resumen: ultimaPregunta(params.messages).slice(0, 1200).padEnd(10, '.') }]]);
   }
@@ -96,17 +97,21 @@ function redactar(rs: Resultado[]): string {
     } else if (Array.isArray(d.clases)) {
       const mayor = d.clases.find((c: any) => c.clase === d.mayorDesvio);
       if (mayor) partes.push(`Frente a la cartera modelo de tu perfil, lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: tienes un ${pct(mayor.cartera)} y el modelo lleva un ${pct(mayor.modelo)}.`);
+    } else if (Array.isArray(d.proximos)) {
+      const dia = (x: any) => `${x.aproximada ? 'hacia el ' : 'el '}${fecha(x.fecha).slice(0, 5)}`;
+      partes.push(d.proximos.length ? `Según el calendario del banco (p. ${d.proximos[0].fuente.pagina}), lo próximo es: ${d.proximos.slice(0, 3).map((x: any) => `${dia(x)}, ${x.evento} (${x.esperamos})`).join('; ')}. Son previsiones del comité, no certezas.` : 'No hay citas del banco en las próximas semanas.');
+      for (const x of d.desvios) partes.push(`Además, en ${x.nombre} la renta variable pesa un ${pct(x.rentaVariable)} frente al ${pct(x.modelo)} de la cartera modelo de tu perfil.`);
     } else if (Array.isArray(d.hilos)) {
       const ultimo = d.hilos[0]?.mensajes.filter((m: any) => m.de === 'gestor').at(-1);
       partes.push(!d.hilos.length ? 'No le has enviado nada a tu gestor a través de Faro.' : ultimo ? `Tu gestión te contestó el ${fecha(ultimo.fecha)}: «${ultimo.texto}». Estado: ${d.hilos[0].estado}.` : `Tu mensaje está ${d.hilos[0].estado}. Cuando te conteste, lo verás aquí.`);
     } else if (d.estado === 'enviada_al_gestor' && !d.operaciones) {
-      partes.push('Se lo he pasado a tu gestor. Si hay que hacer algo, lo tramita él en el banco. Cuando te conteste, su respuesta aparecerá aquí.');
+      partes.push('Se lo he pasado a tu gestor. Si hay que hacer algo, lo hace él en el banco. Cuando te conteste, su respuesta aparecerá aquí.');
     } else if (d.hilo && d.operaciones) {
       const op = d.operaciones?.[0];
       const rv = d.total?.pesos?.find((p: any) => p.clase === 'renta_variable');
       partes.push(`He enviado a tu gestor esta propuesta: un traspaso de ${eur(op.importe)} de ${op.origen} a ${op.destino}, con ${eur(op.impuestos)} de impuestos.`);
       if (rv) partes.push(`La renta variable pasaría del ${pct(rv.antes)} al ${pct(rv.despues)}.`);
-      partes.push('No se ha ejecutado nada: tu gestor la verá y, si le parece bien, la tramita él en el banco. Su respuesta aparecerá aquí.');
+      partes.push('No se ha ejecutado nada: tu gestor la verá y, si le parece bien, la hace él en el banco. Su respuesta aparecerá aquí, y cuando el extracto la traiga te avisaré.');
     } else if (Array.isArray(d.posiciones)) {
       // Sin nada que proponer (por ejemplo, ya está en el modelo): no se inventa una operación.
     } else if (d.base !== undefined && d.cuota !== undefined) {

@@ -92,3 +92,9 @@ Formato: fecha · decisión · por qué.
     - En el reto, la fuente es una carpeta (`datos/entrada`) con lo que exporta la banca de la entidad y una ficha de clientes (`fichas.json`, su CRM). `CarpetaEntidad` la sincroniza sola; lo que no cuadra o no tiene ficha no se carga y se dice en `/fuentes` y en `pnpm fuentes`.
     - Se quita el formulario de alta de la consola del gestor. En producción, cada fuente sería un conector (API, SFTP o el MCP de la entidad) con el mismo lector y las mismas comprobaciones.
     - Un fichero nuevo del mismo cliente pone al día sus datos y conserva los ids de sus carteras, para que hilos e interruptores sigan valiendo.
+25. **«Mientras no mirabas» y alertas, sin modelo** (12/12).
+    - Herramienta `eventos` (al final de `HERRAMIENTAS`): próximas citas del calendario del banco y carteras asesoradas o discrecionales con la renta variable a 10 puntos o más de su modelo. En una no asesorada no se avisa del desvío: sería una recomendación personalizada.
+    - El calendario es `datos/ref/calendario.json`, resumido de la p. 2 del informe «Calendario de eventos y mapa de riesgos» de Orvenza (18/11/2026), como la cartera modelo sale de la p. 5 del comité. Sin cifras: el texto es del comité, y las fechas «inicio» o «mediados» de mes van marcadas como aproximadas.
+    - El cliente ve «Mientras no mirabas» al entrar (extractos nuevos desde su última visita, desvío y lo que viene), solo si el gestor deja a Faro avisar de eventos. El gestor ve las mismas cosas como alertas.
+    - Vencimientos: ningún extracto ni informe del reto trae fechas de vencimiento; cuando una fuente las traiga, irán como un evento más.
+    - Arreglo: `cargarCartera` guardaba el cálculo por id de cartera y, como un extracto nuevo conserva el id, seguía enseñando la cartera vieja. Ahora la caché va por lista de movimientos.

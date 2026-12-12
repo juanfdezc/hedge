@@ -20,21 +20,21 @@ export interface CarteraCargada {
   evidenciaPosicion(isin: string): Evidencia[];
 }
 
-const cache = new WeakMap<ContextoResuelto['datos'], Map<string, Promise<CarteraCargada>>>();
+// Por lista de movimientos, no por id de cartera: cuando la entidad manda un extracto nuevo, la cartera conserva su id
+// pero sus movimientos son otros, y hay que volver a pasarlos por el motor.
+const cache = new WeakMap<Movimiento[], Promise<CarteraCargada>>();
 
-/** Movimientos de la cartera pasados por el motor. Se calcula una vez por cartera y fuente de datos. */
-export function cargarCartera(ctx: ContextoResuelto): Promise<CarteraCargada> {
+/** Movimientos de la cartera pasados por el motor. Se calcula una vez por extracto. */
+export async function cargarCartera(ctx: ContextoResuelto): Promise<CarteraCargada> {
   const k = ctx.cartera;
   if (!k) throw new ErrorHerramienta('entrada_invalida', 'Indica la cartera.');
-  let porCartera = cache.get(ctx.datos);
-  if (!porCartera) cache.set(ctx.datos, (porCartera = new Map()));
-  let p = porCartera.get(k.id);
+  const m = await ctx.datos.movimientos(k.id);
+  if (!m) {
+    throw new ErrorHerramienta('no_encontrada', `De la ${k.nombre} solo hay la valoración del informe, sin el detalle de posiciones ni movimientos. Usa resumen_cartera.`);
+  }
+  let p = cache.get(m.movimientos);
   if (!p) {
     p = (async () => {
-      const m = await ctx.datos.movimientos(k.id);
-      if (!m) {
-        throw new ErrorHerramienta('no_encontrada', `De la ${k.nombre} solo hay la valoración del informe, sin el detalle de posiciones ni movimientos. Usa resumen_cartera.`);
-      }
       const productos = await ctx.datos.productos();
       const st = procesarMovimientos(m.movimientos, productos);
       const val = valorar(st, productos);
@@ -56,8 +56,8 @@ export function cargarCartera(ctx: ContextoResuelto): Promise<CarteraCargada> {
         },
       };
     })();
-    porCartera.set(k.id, p);
-    p.catch(() => porCartera!.delete(k.id));
+    cache.set(m.movimientos, p);
+    p.catch(() => cache.delete(m.movimientos));
   }
   return p;
 }
