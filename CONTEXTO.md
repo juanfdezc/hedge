@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (interfaz, §7m). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -40,6 +40,7 @@
 | 5h | **Lo escrito también sin modelo** (§7j): euros por clase de activo en el motor, reconocedor de preguntas, plantillas con tabla y tablas en el chat; 207 tests | ✅ |
 | 5i | **Gráficos y calendario entero** (§7k): el saludo dice qué espera el banco en cada cita; gráficos que solo apuntan a cifras del motor (el auditor los comprueba), herramienta `evolucion`; 211 tests | ✅ |
 | 5j | **Conversación clara** (§7l): citas en lenguaje claro, un «sí» hace lo que Faro ofreció, catálogo de gráficos y `mostrar_grafico` (el modelo decide, el código construye); 216 tests | ✅ |
+| 5k | **La conversación es la pantalla** (§7m): saldo arriba, chat, «Tu cartera» al lado; citas en línea de tiempo con la cartera en cien puntos; ofertas como botones; recibo de la cifra; sin páginas ni jerga del comité para el cliente; revisado con Playwright en ordenador y móvil; 216 tests | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -303,6 +304,15 @@ Decisión §42.
 - `GRAFICOS_CHAT` en `prompt.ts`: reglas de tablas y gráficos; por MCP se cambia por las de tablas. `VERSION_PROMPT = '2026-12-12.7'`.
 - El Claude simulado pide `mostrar_grafico` con «gráfico», «evolución», «cómo ha ido» o «reparto».
 
+## 7m. La conversación es la pantalla (paso 5k, hecho)
+
+Decisión §43.
+- `apps/web/components/Panel.tsx`: `Hero` (saldo, lo ganado, rentabilidad y línea) y `Panel`, que pasa los datos a `TuCartera.tsx` (cliente: cápsulas, productos, movimientos y la gestora). El panel escribe en el chat con el evento `faro:escribir`; nunca envía.
+- `Chat.tsx`: citas como `.linea-tiempo`, gráfico `puntos` que sigue a la cita tocada, botones de oferta, recibo, tres sugerencias y barra flotante. La conversación del cliente crece con la página (sin scroll propio).
+- Núcleo: tipo `puntos` en `grafico.ts` y en el catálogo, `textoOferta`, `FUENTES_CHAT`, `enClaro` en el plan. Sin páginas ni jerga para el cliente.
+- La consola de la gestora no cambia (sigue con su Faro a la derecha). Falta, si el usuario quiere: llevarle el «Mientras no mirabas» y las tarjetas «Para revisar» del lienzo.
+- Lienzo de la propuesta: https://claude.ai/artifact/W3R4bXQ5NaxrfQbjbXWjJ6
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -348,4 +358,6 @@ Decisión §42.
 - **Una pregunta que no se puede contestar con un sí no es una oferta:** «¿lo miramos con calma?» dejaba al cliente sin saber qué decir.
 - **`pathLength` escala también los trazos discontinuos:** en el SVG, solo la línea continua lleva `pathLength` para animarla.
 - **Una pregunta de datos no es una pregunta para el modelo:** si el código la reconoce con todas sus palabras, plantilla; si sobra una palabra, modelo.
+- **Un componente pensado para ir en fila arrastra su `flex`:** el chat tenía `flex: 999 1 560px` y, metido en una columna, esa base pasó a ser su altura; la conversación se salía por debajo y el panel la tapaba en el móvil. En columna, `flex: none`.
+- **Auditar la web con Playwright** (`mcp__playwright__browser_run_code_unsafe`): un guion que entra como cada cliente, mide desbordes y toca cada pieza encuentra en un minuto lo que las capturas no enseñan. Sus ficheros van a `.playwright-mcp/` (ignorada).
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.
