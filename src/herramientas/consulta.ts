@@ -87,6 +87,7 @@ export const posiciones = definir({
   servicios: [...TODOS],
   porCartera: 'obligatoria',
   async ejecutar(e, ctx) {
+    if (!(await ctx.datos.movimientos(ctx.cartera!.id))) return posicionesDeInforme(e, ctx);
     const c = await cargarCartera(ctx);
     const r = new Registro('posiciones');
     const lista = c.val.posiciones.filter((p) => !e.isin || p.isin === e.isin);
@@ -117,6 +118,33 @@ export const posiciones = definir({
     return { datos: { fechaDatos: c.st.fechaUltimoMovimiento, posiciones: datos }, cifras: r.cifras, avisos: [...new Set(avisos)] };
   },
 });
+
+/** Cartera sin extracto de movimientos: las posiciones tal como las da el informe del banco (ya cuadradas con su total). */
+async function posicionesDeInforme(e: { isin?: string }, ctx: ContextoResuelto) {
+  const k = ctx.cartera!;
+  const u = (await ctx.datos.valoraciones(k.id)).at(-1);
+  if (!u?.posiciones?.length) {
+    throw new ErrorHerramienta('no_encontrada', `De la ${k.nombre} solo hay la valoración del informe, sin el detalle de posiciones ni movimientos. Usa resumen_cartera.`);
+  }
+  if (e.isin) throw new ErrorHerramienta('no_encontrada', `El informe de la ${k.nombre} no trae ISIN: pide las posiciones sin filtrar.`);
+  const r = new Registro('posiciones');
+  const avisos = [
+    `Posiciones según el informe del banco a ${fechaEs(u.fecha)}: sin coste ni plusvalía latente, porque el informe no trae movimientos.`,
+    ...avisoServicio(ctx),
+  ];
+  const datos = u.posiciones.map((p, i) => {
+    const ev = [pdf(u.fichero, p.pagina)];
+    if (p.nombreSupuesto) avisos.push(`El nombre «${p.producto}» no estaba en su línea del PDF (p. ${p.pagina}): se ha tomado del texto de la página (supuesto).`);
+    return {
+      producto: p.producto, grupo: p.grupo, fechaValor: p.fecha, divisa: p.divisa,
+      valor: r.eur(`${k.id}.${i}.valor`, `Valor de ${p.producto}`, p.valor, ev),
+      peso: r.pctDirecto(`${k.id}.${i}.peso`, `Peso de ${p.producto} en la ${k.nombre}`, p.pesoPct, ev),
+      ...(p.rentAnioPct ? { rentabilidadAnioPct: r.pctDirecto(`${k.id}.${i}.rent_anio`, `Rentabilidad del año de ${p.producto} según el informe`, p.rentAnioPct, ev) } : {}),
+    };
+  });
+  const total = r.eur(`${k.id}.valor`, `Valor de la ${k.nombre}`, u.valor, [pdf(u.fichero, u.pagina)], 'total del informe; las posiciones suman lo mismo');
+  return { datos: { fechaDatos: u.fecha, fuente: 'informe de cartera del banco', valorTotal: total, posiciones: datos }, cifras: r.cifras, avisos: [...new Set(avisos)] };
+}
 
 export const movimientos = definir({
   nombre: 'movimientos',

@@ -52,6 +52,21 @@ export interface ValoracionInforme {
   rentAnioPct: string | null;
   fichero: string;
   pagina: number;
+  /** Posiciones del informe, ya cuadradas con su total (src/ingesta/informe-pdf.ts). */
+  posiciones?: PosicionDeInforme[];
+}
+
+export interface PosicionDeInforme {
+  producto: string;
+  /** El PDF no traía el nombre en su línea: se tomó de un texto suelto de la página. */
+  nombreSupuesto?: boolean;
+  grupo: string | null;
+  fecha: string;
+  divisa: string;
+  valor: string;
+  pesoPct: string;
+  rentAnioPct: string | null;
+  pagina: number;
 }
 
 export interface CarteraModelo {

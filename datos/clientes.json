@@ -37,21 +37,21 @@
           "nombre": "Cartera Asesorada",
           "servicio": "asesorada",
           "servicioSupuesto": false,
-          "valoraciones": [{ "fecha": "2026-10-27", "valor": "1469797.46", "rentAnioPct": "3.11", "fichero": "Informe de la cartera.pdf", "pagina": 7 }]
+          "informe": { "fichero": "datos/reto/Informe de la cartera.pdf" }
         },
         {
           "id": "b-discrecional",
           "nombre": "Cartera de Gestión Discrecional",
           "servicio": "discrecional",
           "servicioSupuesto": false,
-          "valoraciones": [{ "fecha": "2026-10-27", "valor": "547236.21", "rentAnioPct": "4.12", "fichero": "Informe de la cartera.pdf", "pagina": 7 }]
+          "informe": { "fichero": "datos/reto/Informe de la cartera.pdf" }
         },
         {
           "id": "b-no-asesorada",
           "nombre": "Cartera No Asesorada",
           "servicio": "no_asesorada",
           "servicioSupuesto": false,
-          "valoraciones": [{ "fecha": "2026-10-27", "valor": "43225.26", "rentAnioPct": "13.79", "fichero": "Informe de la cartera.pdf", "pagina": 7 }]
+          "informe": { "fichero": "datos/reto/Informe de la cartera.pdf" }
         }
       ]
     }

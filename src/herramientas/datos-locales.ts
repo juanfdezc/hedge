@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type Perfil } from '../ingesta/comun';
 import { leerExcel } from '../ingesta/excel';
+import { leerInformeCartera } from '../ingesta/informe-pdf';
+import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
@@ -13,6 +15,8 @@ interface CarteraJson {
   servicio: FichaCliente['carteras'][number]['servicio'];
   servicioSupuesto: boolean;
   movimientos?: string;
+  /** Informe de cartera en PDF y la subcartera que le toca (por su nombre en el informe o su tipo de servicio). */
+  informe?: { fichero: string; subcartera?: string };
   valoraciones?: ValoracionInforme[];
 }
 interface ClienteJson {
@@ -20,6 +24,21 @@ interface ClienteJson {
   perfil: Perfil;
   perfilEscala?: string;
   carteras: CarteraJson[];
+}
+
+/** Un informe en PDF se lee una vez por proceso, y solo cuando se pide. Sus cifras solo se usan si cuadran con sus totales. */
+const informes = new Map<string, ReturnType<typeof leerInformeCartera> extends infer T ? Promise<T> : never>();
+function informe(ruta: string) {
+  let p = informes.get(ruta);
+  if (!p) {
+    p = leerPdf(new Uint8Array(readFileSync(ruta))).then((doc) => {
+      const inf = leerInformeCartera(doc);
+      if (!inf.cuadra) throw new Error(`${basename(ruta)}: ${inf.errores.map((e) => e.mensaje).join('; ')}`);
+      return inf;
+    });
+    informes.set(ruta, p);
+  }
+  return p;
 }
 
 /**
@@ -35,6 +54,7 @@ export class DatosLocales implements Datos {
     private movs: Map<string, { fichero: string; movimientos: Movimiento[] }>,
     private catalogo: Catalogo,
     private modelo: { comite: string; fichero: string; pagina: number; perfiles: Record<Perfil, CarteraModelo['pesos']> },
+    private raiz: string,
   ) {}
 
   static async crear(raiz = process.cwd()): Promise<DatosLocales> {
@@ -57,7 +77,7 @@ export class DatosLocales implements Datos {
         movs.set(k.id, { fichero: basename(k.movimientos), movimientos: ex.movimientos });
       }
     }
-    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'));
+    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz);
   }
 
   async cliente(alias: string): Promise<FichaCliente | null> {
@@ -77,8 +97,21 @@ export class DatosLocales implements Datos {
     return this.catalogo;
   }
 
-  async valoraciones(cartera: string) {
-    return this.clientes.flatMap((c) => c.carteras).find((k) => k.id === cartera)?.valoraciones ?? [];
+  async valoraciones(cartera: string): Promise<ValoracionInforme[]> {
+    const k = this.clientes.flatMap((c) => c.carteras).find((x) => x.id === cartera);
+    if (!k) return [];
+    if (!k.informe) return k.valoraciones ?? [];
+    const inf = await informe(join(this.raiz, k.informe.fichero));
+    const sub = inf.subcarteras.find((s) => s.nombre === k.informe!.subcartera) ?? inf.subcarteras.find((s) => s.servicio === k.servicio);
+    if (!sub) throw new Error(`${k.informe.fichero}: no hay subcartera para ${k.id}.`);
+    return [{
+      fecha: inf.fecha ?? sub.posiciones[0]?.fecha ?? '', valor: sub.valor, rentAnioPct: sub.rentabilidades.anio ?? null,
+      fichero: basename(k.informe.fichero), pagina: sub.paginas.at(-1)!,
+      posiciones: sub.posiciones.map((p) => ({
+        producto: p.producto, ...(p.nombreSupuesto ? { nombreSupuesto: true } : {}), grupo: p.grupo, fecha: p.fecha, divisa: p.divisa,
+        valor: p.valor, pesoPct: p.pesoPct, rentAnioPct: p.rentabilidades.anio ?? null, pagina: p.pagina,
+      })),
+    }];
   }
 
   async carteraModelo(perfil: Perfil): Promise<CarteraModelo | null> {

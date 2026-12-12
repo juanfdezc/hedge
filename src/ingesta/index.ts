@@ -7,3 +7,4 @@ export * from './productos';
 export * from './preparar';
 export * from './identificar';
 export * from './mapeo-asistido';
+export * from './informe-pdf';

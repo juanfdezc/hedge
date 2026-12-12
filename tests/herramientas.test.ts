@@ -154,15 +154,19 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     const r = ok(await llamar('cliente-b', 'resumen_cartera'));
     expect(valor(r, 'resumen.b-asesorada.valor')).toBe('1469797.46');
     expect(valor(r, 'resumen.total')).toBe('2060258.93');
-    expect(cifra(r, 'resumen.b-discrecional.valor').evidencias).toEqual([{ tipo: 'pdf', fichero: 'Informe de la cartera.pdf', pagina: 7 }]);
+    // Las cifras salen del lector del PDF, que cuadra cada subcartera con su total (p. 14 para la discrecional).
+    expect(cifra(r, 'resumen.b-discrecional.valor').evidencias).toEqual([{ tipo: 'pdf', fichero: 'Informe de la cartera.pdf', pagina: 14 }]);
     // Con varias carteras hay que decir cuál.
     expect(await llamar('cliente-b', 'rentabilidad')).toMatchObject({ ok: false, motivo: 'entrada_invalida', mensaje: expect.stringMatching(/b-asesorada/) });
     expect(valor(await llamar('cliente-b', 'rentabilidad', { cartera: 'b-no-asesorada' }), 'rentabilidad.anio')).toBe('13.79');
     // En la discrecional el cliente no simula órdenes.
     expect(await llamar('cliente-b', 'simular_operacion', { cartera: 'b-discrecional', operaciones: [{ tipo: 'retirada', importe: 1 }] })).toMatchObject({ ok: false, motivo: 'no_permitida', mensaje: expect.stringMatching(/mandato/) });
-    // Del informe no hay posiciones: lo dice en vez de inventarlas.
-    expect(await llamar('cliente-b', 'posiciones', { cartera: 'b-asesorada' })).toMatchObject({ ok: false, motivo: 'no_encontrada' });
-  });
+    // Las posiciones salen del informe, sin coste (no hay movimientos), y lo dice.
+    const pos = ok(await llamar('cliente-b', 'posiciones', { cartera: 'b-asesorada' }));
+    expect((pos.datos as { posiciones: unknown[] }).posiciones).toHaveLength(18);
+    expect(cifra(pos, 'posiciones.b-asesorada.0.valor')).toMatchObject({ valor: '201945.50', evidencias: [{ tipo: 'pdf', pagina: 12 }] });
+    expect(pos.avisos.join(' ')).toMatch(/sin coste ni plusvalía latente/);
+  }, 30_000);
 
   it('no deja ver la cartera de otro cliente', async () => {
     const r = await llamar('lucia-m', 'posiciones', { cartera: 'pablo' });

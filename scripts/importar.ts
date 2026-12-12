@@ -9,7 +9,7 @@ import { basename, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import catalogoLocal from '../datos/productos.json' with { type: 'json' };
 import {
-  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, leerConAyuda, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
+  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, leerConAyuda, leerInformeCartera, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
 } from '../src/ingesta';
 import { clienteSupabase, importarExtracto, importarPdf, leerCatalogo, subirOriginal } from '../src/ingesta/supabase';
 
@@ -125,6 +125,17 @@ for (const ruta of ficheros) {
       const payload = prepararPdf(contenido, doc.paginas, { nombreFichero: nombre, categoria, origen: o.origen });
       const caracteres = doc.paginas.reduce((s, p) => s + p.texto.length, 0);
       console.log(`  ✓ ${doc.paginas.length} páginas, ${miles(caracteres)} caracteres · ${categoria.replace('_', ' ')}`);
+      if (categoria === 'informe_cliente') {
+        // Las posiciones del informe se comprueban contra sus totales antes de usar ninguna cifra.
+        const inf = leerInformeCartera(doc);
+        for (const sc of inf.subcarteras) {
+          console.log(`  · ${sc.nombre} (${sc.servicio?.replace('_', ' ') ?? 'servicio sin indicar'}): ${euros(sc.valor)}, ${sc.posiciones.length} posiciones, p. ${sc.paginas.join(', ')} ${sc.cuadra ? '✓ cuadra' : '✗ no cuadra'}`);
+        }
+        if (inf.total) console.log(`  · Total del informe a ${inf.fecha ?? '¿fecha?'}: ${euros(inf.total.valor)} (p. ${inf.total.pagina}) ${inf.cuadra ? '✓ las subcarteras suman el total' : ''}`);
+        listar('✗', inf.errores.map((e) => ({ mensaje: `${e.pagina ? `p. ${e.pagina}: ` : ''}${e.mensaje}` })));
+        listar('!', inf.avisos.map((e) => ({ mensaje: `${e.pagina ? `p. ${e.pagina}: ` : ''}${e.mensaje}` })));
+        if (!inf.cuadra) console.log('  ! Se guardan las páginas, pero Faro no usará cifras de este informe hasta que cuadren.');
+      }
       if (sb) payload.fichero.ruta_storage = await subirOriginal(sb, payload.fichero.sha256, nombre, contenido, 'application/pdf');
       guardar(nombre, payload);
       if (sb) console.log(`  → Supabase: ${JSON.stringify(await importarPdf(sb, payload))}`);
