@@ -23,11 +23,12 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   }
   const quierePropuesta = /prop[oó]n|propuesta|prep[aá]rame/.test(pregunta);
   if (!resultados && quierePropuesta) return usar([['plan_al_modelo', {}]]);
+  if (!resultados && /vuelv\w* a mi perfil|volver a mi perfil|acerc\w* a mi perfil|al modelo/.test(pregunta)) return usar([['plan_al_modelo', {}]]);
   // Segunda vuelta de una propuesta: envía al gestor las operaciones del plan que calculó el motor.
   const propuesta = quierePropuesta && resultados ? entradaPropuesta(resultados) : null;
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
   // «¿Cómo me afecta…?» un tema de mercado: cuánto tiene expuesto.
-  if (!resultados && /(c[oó]mo )?me afecta|mi exposici[oó]n|estoy expuest/.test(pregunta)) return usar([['como_me_afecta', { tema: ultimaPregunta(params.messages).slice(0, 300) }]]);
+  if (!resultados && /(c[oó]mo )?me afecta|mi exposici[oó]n|estoy expuest|\bsi (el|la|los|las) [a-zé-úñ. ]{2,20} (sube|baja|cae)/.test(pregunta)) return usar([['como_me_afecta', { tema: ultimaPregunta(params.messages).slice(0, 300) }]]);
   // Lo que dice el banco de un tema concreto: búsqueda en sus informes, con la página.
   if (!resultados && /informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(params.messages).slice(0, 200) }]]);
   if (!resultados && /comit[eé]|qu[eé] (piensa|opina|dice) (el|mi) banco|visi[oó]n del banco|matriz/.test(pregunta)) return usar([['vision_comite', {}]]);
@@ -71,7 +72,7 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
     if (borrador) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
     if (/compens|p[eé]rdida|oportunidad|fiscal|hacienda|fin de a[nñ]o|impuesto/.test(pregunta)) return usar([['oportunidades_fiscales', alias ? { cliente: alias } : {}]]);
     if (/a qui[eé]n (le )?encaja|para qui[eé]n|a qu[eé] clientes/.test(pregunta)) {
-      const producto = ultimaPregunta(mensajes).replace(/^.*?(encaja|para qui[eé]n( es)?|a qu[eé] clientes( les)?( va| encaja)?)\s*/i, '').replace(/[¿?«».]/g, '').trim() || 'bonos ligados a la inflación';
+      const producto = ultimaPregunta(mensajes).replace(/^.*?(encajan?|para qui[eé]n( es)?|a qu[eé] clientes( les)?( va| encaja)?)\s*/i, '').replace(/[¿?«».]/g, '').trim() || 'bonos ligados a la inflación';
       return usar([['clientes_para_producto', { producto }]]);
     }
     if (alias && /reuni[oó]n|cita con|visita/.test(pregunta)) return usar([['preparar_reunion', { cliente: alias }]]);
@@ -189,7 +190,7 @@ function redactar(rs: Resultado[]): string {
     }
     const d = r.datos!;
     if (Array.isArray(d.paraProponer)) {
-      partes.push(`Para acercarte a tu perfil: ${d.operaciones.map((o: any) => `${o.tipo === 'traspaso' ? 'traspasar' : 'vender'} ${eur(o.importe_estimado)} de ${o.origen}${o.destino_nombre ? ` a ${o.destino_nombre}` : ''}`).join('; ')}. Pagarías ${eur(d.simulacion.impuestoAdicional)} más de IRPF.${d.idoneidad?.idonea === false ? ' No encaja con tu perfil: no se lo envío a tu gestor como propuesta.' : ''}`);
+      partes.push(`Para acercarte a tu perfil: ${d.operaciones.map((o: any) => `${o.tipo === 'traspaso' ? 'traspasar' : 'vender'} ${eur(o.importe_estimado)} de ${o.origen}${o.destino_nombre ? ` a ${o.destino_nombre}` : ''}`).join('; ')}. Pagarías ${eur(d.simulacion.impuestoAdicional)} más de IRPF${d.simulacion.distanciaModelo ? ` y la parte fuera del modelo pasaría del ${pct(d.simulacion.distanciaModelo.antes)} al ${pct(d.simulacion.distanciaModelo.despues)}` : ''}.${d.idoneidad?.idonea === false ? ' No encaja con tu perfil: no se lo envío a tu gestor como propuesta.' : ''}`);
     } else if (Array.isArray(d.temas)) {
       for (const t of d.temas) {
         partes.push(!t.expuesto ? `No tienes productos ligados directamente a ${t.nombre.toLowerCase()}. ${t.indirecta}` : `${t.porque} Tienes: ${t.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)} (${pct(p.peso)})`)).join('; ')}. No hago previsiones.`);

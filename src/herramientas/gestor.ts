@@ -481,6 +481,8 @@ const claseDeIdea = (idea: string): Clase => (/deuda|bonos?\b|renta fija|cr[eé]
  * Encaja si el perfil llega (el mínimo de la idea), no es complejo para un perfil prudente y en su clase le falta peso frente al
  * modelo. Las no asesoradas salen aparte: ahí no se recomienda, solo se informa si el cliente pregunta.
  */
+const RELLENO = new Set(['los', 'las', 'del', 'que', 'una', 'uno', 'con', 'para', 'por', 'sus', 'ultimo', 'ultima', 'comite', 'idea', 'ideas', 'producto', 'banco', 'casa', 'este', 'esta', 'nuevo', 'nueva']);
+
 const clientesParaProducto = herramienta({
   nombre: 'clientes_para_producto',
   descripcion:
@@ -490,7 +492,8 @@ const clientesParaProducto = herramienta({
     const q = normal(e.producto);
     const catalogo = await ctx.datos.productos();
     const comite = await ctx.datos.comite();
-    const palabras = q.split(' ').filter((w) => w.length > 2);
+    // Palabras que cuentan, sin las de relleno, y por su raíz (6 letras): «bonos» casa con «bono», «semiconductores» con «semiconductor».
+    const palabras = q.split(' ').filter((w) => w.length > 2 && !RELLENO.has(w)).map((w) => w.slice(0, 6));
     const casa = (nombre: string) => { const n = normal(nombre); return n === q || (palabras.length > 0 && palabras.every((w) => n.includes(w))); };
     const isin = Object.keys(catalogo).find((i) => i.toLowerCase() === e.producto.trim().toLowerCase()) ?? Object.entries(catalogo).find(([, p]) => casa(p.nombre))?.[0];
     const idea = comite?.ideas.find((i) => casa(i.idea) || (isin && palabras.length > 0 && normal(i.idea).split(' ').filter((w) => w.length > 3).every((w) => normal(catalogo[isin]!.nombre).includes(w))));
