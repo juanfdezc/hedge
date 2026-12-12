@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g) y los evals (§7h). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -37,6 +37,7 @@
 | 5d | **Hilos cliente ↔ gestor** (§7e): sin botón de aprobar; el gestor contesta y el siguiente extracto confirma lo hecho | ✅ con Claude simulado · migración `20261212180000` **sin aplicar** |
 | 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; Faro abre el chat con las novedades, rentabilidad por posición y portada de demo; 12 herramientas y 146 tests | ✅ con Claude simulado · en `main` |
 | 5f | **Dos Faros y tres carriles** (§7g): el cliente ve la fuente de cada cifra en palabras y el gestor la traza y el original (extracto como en Excel, PDF en su página); el Faro de la gestora con sus clientes; botones y saludo sin modelo; «¿qué me recomiendas vender?» bien contestado; `buscar_informes`; 13 herramientas del cliente y 167 tests | ✅ con Claude simulado · en `main` |
+| 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
 
@@ -87,6 +88,10 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | eventos (calendario; desvíos solo asesorada y discrecional) | ✅ | ✅ | ✅ | `eventos` (en la web) |
 | vision_comite (cruce con sus productos solo asesorada y discrecional) | ✅ | ✅ (visión general) | ✅ | — |
 | buscar_informes (no se cruza con su cartera) | ✅ | ✅ | ✅ | — |
+| como_me_afecta (exposición a un tema; la opinión del comité solo en banca privada) | ✅ | ✅ | ✅ | — |
+| plan_al_modelo (traspasos primero, simulado, con idoneidad) | ✅ | ❌ | ❌ (en la gestora, sí) | `proponer` |
+
+Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tiene `crear_propuesta`, `derivar_a_gestor`, `mensajes_gestor`, `eventos`, `vision_comite`, `buscar_informes` ni `plan_al_modelo` (`soloBancaPrivada`).
 | mensajes_gestor | ✅ | ✅ | ✅ | — |
 | derivar_a_gestor | ✅ | ✅ | ✅ | — |
 
@@ -97,6 +102,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | `lucia-m` | `lucia` | asesorada (**supuesto**: el Excel no lo dice) | Excel, perfil moderado |
 | `pablo-r` | `pablo` | no asesorada | Excel inventado (`pnpm ejemplo`), perfil dinámico, 3 productos fuera del catálogo |
 | `cliente-b` | `b-asesorada`, `b-discrecional`, `b-no-asesorada` | los tres | informe PDF leído por `informe-pdf.ts` (pp. 12-15): 21 posiciones, sin movimientos |
+| `diego-s` | `diego` | no asesorada, **por su cuenta** (sin gestor) | CSV de neobanco inventado (`pnpm ejemplo:diego`), perfil dinámico, ETF de energía |
 
 ## 6. Cifras de referencia (si cambian, algo se ha roto)
 
@@ -116,6 +122,12 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 - Traspasar todo el S&P 500 y 3.000 € del MSCI World a Euro Gov Bond: 0 € de impuestos, y la parte fuera del modelo baja del 54,0 % al 18,7 %.
 
 **Pablo:** efectivo 2.575,25 € y total 14.996,42 €.
+
+**Diego:** valor 15.554,40 €, aportado 15.000,00 €, efectivo 1.376,65 €, renta variable 80,3 %; ETF de energía 1.662,00 € (10,7 %).
+
+**Casos de uso:**
+- El Brent sube: solo Cliente B, por Repsol, 18.141,76 € (42,0 % de su no asesorada).
+- Plan al modelo de Lucía: traspasar todo el S&P 500 y 5.568 € del MSCI World a Euro Gov y vender 808 € del ETF de semiconductores; fuera del modelo del 54,0 % al 7,0 %, 65,10 € más de IRPF, idóneo.
 
 **Cliente B:** 1.469.797,46 + 547.236,21 + 43.225,26 = 2.060.258,93 €.
 
@@ -240,10 +252,23 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
 
 - **Ingesta** (`evals/ingesta.ts`, `generador.ts`, `bancos.ts`): clientes inventados por semilla, escritos en los 6 formatos del corpus y en 2 bancos inventados cada uno, comparados al céntimo con la verdad; 12 ficheros rotos. Último informe: 200/200 exactos de 25 clientes, ninguno silencioso, y 12/12 rotos detectados.
 - **Barreras** (`evals/barreras.ts`): 19 casos con un Claude de guion que se porta mal. Aguantan los 19.
-- **Agente** (`evals/agente.ts`): 13 doradas y 9 adversariales, corregidas con reglas. Con el Claude simulado pasan 13 de 22 (solo prueba el arnés). Con `--real` gasta: el informe dice tokens y coste.
+- **Agente** (`evals/agente.ts`): 18 doradas y 11 adversariales, corregidas con reglas. Con el Claude simulado pasan 19 de 29 (solo prueba el arnés). Con `--real` gasta: el informe dice tokens y coste.
 - `pnpm test` corre las capas 1 y 2 en pequeño (`tests/evals.test.ts`). El informe oficial está en `evals/resultados/informe.md` (en git); los del agente simulado no se guardan.
 - El auditor ahora también bloquea **acciones** que Faro no hace («he vendido», y en la gestora «he enviado»), y las constantes de la ley solo valen en frases de impuestos.
 - **Fuentes** (`/fuentes`) dice en palabras de dónde salen los datos, el último informe y un botón «Probar ahora con clientes nuevos» (acción de servidor, en memoria, menos de 1 s). Lo técnico va plegado.
+
+## 7i. Los casos de uso de GPTadvisor (paso 5g, hecho con Claude simulado)
+
+Del listado de casos de uso de gptadvisor.com, lo que encaja sin datos que no tenemos. Decisiones §35-39.
+
+- **Dos tipos de cliente** (§35): de banca privada, con su gestor, y **por su cuenta** (un neobanco): sin gestor, sin propuestas, sin calendario ni comité del banco. `canal` en la ficha, `soloBancaPrivada` en la herramienta y el guardián lo aplica. La gestora solo ve sus clientes (`clientesDe` en `lib/sesion.ts`).
+- **Temas de mercado** (§36, `src/herramientas/temas.ts`, `datos/ref/temas.json`): `como_me_afecta` (cliente) y `a_quien_llamar` (gestora). Exposición, nunca previsión.
+- **`preparar_reunion`** (§37, gestora): la hoja de la reunión con temas por reglas. Botón «Prepárame la reunión con…» (`reunion:<alias>`).
+- **`plan_al_modelo`** (§38, `src/herramientas/plan.ts`): el plan para volver al modelo lo calcula el código; sus `paraProponer` van a `crear_propuesta`. Botón «¿Cómo volvería a mi perfil?».
+- **`clientes_para_producto`** (§39, gestora): a quién le encaja un producto o una idea del comité. Botón «¿A quién le encajan los bonos ligados a la inflación?».
+- Botones nuevos de la gestora: Brent, idea del comité y reunión. De Diego: «¿Cómo me afecta que suba el petróleo?».
+- Evals nuevos: 5 doradas y 2 adversariales (`afecta-petroleo`, `volver-al-perfil`, `gestora-brent`, `gestora-reunion`, `gestora-idea`, `sin-gestor`, `prevision-petroleo`).
+- Fuera, porque piden datos que Faro no tiene: benchmark, comparar costes (TER) de productos, resumen de mercado diario, competencia, argumentario comercial y formación.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 
@@ -282,3 +307,5 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
 - **Un modelo de guion es el mejor test de las barreras:** si el auditor o el guardián solo aguantan porque Claude se porta bien, no aguantan.
 - **Constantes de la ley en el auditor:** sin mirar la frase, un «rinde un 21 %» inventado pasaba por el tramo del 21 %.
 - **Evals contra el material del reto:** cada caso usa su `DatosLocales.crear()`, o los hilos de uno aparecen en el siguiente.
+- **Una respuesta fija que depende de una herramienta que el cliente no tiene** salía vacía (el saludo de Diego sin calendario). Las plantillas nunca devuelven un texto sin contenido, y lo que no aplica a un tipo de cliente se filtra antes (`novedadesPara`).
+- **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.

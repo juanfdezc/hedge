@@ -18,6 +18,7 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
    - asesorada: Faro puede proponer;
    - no asesorada: solo informa y simula;
    - discrecional: explica lo que decide el gestor.
+   Un cliente que invierte por su cuenta (`canal: por_su_cuenta`, un neobanco) no tiene gestor ni visión de la casa: las herramientas `soloBancaPrivada` no existen para él.
    Un harness externo conectado por MCP debe recibir las mismas restricciones. Todo pasa por `ejecutarHerramienta` (`src/herramientas/guardian.ts`).
 5. **Faro nunca ejecuta operaciones.** Lleva lo que el cliente quiere decir a su gestor en un hilo (nuevo → visto → respondido → confirmado); el gestor contesta y lo hace en el banco, y el siguiente extracto lo confirma. Cada paso queda en `historial` (MiFID II, `docs/decisiones.md` §23).
 6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g) y escala del ahorro (66 y 76). Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
