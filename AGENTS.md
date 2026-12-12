@@ -1,0 +1,56 @@
+# AGENTS.md · Faro
+
+Instrucciones para cualquier agente de código (Claude Code, Codex, Cursor…) que trabaje en este repo.
+
+## Qué es
+
+Faro es un agente para que un cliente de banca privada, y su gestor, hablen con su cartera de inversión. Es el reto de incorporación de GPTadvisor y se entrega el 17/12/2026.
+Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`docs/decisiones.md`](docs/decisiones.md). Cómo entran los datos: [`docs/datos.md`](docs/datos.md).
+
+## Reglas que no se rompen
+
+1. **El modelo orquesta y el código calcula.** Ninguna cifra la escribe el modelo de lenguaje: la da una herramienta que llama al motor (`src/motor`). Si una cifra no tiene herramienta, el auditor la bloquea.
+2. **Toda cifra lleva su fuente:** las filas del extracto, la página del PDF o el artículo de la ley. Mantén `Fuente` en cualquier resultado nuevo del motor.
+3. **Dinero con `decimal.js`, nunca con `number`.** Redondeo a céntimos de la mitad hacia arriba, como Excel. Solo se redondea al mostrar o al cuadrar contra el banco.
+4. **El tipo de servicio manda** (`sec.carteras.servicio`), y se aplica en la capa de herramientas, no en el prompt:
+   - asesorada: Faro puede proponer;
+   - no asesorada: solo informa y simula;
+   - discrecional: explica lo que decide el gestor.
+   Un harness externo conectado por MCP debe recibir las mismas restricciones.
+5. **Faro nunca ejecuta operaciones.** Las propuestas pasan por el gestor y cada paso queda en `agent.propuestas.historial` (MiFID II).
+6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g) y escala del ahorro (66 y 76). Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
+
+## Comandos
+
+```bash
+pnpm install
+pnpm test        # vitest: motor contra el Excel de Lucía y reglas fiscales con casos sintéticos
+pnpm typecheck   # tsc --noEmit
+```
+
+Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
+
+## Estructura
+
+```
+src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fiscal.ts, valoracion.ts
+tests/            tests del motor
+datos/            fixtures en JSON generados desde el material del reto
+supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
+supabase/seed/        carga del material del reto
+docs/             arquitectura, decisiones y datos
+```
+
+Cuando llegue la web, `src/motor` pasa a `packages/motor`. Las herramientas del agente irán en `packages/herramientas` y las usarán tanto `apps/web` (chat) como `apps/mcp` (servidor MCP).
+
+## Datos y Supabase
+
+- Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
+- Las tablas solo son accesibles con `service_role`: el navegador nunca habla directamente con la base.
+- Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas.
+- Credenciales: en `.env` (ignorado por git). Ver `.env.example`. Nunca en el código ni en los commits.
+
+## Estilo
+
+- Código, nombres y textos de cara al usuario en español. Frases cortas y sin jerga en lo que ve el cliente.
+- Commits: autor humano únicamente, sin líneas `Co-Authored-By` ni firmas de herramientas.
