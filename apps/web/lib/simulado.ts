@@ -30,6 +30,8 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   // lo que falta para llegar al modelo en renta fija (sin pasarse del fondo). Las cifras de la propuesta las calcula el motor.
   const propuesta = quierePropuesta && resultados ? entradaPropuesta(resultados) : null;
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
+  // Lo que dice el banco de un tema concreto: búsqueda en sus informes, con la página.
+  if (!resultados && /informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(params.messages).slice(0, 200) }]]);
   if (!resultados && /comit[eé]|qu[eé] (piensa|opina|dice) (el|mi) banco|visi[oó]n del banco|matriz/.test(pregunta)) return usar([['vision_comite', {}]]);
   // Lo que el cliente quiere decirle a su gestor, o lo que este le ha contestado.
   if (!resultados && /contestado|respondido|me ha dicho|qu[eé] (me )?dice|en qu[eé] qued/.test(pregunta)) return usar([['mensajes_gestor', {}]]);
@@ -70,6 +72,7 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
   if (!resultados) {
     if (borrador) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
     if (/compens|p[eé]rdida|oportunidad|fiscal|hacienda|fin de a[nñ]o|impuesto/.test(pregunta)) return usar([['oportunidades_fiscales', alias ? { cliente: alias } : {}]]);
+    if (/informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(mensajes).slice(0, 200) }]]);
     if (/ee\.? ?uu|estados unidos|eeuu|am[eé]rica/.test(pregunta)) return usar([['quien_tiene', { busca: 'EE.UU.' }], ['vision_comite', { cliente: alias ?? 'lucia-m' }]]);
     const tiene = pregunta.match(/qui[eé]n(?:es)? tienen? (?:el |la |los |las |algo de |fondos? de )?(.+?)\??$/)?.[1];
     if (tiene) return usar([['quien_tiene', { busca: tiene }]]);
@@ -219,6 +222,10 @@ function redactar(rs: Resultado[]): string {
       partes.push('No se ha ejecutado nada: tu gestor la verá y, si le parece bien, la hace él en el banco. Su respuesta aparecerá aquí, y cuando el extracto la traiga te avisaré.');
     } else if (Array.isArray(d.posiciones)) {
       // Sin nada que proponer (por ejemplo, ya está en el modelo): no se inventa una operación.
+    } else if (Array.isArray(d.resultados)) {
+      if (!d.resultados.length) partes.push('No he encontrado nada sobre eso en los informes del banco, así que prefiero no decirte nada por mi cuenta.');
+      for (const x of d.resultados.slice(0, 2)) partes.push(`Según el banco («${x.informe}», p. ${x.pagina}): «${x.extracto.replace(/^… /, '').slice(0, 320).replace(/\s\S*$/, '')}…»`);
+      if (d.resultados.length) partes.push('Es la opinión del banco, no una certeza.');
     } else if (d.base !== undefined && d.cuota !== undefined) {
       partes.push(`Para la declaración de ${d.anio}, el motor calcula una base del ahorro de ${eur(d.base)} y una cuota de ${eur(d.cuota)}.`);
     }

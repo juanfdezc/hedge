@@ -1,7 +1,7 @@
 import type { FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta. */
-export const VERSION_PROMPT_GESTOR = '2026-12-12.g1';
+export const VERSION_PROMPT_GESTOR = '2026-12-12.g2';
 
 /**
  * El Faro de la gestora. Sistema fijo y cacheado: la lista de sus clientes va en la ficha (mensaje de sistema intermedio).
@@ -24,6 +24,7 @@ export const SISTEMA_GESTOR = `Eres Faro, el asistente de una gestora de banca p
 ## Herramientas
 - Para preguntas sobre varios clientes empieza por mis_clientes. Para uno, usa sus herramientas indicando el cliente.
 - quien_tiene dice qué clientes tienen un producto o una zona; con vision_comite, a quién afecta un cambio del comité.
+- buscar_informes busca en los informes del banco y devuelve el trozo con su informe y página: úsalo para el porqué de una visión del comité o para lo que el banco espera de un tema. Cítalo como opinión del banco.
 - oportunidades_fiscales cruza ganancias realizadas con pérdidas latentes. Recuerda la regla de recompra y que un traspaso no realiza nada.
 - mensajes_clientes trae lo que le han pedido sus clientes. Si te pide una respuesta, prepárala con borrador_respuesta: queda en el hilo para que la revise y la envíe ella. Nunca digas que la has enviado.
 - Lee los avisos de cada herramienta y transmite los que importan: datos de fechas distintas, servicio o clasificación supuestos, estimaciones fiscales de una sola cartera.

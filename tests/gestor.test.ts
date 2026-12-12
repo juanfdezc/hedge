@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Cifra, type ContextoGestor, DatosLocales, ejecutarHerramienta, ejecutarHerramientaGestor, type ResultadoHerramienta } from '../src/herramientas';
+import { type Cifra, catalogoGestor, type ContextoGestor, DatosLocales, ejecutarHerramienta, ejecutarHerramientaGestor, type ResultadoHerramienta } from '../src/herramientas';
 
 let datos: DatosLocales;
 const CLIENTES = ['lucia-m', 'pablo-r', 'cliente-b'];
@@ -91,5 +91,13 @@ describe('el Faro de la gestora', () => {
     expect(await d.avisosCliente('lucia-m')).toEqual([]);
     await d.responderHilo(id, { quien: 'marta-r', texto: 'Hola, Lucía. Te llamo mañana.' });
     expect((await d.hilos()).find((x) => x.id === id)!.borrador).toBeUndefined();
+  });
+});
+
+describe('buscar_informes para la gestora', () => {
+  it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
+    const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
+    expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
+    expect(catalogoGestor().at(-1)!.nombre).toBe('buscar_informes');
   });
 });

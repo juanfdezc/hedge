@@ -386,3 +386,26 @@ describe('fiscalidad con dividendos y comisiones (LIRPF arts. 25, 26.1.a y 49)',
     expect(ev).toEqual(expect.arrayContaining([expect.objectContaining({ tipo: 'excel', filas: [79, 80] }), expect.objectContaining({ tipo: 'norma' })]));
   });
 });
+
+describe('buscar_informes', () => {
+  it('encuentra la página que habla del tema, con el trozo literal, y apunta sus porcentajes con esa página', async () => {
+    const r = ok(await llamar('pablo-r', 'buscar_informes', { consulta: '¿Qué dice el banco de la salida a bolsa de Anthropic?' }));
+    const [primero] = r.datos.resultados as { informe: string; fichero: string; pagina: number; extracto: string }[];
+    expect(primero).toMatchObject({ informe: 'Coordenadas', fichero: '02_Orvenza_Coordenadas_noviembre_2026.pdf', pagina: 4 });
+    expect(primero!.extracto).toMatch(/^… Anthropic sale a bolsa/);
+    // Sin la cabecera ni el pie de la entidad, que se repiten en todos los informes.
+    expect(JSON.stringify(r.datos)).not.toMatch(/entidad ficticia|Documento para gestores/);
+
+    const t = ok(await llamar('lucia-m', 'buscar_informes', { consulta: 'tipos del BCE', max: 1 }));
+    const res = t.datos.resultados as { fichero: string; pagina: number }[];
+    expect(res).toHaveLength(1);
+    expect(t.cifras.length).toBeGreaterThan(0);
+    for (const c of t.cifras) expect(c.evidencias).toEqual([{ tipo: 'pdf', fichero: res[0]!.fichero, pagina: res[0]!.pagina }]);
+  });
+
+  it('vale en los tres servicios y, si no hay nada, lo dice en lugar de inventar', async () => {
+    const b = ok(await llamar('cliente-b', 'buscar_informes', { consulta: 'bitcoin' }));
+    expect(b.datos.resultados).toEqual([]);
+    expect(b.avisos[0]).toMatch(/No he encontrado nada sobre «bitcoin»/);
+  });
+});

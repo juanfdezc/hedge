@@ -193,11 +193,23 @@ export interface Documento {
   bytes: Uint8Array;
 }
 
+/** Un informe del banco (estrategia, mercado, calendario), con el texto de cada página para buscar en él. */
+export interface InformeBanco {
+  fichero: string;
+  titulo: string;
+  /** AAAA-MM-DD si la primera página lo dice. */
+  publicado: string | null;
+  /** Texto de cada página (la 1 es paginas[0]), sin cabeceras ni pies repetidos. */
+  paginas: string[];
+}
+
 /** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
 export interface Datos {
   cliente(alias: string): Promise<FichaCliente | null>;
   /** El fichero original por su nombre, tal como lo citan las evidencias. Solo los que Faro conoce: nunca una ruta. */
   documento?(fichero: string): Promise<Documento | null>;
+  /** Los informes del banco en los que se puede buscar (buscar_informes). */
+  informes?(): Promise<InformeBanco[]>;
   movimientos(cartera: string): Promise<{ fichero: string; movimientos: Movimiento[] } | null>;
   productos(): Promise<Catalogo>;
   valoraciones(cartera: string): Promise<ValoracionInforme[]>;

@@ -326,7 +326,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               </ul>
             )}
             {fuente.calculo && <p style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: '#A9AECB' }}>{gestor ? 'Cálculo' : 'Cómo se calcula'}: {fuente.calculo}</p>}
-            {!gestor && <p style={{ marginTop: 8, fontSize: 12, color: '#8E93B4' }}>La calcula el motor del banco con tus datos, no la escribe Faro.</p>}
+            {!gestor && <p style={{ marginTop: 8, fontSize: 12, color: '#8E93B4' }}>
+              {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Faro solo la cita.' : 'La calcula el motor del banco con tus datos, no la escribe Faro.'}
+            </p>}
             {gestor && (fuente.evidencias ?? []).some((e) => e.tipo === 'excel' || e.tipo === 'pdf') && (
               <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {(fuente.evidencias ?? []).flatMap((e, i) => (e.tipo === 'excel' || e.tipo === 'pdf' ? [<BotonFuente key={i} compacto fuente={e.tipo === 'excel' ? { tipo: 'excel', fichero: e.fichero, filas: e.filas } : { tipo: 'pdf', fichero: e.fichero, pagina: e.pagina }} titulo={fuente.etiqueta} />] : []))}

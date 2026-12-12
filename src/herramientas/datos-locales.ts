@@ -8,7 +8,8 @@ import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
-import type { Calendario, CarteraModelo, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
+import { leerInformeBanco, quitarComunes } from './informes';
+import type { Calendario, CarteraModelo, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -74,6 +75,7 @@ export class DatosLocales implements Datos {
   private readonly bandeja: Hilo[] = [];
   /** Ficheros originales por nombre: la ruta en datos/ o los bytes de lo que ha llegado después. */
   private readonly docs = new Map<string, string | Uint8Array>();
+  private readonly estrategia = new Set<string>();
 
   private constructor(
     private clientes: ClienteJson[],
@@ -112,7 +114,13 @@ export class DatosLocales implements Datos {
       for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
     }
     const estrategia = join(raiz, 'datos/estrategia');
-    if (existsSync(estrategia)) for (const f of readdirSync(estrategia)) if (/\.pdf$/i.test(f)) d.docs.set(f, join(estrategia, f));
+    if (existsSync(estrategia)) {
+      for (const f of readdirSync(estrategia)) {
+        if (!/\.pdf$/i.test(f)) continue;
+        d.docs.set(f, join(estrategia, f));
+        d.estrategia.add(f);
+      }
+    }
     return d;
   }
 
@@ -137,6 +145,21 @@ export class DatosLocales implements Datos {
     const t = tipoDeFichero(bytes);
     return { fichero, bytes, tipo: t === 'xlsx' ? 'xlsx' : t === 'pdf' ? 'pdf' : 'csv' };
   }
+  private informesBanco?: Promise<InformeBanco[]>;
+  /** Los PDF de datos/estrategia, leídos una vez (unpdf) la primera vez que alguien busca en ellos. */
+  informes(): Promise<InformeBanco[]> {
+    this.informesBanco ??= (async () => {
+      const pdfs = [...this.estrategia].sort();
+      const out: InformeBanco[] = [];
+      for (const f of pdfs) {
+        const d = await this.documento(f);
+        if (d) out.push(await leerInformeBanco(f, d.bytes));
+      }
+      return quitarComunes(out);
+    })();
+    return this.informesBanco;
+  }
+
 
   async movimientos(cartera: string) {
     return this.movs.get(cartera) ?? null;

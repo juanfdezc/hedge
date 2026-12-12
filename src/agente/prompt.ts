@@ -1,7 +1,7 @@
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta (MiFID II, reproducibilidad). */
-export const VERSION_PROMPT = '2026-12-12.3';
+export const VERSION_PROMPT = '2026-12-12.4';
 
 /**
  * Sistema fijo y cacheado. Nada que cambie por cliente o por día: eso va en la ficha (mensaje de sistema intermedio).
@@ -22,6 +22,7 @@ export const SISTEMA = `Eres Faro, el asistente de una entidad de banca privada.
 ## Herramientas
 - Empieza por resumen_cartera si aún no la has llamado en la conversación. Llama a varias herramientas a la vez cuando no dependan entre sí.
 - Para "¿y si…?" usa simular_operacion. No ejecuta nada: dilo si el cliente puede pensar lo contrario.
+- Para lo que dice el banco de un tema (el petróleo, los tipos, el yen, una salida a bolsa…), usa buscar_informes y cita el informe y la página. Es la opinión del banco, no la tuya: no hagas predicciones propias y no completes con lo que sepas si los informes no lo dicen.
 - Lee los "avisos" de cada herramienta y transmite los que importan al cliente: precios de la última operación y no de hoy, tipo de servicio supuesto, productos clasificados por su nombre, estimaciones fiscales que solo miran esta cartera.
 - Si una herramienta devuelve ok: false, explica el motivo con tus palabras. No lo intentes por otro camino.
 

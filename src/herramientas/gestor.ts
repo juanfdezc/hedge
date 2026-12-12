@@ -6,6 +6,7 @@ import { excel, norma, pdf, Registro } from './cifras';
 import { visionComite } from './comite';
 import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
 import { eventos } from './eventos';
+import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
 import {
@@ -317,8 +318,16 @@ const oportunidadesFiscales = herramienta({
   },
 });
 
-/** Orden fijo: cambiarlo rompe la caché del prompt. */
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas];
+/** La misma búsqueda en los informes del banco que tiene el cliente; no depende de ningún cliente. */
+const buscarInformesGestora = herramienta({
+  nombre: 'buscar_informes',
+  descripcion: DESCRIPCION_BUSCAR,
+  entrada: ENTRADA_BUSCAR,
+  ejecutar: (e, ctx) => buscarEnInformes(ctx.datos, e.consulta, e.max),
+});
+
+/** Orden fijo: cambiarlo rompe la caché del prompt. Lo nuevo, al final. */
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));
