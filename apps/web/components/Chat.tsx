@@ -3,6 +3,7 @@
 import type { Sugerencia } from 'faro/agente';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { type DefGrafico, Grafico } from './Grafico';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
 
@@ -80,7 +81,8 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
     for (const exacta of [true, false]) for (const c of cifras) {
       if (marcadas.has(c.id)) continue;
       for (const f of formas(c).filter((x) => x.includes(',') === exacta)) {
-        const re = new RegExp(`(?<![\\d.,/])${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))?`);
+        // Con su signo delante (+4.710,04 €), para que no se quede suelto al partir la línea.
+        const re = new RegExp(`(?<![\\d.,/])[+−-]?${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))?`);
         const m = re.exec(t);
         if (!m) continue;
         marcadas.add(c.id);
@@ -99,6 +101,16 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
   return (
     <>
       {bloques.flatMap((b, i) => {
+        // Un gráfico: ```grafico y su JSON en una línea. A medio llegar (sin cerrar) no se enseña.
+        if (b.startsWith('```grafico')) {
+          const def = /^```grafico\n(.*)\n```$/s.exec(b.trim())?.[1];
+          if (!def) return [];
+          try {
+            return [<Grafico key={i} def={JSON.parse(def) as DefGrafico} cifras={cifras} alCitar={alCitar} />];
+          } catch {
+            return [];
+          }
+        }
         // Dentro de un bloque, las líneas «- …» seguidas forman una lista; las «| … |», una tabla; las demás, un párrafo.
         const tramos: { tipo: 'lista' | 'tabla' | 'parrafo'; lineas: string[] }[] = [];
         for (const l of b.split('\n')) {

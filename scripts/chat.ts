@@ -41,7 +41,8 @@ async function preguntar(texto: string) {
   const r = await responderCliente(conv, texto, {
     datos, cliente: ficha!.alias, llamar, hoy, esfuerzo: values.esfuerzo as 'low' | 'medium' | 'high',
     alEvento(e) {
-      if (e.tipo === 'texto') process.stdout.write(e.delta);
+      // En la terminal, un gráfico es una línea con su título: el chat de la web lo dibuja.
+      if (e.tipo === 'texto') process.stdout.write(e.delta.replace(/```grafico\n(.*)\n```/g, (_m, j: string) => gris(`[gráfico: ${(JSON.parse(j) as { titulo: string }).titulo}]`)));
       if (e.tipo === 'herramienta') process.stdout.write(gris(`\n  ↳ ${e.nombre} ${JSON.stringify(e.entrada)}`));
       if (e.tipo === 'resultado') process.stdout.write(gris(e.ok ? `  ✓ ${e.cifras.length} cifras\n` : `  ✗ ${e.mensaje}\n`));
       if (e.tipo === 'reescribiendo') process.stdout.write(ambar(`\n\n  ↺ El auditor bloquea ${e.huerfanos.join(', ')}: no salen de ninguna herramienta. Reescribiendo…\n\nFaro: `));

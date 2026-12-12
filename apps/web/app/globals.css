@@ -76,7 +76,7 @@ button { font-family: inherit; }
 .barra > span { position: absolute; top: -4px; width: 4px; height: 20px; border-radius: 2px; background: var(--cian); box-shadow: 0 0 0 2px #fff; }
 
 /* Una cifra citada dentro del texto: subrayada, abre su fuente. */
-.cifra-citada { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--violeta); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.cifra-citada { white-space: nowrap; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--violeta); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .cifra-citada:hover { color: var(--violeta-osc); }
 /* Tablas en las respuestas: cifras a la derecha y en cifras tabulares, para que se comparen de un vistazo. */
 .tabla-chat { overflow-x: auto; margin: 2px 0; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--linea); }
@@ -84,6 +84,37 @@ button { font-family: inherit; }
 .tabla-chat th { font-size: 12px; font-weight: 500; color: var(--gris); padding: 10px 14px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
 .tabla-chat td { padding: 10px 14px; border-bottom: 1px solid var(--linea); line-height: 1.4; }
 .tabla-chat tr:last-child td { border-bottom: 0; }
+/* Gráficos de las respuestas: barras que crecen y una línea que se dibuja. Cada barra o punto abre la fuente de su cifra. */
+.grafico-chat { margin: 2px 0; padding: 16px 18px 12px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--linea); }
+.grafico-chat.cargando { color: var(--gris); font-size: 13px; }
+.grafico-chat figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; font-size: 14px; }
+.grafico-chat figcaption b { font-weight: 600; }
+.grafico-chat .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--gris); }
+.grafico-chat .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.grafico-chat .nota { font-size: 12px; color: var(--gris); margin-top: 8px; line-height: 1.5; }
+.grafico-chat .barras { display: flex; flex-direction: column; gap: 12px; }
+.grafico-chat .fila { display: grid; grid-template-columns: minmax(90px, 130px) 1fr; gap: 12px; align-items: center; font-size: 13px; }
+.grafico-chat .cat { color: var(--gris); }
+.grafico-chat .grupo { display: flex; flex-direction: column; gap: 4px; }
+.grafico-chat .pista { display: flex; align-items: center; gap: 8px; min-height: 16px; }
+.grafico-chat .barra-g { height: 14px; border: 0; padding: 0; border-radius: 7px; cursor: pointer; transform-origin: left; animation: crecer 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.grafico-chat .barra-g:hover { filter: brightness(1.1); }
+.grafico-chat .valor { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grafico-chat .sin { color: var(--gris-claro); font-size: 12px; }
+.grafico-chat svg.linea { width: 100%; height: auto; display: block; overflow: visible; }
+.grafico-chat .eje { font-size: 11px; fill: var(--gris); font-variant-numeric: tabular-nums; }
+.grafico-chat .ultimo { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; animation: aparecer 400ms 800ms both; }
+.grafico-chat .area { opacity: 0.08; animation: aparecer 600ms 500ms both; }
+.grafico-chat .trazo[pathLength] { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dibujar 1100ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+.grafico-chat .trazo:not([pathLength]) { animation: aparecer 500ms 300ms both; }
+.grafico-chat .punto-g { cursor: pointer; animation: aparecer 300ms 700ms both; }
+.grafico-chat .punto-g:hover { r: 6; }
+@keyframes crecer { from { transform: scaleX(0); } }
+@keyframes dibujar { to { stroke-dashoffset: 0; } }
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .grafico-chat .barra-g, .grafico-chat .trazo, .grafico-chat .area, .grafico-chat .punto-g, .grafico-chat .ultimo { animation: none; stroke-dashoffset: 0; }
+}
 .tabla-chat td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Mascota (decisión 12): flota, parpadea y barre con su luz mientras piensa. */
