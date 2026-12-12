@@ -24,3 +24,8 @@ Formato: fecha · decisión · por qué.
     - El campo de servicio vive en la base de datos. El guardián lo lee y solo da al agente las herramientas permitidas (crear_propuesta solo en asesoradas).
     - Lucía (Excel) se trata como asesorada, como supuesto para la demo, porque el Excel no indica el servicio.
 15. **Cartera modelo del comité** = reparto objetivo por clase de activo que publica el comité de inversiones de Orvenza para cada perfil (Comité 18/11/2026, p. 5). Es la referencia para medir desvíos.
+16. **Faro bajo control y a la vista** (idea de Tuyo).
+    - El gestor tiene interruptores por capacidad (proponer, avisar, fiscalidad) y un botón para pausar Faro.
+    - Cada acción de Faro deja un "recibo" visible para el gestor (qué hizo, cuándo, con qué cifras), que es la misma traza que exige MiFID II.
+    - Al aprobar o rechazar, Faro redacta el mensaje al cliente y el gestor lo edita y lo envía.
+    - El cliente puede encargarle vigilancias (umbral de renta variable, resumen semanal, comité) que se paran con un toque.
