@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (informe trimestral en PDF, §7r). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (la marca Hedge y su portada, §7s; rama `feat/hedge`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -46,6 +46,7 @@
 | 5n | **Fichas de producto y costes** (§7p): la entidad pasa el KID de cada producto; `ficha_producto`, `comparar_productos` y `costes_cartera`; botón «Ficha» con el riesgo en cada producto; «¿Cuánto me cuestan mis fondos?» sin modelo y con gráfico; el auditor bloquea enlaces inventados; 19 herramientas del cliente y 229 tests | ✅ con Claude simulado |
 | 5o | **Citas con la gestora** (§7q): horas libres de su agenda, pedir cita con tema y modo sin modelo, la gestora confirma o propone otra hora, «Tus citas» y .ics; 21 herramientas del cliente, 15 de la gestora y 239 tests | ✅ con Claude simulado · calendario real (Graph o Google) sin conectar |
 | 5p | **Informe trimestral en PDF** (§7r): `periodo` en el motor y como herramienta, el informe con cada cifra numerada y su nota, auditado entero; tarjeta en «Tu cartera», respuesta fija en el chat y ficha de la gestora; 22 herramientas del cliente y 259 tests | ✅ |
+| 5q | **Hedge** (§7s): la marca nueva en toda la web, el chat y el PDF; verde o naranja; la portada del lienzo en `/`, a escala en el ordenador y ordenada en el móvil | ✅ · rama `feat/hedge` |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -373,6 +374,15 @@ Decisión §48.
 - Tests: `tests/periodo.test.ts`, `tests/informe.test.ts` y `periodo` en `tests/herramientas.test.ts`.
 - Falta, si se quiere: el informe en el Faro de la gestora (como herramienta o botón) y enviarlo por correo cada trimestre (lo haría la entidad).
 
+## 7s. Hedge: la marca y la portada (paso 5q, hecho)
+
+Decisión §49.
+- Lo que ve el usuario se llama **Hedge**; el código, el paquete, los comandos y el servidor MCP siguen siendo `faro`.
+- Colores en variables CSS (`--acento`…); `html[data-tema="naranja"]` las cambia. `TemaMarca` (portada y cabecera) lo elige y lo guarda en `localStorage` (`hedge-tema`); el layout lo pone antes de pintar.
+- `components/Mascota.tsx`: `Mascota` (quieto, piensa, dormido), `DefinicionesMarca` (degradados, en el layout) y `Marca` (logotipo). El PDF dibuja el mismo seto (`seto()` en `src/informe/pdf.ts`).
+- Portada en `/`: `components/landing/Portada.tsx` con `contenido.ts` y `landing.css`, generados por `python3 scripts/portada-desde-lienzo.py` desde `docs/diseno/portada.dc.html` (el lienzo aprobado). No se editan a mano.
+- Lienzo del diseño: https://claude.ai/artifact/AcQdiJmZyg6LpxEQaZ8AVL
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -429,3 +439,6 @@ Decisión §48.
 - **pdfkit:** la opción `goTo` en `text()` con `lineBreak: false` da «unsupported number: NaN»; dibuja el texto y pon la anotación aparte con `doc.goTo(x, y, w, h, destino)`. Las fuentes estándar solo tienen WinAnsi: pasa el texto por `winAnsi()` («−», «→», «≥»).
 - **Ver un PDF generado:** no hay `pdftoppm`; un rasterizador de 20 líneas en Swift con PDFKit lo pasa a PNG para mirarlo con Read.
 - **Notas de un informe:** se agrupan por la `Cifra` (identidad), no por su id: `resumen.valor` existe una vez por cartera.
+- **Fuentes de `next/font`:** el nombre de la familia lleva un hash; en HTML o CSS traído de fuera, usa `var(--fuente-texto)` y `var(--fuente-mono)`, nunca `'Hind Madurai'`.
+- **CSS con ámbito:** los `@keyframes` son globales aunque las reglas lleven `.landing`; por eso los de la portada llevan el prefijo `l-`. Un estilo en línea gana a la hoja: para esconder una variante hace falta `!important`.
+- **Variables en atributos SVG** (`fill="var(--x)"`): pásalas a `style`.

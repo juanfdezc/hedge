@@ -6,7 +6,7 @@ Instrucciones para cualquier agente de código (Claude Code, Codex, Cursor…) q
 
 ## Qué es
 
-Faro es un agente para que un cliente de banca privada, y su gestor, hablen con su cartera de inversión. Es el reto de incorporación de GPTadvisor y se entrega el 17/12/2026.
+Faro (de cara al usuario, **Hedge**: un seto con ojos, en verde o naranja) es un agente para que un cliente de banca privada, y su gestor, hablen con su cartera de inversión. Es el reto de incorporación de GPTadvisor y se entrega el 17/12/2026.
 Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`docs/decisiones.md`](docs/decisiones.md). Cómo entran los datos: [`docs/datos.md`](docs/datos.md).
 
 ## Reglas que no se rompen
@@ -38,6 +38,7 @@ pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KE
 pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness). Ver docs/mcp.md
 pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS)
 pnpm web                             # la web en el primer puerto libre; FARO_CLAUDE=simulado pnpm web para probarla sin API
+python3 scripts/portada-desde-lienzo.py   # regenera la portada de la web desde el lienzo (docs/diseno/portada.dc.html)
 pnpm evals                           # evals sin modelo: extractos de bancos inventados y barreras. --agente --real gasta (evals/README.md)
 ```
 
@@ -54,14 +55,15 @@ src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cif
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita) y pdf.ts (lo dibuja con pdfkit)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)
 apps/web/         Next.js 16: app/cliente y app/gestor, app/api/chat (SSE) y app/api/mcp; lib/servidor.ts (estado en memoria),
-                  lib/sesion.ts (cookie HMAC), lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx
-scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
+                  lib/sesion.ts (cookie HMAC), lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
+                  components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
+scripts/          portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos), barreras (modelo de guion) y preguntas al agente
 tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
 datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
 supabase/seed/        carga del material del reto
-docs/             arquitectura, decisiones y datos
+docs/             arquitectura, decisiones y datos; docs/diseno/ el lienzo aprobado de la portada
 ```
 
 El núcleo no se movió a `packages/`: `src/` es el paquete `faro` del espacio de trabajo y `apps/web` lo importa (`faro/herramientas`, `faro/agente`, `faro/mcp`, `faro/mcp/http`, `faro/motor`). Ver `docs/decisiones.md` §22. La web no calcula cifras: las pide a las herramientas, como el chat.
