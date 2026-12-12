@@ -32,6 +32,7 @@ pnpm importar --prueba <ficheros>   # lee y valida Excel/PDF sin escribir nada
 pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
 pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R.
 pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
+pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KEY en .env o `ant auth login`; gasta)
 ```
 
 Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
@@ -43,8 +44,9 @@ src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fi
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
                   consulta.ts, simulacion.ts y gestion.ts; cifras.ts apunta cada cifra con su evidencia
+src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts
 scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba) y probar-herramientas.ts
-tests/            tests del motor, del importador y de las herramientas
+tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
 datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
 supabase/seed/        carga del material del reto

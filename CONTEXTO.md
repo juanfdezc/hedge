@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (sección "Estado" y "Siguiente paso"). Última actualización: 12/12/2026, paso 4 a medias.
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, paso 4b hecho; falta probarlo con Claude de verdad.
 
 ## 1. El encargo
 
@@ -30,7 +30,7 @@
 | 2 | Motor determinista `src/motor`: FIFO, traspasos, regla de recompra, IRPF del ahorro, valoración y TIR | ✅ |
 | 3 | Supabase por capas, material del reto cargado e importador `pnpm importar` | ✅ |
 | 4a | **Herramientas del agente** `src/herramientas` (9 herramientas, guardián y 19 tests) | ✅ |
-| 4b | Bucle con Claude (Messages API, streaming), prompt del sistema, auditor de cifras | ⏳ necesita `ANTHROPIC_API_KEY` |
+| 4b | Bucle con Claude `src/agente` (streaming, auditor de cifras, traza) y `pnpm chat`; 73 tests | ✅ con Claude simulado · ⏳ prueba real cuando haya `ANTHROPIC_API_KEY` |
 | 5 | Interfaz Next.js (chat del cliente y consola del gestor) y servidor MCP (Streamable HTTP) | ⏳ |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
@@ -62,7 +62,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
   - `simulacion.ts` tiene `simular_operacion`. Añade las operaciones como movimientos ficticios (fila 900001+) y vuelve a pasar todo por el motor, así que FIFO, traspasos y recompra son los mismos que en la cartera real.
   - `gestion.ts` tiene `crear_propuesta` (recalcula con el motor y la deja `pendiente_gestor`) y `derivar_a_gestor`.
   - `datos-locales.ts` lee los ficheros de `datos/` (clientes.json, productos.json, ref/cartera_modelo.json y los Excel). Falta la versión contra Supabase, con la misma interfaz `Datos`.
-- **Probar a mano:** `pnpm herramienta <cliente> <herramienta> '<json>'`. Por ejemplo: `pnpm herramienta lucia-m simular_operacion '{"operaciones":[{"tipo":"venta","isin":"IE0032620787","todo":true}]}'`.
+- **Probar a mano:** `pnpm herramienta <cliente> <herramienta> '<json>'`, o el agente entero con `pnpm chat --cliente lucia-m` (necesita credenciales de Claude). Por ejemplo: `pnpm herramienta lucia-m simular_operacion '{"operaciones":[{"tipo":"venta","isin":"IE0032620787","todo":true}]}'`.
 
 ### Qué permite cada tipo de servicio
 
@@ -104,18 +104,37 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 
 **Cliente B:** 1.469.797,46 + 547.236,21 + 43.225,26 = 2.060.258,93 €.
 
-## 7. Siguiente paso: 4b, el bucle del agente
+## 7. El agente (paso 4b, hecho salvo la prueba con Claude de verdad)
 
-1. `src/agente/`: bucle propio sobre la Messages API con `@anthropic-ai/sdk`.
-   - Modelo `claude-opus-5-5` con `thinking: {type: "adaptive"}`, streaming y `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`).
-   - Herramientas con `strict: true` y `eager_input_streaming: true`. Antes de ejecutar, valida con el esquema zod: ya lo hace el guardián.
-   - **No** se puede forzar `tool_choice` `any`/`tool` en Opus 5.5 (da 400).
-   - El sistema va fijo y cacheado. La ficha del cliente (alias, perfil, carteras y servicios) va en un mensaje `system` intermedio, no en el prompt de arriba.
-2. **Auditor de cifras:** extrae los números del borrador (formato español: 28.910,04 €, 79 %) y los cruza con `cifras[]` de las herramientas de ese turno, con tolerancia de redondeo. También acepta valores leídos tal cual de una fila que la herramienta devuelve con su número de fila (`movimientos`). Si alguno no aparece, se pide reescribir sin él.
-3. **Traza** en `agent.trazas`: herramientas, entradas, salidas, coste y versión del prompt.
-4. Tests del auditor sin API y una prueba manual con la clave del usuario.
+- `src/agente/prompt.ts` tiene el sistema fijo y cacheado, sin nada del cliente, y `VERSION_PROMPT`. `fichaCliente()` va como mensaje `system` detrás de la primera pregunta: alias, perfil, carteras y servicios, la fecha de hoy y los interruptores.
+- `src/agente/bucle.ts` tiene `responder(conv, pregunta, op)`:
+  - Bucle manual con `client.beta.messages.stream`, sobre el modelo `claude-opus-5-5`.
+  - Pensamiento `adaptive`, con esfuerzo `medium` configurable.
+  - `fallbacks: 'default'` con la beta `server-side-fallback-2026-07-01`.
+  - Caché automática más el bloque de sistema cacheado.
+  - Herramientas del catálogo con `strict` y `eager_input_streaming`. `esquemaEstricto()` quita los límites que el modo strict no admite, y zod los sigue validando en el guardián.
+  - Al modelo solo le llegan `{ok, datos, avisos}` de cada herramienta. Las `cifras` con su evidencia se quedan en `conv.evidencias`.
+  - **Auditoría:** el borrador final pasa por el auditor. Si tiene cifras huérfanas, no entra en la historia: se añade un mensaje `system` "AUDITOR DE CIFRAS…" y se pide reescribirlo, como mucho dos veces. Después se bloquea con un texto prudente.
+  - Los rechazos se convierten en un texto prudente. La pausa del gestor no llama a Claude. Hay un máximo de 8 vueltas.
+  - Devuelve `{texto, cifrasCitadas, auditoria, traza}`. La traza lleva las llamadas, los tokens, la caché, las versiones de prompt y motor, las reescrituras y si se bloqueó.
+  - `llamar` es inyectable: los tests usan un Claude de guion (`tests/bucle.test.ts`).
+- `src/agente/auditor.ts`: `auditar(texto, evidencias)` extrae los números en formato español. Ignora fechas, años, artículos, páginas, filas, plazos e ISIN. Cada número tiene que encajar, con el redondeo visible y sin mirar el signo, con alguno de estos orígenes:
+  - una cifra registrada;
+  - una constante de la ley (tramos del ahorro y retención del 19 %);
+  - lo que escribió el cliente;
+  - un número de los datos crudos (filas o nombres como "S&P 500"; solo vale para euros o números sin unidad);
+  - un recuento de 12 o menos.
+- `pnpm chat [--cliente …] [--pregunta "…"]` enseña en directo las herramientas, el auditor reescribiendo y la fuente de cada cifra.
 
-Después vienen el paso 5 (web y MCP: `catalogo()` → `tools/list`, `ejecutarHerramienta()` → `tools/call`) y el paso 6.
+**Pendiente del paso 4:**
+1. Que el usuario ponga `ANTHROPIC_API_KEY` en `.env` (o haga `ant auth login`) y probar `pnpm chat` con las preguntas del reto. Ajustar el prompt si hace falta y subir `VERSION_PROMPT`.
+2. `DatosSupabase` (la misma interfaz `Datos`) y guardar trazas, propuestas y consultas en `agent.*`. Necesita `SUPABASE_SERVICE_ROLE_KEY`.
+3. Herramientas de estrategia: `vision_comite` y `buscar_informes`, que citan página, y luego `eventos_y_riesgos` y `escenarios`. Necesitan las páginas de los PDF cargadas.
+4. Riesgo conocido: el texto que el modelo escriba antes de llamar a una herramienta no se audita. En Opus 5.5 ese texto suele llegar como bloques `thinking`.
+
+## 7b. Después
+- **Paso 5:** web Next.js con el chat del cliente (eventos de `responder` por SSE: `texto`, `herramienta`, `resultado`, `reescribiendo`, `fin`) y la consola del gestor, siguiendo el canvas. Servidor MCP con `catalogo()` → `tools/list` y `ejecutarHerramienta()` → `tools/call`, con el cliente sacado de la autenticación y nunca de la entrada.
+- **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 
@@ -125,3 +144,8 @@ Después vienen el paso 5 (web y MCP: `catalogo()` → `tools/list`, `ejecutarHe
 - **Excel generado por código:** las fórmulas sin valor guardado se recalculan y se avisa.
 - **Lucía:** la fila 7 vale 2.419,87 € y el efectivo 927,00 €, no 927,01. Ver `docs/decisiones.md` §17.
 - `datos/productos.json` es el catálogo local, igual que `ref.productos`. Un ISIN nuevo se clasifica por el nombre y queda `clasificacion_supuesta`.
+- **Opus 5.5:** forzar `tool_choice` (`any`/`tool`) da 400. Usa `auto` y guía con el prompt. El pensamiento no se puede desactivar: el control es `output_config.effort`. Los bloques `thinking` se devuelven tal cual en la historia, y la historia solo crece.
+- **Mensajes `system` a mitad de conversación:** tienen que ir detrás de un mensaje `user` y ser el último o ir seguidos de `assistant`. Por eso el aviso del auditor se añade al `system` final si ya lo hay.
+- **No lances `pnpm chat` por tu cuenta sin que el usuario lo pida:** gasta en su cuenta.
+- Cómo se trabaja: un commit por pieza, todos a nombre del usuario, y `git push` al terminar.
+

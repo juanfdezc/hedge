@@ -66,3 +66,10 @@ Formato: fecha · decisión · por qué.
     - **Simular reutiliza el motor entero:** las operaciones se añaden como movimientos ficticios y se recalcula todo. Así sale gratis que vender el S&P 500 libera la pérdida de 8,07 € que la regla de recompra había diferido: 191,51 € más de IRPF, no 193,05.
     - **Rentabilidad:** TIR ponderada por dinero (como XIRR), anual y del periodo. La TWR necesita precios diarios que el extracto no trae, y se dice así.
     - **Lo que falta del catálogo de la arquitectura:** `vision_comite`, `buscar_informes`, `eventos_y_riesgos` y `escenarios`. Necesitan las páginas de los PDF de estrategia en Supabase.
+21. **Bucle propio y auditor de cifras** (`src/agente`).
+    - **Bucle manual en lugar del Tool Runner:** el auditor tiene que poder descartar un borrador antes de que entre en la historia, y cada llamada tiene que quedar en la traza.
+    - **El modelo no ve las evidencias:** recibe `datos` y `avisos`. Las cifras con su fuente se quedan en el servidor, y así la interfaz las enseña como chips sin depender de que el modelo cite bien.
+    - **Qué acepta el auditor:** el redondeo que se ve en el texto ("unos 28.910 €" vale, "casi 29.000 €" no) y no mira el signo ("una pérdida de 8,07 €"). Las constantes de la ley (tramos y 19 %) se pueden citar sin herramienta.
+    - **Qué pasa con un borrador malo:** no se guarda; se pide reescribirlo con un mensaje `system`, como mucho dos veces, y después se bloquea con un texto prudente. Mejor no responder que inventar.
+    - **Sistema fijo y cacheado igual para todos.** La ficha del cliente va como mensaje `system` detrás de su primera pregunta. En el prompt solo viaja el alias, nunca el nombre.
+
