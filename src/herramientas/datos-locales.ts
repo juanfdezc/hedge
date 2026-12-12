@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type Perfil } from '../ingesta/comun';
 import { leerExcel } from '../ingesta/excel';
-import { leerInformeCartera } from '../ingesta/informe-pdf';
+import { type InformeCartera, leerInformeCartera, type SubcarteraInforme } from '../ingesta/informe-pdf';
 import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
@@ -24,6 +24,30 @@ interface ClienteJson {
   perfil: Perfil;
   perfilEscala?: string;
   carteras: CarteraJson[];
+}
+
+export interface AltaCliente {
+  alias: string;
+  perfil: Perfil;
+  carteras: {
+    id: string;
+    nombre: string;
+    servicio: FichaCliente['carteras'][number]['servicio'];
+    servicioSupuesto: boolean;
+    movimientos?: { fichero: string; movimientos: Movimiento[] };
+    valoraciones?: ValoracionInforme[];
+  }[];
+}
+
+/** La valoración de una subcartera de un informe en PDF, con sus posiciones y la página de cada una. */
+export function valoracionDeInforme(inf: InformeCartera, sub: SubcarteraInforme, fichero: string): ValoracionInforme {
+  return {
+    fecha: inf.fecha ?? sub.posiciones[0]?.fecha ?? '', valor: sub.valor, rentAnioPct: sub.rentabilidades.anio ?? null, fichero, pagina: sub.paginas.at(-1)!,
+    posiciones: sub.posiciones.map((p) => ({
+      producto: p.producto, ...(p.nombreSupuesto ? { nombreSupuesto: true } : {}), grupo: p.grupo, fecha: p.fecha, divisa: p.divisa,
+      valor: p.valor, pesoPct: p.pesoPct, rentAnioPct: p.rentabilidades.anio ?? null, pagina: p.pagina,
+    })),
+  };
 }
 
 /** Un informe en PDF se lee una vez por proceso, y solo cuando se pide. Sus cifras solo se usan si cuadran con sus totales. */
@@ -104,13 +128,21 @@ export class DatosLocales implements Datos {
     const inf = await informe(join(this.raiz, k.informe.fichero));
     const sub = inf.subcarteras.find((s) => s.nombre === k.informe!.subcartera) ?? inf.subcarteras.find((s) => s.servicio === k.servicio);
     if (!sub) throw new Error(`${k.informe.fichero}: no hay subcartera para ${k.id}.`);
-    return [{
-      fecha: inf.fecha ?? sub.posiciones[0]?.fecha ?? '', valor: sub.valor, rentAnioPct: sub.rentabilidades.anio ?? null,
-      fichero: basename(k.informe.fichero), pagina: sub.paginas.at(-1)!,
-      posiciones: sub.posiciones.map((p) => ({
-        producto: p.producto, ...(p.nombreSupuesto ? { nombreSupuesto: true } : {}), grupo: p.grupo, fecha: p.fecha, divisa: p.divisa,
-        valor: p.valor, pesoPct: p.pesoPct, rentAnioPct: p.rentabilidades.anio ?? null, pagina: p.pagina,
-      })),
+    return [valoracionDeInforme(inf, sub, basename(k.informe.fichero))];
+  }
+
+  /**
+   * Alta en caliente de un cliente importado desde la web del gestor (en memoria, como las propuestas).
+   * Las carteras traen sus movimientos ya leídos y validados, o la valoración de un informe que cuadra.
+   */
+  agregarCliente(c: AltaCliente, productos: Catalogo = {}) {
+    Object.assign(this.catalogo, productos);
+    this.clientes = [...this.clientes.filter((x) => x.alias !== c.alias), {
+      alias: c.alias, perfil: c.perfil,
+      carteras: c.carteras.map((k) => {
+        if (k.movimientos) this.movs.set(k.id, k.movimientos);
+        return { id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, ...(k.valoraciones ? { valoraciones: k.valoraciones } : {}) };
+      }),
     }];
   }
 

@@ -1,13 +1,14 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { abrirSesion, type Alias, cerrarSesion, USUARIOS } from '@/lib/sesion';
+import { abrirSesion, cerrarSesion, usuario } from '@/lib/sesion';
 
 export async function entrar(formData: FormData) {
   const u = String(formData.get('usuario'));
-  if (!(u in USUARIOS)) redirect('/entrar');
-  await abrirSesion(u as Alias);
-  redirect(USUARIOS[u as Alias].rol === 'gestor' ? '/gestor' : '/cliente');
+  const us = usuario(u);
+  if (!us) redirect('/entrar');
+  await abrirSesion(u);
+  redirect(us.rol === 'gestor' ? '/gestor' : '/cliente');
 }
 
 export async function salir() {

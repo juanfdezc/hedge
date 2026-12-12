@@ -15,7 +15,7 @@ interface Estado {
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
-const RAIZ = process.env.FARO_RAIZ ?? resolve(process.cwd(), '../..');
+export const RAIZ = process.env.FARO_RAIZ ?? resolve(process.cwd(), '../..');
 // Las claves (ANTHROPIC_API_KEY…) están en el .env de la raíz, como para pnpm chat. No pisa lo que ya venga del entorno.
 if (existsSync(resolve(RAIZ, '.env'))) process.loadEnvFile(resolve(RAIZ, '.env'));
 

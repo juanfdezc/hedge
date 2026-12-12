@@ -1,0 +1,118 @@
+import { aliasDe, perfilDe, type Perfil, sha256 } from '../ingesta/comun';
+import { tipoDeFichero } from '../ingesta/tabla';
+import { leerInformeCartera } from '../ingesta/informe-pdf';
+import { type AlmacenFormatos, leerConAyuda, type ProponerMapeo } from '../ingesta/mapeo-asistido';
+import { leerPdf } from '../ingesta/pdf';
+import { prepararExtracto, type Servicio } from '../ingesta/preparar';
+import type { Catalogo } from '../ingesta/productos';
+import { type AltaCliente, type DatosLocales, valoracionDeInforme } from './datos-locales';
+
+/**
+ * Lo que ve el gestor al subir un fichero: si se ha podido leer, cómo se ha entendido y qué hay que revisar.
+ * No lleva cifras de la cartera: esas las da después resumen_cartera, como siempre.
+ */
+export interface InformeImportacion {
+  ok: boolean;
+  fichero: string;
+  alias: string | null;
+  nombre: string | null;
+  contenido: 'movimientos' | 'posiciones' | 'informe PDF' | null;
+  /** Cómo se ha entendido el formato: diccionario, formato guardado o un modelo comprobado por el código. */
+  via: 'diccionario' | 'formato guardado' | 'modelo' | 'informe PDF' | null;
+  formato: { tabla: string; hoja: string; filaCabecera: number; fechas: string; decimales: string; columnas: Record<string, string>; sinUsar: string[] } | null;
+  filas: number;
+  carteras: { id: string; nombre: string; servicio: Servicio; servicioSupuesto: boolean }[];
+  /** Lo que falta para poder darlo de alta (perfil, servicio…), para pedírselo al gestor. */
+  falta: ('perfil' | 'nombre')[];
+  errores: string[];
+  avisos: string[];
+}
+
+export interface OpcionesImportar {
+  nombre?: string;
+  perfil?: string;
+  servicio?: Servicio;
+  formatos?: AlmacenFormatos;
+  proponer?: ProponerMapeo;
+}
+
+const donde = (i: { hoja?: string; fila?: number; pagina?: number; mensaje: string }) =>
+  `${i.pagina ? `p. ${i.pagina}: ` : i.fila ? `fila ${i.fila}: ` : ''}${i.mensaje}`;
+
+/** Lee un extracto o informe de un cliente nuevo y, si se puede leer entero y cuadra, lo da de alta en `datos`. */
+export async function importarCliente(datos: DatosLocales, contenido: Uint8Array, fichero: string, op: OpcionesImportar = {}): Promise<InformeImportacion> {
+  const inf: InformeImportacion = {
+    ok: false, fichero, alias: null, nombre: op.nombre?.trim() || null, contenido: null, via: null, formato: null, filas: 0, carteras: [], falta: [], errores: [], avisos: [],
+  };
+  const sufijo = sha256(contenido).slice(0, 6);
+
+  if (tipoDeFichero(contenido) === 'pdf') {
+    inf.contenido = 'informe PDF';
+    inf.via = 'informe PDF';
+    const doc = await leerPdf(contenido);
+    inf.errores.push(...doc.errores.map(donde));
+    inf.avisos.push(...doc.avisos.map(donde));
+    if (doc.errores.length) return inf;
+    const informe = leerInformeCartera(doc);
+    inf.errores.push(...informe.errores.map(donde));
+    inf.avisos.push(...informe.avisos.map(donde));
+    const perfil = perfilDe(op.perfil);
+    if (!perfil) inf.falta.push('perfil');
+    if (!inf.nombre) inf.falta.push('nombre');
+    if (!informe.cuadra || inf.falta.length) return inf;
+    const alias = aliasDe(inf.nombre!);
+    const multiples = informe.subcarteras.length > 1;
+    inf.carteras = informe.subcarteras.map((s, i) => ({
+      id: `${alias}-${i + 1}-${sufijo}`, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
+    }));
+    if (inf.carteras.some((k) => k.servicioSupuesto)) inf.avisos.push('El informe no dice el tipo de servicio de alguna subcartera: se trata como asesorada (supuesto).');
+    const alta: AltaCliente = {
+      alias, perfil: perfil!,
+      carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero)] })),
+    };
+    datos.agregarCliente(alta);
+    inf.filas = informe.subcarteras.reduce((n, s) => n + s.posiciones.length, 0);
+    inf.alias = alias;
+    inf.ok = true;
+    if (!multiples) inf.avisos.push('El informe trae posiciones y valor, pero no movimientos: no hay coste, plusvalías ni fiscalidad.');
+    return inf;
+  }
+
+  const catalogo: Catalogo = await datos.productos();
+  const lectura = await leerConAyuda(contenido, { catalogo, ...(op.formatos ? { formatos: op.formatos } : {}), ...(op.proponer ? { proponer: op.proponer } : {}) });
+  const ex = lectura.extracto;
+  inf.via = lectura.via;
+  inf.errores.push(...ex.errores.map(donde));
+  inf.avisos.push(...ex.avisos.map(donde));
+  if (ex.formato) {
+    inf.contenido = ex.formato.contenido;
+    inf.formato = {
+      tabla: ex.formato.tabla, hoja: ex.formato.hoja, filaCabecera: ex.formato.filaCabecera, fechas: ex.formato.fechas, decimales: ex.formato.decimales,
+      columnas: ex.formato.columnas as Record<string, string>, sinUsar: ex.formato.sinReconocer,
+    };
+  }
+  inf.filas = ex.movimientos.length;
+  inf.nombre ??= ex.cuenta.titular ?? null;
+  if (ex.errores.length) return inf;
+
+  const perfil = op.perfil ?? ex.cuenta.perfil;
+  if (!perfilDe(perfil)) inf.falta.push('perfil');
+  if (!inf.nombre) inf.falta.push('nombre');
+  if (inf.falta.length) return inf;
+  const prep = prepararExtracto(contenido, ex, catalogo, {
+    nombreFichero: fichero, nombre: inf.nombre!, perfil: perfil!, ...(op.servicio ? { servicio: op.servicio } : {}),
+  });
+  inf.errores.push(...prep.errores.map(donde));
+  inf.avisos.push(...prep.avisos.map(donde));
+  if (!prep.payload) return inf;
+  const { cliente, cartera, productos } = prep.payload;
+  const id = `${cliente.alias}-${sufijo}`;
+  inf.carteras = [{ id, nombre: cartera.nombre, servicio: cartera.servicio, servicioSupuesto: cartera.servicio_supuesto }];
+  datos.agregarCliente(
+    { alias: cliente.alias, perfil: cliente.perfil_riesgo as Perfil, carteras: [{ ...inf.carteras[0]!, movimientos: { fichero, movimientos: ex.movimientos } }] },
+    Object.fromEntries(productos.map(({ isin, ...ficha }) => [isin, ficha])),
+  );
+  inf.alias = cliente.alias;
+  inf.ok = true;
+  return inf;
+}

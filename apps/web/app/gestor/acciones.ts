@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { controlesDe, datos, ponerControles } from '@/lib/servidor';
-import { leerSesion, USUARIOS } from '@/lib/sesion';
+import { leerSesion, usuario } from '@/lib/sesion';
 
 async function gestor() {
   const s = await leerSesion();
@@ -10,7 +10,7 @@ async function gestor() {
   return s;
 }
 
-const esCliente = (c: string) => c in USUARIOS && USUARIOS[c as keyof typeof USUARIOS].rol === 'cliente';
+const esCliente = (c: string) => usuario(c)?.rol === 'cliente';
 
 /** Interruptores de Faro por cliente (decisión 16). Se aplican en el guardián, en el chat y en el MCP de la web. */
 export async function cambiarControl(formData: FormData) {

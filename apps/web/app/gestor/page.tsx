@@ -2,17 +2,17 @@ import Decimal from 'decimal.js';
 import type { Propuesta } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
+import { Importador } from '@/components/Importador';
 import { Mascota } from '@/components/Mascota';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import { controlesDe, datos } from '@/lib/servidor';
-import { leerSesion, USUARIOS } from '@/lib/sesion';
+import { clientes as listaClientes, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { cambiarControl, decidir } from './acciones';
 
 export const dynamic = 'force-dynamic';
 
-const CLIENTES = (Object.keys(USUARIOS) as (keyof typeof USUARIOS)[]).filter((a) => USUARIOS[a].rol === 'cliente');
 /** A partir de cuántos puntos de desvío en renta variable una cartera se marca fuera de perfil. */
 const UMBRAL_PP = 10;
 
@@ -23,7 +23,7 @@ function Interruptor({ cliente, control, activo, etiqueta, deshabilitado = false
     <form action={cambiarControl} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <input type="hidden" name="cliente" value={cliente} />
       <input type="hidden" name="control" value={control} />
-      <button className="sw" role="switch" aria-checked={activo} aria-label={`${etiqueta} · ${USUARIOS[cliente as keyof typeof USUARIOS].nombre}`} disabled={deshabilitado}><i /></button>
+      <button className="sw" role="switch" aria-checked={activo} aria-label={`${etiqueta} · ${usuario(cliente)?.nombre ?? cliente}`} disabled={deshabilitado}><i /></button>
       <span style={{ fontSize: 13 }}>{etiqueta}</span>
     </form>
   );
@@ -32,10 +32,10 @@ function Interruptor({ cliente, control, activo, etiqueta, deshabilitado = false
 export default async function Gestor() {
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') redirect('/entrar');
-  const u = USUARIOS[s.usuario];
+  const u = usuario(s.usuario)!;
   const d = await datos();
 
-  const clientes = await Promise.all(CLIENTES.map(async (alias) => {
+  const clientes = await Promise.all(listaClientes().map(async (alias) => {
     const resumen = await datosPanel<Resumen>(alias, 'resumen_cartera');
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
@@ -58,7 +58,7 @@ export default async function Gestor() {
           <div>
             <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Faro</div>
             <div className="cifra-grande" style={{ fontSize: 52, marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
-            <div style={{ fontSize: 14, color: 'var(--gris)', marginTop: 6 }}>{CLIENTES.length} clientes · {carteras} carteras · valoración de cada cartera a la fecha de sus datos</div>
+            <div style={{ fontSize: 14, color: 'var(--gris)', marginTop: 6 }}>{clientes.length} clientes · {carteras} carteras · valoración de cada cartera a la fecha de sus datos</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
@@ -95,7 +95,7 @@ export default async function Gestor() {
             <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700 }}>Consultas que Faro te ha pasado</h2>
             {consultas.map((c) => (
               <div key={c.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', padding: '12px 0', borderTop: '1px solid var(--linea)', fontSize: 14 }}>
-                <b style={{ fontWeight: 600, minWidth: 110 }}>{USUARIOS[c.cliente as keyof typeof USUARIOS]?.nombre ?? c.cliente}</b>
+                <b style={{ fontWeight: 600, minWidth: 110 }}>{usuario(c.cliente)?.nombre ?? c.cliente}</b>
                 <span className="mono" style={{ fontSize: 11, color: 'var(--violeta)', background: 'var(--violeta-claro)', padding: '3px 8px', borderRadius: 8, alignSelf: 'center' }}>{c.motivo.replace('_', ' ').toUpperCase()}</span>
                 <span style={{ flex: '1 1 300px', color: 'var(--gris)' }}>{c.resumen}</span>
                 <span className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>{hora(c.cuando)}</span>
@@ -103,6 +103,8 @@ export default async function Gestor() {
             ))}
           </section>
         )}
+
+        <Importador />
 
         <section className="tarjeta" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '20px 24px 8px', display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -121,7 +123,7 @@ export default async function Gestor() {
               </thead>
               <tbody>
                 {clientes.map(({ alias, resumen, rv, controles }) => {
-                  const cu = USUARIOS[alias];
+                  const cu = usuario(alias)!;
                   const servicios = new Set(resumen?.carteras.map((k) => k.servicio));
                   return (
                     <tr key={alias} style={{ borderTop: '1px solid var(--linea)', verticalAlign: 'top' }}>
@@ -189,7 +191,7 @@ const ESTADO = {
 } as const;
 
 function TarjetaPropuesta({ p, cartera }: { p: Propuesta; cartera: string }) {
-  const cu = USUARIOS[p.cliente as keyof typeof USUARIOS];
+  const cu = usuario(p.cliente);
   const d = p.datos as DatosPropuesta;
   const rv = d.total?.pesos?.find((x) => x.clase === 'renta_variable');
   const rf = d.total?.pesos?.find((x) => x.clase === 'renta_fija');

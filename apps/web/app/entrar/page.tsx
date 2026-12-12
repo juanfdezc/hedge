@@ -1,6 +1,9 @@
 import { Mascota } from '@/components/Mascota';
-import { USUARIOS } from '@/lib/sesion';
+import { usuarios } from '@/lib/sesion';
 import { entrar } from '../acciones';
+
+// Los clientes dados de alta desde la consola del gestor aparecen aquí sin reiniciar.
+export const dynamic = 'force-dynamic';
 
 export default function Entrar() {
   return (
@@ -18,7 +21,7 @@ export default function Entrar() {
         Elige con quién entras. En el banco esto lo haría su acceso: Faro solo ve las carteras de la persona que ha entrado.
       </p>
       <form action={entrar} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginTop: 32 }}>
-        {Object.entries(USUARIOS).map(([alias, u]) => (
+        {Object.entries(usuarios()).map(([alias, u]) => (
           <button key={alias} name="usuario" value={alias} className="tarjeta" style={{ border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 14, alignItems: 'center', padding: '20px 22px' }}>
             <span className="avatar" style={u.rol === 'gestor' ? { background: 'var(--degradado)' } : undefined}>{u.iniciales}</span>
             <span style={{ flex: 1 }}>

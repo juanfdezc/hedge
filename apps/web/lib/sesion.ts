@@ -5,13 +5,32 @@ import { cookies } from 'next/headers';
  * Usuarios de la demo. El cliente de cada conversación sale de aquí (cookie firmada), nunca del cuerpo de la petición:
  * es lo que en producción haría la autenticación del banco.
  */
-export const USUARIOS = {
+export interface Usuario {
+  rol: 'cliente' | 'gestor';
+  nombre: string;
+  iniciales: string;
+  detalle: string;
+}
+
+const DEMO: Record<string, Usuario> = {
   'lucia-m': { rol: 'cliente', nombre: 'Lucía M.', iniciales: 'LM', detalle: 'Una cartera asesorada · Excel de movimientos' },
   'pablo-r': { rol: 'cliente', nombre: 'Pablo R.', iniciales: 'PR', detalle: 'Una cartera no asesorada · Excel inventado' },
   'cliente-b': { rol: 'cliente', nombre: 'Cliente B', iniciales: 'B', detalle: 'Asesorada, discrecional y no asesorada · informe PDF' },
-  'marta-r': { rol: 'gestor', nombre: 'Marta R.', iniciales: 'MR', detalle: 'Gestora de los tres clientes' },
-} as const;
-export type Alias = keyof typeof USUARIOS;
+  'marta-r': { rol: 'gestor', nombre: 'Marta R.', iniciales: 'MR', detalle: 'Gestora de los clientes' },
+};
+// Los clientes que el gestor da de alta subiendo un fichero viven en memoria, como su cartera (lib/servidor.ts).
+const g0 = globalThis as typeof globalThis & { __faroAltas?: Map<string, Usuario> };
+const altas = (g0.__faroAltas ??= new Map());
+
+/** Usuarios de la demo más los clientes dados de alta en esta ejecución. */
+export const usuarios = (): Record<string, Usuario> => ({ ...DEMO, ...Object.fromEntries(altas) });
+export const usuario = (alias: string): Usuario | undefined => DEMO[alias] ?? altas.get(alias);
+export const clientes = () => Object.entries(usuarios()).filter(([, u]) => u.rol === 'cliente').map(([a]) => a);
+export function registrarCliente(alias: string, nombre: string, detalle: string) {
+  const iniciales = nombre.split(/\s+/).map((p) => p[0]).join('').replace(/[^\p{L}]/gu, '').slice(0, 2).toUpperCase() || '?';
+  altas.set(alias, { rol: 'cliente', nombre, iniciales, detalle });
+}
+export type Alias = string;
 
 export interface Sesion {
   usuario: Alias;
@@ -40,8 +59,9 @@ export function decodificar(valor: string | undefined): Sesion | null {
   if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null;
   try {
     const { u, id } = JSON.parse(Buffer.from(cuerpo, 'base64url').toString()) as { u: string; id: string };
-    if (!(u in USUARIOS)) return null;
-    return { usuario: u as Alias, rol: USUARIOS[u as Alias].rol, id };
+    const us = usuario(u);
+    if (!us) return null;
+    return { usuario: u, rol: us.rol, id };
   } catch {
     return null;
   }

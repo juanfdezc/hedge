@@ -3,7 +3,7 @@ import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
 import { Panel } from '@/components/Panel';
 import { datos } from '@/lib/servidor';
-import { leerSesion, USUARIOS } from '@/lib/sesion';
+import { leerSesion, usuario } from '@/lib/sesion';
 import { SERVICIO } from '@/lib/formato';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export default async function Cliente() {
   const s = await leerSesion();
   if (!s || s.rol !== 'cliente') redirect('/entrar');
-  const u = USUARIOS[s.usuario];
+  const u = usuario(s.usuario)!;
   const ficha = await (await datos()).cliente(s.usuario);
   if (!ficha) redirect('/entrar');
   const servicios = new Set(ficha.carteras.map((k) => k.servicio));
