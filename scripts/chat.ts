@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { llamarConSdk, nuevaConversacion, responder } from '../src/agente';
-import { DatosLocales, type Evidencia } from '../src/herramientas';
+import { DatosLocales, textoEvidencia } from '../src/herramientas';
 
 const AYUDA = `pnpm chat [--cliente lucia-m|pablo-r|cliente-b] [--esfuerzo low|medium|high] [--pregunta "…"]
 
@@ -26,15 +26,6 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 
 const gris = (s: string) => `\x1b[90m${s}\x1b[0m`;
 const ambar = (s: string) => `\x1b[33m${s}\x1b[0m`;
-const fuente = (e: Evidencia) =>
-  e.tipo === 'excel' ? `${e.fichero} · fila${e.filas.length > 1 ? 's' : ''} ${resumirFilas(e.filas)}`
-  : e.tipo === 'pdf' ? `${e.fichero} · p. ${e.pagina}`
-  : e.tipo === 'norma' ? e.texto
-  : `supuesto: ${e.texto}`;
-function resumirFilas(f: number[]) {
-  return f.length > 6 ? `${f.slice(0, 3).join(', ')} … ${f.at(-1)} (${f.length})` : f.join(', ');
-}
-
 const datos = await DatosLocales.crear();
 const ficha = await datos.cliente(values.cliente!);
 if (!ficha) {
@@ -58,7 +49,7 @@ async function preguntar(texto: string) {
   });
   if (r.traza.bloqueada) process.stdout.write(`\n${r.texto}`);
   console.log('\n');
-  for (const c of r.cifrasCitadas) console.log(gris(`  [${c.valor} ${c.unidad}] ${c.etiqueta} ← ${c.evidencias.map(fuente).join(' · ')}`));
+  for (const c of r.cifrasCitadas) console.log(gris(`  [${c.valor} ${c.unidad}] ${c.etiqueta} ← ${c.evidencias.map(textoEvidencia).join(' · ')}`));
   const u = r.traza.uso;
   console.log(gris(`  ${r.traza.llamadas.length} herramientas · ${r.traza.vueltas} vueltas · ${r.traza.reescrituras} reescrituras · ${u.entrada}+${u.cacheLeida} caché / ${u.salida} tokens · ${(r.traza.ms / 1000).toFixed(1)} s`));
 }

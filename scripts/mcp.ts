@@ -1,0 +1,51 @@
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { type Controles, DatosLocales } from '../src/herramientas';
+import { crearServidorMcp } from '../src/mcp';
+
+const AYUDA = `pnpm --silent mcp [--cliente lucia-m|pablo-r|cliente-b] [--sin proponer|fiscalidad] [--pausado]
+
+Servidor MCP de Faro por stdio, con los datos locales de datos/. No llama a Claude ni gasta:
+lo usa Claude Desktop o Claude Code con tu suscripción.
+El cliente se fija al arrancar: el modelo no puede cambiarlo. --sin y --pausado son los interruptores del gestor.
+Usa --silent: pnpm escribe por stdout y rompería el protocolo.`;
+
+const { values } = parseArgs({
+  options: {
+    cliente: { type: 'string', default: process.env.FARO_CLIENTE ?? 'lucia-m' },
+    sin: { type: 'string', multiple: true, default: [] },
+    pausado: { type: 'boolean', default: false },
+    ayuda: { type: 'boolean', short: 'h' },
+  },
+});
+// stdout es del protocolo: todo lo demás va por stderr.
+const log = (s: string) => process.stderr.write(`[faro] ${s}\n`);
+if (values.ayuda) {
+  log(AYUDA);
+  process.exit(0);
+}
+
+const controles: Controles = { ...(values.pausado ? { pausado: true } : {}) };
+for (const s of values.sin!) {
+  if (s !== 'proponer' && s !== 'fiscalidad') {
+    log(`--sin solo admite "proponer" o "fiscalidad", no "${s}".`);
+    process.exit(1);
+  }
+  controles[s] = false;
+}
+
+// La raíz del repo sale de la ruta del script, no del directorio desde el que lo lanza el harness.
+const raiz = fileURLToPath(new URL('..', import.meta.url));
+const datos = await DatosLocales.crear(raiz);
+try {
+  const servidor = await crearServidorMcp({
+    datos, cliente: values.cliente!, controles,
+    alLlamar: (nombre, entrada, r) => log(`${nombre} ${JSON.stringify(entrada ?? {})} → ${r.ok ? `${r.cifras.length} cifras` : `✗ ${r.motivo}: ${r.mensaje}`}`),
+  });
+  await servidor.connect(new StdioServerTransport());
+  log(`listo · cliente ${values.cliente}${Object.keys(controles).length ? ` · controles ${JSON.stringify(controles)}` : ''}`);
+} catch (err) {
+  log(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}

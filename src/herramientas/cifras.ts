@@ -44,6 +44,16 @@ export class Registro {
   }
 }
 
+/** La fuente en una línea, como la ve el cliente: "Movimientos.xlsx · filas 3, 7", "Informe.pdf · p. 7"… */
+export function textoEvidencia(e: Evidencia): string {
+  if (e.tipo === 'excel') {
+    const f = e.filas.length > 6 ? `${e.filas.slice(0, 3).join(', ')} … ${e.filas.at(-1)} (${e.filas.length})` : e.filas.join(', ');
+    return `${e.fichero} · fila${e.filas.length > 1 ? 's' : ''} ${f}`;
+  }
+  if (e.tipo === 'pdf') return `${e.fichero} · p. ${e.pagina}`;
+  return e.tipo === 'norma' ? e.texto : `supuesto: ${e.texto}`;
+}
+
 export const excel = (fichero: string, filas: number[]): Evidencia => ({ tipo: 'excel', fichero, filas: [...new Set(filas)].sort((a, b) => a - b) });
 export const pdf = (fichero: string, pagina: number): Evidencia => ({ tipo: 'pdf', fichero, pagina });
 export const norma = (texto: string): Evidencia => ({ tipo: 'norma', texto });

@@ -8,10 +8,12 @@
     "importar": "tsx scripts/importar.ts",
     "ejemplo": "tsx scripts/ejemplo.ts",
     "herramienta": "tsx scripts/probar-herramientas.ts",
-    "chat": "tsx scripts/chat.ts"
+    "chat": "tsx scripts/chat.ts",
+    "mcp": "tsx scripts/mcp.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@supabase/supabase-js": "^2.120.0",
     "decimal.js": "^10.6.0",
     "exceljs": "^4.4.0",
