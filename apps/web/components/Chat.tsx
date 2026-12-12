@@ -254,7 +254,6 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
   const [pregunta, setPregunta] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [fuente, setFuente] = useState<CifraCitada | null>(null);
-  const final = useRef<HTMLDivElement>(null);
   const ocupadoRef = useRef(false);
   const vistos = useRef(new Set<string>());
   ocupadoRef.current = ocupado;
@@ -294,8 +293,17 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
       entrada.current?.focus({ preventScroll: true });
       entrada.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
+    // Una tarjeta de la consola pide algo con un botón de respuesta fija («Prepárame la reunión con…»): se envía, sin modelo.
+    const pedir = (e: Event) => {
+      const d = (e as CustomEvent<{ texto: string; plantilla?: string }>).detail;
+      void preguntarRef.current(d.texto, d.plantilla);
+    };
     window.addEventListener('faro:escribir', escribir);
-    return () => window.removeEventListener('faro:escribir', escribir);
+    window.addEventListener('faro:preguntar', pedir);
+    return () => {
+      window.removeEventListener('faro:escribir', escribir);
+      window.removeEventListener('faro:preguntar', pedir);
+    };
   }, []);
 
   useEffect(() => {
@@ -304,13 +312,11 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     return () => window.removeEventListener('keydown', cerrar);
   }, []);
 
-  // Baja hasta lo último. En la consola de la gestora el chat tiene su propio scroll: no se mueve la página.
+  // Baja hasta lo último. El chat tiene su propio scroll: no se mueve la página.
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!turnos.length) return;
-    if (gestor) caja.current?.scrollTo({ top: caja.current.scrollHeight, behavior: 'smooth' });
-    else final.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [turnos, gestor]);
+    if (turnos.length) caja.current?.scrollTo({ top: caja.current.scrollHeight, behavior: 'smooth' });
+  }, [turnos]);
 
   const actualizar = (f: (t: Turno) => Turno) => setTurnos((ts) => [...ts.slice(0, -1), f(ts.at(-1)!)]);
 
@@ -370,6 +376,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     }
   }
 
+  const preguntarRef = useRef(preguntar);
+  preguntarRef.current = preguntar;
+
   async function nueva() {
     await fetch('/api/chat', { method: 'DELETE' });
     setTurnos([]);
@@ -385,7 +394,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     : gestor ? 'Te ayuda con las carteras de tus clientes, con la fuente de cada cifra' : 'Te responde con cifras de tu cartera, cada una con su fuente';
 
   return (
-    <main className={`tarjeta ${gestor ? '' : 'chat-cliente'}`} style={{ flex: '999 1 560px', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', ...(gestor ? { overflow: 'hidden', height: '100%', minHeight: 0 } : {}) }}>
+    <main className={`tarjeta ${gestor ? '' : 'chat-cliente'}`} style={{ flex: '1 1 auto', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%', minHeight: 0 }}>
       <div className="cabeza-chat" style={{ minHeight: 84, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '14px 24px', borderBottom: '1px solid var(--linea)' }}>
         <Mascota estado={ocupado ? 'piensa' : 'quieto'} />
         <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 180px', minWidth: 0 }}>
@@ -393,7 +402,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           <span style={{ fontSize: 13, color: 'var(--gris)' }} aria-live="polite">{estado}</span>
         </div>
         {simulado && <span className="mono" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 10, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>CLAUDE SIMULADO · SIN API</span>}
-        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--gris)', maxWidth: 340, textAlign: 'right' }}>{nota}</span>
+        <span className="nota-chat" style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--gris)', maxWidth: 340, textAlign: 'right' }}>{nota}</span>
       </div>
 
       <div ref={caja} className="conversacion" style={{ position: 'relative', flex: 1, minHeight: 0, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
@@ -428,7 +437,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         {gestor && (
           <div className="entra" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.25 }}>Hola, {nombre.split(' ')[0]}.</p>
-            {(bienvenida ?? []).map((b) => <p key={b} style={{ fontSize: 15, lineHeight: 1.6 }}>{b}</p>)}
+            <span className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--violeta-osc)' }}>MIENTRAS NO MIRABAS</span>
+            <ol className="pasos-faro">{(bienvenida ?? []).map((b) => <li key={b}>{b}</li>)}</ol>
             <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5 }}>Pregúntame por cualquiera de tus clientes o por todos a la vez. Calculo con el motor y te digo de dónde sale cada cifra. No envío nada a nadie: si me lo pides, te dejo la respuesta preparada en su hilo.</p>
           </div>
         )}
@@ -515,10 +525,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             )}
           </Fragment>
         ))}
-        <div ref={final} />
       </div>
 
-      <div className={gestor ? undefined : 'barra-pregunta'} style={gestor ? { padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14, background: '#FBFAFE' } : undefined}>
+      <div className="barra-pregunta">
         <div className="sugerencias-fila" style={{ display: 'flex', flexWrap: 'nowrap', gap: 10 }}>
           {visibles.map((s) => (
             <button key={s.texto} className="sug" disabled={ocupado} onClick={() => preguntar(s.texto, s.plantilla)}>{s.texto}</button>

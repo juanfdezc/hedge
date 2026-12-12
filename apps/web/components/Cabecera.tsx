@@ -5,7 +5,7 @@ export function Cabecera({ titulo, nombre, iniciales, gestor = false, children }
   return (
     <header className="cabecera">
       <a href="/" className="marca">faro</a>
-      <span style={{ color: 'var(--gris)', fontSize: 14 }}>
+      <span className="titulo-cabecera" style={{ color: 'var(--gris)', fontSize: 14 }}>
         {titulo} · <b style={{ color: 'var(--tinta)', fontWeight: 600 }}>{nombre}</b>
       </span>
       {children}

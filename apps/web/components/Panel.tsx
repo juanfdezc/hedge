@@ -58,11 +58,12 @@ export async function Hero({ cliente, nombre }: { cliente: string; nombre: strin
   const rent = varias ? null : await datosPanel<Obj>(cliente, 'rentabilidad');
   const evo = varias ? null : await datosPanel<{ puntos: { fecha: string; valor: string; aportado: string }[] }>(cliente, 'evolucion');
   const anual = rent && Number(rent.dias) >= 365;
+  const valor = varias ? resumen.valorTotal! : k.valor;
   return (
     <section className="tarjeta hero">
       {/* «Cliente B» es un alias, no un nombre: entonces, solo «Hola». */}
       <p style={{ fontSize: 15, color: 'var(--gris)' }}>Hola{/^cliente\b/i.test(nombre) ? '' : `, ${nombre.split(' ')[0]}`}. {varias ? 'Tus carteras valen' : 'Tu cartera vale'}</p>
-      <div style={{ marginTop: 4 }}><Euros v={varias ? resumen.valorTotal! : k.valor} tam="clamp(40px, 7vw, 64px)" /></div>
+      <div style={{ marginTop: 4 }}><Euros v={valor} tam={valor.length > 9 ? 'clamp(34px, 9vw, 42px)' : 'clamp(40px, 11vw, 54px)'} /></div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         {!varias && k.resultado && (
           <span className="chip" style={{ background: k.resultado.startsWith('-') ? 'var(--naranja-claro)' : 'var(--cian-claro)', color: k.resultado.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
@@ -81,7 +82,7 @@ export async function Hero({ cliente, nombre }: { cliente: string; nombre: strin
 /** «Tu cartera»: clases, productos y movimientos, y quién es su gestora. */
 export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string; gestora: string | null; porSuCuenta: boolean }) {
   const resumen = await datosPanel<Resumen & { carteras: (Resumen['carteras'][number] & Obj)[] }>(cliente, 'resumen_cartera');
-  if (!resumen) return <aside className="tu-cartera"><section className="tarjeta">No hay datos de este cliente.</section></aside>;
+  if (!resumen) return <section className="tarjeta">No hay datos de este cliente.</section>;
   const varias = resumen.carteras.length > 1;
   const k = resumen.carteras[0]!;
   const posiciones = varias ? null : await datosPanel<{ posiciones: Posicion[] }>(cliente, 'posiciones');

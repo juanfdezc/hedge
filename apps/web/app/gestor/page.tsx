@@ -5,6 +5,8 @@ import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
 import { sugerenciasGestora } from 'faro/agente';
 import { Mascota } from '@/components/Mascota';
+import { ParaRevisar, type Tarjeta } from '@/components/ParaRevisar';
+import { Pestanas } from '@/components/Pestanas';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosPanel } from '@/lib/faro';
@@ -110,39 +112,42 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
   const abiertos = hilos.filter((h) => h.estado !== 'respondido' && h.estado !== 'confirmado');
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
-  const bienvenida = await resumenDeEntrada({ sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias) });
+  const tarjetas = paraRevisar(clientes);
+  const bienvenida = await resumenDeEntrada({ carteras, revisar: tarjetas.length, sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias) });
 
   return (
-    <div className="pagina">
+    <div className="app">
       <Cabecera titulo="Consola del gestor" nombre={u.nombre} iniciales={u.iniciales} gestor />
-      <div style={{ maxWidth: 1560, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-      <div style={{ flex: '999 1 640px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <section className="tarjeta" style={{ borderRadius: 32, padding: '30px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <Pestanas tipo="gestora" inicio="panel"
+        nombrePanel={<>Consola{abiertos.length ? <small>{abiertos.length} por contestar</small> : null}</>}
+        nombreChat="Tu Faro"
+        panel={<>
+        <section className="tarjeta" style={{ borderRadius: 32, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div>
             <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Faro</div>
-            <div className="cifra-grande" style={{ fontSize: 52, marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
+            <div className="cifra-grande" style={{ fontSize: 'clamp(36px, 7vw, 52px)', marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
             <div style={{ fontSize: 14, color: 'var(--gris)', marginTop: 6 }}>{clientes.length} clientes · {carteras} carteras · valoración de cada cartera a la fecha de sus datos</div>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
-              <div style={{ fontSize: 13, color: '#E4DDFF' }}>Sin leer</div>
-              <div style={{ fontSize: 30, fontWeight: 700 }}>{sinLeer}</div>
-              <div style={{ fontSize: 12, color: '#E4DDFF' }}>mensajes de clientes</div>
+          <div className="kpis-gestora">
+            <div style={{ background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
+              <span style={{ color: '#E4DDFF' }}>Sin leer</span>
+              <b>{sinLeer}</b>
+              <span style={{ color: '#E4DDFF' }}>mensajes de clientes</span>
             </div>
-            <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--naranja-claro)' }}>
-              <div style={{ fontSize: 13, color: '#7A2E0A' }}>Por contestar</div>
-              <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--naranja)' }}>{abiertos.length}</div>
-              <div style={{ fontSize: 12, color: '#7A2E0A' }}>de tus clientes</div>
+            <div style={{ background: 'var(--naranja-claro)' }}>
+              <span style={{ color: '#7A2E0A' }}>Por contestar</span>
+              <b style={{ color: 'var(--naranja)' }}>{abiertos.length}</b>
+              <span style={{ color: '#7A2E0A' }}>de tus clientes</span>
             </div>
-            <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--tinta)', color: '#fff' }}>
-              <div style={{ fontSize: 13, color: '#A9AECB' }}>Fuera de perfil</div>
-              <div style={{ fontSize: 30, fontWeight: 700 }}>{fueraDePerfil} <span style={{ fontSize: 16, color: '#A9AECB' }}>de {clientes.filter((c) => c.rv).length}</span></div>
-              <div style={{ fontSize: 12, color: '#A9AECB' }}>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</div>
+            <div style={{ background: 'var(--tinta)', color: '#fff' }}>
+              <span style={{ color: '#A9AECB' }}>Fuera de perfil</span>
+              <b>{fueraDePerfil} <small style={{ fontSize: 16, color: '#A9AECB' }}>de {clientes.filter((c) => c.rv).length}</small></b>
+              <span style={{ color: '#A9AECB' }}>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</span>
             </div>
           </div>
         </section>
 
-        <Alertas clientes={clientes} />
+        <ParaRevisar tarjetas={tarjetas} />
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ margin: '8px 4px 0' }}>
@@ -157,6 +162,8 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
           )}
           {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
         </section>
+
+        <Alertas clientes={clientes} />
 
         <BajoControl
           clientes={clientes.map((c) => ({ alias: c.alias, servicios: new Set(c.resumen?.carteras.map((k) => k.servicio)), pausado: !!c.controles.pausado }))}
@@ -227,15 +234,13 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
             </table>
           </div>
         </section>
-      </div>
-      <aside aria-label="Faro de la gestora" className="chat-gestora">
-        <Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
+        </>}
+        chat={<Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
           nombres={Object.fromEntries(clientes.map((c) => [c.alias, usuario(c.alias)?.nombre ?? c.alias]))}
           nota="Analiza y prepara. No envía ni ejecuta nada."
           sugerencias={sugerenciasGestora(abiertos[0] ? usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined,
-            ((a) => a ? { alias: a, nombre: usuario(a)?.nombre ?? a } : undefined)(abiertos[0]?.cliente ?? clientes[0]?.alias))} />
-      </aside>
-      </div>
+            ((a) => a ? { alias: a, nombre: usuario(a)?.nombre ?? a } : undefined)(abiertos[0]?.cliente ?? clientes[0]?.alias))} />}
+      />
     </div>
   );
 }
@@ -244,54 +249,79 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
  * Lo que Faro le cuenta a la gestora al entrar. Son recuentos y fechas de sus datos: se calcula aquí, sin modelo,
  * así que sale al momento, no cuesta nada y siempre dice lo mismo con los mismos datos.
  */
-async function resumenDeEntrada(n: { sinLeer: number; porContestar: number; fuera: string[] }): Promise<string[]> {
+async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer: number; porContestar: number; fuera: string[] }): Promise<string[]> {
   const nombre = (a: string) => usuario(a)?.nombre ?? a;
   const lineas: string[] = [];
   if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const extractos = novedades().filter((x) => x.cuando >= semana && !x.nuevo && x.movimientos.length);
   if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${[...new Set(extractos.map((x) => nombre(x.alias)))].join(', ')}.`);
+  lineas.push(`He repasado tus ${n.carteras} carteras con el motor${n.revisar ? `: te dejo ${n.revisar === 1 ? 'un cliente' : `${n.revisar} clientes`} en «Para revisar»` : ' y no hay nada que revisar'}.`);
   if (n.fuera.length) lineas.push(`${n.fuera.map(nombre).join(', ')} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
   const cal = await (await datos()).calendario();
   const hoy = new Date().toISOString().slice(0, 10);
   const prox = cal?.eventos.find((e) => e.fecha >= hoy);
   if (prox) lineas.push(`Lo próximo del calendario del banco: ${prox.aproximada ? 'hacia el' : 'el'} ${fecha(prox.fecha).slice(0, 5)}, ${prox.evento}.`);
-  return lineas.length ? lineas : ['Todo está al día: no hay mensajes, extractos ni alertas nuevas.'];
+  return lineas;
 }
 
 /**
- * Alertas del gestor: carteras que se alejan del perfil (motor), extractos nuevos de la entidad y lo que confirman,
- * y las próximas citas del calendario del banco. Todo sale de las herramientas y de las fuentes, no del modelo.
+ * «Para revisar»: una tarjeta por cliente con lo que Faro ha visto. Carteras que se alejan del perfil (motor) y extractos
+ * nuevos de la entidad, con lo que confirman. Todo sale de las herramientas y de las fuentes, no del modelo.
  */
-function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEventos | null }[] }) {
-  const nombre = (a: string) => usuario(a)?.nombre ?? a;
-  const desvios = clientes.flatMap((c) => (c.eventos?.desvios ?? []).map((d) => ({ ...d, alias: c.alias })));
+function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; resumen: Resumen | null }[]): Tarjeta[] {
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const extractos = novedades().filter((n) => n.cuando >= semana && (n.movimientos.length || n.confirmados.length || n.nuevo)).reverse();
+  const extractos = novedades().filter((n) => n.cuando >= semana && (n.movimientos.length || n.confirmados.length || n.nuevo));
+  const tarjetas: Tarjeta[] = [];
+  for (const c of clientes) {
+    const nombre = usuario(c.alias)?.nombre ?? c.alias;
+    const desvios = c.eventos?.desvios ?? [];
+    const suyos = extractos.filter((n) => n.alias === c.alias);
+    if (!desvios.length && !suyos.length) continue;
+    const etiquetas: Tarjeta['etiquetas'] = [];
+    const motivos: string[] = [];
+    for (const n of suyos) {
+      if (n.nuevo) {
+        etiquetas.push({ texto: 'CLIENTE NUEVO', tono: 'nuevo' });
+        motivos.push(`La entidad ha pasado sus datos (${n.fichero}).`);
+      } else {
+        etiquetas.push({ texto: 'EXTRACTO NUEVO', tono: 'extracto' });
+        motivos.push(`Extracto nuevo con ${n.movimientos.length === 1 ? 'un movimiento' : `${n.movimientos.length} movimientos`}${n.confirmados.length ? '. Confirma lo que propuso, y Faro ya se lo ha dicho' : ''}.`);
+      }
+    }
+    for (const d of desvios) {
+      if (!etiquetas.some((e) => e.tono === 'perfil')) etiquetas.push({ texto: 'FUERA DE PERFIL', tono: 'perfil' });
+      motivos.push(`${desvios.length > 1 || (c.resumen?.carteras.length ?? 0) > 1 ? `${d.nombre}: r` : 'R'}enta variable ${pct(d.rentaVariable)}, frente al ${pct(d.modelo)} de su modelo (${SERVICIO[d.servicio as keyof typeof SERVICIO].toLowerCase()}).`);
+    }
+    const discrecional = desvios.length > 0 && desvios.every((d) => d.servicio === 'discrecional');
+    const valor = c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : null;
+    tarjetas.push({
+      id: c.alias,
+      cliente: nombre,
+      etiquetas: [...new Map(etiquetas.map((e) => [e.texto, e])).values()],
+      motivos,
+      cifras: valor ? `Patrimonio de ${eur(valor)} a ${fecha(c.resumen!.carteras[0]!.fechaDatos)}.` : undefined,
+      propone: desvios.length
+        ? discrecional ? 'Repasar el desvío dentro del mandato antes de la próxima revisión.' : 'Prepararte la reunión: cómo volvería a su perfil, con los traspasos primero y lo que costaría en impuestos.'
+        : 'Repasar con su hoja lo que ha cambiado.',
+      accion: { texto: 'Prepárame la reunión', pregunta: `Prepárame la reunión con ${nombre}`, plantilla: `reunion:${c.alias}` },
+    });
+  }
+  // Primero, quien se sale de su perfil; dentro, por patrimonio.
+  return tarjetas.sort((a, b) => Number(b.etiquetas.some((e) => e.tono === 'perfil')) - Number(a.etiquetas.some((e) => e.tono === 'perfil')));
+}
+
+/** Las próximas citas del calendario del banco (la gestora ve la página: abre el original). */
+function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEventos | null }[] }) {
   const hoy = new Date().toISOString().slice(0, 10);
   const citas = (clientes.find((c) => c.eventos)?.eventos?.proximos ?? []).filter((x) => x.fecha <= new Date(Date.parse(hoy) + 10 * 86_400_000).toISOString().slice(0, 10) && ['comite', 'banco_central'].includes(x.tipo));
-  if (!desvios.length && !extractos.length && !citas.length) return null;
+  if (!citas.length) return null;
   const fila = { display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderTop: '1px solid var(--linea)', fontSize: 14 } as const;
   const chip = (texto: string, fondo: string, color: string) => <span className="mono" style={{ flex: 'none', fontSize: 11, padding: '3px 8px', borderRadius: 8, background: fondo, color }}>{texto}</span>;
   return (
     <section className="tarjeta" style={{ borderRadius: 28, padding: '22px 26px' }}>
-      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Alertas</h2>
-      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Lo que Faro ha visto en los datos y en el calendario del banco. A tus clientes se lo cuenta en «Mientras no mirabas» si les dejas avisar de eventos.</p>
-      {extractos.map((n) => (
-        <div key={n.cuando + n.alias} style={fila}>
-          {chip(n.nuevo ? 'CLIENTE NUEVO' : 'EXTRACTO', 'var(--cian-claro)', 'var(--cian-osc)')}
-          <span>
-            <b>{nombre(n.alias)}</b>: {n.nuevo ? `la entidad ha pasado sus datos (${n.fichero}).` : `extracto nuevo (${n.fichero}) con ${n.movimientos.length === 1 ? 'un movimiento nuevo' : `${n.movimientos.length} movimientos nuevos`}.`}
-            {n.confirmados.length ? ` Confirma lo que propuso (${n.confirmados.join(', ')}): ya se lo he dicho.` : ''}
-          </span>
-        </div>
-      ))}
-      {desvios.map((d) => (
-        <div key={d.alias + d.cartera} style={fila}>
-          {chip('FUERA DE PERFIL', 'var(--naranja-claro)', '#7A2E0A')}
-          <span><b>{nombre(d.alias)}</b> · {d.nombre}: renta variable {pct(d.rentaVariable)} frente al {pct(d.modelo)} del modelo ({SERVICIO[d.servicio as keyof typeof SERVICIO].toLowerCase()}).</span>
-        </div>
-      ))}
+      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Lo que viene</h2>
+      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las citas de los próximos días en el calendario del banco. A tus clientes se lo cuenta Faro al entrar, en palabras claras, si les dejas avisar de eventos.</p>
       {citas.map((x) => (
         <div key={x.fecha + x.evento} style={fila}>
           {chip(diaCita(x).toUpperCase(), 'var(--violeta-claro)', 'var(--violeta-osc)')}

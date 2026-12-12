@@ -27,7 +27,7 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
   const varias = carteras.length > 1;
   const max = Math.max(...productos.map((p) => Number(p.peso)), 1);
   return (
-    <aside className="tu-cartera">
+    <>
       <section className="tarjeta" style={{ padding: '22px 22px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, flex: 1 }}>{varias ? 'Tus carteras' : 'Tu cartera'}</h2>
@@ -113,6 +113,6 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
           </div>
         </section>
       )}
-    </aside>
+    </>
   );
 }
