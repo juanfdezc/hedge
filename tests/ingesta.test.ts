@@ -96,7 +96,7 @@ describe('Ficheros nuevos', () => {
       [3, 'tipo de movimiento desconocido: "Permuta"'],
       [4, 'ISIN no válido: IE00BYX5NX34'],
       [5, 'fecha no válida: "31/13/2026"'],
-      [6, 'divisa USD: por ahora Faro solo trabaja en euros'],
+      [6, 'importe en USD sin contravalor en euros ni tipo de cambio: Faro necesita uno de los dos'],
     ]);
   });
 
@@ -129,6 +129,6 @@ describe('Ficheros nuevos', () => {
 
   it('rechaza un Excel sin hoja de movimientos', async () => {
     const ex = await leerExcel(await excel([['a', 'b']], ['Nombre', 'Apellidos']));
-    expect(ex.errores[0]!.mensaje).toMatch(/No encuentro una hoja de movimientos/);
+    expect(ex.errores[0]!.mensaje).toMatch(/No encuentro una tabla de movimientos/);
   });
 });

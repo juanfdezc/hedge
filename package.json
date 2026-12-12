@@ -18,7 +18,8 @@
     "chat": "tsx scripts/chat.ts",
     "mcp": "tsx scripts/mcp.ts",
     "mcp:http": "tsx scripts/mcp-http.ts",
-    "web": "pnpm --filter @faro/web dev"
+    "web": "pnpm --filter @faro/web dev",
+    "corpus": "tsx scripts/corpus.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
