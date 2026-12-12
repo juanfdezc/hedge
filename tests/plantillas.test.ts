@@ -92,7 +92,7 @@ describe('el carril sin modelo (respuestas fijas)', () => {
   it('la gestora: sus botones fijos, sin modelo, con cifras auditadas; el de escribir una respuesta va al modelo', async () => {
     const s = sugerenciasGestora('Lucía', { alias: 'cliente-b', nombre: 'Cliente B' });
     expect(s.at(-1)).toEqual({ texto: 'Prepárame la respuesta a Lucía' });
-    expect(s.map((x) => x.plantilla)).toEqual(expect.arrayContaining(['brent', 'reunion:cliente-b']));
+    expect(s.map((x) => x.plantilla)).toEqual(expect.arrayContaining(['brent', 'idea', 'reunion:cliente-b']));
     for (const b of s.filter((x) => x.plantilla)) {
       const r = await responderPlantillaGestor(nuevaConversacion(), b.plantilla!, { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
       expect(r.auditoria.huerfanos, `${b.texto}: ${r.texto}`).toEqual([]);

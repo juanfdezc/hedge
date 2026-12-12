@@ -70,6 +70,10 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
   if (!resultados) {
     if (borrador) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
     if (/compens|p[eé]rdida|oportunidad|fiscal|hacienda|fin de a[nñ]o|impuesto/.test(pregunta)) return usar([['oportunidades_fiscales', alias ? { cliente: alias } : {}]]);
+    if (/a qui[eé]n (le )?encaja|para qui[eé]n|a qu[eé] clientes/.test(pregunta)) {
+      const producto = ultimaPregunta(mensajes).replace(/^.*?(encaja|para qui[eé]n( es)?|a qu[eé] clientes( les)?( va| encaja)?)\s*/i, '').replace(/[¿?«».]/g, '').trim() || 'bonos ligados a la inflación';
+      return usar([['clientes_para_producto', { producto }]]);
+    }
     if (alias && /reuni[oó]n|cita con|visita/.test(pregunta)) return usar([['preparar_reunion', { cliente: alias }]]);
     if (/a qui[eé]n (llamo|llamar|aviso|le afecta)|qui[eé]n est[aá] expuest|afecta a mis clientes/.test(pregunta)) return usar([['a_quien_llamar', { tema: ultimaPregunta(mensajes).slice(0, 300) }]]);
     if (/informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(mensajes).slice(0, 200) }]]);
@@ -101,7 +105,10 @@ function redactarGestora(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
-    if (d.cliente && Array.isArray(d.temas)) {
+    if (d.producto && Array.isArray(d.soloInformar)) {
+      const si = d.clientes.filter((c: any) => c.encaja === 'si');
+      partes.push(si.length ? `${d.producto.nombre} encaja con: ${si.map((c: any) => `${c.cliente} (${c.motivos.join(' ')})`).join('; ')}.` : `${d.producto.nombre} no encaja claramente con ningún cliente.`);
+    } else if (d.cliente && Array.isArray(d.temas)) {
       partes.push(`Para la reunión con ${d.cliente}: ${d.carteras.map((k: any) => `${k.nombre}, ${k.valor ? eur(k.valor) : 'sin valor'}`).join('; ')}.`);
       if (d.temas.length) partes.push(`Temas: ${d.temas.join(' ')}`);
     } else if (Array.isArray(d.temas)) {

@@ -12,8 +12,8 @@ const MARGEN = 1;
 /** Peso de un solo producto a partir del cual se avisa de concentración. */
 const CONCENTRACION = 40;
 /** Productos complejos por el nombre: apalancados, inversos, derivados… (supuesto: el catálogo no lo dice). */
-const COMPLEJO = /apalanc|leverag|inverse|invers[oa]\b|\bshort\b|\b[23]x\b|turbo|warrant|certificad|opci[oó]n|futuro/iu;
-const PRUDENTES = new Set(['conservador', 'moderado']);
+export const COMPLEJO = /apalanc|leverag|inverse|invers[oa]\b|\bshort\b|\b[23]x\b|turbo|warrant|certificad|opci[oó]n|futuro/iu;
+export const PRUDENTES = new Set(['conservador', 'moderado']);
 
 export interface Comprobacion {
   regla: 'perfil' | 'complejidad' | 'concentracion' | 'comite';

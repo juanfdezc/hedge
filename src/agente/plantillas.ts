@@ -501,7 +501,29 @@ const BRENT: PlantillaGestora = {
   },
 };
 
-const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, EEUU, COMPENSAR];
+/** «¿A quién le encaja la idea del comité…?»: la primera idea que entra en el último comité. */
+const IDEA: PlantillaGestora = {
+  id: 'idea',
+  pregunta: '¿A quién le encajan los bonos ligados a la inflación?',
+  llamadas: () => [['clientes_para_producto', { producto: 'Bonos de EE. UU. ligados a la inflación' }]],
+  redactar(rs) {
+    const d = ok(rs, 'clientes_para_producto');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'clientes_para_producto')}`;
+    const p = d.producto;
+    const partes = [`«${p.nombre}»${p.idea ? ` es una idea ${p.idea.entra ? 'que entra' : 'que sale'} en el último comité (p. ${p.idea.pagina})` : ''}${p.perfilMinimo ? `, para perfiles desde ${p.perfilMinimo}` : ''}${p.comite ? `; el comité está en «${p.comite.vision}» (p. ${p.comite.pagina})` : ''}.`];
+    const grupo = (e: string) => d.clientes.filter((c: Obj) => c.encaja === e);
+    const linea = (c: Obj) => `- ${c.cliente}, ${c.nombre} (${SERVICIO[c.servicio as Servicio].toLowerCase()}): ${c.motivos.join(' ')}${c.hueco && Number(c.hueco.importe) > 0 ? ` Hasta el modelo le faltan ${eur(c.hueco.importe)}.` : ''}${c.nota ? ` ${c.nota}` : ''}`;
+    if (grupo('si').length) partes.push(`Le encaja a:\n${grupo('si').map(linea).join('\n')}`);
+    if (grupo('cambiando_otro').length) partes.push(`Solo cambiando otro producto de la misma clase:\n${grupo('cambiando_otro').map(linea).join('\n')}`);
+    if (grupo('no').length) partes.push(`No le encaja a:\n${grupo('no').map(linea).join('\n')}`);
+    if (grupo('sin_datos').length) partes.push(`Sin datos para decirlo: ${grupo('sin_datos').map((c: Obj) => `${c.cliente} (${c.nombre})`).join(', ')}.`);
+    if (d.soloInformar.length) partes.push(`En las no asesoradas (${[...new Set(d.soloInformar.map((c: Obj) => c.cliente))].join(', ')}) no se recomienda: solo se informa si preguntan.`);
+    partes.push('Es por dónde empezar, no una propuesta: la operación concreta se simula con su idoneidad.');
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR];
 
 /** «Prepárame la reunión con …»: una hoja por cliente. El cliente va en el id («reunion:lucia-m»). */
 function reunion(alias: string): PlantillaGestora {

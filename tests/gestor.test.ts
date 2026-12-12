@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-4)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-5)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto']);
   });
 });
 
@@ -159,5 +159,33 @@ describe('plan_al_modelo para la gestora', () => {
     expect(n.ok === false && n.mensaje).toMatch(/no asesorada.*ofrecerle el servicio/);
     const b = await ejecutarHerramientaGestor('plan_al_modelo', { cliente: 'cliente-b', cartera: 'b-asesorada' }, ctx());
     expect(b.ok === false && b.mensaje).toMatch(/solo tiene informe de posiciones/);
+  });
+});
+
+describe('clientes_para_producto: a quién le encaja un producto o una idea del comité', () => {
+  const buscar = async (producto: string) => ok(await ejecutarHerramientaGestor('clientes_para_producto', { producto }, ctx())).datos as { producto: Record<string, any>; clientes: { cliente: string; cartera: string; encaja: string; motivos: string[] }[]; soloInformar: { cliente: string }[] };
+
+  it('bonos ligados a la inflación (moderado en adelante): a Lucía le falta renta fija; Pablo, no asesorado, aparte', async () => {
+    const d = await buscar('Bonos de EE. UU. ligados a la inflación');
+    expect(d.producto).toMatchObject({ clase: 'renta_fija', perfilMinimo: 'moderado', idea: { entra: true, pagina: 6 } });
+    expect(d.clientes[0]).toMatchObject({ cliente: 'lucia-m', encaja: 'si' });
+    expect(d.soloInformar.map((c) => c.cliente)).toContain('pablo-r');
+    expect(d.clientes.map((c) => c.cliente)).not.toContain('pablo-r');
+  });
+
+  it('bancos de la eurozona (desde equilibrado): no le encaja a un perfil moderado', async () => {
+    const d = await buscar('bancos de la eurozona');
+    expect(d.clientes.find((c) => c.cliente === 'lucia-m')).toMatchObject({ encaja: 'no' });
+    expect(d.clientes.find((c) => c.cliente === 'lucia-m')!.motivos.join(' ')).toMatch(/no llega al mínimo/);
+  });
+
+  it('una idea que el comité saca no le encaja a nadie', async () => {
+    const d = await buscar('semiconductores');
+    expect(d.clientes.every((c) => c.encaja === 'no')).toBe(true);
+  });
+
+  it('lo que no conoce lo dice, con las ideas que entran', async () => {
+    const r = await ejecutarHerramientaGestor('clientes_para_producto', { producto: 'tesla' }, ctx());
+    expect(r.ok === false && r.mensaje).toMatch(/Ideas que entran/);
   });
 });

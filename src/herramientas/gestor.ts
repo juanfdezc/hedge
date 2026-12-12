@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { CERO, D, NORMA_COMPENSACION, NORMA_TRASPASO, normaRecompra, resumenFiscal } from '../motor';
 import { cargarCartera } from './cartera';
 import { excel, norma, pdf, Registro } from './cifras';
-import { visionComite } from './comite';
+import { visionComite, vistaDe } from './comite';
+import { COMPLEJO, PRUDENTES } from './idoneidad';
+import { PERFILES } from '../ingesta/comun';
+import { pct } from '../formato';
 import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
 import { eventos } from './eventos';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
@@ -12,7 +15,7 @@ import { simularOperacion } from './simulacion';
 import { planAlModelo } from './plan';
 import { AVISO_TEMA, ENTRADA_TEMA, exposicion, temasPedidos, vistaDelBanco } from './temas';
 import {
-  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio,
+  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio, type Clase,
 } from './tipos';
 
 /**
@@ -470,8 +473,106 @@ const planAlModeloGestora = herramienta({
   },
 });
 
+/** La clase de una idea del comité por su nombre (supuesto): las de bonos y deuda, renta fija; el resto, renta variable. */
+const claseDeIdea = (idea: string): Clase => (/deuda|bonos?\b|renta fija|cr[eé]dito|letras/i.test(idea) ? 'renta_fija' : /oro\b/i.test(idea) ? 'oro' : 'renta_variable');
+
+/**
+ * «¿A quién le encaja este producto?»: un producto del catálogo o una idea del comité, frente a cada cartera de sus clientes.
+ * Encaja si el perfil llega (el mínimo de la idea), no es complejo para un perfil prudente y en su clase le falta peso frente al
+ * modelo. Las no asesoradas salen aparte: ahí no se recomienda, solo se informa si el cliente pregunta.
+ */
+const clientesParaProducto = herramienta({
+  nombre: 'clientes_para_producto',
+  descripcion:
+    'A qué clientes les encaja un producto o una idea del comité (por ISIN, por su nombre o por la idea: «bonos ligados a la inflación», «bancos de la eurozona»): por perfil (el mínimo de la idea), complejidad y hueco en su clase frente a la cartera modelo, con el motivo de cada uno, de más a menos hueco. Las carteras no asesoradas salen aparte (solo informar). No es una propuesta: es por dónde empezar.',
+  entrada: z.object({ producto: z.string().min(2).max(200).describe('ISIN, nombre del producto o idea del comité') }),
+  async ejecutar(e, ctx) {
+    const q = normal(e.producto);
+    const catalogo = await ctx.datos.productos();
+    const comite = await ctx.datos.comite();
+    const palabras = q.split(' ').filter((w) => w.length > 2);
+    const casa = (nombre: string) => { const n = normal(nombre); return n === q || (palabras.length > 0 && palabras.every((w) => n.includes(w))); };
+    const isin = Object.keys(catalogo).find((i) => i.toLowerCase() === e.producto.trim().toLowerCase()) ?? Object.entries(catalogo).find(([, p]) => casa(p.nombre))?.[0];
+    const idea = comite?.ideas.find((i) => casa(i.idea) || (isin && palabras.length > 0 && normal(i.idea).split(' ').filter((w) => w.length > 3).every((w) => normal(catalogo[isin]!.nombre).includes(w))));
+    if (!isin && !idea) {
+      throw new ErrorHerramienta('no_encontrada', `No encuentro «${e.producto}» en el catálogo ni entre las ideas del comité. Ideas que entran: ${(comite?.ideas ?? []).filter((i) => i.entra).map((i) => i.idea).join('; ')}.`);
+    }
+    const nombre = isin ? catalogo[isin]!.nombre : idea!.idea;
+    const clase: Clase = isin ? catalogo[isin]!.clase : claseDeIdea(idea!.idea);
+    const claseSupuesta = !isin || !!catalogo[isin]!.clasificacion_supuesta;
+    const vista = comite ? vistaDe(comite.vistas, nombre, clase) : null;
+    const minimo = idea?.perfilMinimo ?? null;
+    const complejo = COMPLEJO.test(nombre);
+    const cifras: Cifra[] = [];
+    const avisos: string[] = [];
+    const r = new Registro('encaje');
+    const candidatos: Obj[] = [];
+    const soloInformar: Obj[] = [];
+    for (const alias of ctx.clientes) {
+      const ficha = await fichaDe(ctx, alias);
+      for (const k of ficha.carteras) {
+        const motivos: string[] = [];
+        let bloquea = false;
+        if (idea && !idea.entra) {
+          bloquea = true;
+          motivos.push(`El comité la saca de sus ideas (p. ${idea.pagina}).`);
+        } else if (vista?.vision === 'infraponderar') {
+          motivos.push(`El comité infrapondera «${vista.activo}» (p. ${vista.pagina}).`);
+        }
+        if (minimo && PERFILES.indexOf(ficha.perfil) < PERFILES.indexOf(minimo)) {
+          bloquea = true;
+          motivos.push(`Su perfil (${ficha.perfil}) no llega al mínimo de la idea (${minimo}).`);
+        }
+        if (complejo && PRUDENTES.has(ficha.perfil)) {
+          bloquea = true;
+          motivos.push(`Parece un producto complejo y su perfil es ${ficha.perfil}.`);
+        }
+        // El hueco en su clase: lo que le falta para el peso del modelo.
+        let hueco: Obj | null = null;
+        if (await ctx.datos.movimientos(k.id)) {
+          const comp = await enCliente(ctx, alias, compararConModelo, { cartera: k.id });
+          cifras.push(...comp.cifras);
+          const cl = (comp.datos as { clases: Obj[] }).clases.find((x) => x.clase === clase);
+          if (cl) hueco = { cartera: cl.cartera, modelo: cl.modelo, desvio: cl.desvio, importe: cl.importeHastaModelo };
+          const pos = await cargarCartera({ datos: ctx.datos, cliente: alias, ficha, cartera: k });
+          if (pos.val.posiciones.some((p) => (isin && p.isin === isin) || casa(p.nombre))) motivos.push('Ya lo tiene.');
+        } else {
+          motivos.push('Solo hay informe de posiciones, y buena parte sin clase (fondos, previsión, seguros): no se compara con el modelo.');
+        }
+        if (hueco) {
+          const falta = -Number(hueco.desvio);
+          if (falta >= 1) motivos.push(`En ${clase.replace('_', ' ')} tiene un ${pct(hueco.cartera)} y el modelo lleva un ${pct(hueco.modelo)}: le falta.`);
+          else motivos.push(`En ${clase.replace('_', ' ')} ya está en el modelo o por encima (${pct(hueco.cartera)} frente a ${pct(hueco.modelo)}): tendría que salir de otro producto de la misma clase.`);
+        }
+        const fila = { cliente: alias, perfil: ficha.perfil, cartera: k.id, nombre: k.nombre, servicio: k.servicio, ...(hueco ? { hueco } : {}), motivos };
+        if (k.servicio === 'no_asesorada') {
+          soloInformar.push({ ...fila, nota: 'No asesorada: no se le recomienda. Si pregunta, se le informa; si quiere consejo, se le ofrece el servicio.' });
+          continue;
+        }
+        const encaja = bloquea ? 'no' : hueco && -Number(hueco.desvio) >= 1 ? 'si' : hueco ? 'cambiando_otro' : 'sin_datos';
+        candidatos.push({ ...fila, encaja, ...(k.servicio === 'discrecional' ? { nota: 'Discrecional: lo decides tú dentro del mandato.' } : {}) });
+      }
+    }
+    const ordenEncaje: Record<string, number> = { si: 0, cambiando_otro: 1, sin_datos: 2, no: 3 };
+    candidatos.sort((a, b) => ordenEncaje[a.encaja]! - ordenEncaje[b.encaja]! || Number(b.hueco?.importe ?? 0) - Number(a.hueco?.importe ?? 0));
+    if (claseSupuesta) avisos.push(`La clase de «${nombre}» (${clase.replace('_', ' ')}) se ha deducido del nombre: supuesto.`);
+    if (idea && !idea.entra) avisos.push(`El comité saca «${idea.idea}» (p. ${idea.pagina})${idea.motivo ? `: ${idea.motivo.toLowerCase()}` : ''}.`);
+    avisos.push('Es por dónde empezar, no una propuesta: la idoneidad de una operación concreta la da la simulación.');
+    return {
+      datos: {
+        producto: { nombre, ...(isin ? { isin } : {}), clase, ...(minimo ? { perfilMinimo: minimo } : {}), complejo,
+          ...(idea ? { idea: { texto: idea.idea, entra: idea.entra, pagina: idea.pagina } } : {}),
+          ...(vista ? { comite: { activo: vista.activo, vision: vista.vision, pagina: vista.pagina } } : {}) },
+        clientes: candidatos, soloInformar,
+      },
+      cifras: [...cifras, ...r.cifras],
+      avisos: [...new Set(avisos)],
+    };
+  },
+});
+
 /** Orden fijo: cambiarlo rompe la caché del prompt. Lo nuevo, al final. */
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));
