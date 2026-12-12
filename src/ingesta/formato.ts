@@ -21,7 +21,7 @@ export type Campo =
  * Español e inglés, que es como exportan los bancos y brokers que trabajan en España.
  */
 export const COLUMNAS: Record<Campo, string[]> = {
-  fecha: ['fecha', 'fecha operacion', 'fecha de operacion', 'f operacion', 'fecha ejecucion', 'fecha de ejecucion', 'fecha contratacion',
+  fecha: ['fecha', 'fecha operacion', 'fecha de operacion', 'f operacion', 'f ejecucion', 'f contratacion', 'f liquidacion', 'f orden', 'fecha ejecucion', 'fecha de ejecucion', 'fecha contratacion',
     'fecha de contratacion', 'fecha orden', 'fecha liquidacion', 'fecha valor', 'date', 'trade date', 'transaction date', 'execution date',
     'booking date', 'settlement date', 'value date', 'operation date'],
   tipo: ['tipo', 'tipo de operacion', 'tipo operacion', 'operacion', 'concepto', 'clase de operacion', 'tipo de movimiento', 'movimiento',

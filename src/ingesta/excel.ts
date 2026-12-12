@@ -514,6 +514,16 @@ function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, D
   const ordenados = [...movs].sort((a, b) => (a.fecha === b.fecha ? a.fila - b.fila : a.fecha < b.fecha ? -1 : 1));
   if (ordenados.some((m, i) => m !== movs[i])) avisos.push({ hoja: H, mensaje: 'Los movimientos no están en orden de fecha: Faro los ordena antes de calcular.' });
 
+  // Dos filas idénticas (fecha, tipo, producto, participaciones, precio e importe) suelen ser una exportación duplicada.
+  // Pueden ser dos operaciones iguales el mismo día, así que no se quita ninguna: se avisa para que alguien lo mire.
+  const vistas = new Map<string, number>();
+  for (const m of movs) {
+    const clave = [m.fecha, m.tipo, m.isin, m.participaciones, m.precio, m.importe, m.comision, m.retencion].join('|');
+    const antes = vistas.get(clave);
+    if (antes !== undefined) avisos.push({ hoja: H, fila: m.fila, mensaje: `idéntica a la fila ${antes} (misma fecha, tipo, producto e importe): si no son dos operaciones distintas, el extracto está duplicado` });
+    else vistas.set(clave, m.fila);
+  }
+
   let efectivo = CERO;
   let saldoRoto = false;
   let negativo = false;
