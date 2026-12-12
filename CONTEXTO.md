@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (citas con la gestora, §7q). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (informe trimestral en PDF, §7r). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -45,6 +45,7 @@
 | 5m | **La consola de la gestora, todo junto** (§7o): Faro acoplado que se amplía o se pliega, «Hoy» y «Clientes», tarjetas alineadas | ✅ |
 | 5n | **Fichas de producto y costes** (§7p): la entidad pasa el KID de cada producto; `ficha_producto`, `comparar_productos` y `costes_cartera`; botón «Ficha» con el riesgo en cada producto; «¿Cuánto me cuestan mis fondos?» sin modelo y con gráfico; el auditor bloquea enlaces inventados; 19 herramientas del cliente y 229 tests | ✅ con Claude simulado |
 | 5o | **Citas con la gestora** (§7q): horas libres de su agenda, pedir cita con tema y modo sin modelo, la gestora confirma o propone otra hora, «Tus citas» y .ics; 21 herramientas del cliente, 15 de la gestora y 239 tests | ✅ con Claude simulado · calendario real (Graph o Google) sin conectar |
+| 5p | **Informe trimestral en PDF** (§7r): `periodo` en el motor y como herramienta, el informe con cada cifra numerada y su nota, auditado entero; tarjeta en «Tu cartera», respuesta fija en el chat y ficha de la gestora; 22 herramientas del cliente y 259 tests | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -203,7 +204,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 ## 7c. Después
 
 **Cola de tareas (en este orden, pedida por el usuario el 12/12):**
-1. Informe trimestral en PDF (en curso, rama `feat/informe-pdf`).
+1. ~~Informe trimestral en PDF~~ hecho (§7r).
 2. **Más UI y UX:** otra pasada de diseño a la web entera (cliente, gestora, `/entrar` y `/fuentes`) en ordenador y móvil: jerarquía, espacios, estados vacíos y de carga, microinteracciones, accesibilidad (foco, contraste, teclado) y coherencia con el lienzo del prototipo. Revisar con Playwright y con capturas.
 3. **Mejoras posteriores:** notas de la gestora por cliente (memoria), lo que salga de `pnpm evals --agente --real`, `DatosSupabase` y las migraciones pendientes, y lo que queda en esta sección.
 4. Vercel, README, vídeo de unos 3 minutos y correo de entrega.
@@ -361,6 +362,17 @@ Decisión §47.
 - Web: «Pedir cita» en la tarjeta de la gestora, horas como botones, `/api/cita` (.ics), «Confirmar la cita» y «Proponer otra hora» en el hilo, «Tus citas» en «Hoy».
 - Tests: `tests/citas.test.ts`. Cifra de referencia: el lunes 14/12 Marta tiene libre de 10:30 a 11:30, 13:00, 13:30 y de 16:00 a 17:30.
 
+## 7r. El informe trimestral en PDF (paso 5p, hecho)
+
+Decisión §48.
+- `src/motor/periodo.ts`: `periodo(movs, productos, desde, hasta)` (valor inicial al día anterior, final, aportado, resultado y TIR del periodo), `diasDelTrimestre`, `diaAnterior`. Herramienta `periodo` en `consulta.ts` (al final de `HERRAMIENTAS`), con `trimestreDe` y `nombreTrimestre` («4.º trimestre de 2026»).
+- `src/informe/` (`faro/informe`): `preparar.ts` (`prepararInforme(ctx, {trimestre, para, nombre})` llama a las herramientas por el guardián y audita el texto entero), `pdf.ts` (`informePdf` con pdfkit: portada, secciones, tablas, línea, barras, citas y el anexo de notas con enlaces internos), `tipos.ts`.
+- Secciones de un cliente con movimientos: Tu trimestre, Desde que empezaste, Cómo está repartida, Tus productos, Tus impuestos del año, Lo que viene (banca privada) y Cómo leer este informe. Con solo la foto del banco: la situación por grupos y productos, sin trimestre.
+- Web: `/api/informe` (`?trimestre=`, `?cliente=` para la gestora, `?ver=1` para abrirlo), tarjeta en `TuCartera.tsx`, «Su informe en PDF» en la ficha de la gestora y plantilla `informe` (intención «informe», «trimestre», «en pdf»). El chat pinta el enlace `/api/informe` como botón de descarga.
+- `pnpm informe lucia-m [--trimestre 2026-T3] [--gestora] [--salida f.pdf]`.
+- Tests: `tests/periodo.test.ts`, `tests/informe.test.ts` y `periodo` en `tests/herramientas.test.ts`.
+- Falta, si se quiere: el informe en el Faro de la gestora (como herramienta o botón) y enviarlo por correo cada trimestre (lo haría la entidad).
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -414,3 +426,6 @@ Decisión §47.
 - **Una respuesta fija que espera texto** (el tema de la cita) solo vale para el mensaje siguiente, y gana a cualquier intención salvo un botón: si no, «quiero hablar de mis comisiones» se tomaba por la pregunta de costes.
 - **Horas de una agenda:** en hora local como texto («AAAA-MM-DDTHH:MM»), que se compara bien; a UTC solo al escribir el .ics.
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.
+- **pdfkit:** la opción `goTo` en `text()` con `lineBreak: false` da «unsupported number: NaN»; dibuja el texto y pon la anotación aparte con `doc.goTo(x, y, w, h, destino)`. Las fuentes estándar solo tienen WinAnsi: pasa el texto por `winAnsi()` («−», «→», «≥»).
+- **Ver un PDF generado:** no hay `pdftoppm`; un rasterizador de 20 líneas en Swift con PDFKit lo pasa a PNG para mirarlo con Read.
+- **Notas de un informe:** se agrupan por la `Cifra` (identidad), no por su id: `resumen.valor` existe una vez por cartera.
