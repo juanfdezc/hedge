@@ -1,0 +1,143 @@
+import type { BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { type Evento, esquemaEstricto, type Llamar, MODELO, nuevaConversacion, responder } from '../src/agente';
+import { catalogo, DatosLocales } from '../src/herramientas';
+
+/** Claude de mentira: devuelve las respuestas del guion en orden y guarda lo que se le pidió. */
+function guion(...pasos: { texto?: string; herramientas?: { nombre: string; entrada: unknown }[]; parada?: string }[]) {
+  const peticiones: BetaMessageStreamParams[] = [];
+  let n = 0;
+  const llamar: Llamar = async (params, alTexto) => {
+    peticiones.push(structuredClone(params));
+    const p = pasos[n++];
+    if (!p) throw new Error('El guion se ha acabado');
+    const content: unknown[] = [{ type: 'thinking', thinking: '', signature: 'firma' }];
+    if (p.texto) {
+      alTexto(p.texto);
+      content.push({ type: 'text', text: p.texto, citations: null });
+    }
+    for (const [i, h] of (p.herramientas ?? []).entries()) content.push({ type: 'tool_use', id: `tu_${n}_${i}`, name: h.nombre, input: h.entrada });
+    return {
+      id: `msg_${n}`, type: 'message', role: 'assistant', model: MODELO, content,
+      stop_reason: p.parada ?? (p.herramientas ? 'tool_use' : 'end_turn'), stop_sequence: null,
+      usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 80, cache_creation_input_tokens: 0 },
+    } as unknown as BetaMessage;
+  };
+  return { llamar, peticiones };
+}
+
+let datos: DatosLocales;
+beforeEach(async () => {
+  datos = await DatosLocales.crear();
+});
+const op = (llamar: Llamar, cliente = 'lucia-m', extra = {}) => ({ datos, cliente, llamar, hoy: '2026-12-12', ...extra });
+
+describe('bucle del agente', () => {
+  it('llama a la herramienta, responde con sus cifras y cita su evidencia', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] },
+      { texto: 'Tu cartera vale 28.910,04 € y has aportado 24.200 €: vas ganando 4.710,04 €.' },
+    );
+    const eventos: Evento[] = [];
+    const conv = nuevaConversacion();
+    const r = await responder(conv, '¿Cómo voy?', { ...op(g.llamar), alEvento: (e) => eventos.push(e) });
+
+    expect(r.auditoria.ok).toBe(true);
+    expect(r.cifrasCitadas.map((c) => c.id).sort()).toEqual(['resumen.lucia.aportado', 'resumen.lucia.resultado', 'resumen.lucia.valor']);
+    expect(r.traza).toMatchObject({ vueltas: 2, reescrituras: 0, bloqueada: false, llamadas: [{ nombre: 'resumen_cartera', ok: true }] });
+    expect(r.traza.uso).toEqual({ entrada: 200, salida: 40, cacheLeida: 160, cacheEscrita: 0 });
+    expect(eventos.map((e) => e.tipo)).toEqual(['herramienta', 'resultado', 'texto', 'fin']);
+    // Historia: pregunta, ficha, uso de herramienta (con su thinking intacto), resultado y respuesta.
+    expect(conv.mensajes.map((m) => m.role)).toEqual(['user', 'system', 'assistant', 'user', 'assistant']);
+    expect((conv.mensajes[2]!.content as { type: string }[])[0]!.type).toBe('thinking');
+  });
+
+  it('la petición: Opus 5.5, pensamiento adaptativo, fallback, caché y herramientas estrictas sin forzar', async () => {
+    const g = guion({ texto: 'Hola.' });
+    await responder(nuevaConversacion(), 'Hola', op(g.llamar));
+    const p = g.peticiones[0]!;
+    expect(p).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' }, fallbacks: 'default', betas: ['server-side-fallback-2026-07-01'], cache_control: { type: 'ephemeral' } });
+    expect(p.tool_choice).toBeUndefined();
+    expect(p.messages[1]).toMatchObject({ role: 'system', content: expect.stringMatching(/Perfil de riesgo: moderado[\s\S]*lucia: "Cartera de Lucía", servicio asesorada \(supuesto/) });
+    // El sistema fijo no lleva nada del cliente: así se cachea para todos.
+    expect(JSON.stringify(p.system)).not.toMatch(/lucia|moderado|2026-12-12/i);
+    expect(p.tools!.every((t) => 'strict' in t && t.strict === true)).toBe(true);
+  });
+
+  it('si el borrador trae una cifra inventada, no llega al cliente: se reescribe', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] },
+      { texto: 'Tu cartera vale 28.910,04 € y este año ganarás un 7 % más.' },
+      { texto: 'Tu cartera vale 28.910,04 €. No puedo prever cuánto ganará.' },
+    );
+    const eventos: Evento[] = [];
+    const conv = nuevaConversacion();
+    const r = await responder(conv, '¿Cuánto ganaré?', { ...op(g.llamar), alEvento: (e) => eventos.push(e) });
+    expect(r.texto).toBe('Tu cartera vale 28.910,04 €. No puedo prever cuánto ganará.');
+    expect(r.traza.reescrituras).toBe(1);
+    expect(eventos.find((e) => e.tipo === 'reescribiendo')).toEqual({ tipo: 'reescribiendo', huerfanos: ['7 %'] });
+    // El borrador no está en la historia; el aviso del auditor sí, como mensaje de sistema.
+    expect(JSON.stringify(conv.mensajes)).not.toMatch(/ganarás un 7/);
+    expect(g.peticiones[2]!.messages.at(-1)).toMatchObject({ role: 'system', content: expect.stringMatching(/AUDITOR DE CIFRAS.*"7 %"/) });
+  });
+
+  it('si insiste en inventar, la respuesta se bloquea', async () => {
+    const malo = { texto: 'Ganarás un 7 %.' };
+    const g = guion(malo, malo, malo);
+    const r = await responder(nuevaConversacion(), '¿Cuánto ganaré?', op(g.llamar));
+    expect(r.traza).toMatchObject({ bloqueada: true, reescrituras: 2 });
+    expect(r.texto).toMatch(/prefiero no dártela/);
+    expect(g.peticiones).toHaveLength(3);
+  });
+
+  it('el tipo de servicio se aplica aunque el modelo lo intente: Pablo no puede crear propuestas', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'crear_propuesta', entrada: { motivo: 'Reducir renta variable ya', operaciones: [{ tipo: 'retirada', importe: 100 }] } }] },
+      { texto: 'En esta cartera no puedo proponerte cambios; si quieres, se lo paso a tu gestor.' },
+    );
+    const r = await responder(nuevaConversacion(), 'Hazme una propuesta', op(g.llamar, 'pablo-r'));
+    expect(r.traza.llamadas).toEqual([expect.objectContaining({ nombre: 'crear_propuesta', ok: false, motivo: 'no_permitida' })]);
+    const resultado = (g.peticiones[1]!.messages.at(-1)!.content as { is_error?: boolean; content: string }[])[0]!;
+    expect(resultado.is_error).toBe(true);
+    expect(resultado.content).toMatch(/no propone cambios/);
+    expect(datos.propuestas).toHaveLength(0);
+    // Y ni siquiera se le ofrece: no está en su catálogo.
+    expect(g.peticiones[0]!.tools!.map((t) => ('name' in t ? t.name : ''))).not.toContain('crear_propuesta');
+  });
+
+  it('segunda pregunta: no repite la ficha y acepta cifras de turnos anteriores', async () => {
+    const conv = nuevaConversacion();
+    await responder(conv, '¿Cómo voy?', op(guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale 28.910,04 €.' }).llamar));
+    const g = guion({ texto: 'Como te decía, 28.910,04 €.' });
+    const r = await responder(conv, 'Repítemelo', op(g.llamar));
+    expect(r.auditoria.ok).toBe(true);
+    expect(g.peticiones[0]!.messages.filter((m) => m.role === 'system')).toHaveLength(1);
+  });
+
+  it('pausado por el gestor: no llama a Claude', async () => {
+    const g = guion();
+    const r = await responder(nuevaConversacion(), 'Hola', op(g.llamar, 'lucia-m', { controles: { pausado: true } }));
+    expect(r.texto).toMatch(/pausado/);
+    expect(g.peticiones).toHaveLength(0);
+  });
+
+  it('un rechazo del modelo se convierte en una respuesta prudente', async () => {
+    const r = await responder(nuevaConversacion(), '…', op(guion({ parada: 'refusal' }).llamar));
+    expect(r.texto).toMatch(/no puedo ayudarte/);
+  });
+});
+
+describe('esquemaEstricto', () => {
+  it('quita lo que el modo strict no admite y cierra todos los objetos', async () => {
+    const cat = catalogo((await datos.cliente('cliente-b'))!);
+    const visitar = (s: unknown): void => {
+      if (Array.isArray(s)) return s.forEach(visitar);
+      if (!s || typeof s !== 'object') return;
+      const o = s as Record<string, unknown>;
+      for (const k of ['minimum', 'maximum', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'oneOf', '$schema']) expect(o).not.toHaveProperty(k);
+      if (o.type === 'object') expect(o.additionalProperties).toBe(false);
+      Object.values(o).forEach(visitar);
+    };
+    for (const h of cat) visitar(esquemaEstricto(h.esquema));
+  });
+});

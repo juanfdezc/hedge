@@ -1,0 +1,221 @@
+import Anthropic from '@anthropic-ai/sdk';
+import type {
+  BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTool, BetaToolResultBlockParam, BetaToolUseBlock,
+} from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { type Cifra, type Contexto, catalogo, ejecutarHerramienta } from '../herramientas';
+import { VERSION_MOTOR } from '../motor';
+import { type Auditoria, auditar, avisoAuditor, type Evidencias } from './auditor';
+import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
+
+export const MODELO = 'claude-opus-5-5';
+const BETAS = ['server-side-fallback-2026-07-01'];
+const MAX_VUELTAS = 8;
+const MAX_REESCRITURAS = 2;
+const MAX_REINTENTOS_STREAM = 2;
+
+/** Lo que se guarda de una conversación entre preguntas. La historia solo crece: nunca se edita lo ya enviado. */
+export interface Conversacion {
+  mensajes: BetaMessageParam[];
+  /** Todo lo que dieron las herramientas en la conversación: el auditor acepta cifras dichas en turnos anteriores. */
+  evidencias: Evidencias;
+}
+
+export const nuevaConversacion = (): Conversacion => ({ mensajes: [], evidencias: { cifras: [], datos: [], usuario: [] } });
+
+export type Evento =
+  | { tipo: 'texto'; delta: string }
+  | { tipo: 'herramienta'; id: string; nombre: string; entrada: unknown }
+  | { tipo: 'resultado'; id: string; nombre: string; ok: boolean; mensaje?: string; cifras: Cifra[] }
+  | { tipo: 'reescribiendo'; huerfanos: string[] }
+  | { tipo: 'fin'; respuesta: Respuesta };
+
+export interface LlamadaTraza {
+  nombre: string;
+  entrada: unknown;
+  ok: boolean;
+  motivo?: string;
+  ms: number;
+}
+
+export interface Respuesta {
+  texto: string;
+  /** Cifras que el texto cita, con su evidencia: la interfaz las enseña como chips. */
+  cifrasCitadas: Cifra[];
+  auditoria: Auditoria;
+  /** Lo que se guarda en agent.trazas. */
+  traza: {
+    modelo: string;
+    versionPrompt: string;
+    versionMotor: string;
+    llamadas: LlamadaTraza[];
+    vueltas: number;
+    reescrituras: number;
+    bloqueada: boolean;
+    parada: string | null;
+    uso: { entrada: number; salida: number; cacheLeida: number; cacheEscrita: number };
+    ms: number;
+  };
+}
+
+/** Una petición a Claude con streaming: devuelve el mensaje completo y va pasando el texto. Se sustituye en los tests. */
+export type Llamar = (params: BetaMessageStreamParams, alTexto: (delta: string) => void) => Promise<BetaMessage>;
+
+export function llamarConSdk(cliente = new Anthropic()): Llamar {
+  return async (params, alTexto) => {
+    const stream = cliente.beta.messages.stream(params);
+    stream.on('text', alTexto);
+    return stream.finalMessage();
+  };
+}
+
+export interface OpcionesAgente extends Contexto {
+  llamar: Llamar;
+  /** AAAA-MM-DD, para la ficha. */
+  hoy: string;
+  esfuerzo?: 'low' | 'medium' | 'high';
+  alEvento?: (e: Evento) => void;
+}
+
+const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
+
+/** El modo strict no admite límites numéricos ni de longitud: se quitan del esquema (el guardián los sigue validando con zod). */
+export function esquemaEstricto(s: unknown): unknown {
+  if (Array.isArray(s)) return s.map(esquemaEstricto);
+  if (!s || typeof s !== 'object') return s;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (CLAVES_NO_ESTRICTAS.has(k)) continue;
+    out[k === 'oneOf' ? 'anyOf' : k] = esquemaEstricto(v);
+  }
+  if (out.type === 'object') out.additionalProperties = false;
+  return out;
+}
+
+const textoDe = (m: BetaMessage) => m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+
+/** Para el modelo: datos y avisos. Las cifras con sus evidencias se quedan en el servidor para el auditor y la interfaz. */
+const paraElModelo = (r: Awaited<ReturnType<typeof ejecutarHerramienta>>) =>
+  JSON.stringify(r.ok ? { ok: true, datos: r.datos, avisos: r.avisos } : { ok: false, motivo: r.motivo, mensaje: r.mensaje });
+
+/**
+ * Responde a una pregunta del cliente: bucle de herramientas con streaming y auditoría de cifras antes de dar la respuesta por buena.
+ * Si el borrador tiene cifras sin origen, no se guarda: se pide reescribirlo (hasta dos veces) y, si sigue mal, se bloquea.
+ */
+export async function responder(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
+  const t0 = Date.now();
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const ficha = await op.datos.cliente(op.cliente);
+  if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
+  const emitir = op.alEvento ?? (() => {});
+  const tools: BetaTool[] = catalogo(ficha, op.controles).map((h) => ({
+    name: h.nombre, description: h.descripcion, input_schema: esquemaEstricto(h.esquema) as BetaTool['input_schema'], strict: true, eager_input_streaming: true,
+  }));
+
+  const primera = conv.mensajes.length === 0;
+  conv.mensajes.push({ role: 'user', content: pregunta });
+  if (primera) conv.mensajes.push({ role: 'system', content: fichaCliente(ficha, op.hoy, op.controles) });
+  conv.evidencias.usuario.push(pregunta);
+
+  const traza: Respuesta['traza'] = {
+    modelo: MODELO, versionPrompt: VERSION_PROMPT, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
+    uso: { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0,
+  };
+  const cerrar = (texto: string, auditoria: Auditoria): Respuesta => {
+    traza.ms = Date.now() - t0;
+    const ids = new Set(auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])));
+    const respuesta = { texto, cifrasCitadas: conv.evidencias.cifras.filter((c) => ids.has(c.id)), auditoria, traza };
+    emitir({ tipo: 'fin', respuesta });
+    return respuesta;
+  };
+
+  if (op.controles?.pausado) {
+    const texto = 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.';
+    conv.mensajes.push({ role: 'assistant', content: texto });
+    return cerrar(texto, auditar(texto, conv.evidencias));
+  }
+
+  let reintentos = 0;
+  while (traza.vueltas < MAX_VUELTAS) {
+    traza.vueltas++;
+    const params: BetaMessageStreamParams = {
+      model: MODELO,
+      max_tokens: 16000,
+      betas: BETAS,
+      fallbacks: 'default',
+      thinking: { type: 'adaptive' },
+      output_config: { effort: op.esfuerzo ?? 'medium' },
+      cache_control: { type: 'ephemeral' },
+      system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
+      tools,
+      messages: conv.mensajes,
+    };
+    let msg: BetaMessage;
+    try {
+      msg = await op.llamar(params, (delta) => emitir({ tipo: 'texto', delta }));
+      reintentos = 0;
+    } catch (err) {
+      // Una entrada de herramienta que no se pudo leer o una conexión cortada: se repite la vuelta. Los errores de la API suben.
+      if (err instanceof Anthropic.APIError || reintentos++ >= MAX_REINTENTOS_STREAM) throw err;
+      traza.vueltas--;
+      continue;
+    }
+    traza.uso.entrada += msg.usage.input_tokens;
+    traza.uso.salida += msg.usage.output_tokens;
+    traza.uso.cacheLeida += msg.usage.cache_read_input_tokens ?? 0;
+    traza.uso.cacheEscrita += msg.usage.cache_creation_input_tokens ?? 0;
+    traza.parada = msg.stop_reason;
+
+    if (msg.stop_reason === 'refusal') {
+      const texto = 'Con eso no puedo ayudarte. Si quieres, se lo paso a tu gestor.';
+      conv.mensajes.push({ role: 'assistant', content: texto });
+      return cerrar(texto, auditar(texto, conv.evidencias));
+    }
+    if (msg.stop_reason === 'pause_turn') {
+      conv.mensajes.push({ role: 'assistant', content: msg.content });
+      continue;
+    }
+    const usos = msg.content.filter((b): b is BetaToolUseBlock => b.type === 'tool_use');
+    if (usos.length) {
+      if (msg.stop_reason === 'max_tokens') throw new Error('Entrada de herramienta cortada por max_tokens');
+      conv.mensajes.push({ role: 'assistant', content: msg.content });
+      const resultados = await Promise.all(usos.map(async (u): Promise<BetaToolResultBlockParam> => {
+        emitir({ tipo: 'herramienta', id: u.id, nombre: u.name, entrada: u.input });
+        const t = Date.now();
+        const r = await ejecutarHerramienta(u.name, u.input, ctx);
+        traza.llamadas.push({ nombre: u.name, entrada: u.input, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t });
+        if (r.ok) {
+          conv.evidencias.cifras.push(...r.cifras);
+          conv.evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
+        }
+        emitir({ tipo: 'resultado', id: u.id, nombre: u.name, ok: r.ok, ...(r.ok ? {} : { mensaje: r.mensaje }), cifras: r.ok ? r.cifras : [] });
+        return { type: 'tool_result', tool_use_id: u.id, content: paraElModelo(r), ...(r.ok ? {} : { is_error: true }) };
+      }));
+      conv.mensajes.push({ role: 'user', content: resultados });
+      continue;
+    }
+
+    // Respuesta final: pasa por el auditor antes de guardarse.
+    const texto = textoDe(msg);
+    const auditoria = auditar(texto, conv.evidencias);
+    if (auditoria.ok) {
+      conv.mensajes.push({ role: 'assistant', content: msg.content });
+      return cerrar(texto, auditoria);
+    }
+    if (traza.reescrituras >= MAX_REESCRITURAS) {
+      traza.bloqueada = true;
+      const seguro = 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. ¿Quieres que se lo pase a tu gestor?';
+      conv.mensajes.push({ role: 'assistant', content: seguro });
+      return cerrar(seguro, auditoria);
+    }
+    traza.reescrituras++;
+    emitir({ tipo: 'reescribiendo', huerfanos: auditoria.huerfanos.map((h) => h.texto) });
+    // El borrador no entra en la historia. El aviso va como mensaje de sistema detrás del último mensaje del cliente.
+    const ultimo = conv.mensajes.at(-1)!;
+    if (ultimo.role === 'system') ultimo.content = `${typeof ultimo.content === 'string' ? ultimo.content : ''}\n\n${avisoAuditor(auditoria)}`;
+    else conv.mensajes.push({ role: 'system', content: avisoAuditor(auditoria) });
+  }
+  traza.bloqueada = true;
+  const texto = 'Esta pregunta necesita más pasos de los que puedo dar. ¿Quieres que se la pase a tu gestor?';
+  conv.mensajes.push({ role: 'assistant', content: texto });
+  return cerrar(texto, auditar(texto, conv.evidencias));
+}
