@@ -1,0 +1,59 @@
+{
+  "fuente": "Mismo contenido que sec.clientes, sec.carteras y silver.valoraciones en Supabase. Sirve para probar las herramientas sin red.",
+  "clientes": [
+    {
+      "alias": "lucia-m",
+      "perfil": "moderado",
+      "carteras": [
+        {
+          "id": "lucia",
+          "nombre": "Cartera de Lucía",
+          "servicio": "asesorada",
+          "servicioSupuesto": true,
+          "movimientos": "datos/lucia/Movimientos de la cartera.xlsx"
+        }
+      ]
+    },
+    {
+      "alias": "pablo-r",
+      "perfil": "dinamico",
+      "carteras": [
+        {
+          "id": "pablo",
+          "nombre": "Cartera de Pablo",
+          "servicio": "no_asesorada",
+          "servicioSupuesto": false,
+          "movimientos": "datos/ejemplos/Movimientos Pablo R.xlsx"
+        }
+      ]
+    },
+    {
+      "alias": "cliente-b",
+      "perfil": "moderado",
+      "perfilEscala": "3/7",
+      "carteras": [
+        {
+          "id": "b-asesorada",
+          "nombre": "Cartera Asesorada",
+          "servicio": "asesorada",
+          "servicioSupuesto": false,
+          "valoraciones": [{ "fecha": "2026-10-27", "valor": "1469797.46", "rentAnioPct": "3.11", "fichero": "Informe de la cartera.pdf", "pagina": 7 }]
+        },
+        {
+          "id": "b-discrecional",
+          "nombre": "Cartera de Gestión Discrecional",
+          "servicio": "discrecional",
+          "servicioSupuesto": false,
+          "valoraciones": [{ "fecha": "2026-10-27", "valor": "547236.21", "rentAnioPct": "4.12", "fichero": "Informe de la cartera.pdf", "pagina": 7 }]
+        },
+        {
+          "id": "b-no-asesorada",
+          "nombre": "Cartera No Asesorada",
+          "servicio": "no_asesorada",
+          "servicioSupuesto": false,
+          "valoraciones": [{ "fecha": "2026-10-27", "valor": "43225.26", "rentAnioPct": "13.79", "fichero": "Informe de la cartera.pdf", "pagina": 7 }]
+        }
+      ]
+    }
+  ]
+}

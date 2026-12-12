@@ -1,0 +1,13 @@
+{
+  "fuente": "Comité de Inversiones de Orvenza, 18/11/2026, página 5. Pesos en % por clase de activo. Igual que ref.cartera_modelo en Supabase.",
+  "comite": "2026-11-18",
+  "fichero": "04_Orvenza_Comite_Inversiones_18nov2026.pdf",
+  "pagina": 5,
+  "perfiles": {
+    "conservador": { "liquidez": 12, "renta_fija": 73, "renta_variable": 10, "alternativos": 3, "oro": 2 },
+    "moderado": { "liquidez": 6, "renta_fija": 62, "renta_variable": 25, "alternativos": 5, "oro": 2 },
+    "equilibrado": { "liquidez": 4, "renta_fija": 46, "renta_variable": 40, "alternativos": 7, "oro": 3 },
+    "dinamico": { "liquidez": 3, "renta_fija": 26, "renta_variable": 60, "alternativos": 8, "oro": 3 },
+    "agresivo": { "liquidez": 2, "renta_fija": 11, "renta_variable": 77, "alternativos": 7, "oro": 3 }
+  }
+}

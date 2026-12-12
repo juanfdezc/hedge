@@ -1,0 +1,298 @@
+import Decimal from 'decimal.js';
+import { z } from 'zod';
+import { CERO, D, diasEntre, flujosCliente, NORMA_FIFO, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra, resumenFiscal, TIPO_RETENCION, tasaDelPeriodo, tirAnual } from '../motor';
+import { cargarCartera, fechaEs } from './cartera';
+import { excel, norma, pdf, Registro } from './cifras';
+import { CLASES, type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
+
+const TODOS = ['asesorada', 'no_asesorada', 'discrecional'] as const;
+const cartera = z.string().describe('Id de la cartera (ver resumen_cartera). Si el cliente solo tiene una, se puede omitir.');
+
+/** Aviso que acompaña a cualquier cartera cuyo tipo de servicio es un supuesto. */
+export const avisoServicio = (ctx: ContextoResuelto) =>
+  ctx.cartera?.servicioSupuesto ? [`El banco no indica el tipo de servicio de la ${ctx.cartera.nombre}: se trata como ${ctx.cartera.servicio.replace('_', ' ')} (supuesto).`] : [];
+
+export const resumenCartera = definir({
+  nombre: 'resumen_cartera',
+  descripcion:
+    'Valor, aportado neto, resultado, liquidez, reparto por clase de activo y fecha de los datos. Sin cartera, devuelve todas las carteras del cliente con su tipo de servicio. Úsala primero.',
+  entrada: z.object({ cartera: cartera.optional() }),
+  servicios: [...TODOS],
+  porCartera: 'opcional',
+  async ejecutar(_e, ctx) {
+    const carteras = ctx.cartera ? [ctx.cartera] : ctx.ficha.carteras;
+    const r = new Registro('resumen');
+    const avisos: string[] = [];
+    let total = CERO;
+    const evTotal: Evidencia[] = [];
+    const filas = [];
+    for (const k of carteras) {
+      const sub = { ...ctx, cartera: k };
+      const movs = await ctx.datos.movimientos(k.id);
+      if (movs) {
+        const c = await cargarCartera(sub);
+        const v = c.val;
+        const fila = {
+          id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto,
+          fechaDatos: c.st.fechaUltimoMovimiento,
+          valor: r.eur(`${k.id}.valor`, `Valor de la ${k.nombre}`, v.total, [c.todas], 'posiciones al último precio + efectivo'),
+          aportadoNeto: r.eur(`${k.id}.aportado`, 'Aportado neto (ingresos − retiradas)', v.aportadoNeto, [c.aportaciones]),
+          resultado: r.eur(`${k.id}.resultado`, 'Resultado (valor − aportado neto)', v.ganancia, [c.todas]),
+          efectivo: r.eur(`${k.id}.efectivo`, 'Efectivo', v.efectivo, [c.todas]),
+          invertido: r.eur(`${k.id}.invertido`, 'Invertido en productos', v.invertido, [c.todas]),
+          porClase: Object.fromEntries(CLASES.map((cl) => [cl, r.pct(`${k.id}.peso.${cl}`, `Peso en ${cl.replace('_', ' ')}`, v.porClase[cl], [c.todas])])),
+          posiciones: v.posiciones.length,
+          fuente: 'extracto de movimientos',
+        };
+        filas.push(fila);
+        total = total.add(v.total);
+        evTotal.push(c.todas);
+        avisos.push(c.avisoPrecios);
+      } else {
+        const vals = await ctx.datos.valoraciones(k.id);
+        const u = vals.at(-1);
+        if (!u) {
+          filas.push({ id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, sinDatos: true });
+          continue;
+        }
+        const ev = [pdf(u.fichero, u.pagina)];
+        filas.push({
+          id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, fechaDatos: u.fecha,
+          valor: r.eur(`${k.id}.valor`, `Valor de la ${k.nombre}`, u.valor, ev),
+          ...(u.rentAnioPct ? { rentabilidadAnioPct: r.pctDirecto(`${k.id}.rent_anio`, 'Rentabilidad del año según el informe', u.rentAnioPct, ev) } : {}),
+          fuente: 'informe de cartera del banco (sin detalle de movimientos)',
+        });
+        total = total.add(D(u.valor));
+        evTotal.push(...ev);
+      }
+      if (k.servicioSupuesto) avisos.push(`El banco no indica el tipo de servicio de la ${k.nombre}: se trata como ${k.servicio.replace('_', ' ')} (supuesto).`);
+    }
+    const datos: Record<string, unknown> = { perfil: ctx.ficha.perfil, ...(ctx.ficha.perfilEscala ? { perfilEscala: ctx.ficha.perfilEscala } : {}), carteras: filas };
+    if (carteras.length > 1) {
+      datos.valorTotal = r.eur('total', 'Valor de todas las carteras', total, evTotal, 'suma de las carteras');
+      const fechas = new Set(filas.map((f) => ('fechaDatos' in f ? f.fechaDatos : null)).filter(Boolean));
+      if (fechas.size > 1) avisos.push('Las carteras tienen datos de fechas distintas: el total suma valores de días diferentes.');
+    }
+    return { datos, cifras: r.cifras, avisos: [...new Set(avisos)] };
+  },
+});
+
+export const posiciones = definir({
+  nombre: 'posiciones',
+  descripcion: 'Productos que tiene la cartera: participaciones, coste FIFO, valor, plusvalía latente, peso y lotes con su fecha de compra (antigüedad).',
+  entrada: z.object({ cartera: cartera.optional(), isin: z.string().optional().describe('Solo este producto') }),
+  servicios: [...TODOS],
+  porCartera: 'obligatoria',
+  async ejecutar(e, ctx) {
+    const c = await cargarCartera(ctx);
+    const r = new Registro('posiciones');
+    const lista = c.val.posiciones.filter((p) => !e.isin || p.isin === e.isin);
+    if (e.isin && !lista.length) throw new ErrorHerramienta('no_encontrada', `La cartera no tiene posición en ${e.isin}.`);
+    const avisos = [c.avisoPrecios, ...avisoServicio(ctx)];
+    const datos = lista.map((p) => {
+      const ev = c.evidenciaPosicion(p.isin);
+      const ficha = c.productos[p.isin]!;
+      if (ficha.clasificacion_supuesta) avisos.push(`${p.nombre}: su clase y si cotiza se han deducido del nombre (supuesto).`);
+      return {
+        isin: p.isin, nombre: p.nombre, clase: p.clase, tipo: ficha.tipo, cotiza: ficha.cotiza,
+        traspasable: ficha.tipo === 'fondo',
+        participaciones: r.participaciones(`${p.isin}.part`, `Participaciones de ${p.nombre}`, p.unidades, ev),
+        precio: p.precio.toString(), fechaPrecio: p.fechaPrecio,
+        valor: r.eur(`${p.isin}.valor`, `Valor de ${p.nombre}`, p.valor, ev, 'participaciones × último precio'),
+        coste: r.eur(`${p.isin}.coste`, `Coste FIFO de ${p.nombre}`, p.coste, [...ev, norma(NORMA_FIFO)]),
+        latente: r.eur(`${p.isin}.latente`, `Plusvalía latente de ${p.nombre}`, p.latente, [...ev, norma(NORMA_FIFO)], 'valor − coste'),
+        peso: r.pct(`${p.isin}.peso`, `Peso de ${p.nombre}`, p.peso, [c.todas]),
+        lotes: (c.st.lotes.get(p.isin) ?? []).filter((l) => l.unidades.gt('1e-9')).map((l) => ({
+          fechaAdquisicion: l.fechaAdquisicion,
+          participaciones: l.unidades.toDecimalPlaces(6).toString(),
+          coste: r.eur(`${p.isin}.lote.${l.fila}.${l.fechaAdquisicion}.coste`, `Coste del lote de ${p.nombre} del ${fechaEs(l.fechaAdquisicion)}`, l.coste, [excel(c.fichero, l.filasOrigen), norma(NORMA_FIFO)]),
+          filas: l.filasOrigen,
+          ...(l.perdidaPendiente.isZero() ? {} : { perdidaPendiente: l.perdidaPendiente.toDecimalPlaces(2).toFixed(2) }),
+        })),
+      };
+    });
+    return { datos: { fechaDatos: c.st.fechaUltimoMovimiento, posiciones: datos }, cifras: r.cifras, avisos: [...new Set(avisos)] };
+  },
+});
+
+export const movimientos = definir({
+  nombre: 'movimientos',
+  descripcion: 'Movimientos del extracto filtrados por fechas, tipo o producto, con sus totales. Para preguntas como "¿cuánto he aportado este año?".',
+  entrada: z.object({
+    cartera: cartera.optional(),
+    desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD, incluida'),
+    hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD, incluida'),
+    tipo: z.enum(['Ingreso', 'Retirada', 'Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada']).optional(),
+    isin: z.string().optional(),
+  }),
+  servicios: [...TODOS],
+  porCartera: 'obligatoria',
+  async ejecutar(e, ctx) {
+    const c = await cargarCartera(ctx);
+    const r = new Registro('movimientos');
+    const sel = c.movs.filter((m) => (!e.desde || m.fecha >= e.desde) && (!e.hasta || m.fecha <= e.hasta) && (!e.tipo || m.tipo === e.tipo) && (!e.isin || m.isin === e.isin));
+    const porTipo = new Map<string, { n: number; importe: Decimal; filas: number[] }>();
+    for (const m of sel) {
+      const t = porTipo.get(m.tipo) ?? { n: 0, importe: CERO, filas: [] };
+      t.n++;
+      t.importe = t.importe.add(D(m.importe));
+      t.filas.push(m.fila);
+      porTipo.set(m.tipo, t);
+    }
+    const totales = Object.fromEntries(
+      [...porTipo].map(([tipo, t]) => [tipo, { numero: t.n, importe: r.eur(`total.${tipo}`, `Total de ${tipo.toLowerCase()} en el periodo`, t.importe, [excel(c.fichero, t.filas)]) }]),
+    );
+    const MAX = 60;
+    return {
+      datos: {
+        filtro: e, numero: sel.length, totales,
+        movimientos: sel.slice(0, MAX).map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, isin: m.isin, producto: m.producto, participaciones: m.participaciones, precio: m.precio, importe: m.importe, comision: m.comision, retencion: m.retencion })),
+        ...(sel.length > MAX ? { truncado: `Se muestran ${MAX} de ${sel.length}; afina el filtro.` } : {}),
+      },
+      cifras: r.cifras,
+      avisos: avisoServicio(ctx),
+    };
+  },
+});
+
+export const rentabilidad = definir({
+  nombre: 'rentabilidad',
+  descripcion:
+    'Rentabilidad del cliente: TIR (ponderada por dinero, tiene en cuenta cuándo aportó) anual y del periodo, y resultado sobre lo aportado. Si la cartera solo tiene informe, da la rentabilidad del año que publica el banco.',
+  entrada: z.object({ cartera: cartera.optional() }),
+  servicios: [...TODOS],
+  porCartera: 'obligatoria',
+  async ejecutar(_e, ctx) {
+    const r = new Registro('rentabilidad');
+    const movs = await ctx.datos.movimientos(ctx.cartera!.id);
+    if (!movs) {
+      const u = (await ctx.datos.valoraciones(ctx.cartera!.id)).at(-1);
+      if (!u?.rentAnioPct) throw new ErrorHerramienta('no_encontrada', 'No hay datos de rentabilidad de esta cartera.');
+      return {
+        datos: { fuente: 'informe del banco', fecha: u.fecha, rentabilidadAnioPct: r.pctDirecto('anio', 'Rentabilidad del año según el informe', u.rentAnioPct, [pdf(u.fichero, u.pagina)]) },
+        cifras: r.cifras,
+        avisos: ['Es la cifra que publica el banco; Faro no tiene los movimientos de esta cartera para recalcularla.', ...avisoServicio(ctx)],
+      };
+    }
+    const c = await cargarCartera(ctx);
+    const flujos = flujosCliente(c.movs, c.st, c.val.total);
+    const tir = tirAnual(flujos);
+    const desde = flujos[0]!.fecha;
+    const hasta = c.st.fechaUltimoMovimiento;
+    const ev = [c.todas];
+    const datos: Record<string, unknown> = {
+      desde, hasta, dias: r.dias('dias', 'Días desde la primera aportación', diasEntre(desde, hasta), [c.aportaciones]),
+      resultado: r.eur('resultado', 'Resultado (valor − aportado neto)', c.val.ganancia, ev),
+      sobreAportado: r.pct('sobre_aportado', 'Resultado sobre lo aportado neto', c.val.ganancia.div(c.val.aportadoNeto), ev, 'resultado ÷ aportado neto (no tiene en cuenta cuándo se aportó)'),
+    };
+    if (tir) {
+      datos.tirAnual = r.pct('tir_anual', 'TIR anualizada', tir, ev, 'TIR de los ingresos, retiradas y el valor final (como XIRR de Excel)');
+      datos.tirPeriodo = r.pct('tir_periodo', 'TIR del periodo (sin anualizar)', tasaDelPeriodo(tir, desde, hasta), ev);
+    }
+    return {
+      datos, cifras: r.cifras,
+      avisos: [
+        c.avisoPrecios,
+        'La rentabilidad de gestión (TWR) necesita precios diarios y el extracto solo trae los de cada operación.',
+        ...(diasEntre(desde, hasta) < 365 ? ['El periodo es menor de un año: la TIR anualizada extrapola y conviene leer la del periodo.'] : []),
+        ...avisoServicio(ctx),
+      ],
+    };
+  },
+});
+
+export const fiscalidad = definir({
+  nombre: 'fiscalidad',
+  descripcion:
+    'Ganancias y pérdidas realizadas de un año: ventas con sus lotes FIFO, regla de recompra, traspasos (no tributan), retenciones reales frente a las esperadas y cuota estimada del ahorro de esta cartera.',
+  entrada: z.object({ cartera: cartera.optional(), anio: z.number().int().min(2000).max(2100).optional().describe('Por defecto, el año de los últimos datos') }),
+  servicios: [...TODOS],
+  porCartera: 'obligatoria',
+  control: 'fiscalidad',
+  async ejecutar(e, ctx) {
+    const c = await cargarCartera(ctx);
+    const anio = e.anio ?? Number(c.st.fechaUltimoMovimiento.slice(0, 4));
+    const rf = resumenFiscal(c.st, anio);
+    const r = new Registro('fiscalidad');
+    const avisos: string[] = [];
+    const ventas = rf.ventas.map((v) => {
+      const p = c.productos[v.isin]!;
+      const ev = [excel(c.fichero, v.fuente.filas), norma(v.fuente.norma ?? NORMA_FIFO)];
+      const esperada = p.tipo === 'fondo' && v.resultado.gt(0) ? v.resultado.mul(TIPO_RETENCION) : CERO;
+      const id = `venta.${v.fila}`;
+      const fila: Record<string, unknown> = {
+        fila: v.fila, fecha: v.fecha, isin: v.isin, producto: p.nombre, tipo: p.tipo,
+        resultado: r.eur(`${id}.resultado`, `Resultado de la venta de ${p.nombre} (${fechaEs(v.fecha)})`, v.resultado, ev, 'valor de transmisión − coste FIFO'),
+        computable: r.eur(`${id}.computable`, 'Parte que cuenta este año', v.computable, ev),
+        retencion: r.eur(`${id}.retencion`, 'Retención practicada', v.retencion, [excel(c.fichero, [v.fila])]),
+      };
+      if (!v.noComputable.isZero()) {
+        fila.noComputable = r.eur(`${id}.no_computable`, 'Pérdida diferida por la regla de recompra', v.noComputable.neg(), [...ev, norma(normaRecompra(p.cotiza))]);
+        avisos.push(`La pérdida de ${p.nombre} del ${fechaEs(v.fecha)} no se puede compensar todavía: hay compras del mismo producto dentro del plazo de la regla de recompra, ${normaRecompra(p.cotiza)}. Se podrá usar cuando se vendan esas participaciones.`);
+      }
+      if (!r2eq(esperada, v.retencion)) {
+        fila.retencionEsperada = r.eur(`${id}.retencion_esperada`, 'Retención esperada (19 % de la ganancia en fondos)', esperada, [...ev, norma('RIRPF art. 90')]);
+        avisos.push(`La retención de la venta del ${fechaEs(v.fecha)} (fila ${v.fila}) no coincide con el 19 % de la ganancia FIFO: conviene revisarla con el gestor.`);
+      }
+      if (p.tipo !== 'fondo' && v.resultado.gt(0)) avisos.push(`${p.nombre} es un ${p.tipo.toUpperCase()}: su ganancia no lleva retención y se declara en la renta de ${anio}.`);
+      return fila;
+    });
+    const traspasos = c.st.traspasos.filter((t) => t.fecha.startsWith(`${anio}-`)).map((t) => ({
+      fecha: t.fecha, origen: c.productos[t.isinOrigen]?.nombre ?? t.isinOrigen, destino: c.productos[t.isinDestino]?.nombre ?? t.isinDestino,
+      valor: r.eur(`traspaso.${t.filaSalida}.valor`, 'Importe traspasado', t.valor, [excel(c.fichero, [t.filaSalida, t.filaEntrada])]),
+      gananciaAplazada: r.eur(`traspaso.${t.filaSalida}.aplazada`, 'Ganancia o pérdida aplazada (no tributa)', t.gananciaAplazada, [excel(c.fichero, [t.filaSalida, t.filaEntrada]), norma(NORMA_TRASPASO)]),
+    }));
+    const todas = excel(c.fichero, rf.ventas.flatMap((v) => v.fuente.filas));
+    const tramos = norma(NORMA_TRAMOS);
+    const datos = {
+      anio, ventas, traspasos,
+      saldo: r.eur('saldo', `Saldo de ganancias y pérdidas de ${anio}`, rf.saldo, [todas]),
+      base: r.eur('base', 'Base del ahorro de esta cartera', rf.base, [todas]),
+      cuota: r.eur('cuota', 'Cuota estimada del ahorro', rf.cuota, [todas, tramos], 'escala del ahorro 19-30 % sobre la base'),
+      retenciones: r.eur('retenciones', 'Retenciones ya practicadas', rf.retenciones, [todas]),
+      diferencial: r.eur('diferencial', rf.diferencial.gte(0) ? 'Pendiente de pagar en la renta' : 'A devolver en la renta', rf.diferencial.abs(), [todas, tramos], 'cuota − retenciones'),
+      ...(rf.perdidasPendientes.isZero() ? {} : { perdidasPendientes: r.eur('pendientes', 'Pérdidas diferidas que esperan a futuras ventas', rf.perdidasPendientes.neg(), [todas]) }),
+    };
+    if (!ventas.length) avisos.push(`No hay ventas en ${anio}: no hay ganancias ni pérdidas realizadas en esta cartera.`);
+    avisos.push('Estimación solo con esta cartera: la cuota real depende de las demás rentas del ahorro del cliente y de pérdidas de años anteriores.');
+    return { datos, cifras: r.cifras, avisos: [...new Set([...avisos, ...avisoServicio(ctx)])] };
+  },
+});
+
+const r2eq = (a: Decimal, b: Decimal) => a.toDecimalPlaces(2).sub(b.toDecimalPlaces(2)).abs().lte('0.01');
+
+export const compararConModelo = definir({
+  nombre: 'comparar_con_modelo',
+  descripcion:
+    'Compara el reparto por clase de activo con la cartera modelo que el comité del banco publica para el perfil del cliente: pesos, desvío en puntos y fecha del comité.',
+  entrada: z.object({ cartera: cartera.optional() }),
+  // En una no asesorada, compararla con la cartera modelo del perfil sería una recomendación personalizada (MiFID II).
+  servicios: ['asesorada', 'discrecional'],
+  porCartera: 'obligatoria',
+  async ejecutar(_e, ctx) {
+    const c = await cargarCartera(ctx);
+    const modelo = await ctx.datos.carteraModelo(ctx.ficha.perfil);
+    if (!modelo) throw new ErrorHerramienta('no_encontrada', `No hay cartera modelo para el perfil ${ctx.ficha.perfil}.`);
+    const r = new Registro('modelo');
+    const evM = pdf(modelo.fichero, modelo.pagina);
+    const clases = CLASES.map((cl) => {
+      const tu = c.val.porClase[cl].mul(100);
+      const obj = D(modelo.pesos[cl]);
+      return {
+        clase: cl,
+        cartera: r.pct(`${cl}.cartera`, `Peso actual en ${cl.replace('_', ' ')}`, c.val.porClase[cl], [c.todas]),
+        modelo: r.pctDirecto(`${cl}.modelo`, `Peso de la cartera modelo en ${cl.replace('_', ' ')}`, obj, [evM]),
+        desvio: r.pp(`${cl}.desvio`, `Desvío en ${cl.replace('_', ' ')}`, tu.sub(obj), [c.todas, evM], 'peso actual − peso modelo'),
+        importeHastaModelo: r.eur(`${cl}.importe`, `Importe para llegar al modelo en ${cl.replace('_', ' ')}`, obj.div(100).mul(c.val.total).sub(c.val.total.mul(c.val.porClase[cl])), [c.todas, evM], '(peso modelo − peso actual) × valor total'),
+      };
+    });
+    const mayor = [...clases].sort((a, b) => Math.abs(Number(b.desvio)) - Math.abs(Number(a.desvio)))[0]!;
+    const avisos = [c.avisoPrecios, ...avisoServicio(ctx)];
+    if (ctx.cartera!.servicio === 'discrecional') avisos.push('Es una cartera discrecional: las decisiones las toma el gestor dentro del mandato. Explica, no propongas cambios.');
+    if (c.val.posiciones.some((p) => c.productos[p.isin]?.clasificacion_supuesta)) avisos.push('Algún producto tiene la clase de activo deducida del nombre (supuesto).');
+    return {
+      datos: { perfil: ctx.ficha.perfil, comite: modelo.comite, clases, mayorDesvio: mayor.clase },
+      cifras: r.cifras, avisos: [...new Set(avisos)],
+    };
+  },
+});

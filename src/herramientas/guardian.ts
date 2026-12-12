@@ -1,0 +1,82 @@
+import { z } from 'zod';
+import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
+import { crearPropuesta, derivarAGestor } from './gestion';
+import { simularOperacion } from './simulacion';
+import {
+  type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio,
+} from './tipos';
+
+/** Orden fijo: cambiarlo rompe la caché del prompt. */
+export const HERRAMIENTAS: HerramientaAlguna[] = [
+  resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor,
+];
+
+const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };
+
+const POR_QUE: Record<string, Partial<Record<Servicio, string>>> = {
+  crear_propuesta: {
+    no_asesorada: 'En una cartera no asesorada Faro informa y simula, pero no propone cambios. Si el cliente quiere una recomendación, se puede derivar a su gestor.',
+    discrecional: 'En una cartera de gestión discrecional las decisiones las toma el gestor dentro del mandato. Faro explica lo que hace el gestor.',
+  },
+  comparar_con_modelo: {
+    no_asesorada: 'En una cartera no asesorada Faro no la compara con la cartera modelo de su perfil, porque sería una recomendación personalizada.',
+  },
+  simular_operacion: {
+    discrecional: 'En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dentro del mandato.',
+  },
+};
+
+/** Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción. */
+export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}) {
+  if (controles.pausado) return [];
+  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false))
+    .map((h) => {
+      const si = ficha.carteras.filter((k) => h.servicios.includes(k.servicio));
+      if (!si.length) return null;
+      const no = ficha.carteras.filter((k) => !h.servicios.includes(k.servicio));
+      const descripcion = no.length ? `${h.descripcion} Solo en: ${si.map((k) => k.id).join(', ')}.` : h.descripcion;
+      return { nombre: h.nombre, descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> };
+    })
+    .filter((x) => x !== null);
+}
+
+function resolverCartera(ficha: FichaCliente, id: string | undefined, modo: HerramientaAlguna['porCartera']): CarteraInfo | undefined {
+  if (id) {
+    const k = ficha.carteras.find((x) => x.id === id);
+    // Una cartera de otro cliente responde igual que una que no existe.
+    if (!k) throw new ErrorHerramienta('no_encontrada', `No hay ninguna cartera "${id}". Las carteras del cliente son: ${ficha.carteras.map((x) => x.id).join(', ')}.`);
+    return k;
+  }
+  if (modo === 'opcional') return undefined;
+  if (ficha.carteras.length === 1) return ficha.carteras[0];
+  throw new ErrorHerramienta('entrada_invalida', `El cliente tiene varias carteras: indica cuál (${ficha.carteras.map((k) => `${k.id}, ${NOMBRE_SERVICIO[k.servicio]}`).join('; ')}).`);
+}
+
+/**
+ * Única puerta de entrada a las herramientas, para el chat y para el servidor MCP.
+ * Comprueba la entrada, que la cartera es del cliente de la sesión, el tipo de servicio y los interruptores del gestor.
+ * Nunca lanza: devuelve un resultado con ok = false que el modelo puede explicar.
+ */
+export async function ejecutarHerramienta(nombre: string, entrada: unknown, ctx: Contexto): Promise<ResultadoHerramienta> {
+  const fallo = (motivo: Extract<ResultadoHerramienta, { ok: false }>['motivo'], mensaje: string): ResultadoHerramienta => ({ ok: false, herramienta: nombre, motivo, mensaje });
+  const h = HERRAMIENTAS.find((x) => x.nombre === nombre);
+  if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
+  if (ctx.controles?.pausado) return fallo('no_permitida', 'El gestor ha pausado Faro para este cliente. Puede seguir hablando con su gestor.');
+  if (h.control && ctx.controles?.[h.control] === false) return fallo('no_permitida', 'El gestor ha desactivado esta función de Faro para este cliente.');
+  const e = h.entrada.safeParse(entrada ?? {});
+  if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
+  try {
+    const ficha = await ctx.datos.cliente(ctx.cliente);
+    if (!ficha) return fallo('no_encontrada', 'No hay datos de este cliente.');
+    const datosEntrada = e.data as { cartera?: string };
+    const cartera = resolverCartera(ficha, datosEntrada.cartera, h.porCartera);
+    if (cartera && !h.servicios.includes(cartera.servicio)) {
+      return fallo('no_permitida', POR_QUE[h.nombre]?.[cartera.servicio] ?? `Esta función no está disponible en una cartera ${NOMBRE_SERVICIO[cartera.servicio]}.`);
+    }
+    const r = await h.ejecutar(e.data, { ...ctx, ficha, ...(cartera ? { cartera } : {}) });
+    return { ok: true, herramienta: nombre, ...r };
+  } catch (err) {
+    if (err instanceof ErrorHerramienta) return fallo(err.motivo, err.message);
+    return fallo('error', `Error interno al calcular: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}

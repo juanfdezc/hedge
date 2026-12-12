@@ -1,0 +1,50 @@
+import Decimal from 'decimal.js';
+import { r2 } from '../motor';
+import type { Cifra, Evidencia } from './tipos';
+
+/**
+ * Apunta cada cifra en el momento de calcularla, con su evidencia, y devuelve el texto
+ * que va en los datos de la herramienta. Así los datos y la lista del auditor no pueden divergir.
+ */
+export class Registro {
+  readonly cifras: Cifra[] = [];
+  constructor(private prefijo: string) {}
+
+  private apuntar(id: string, etiqueta: string, valor: string, unidad: Cifra['unidad'], evidencias: Evidencia[], calculo?: string) {
+    this.cifras.push({ id: `${this.prefijo}.${id}`, etiqueta, valor, unidad, evidencias, ...(calculo ? { calculo } : {}) });
+    return valor;
+  }
+
+  /** Euros con dos decimales. */
+  eur(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, r2(new Decimal(v)).toFixed(2), 'EUR', ev, calculo);
+  }
+
+  /** Porcentaje con un decimal a partir de una fracción (0,789 → "78.9"). */
+  pct(id: string, etiqueta: string, fraccion: Decimal.Value, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, new Decimal(fraccion).mul(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed(1), '%', ev, calculo);
+  }
+
+  /** Porcentaje que ya viene en % (p. ej. del informe o del comité). */
+  pctDirecto(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toString(), '%', ev, calculo);
+  }
+
+  /** Puntos porcentuales con un decimal. */
+  pp(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed(1), 'pp', ev, calculo);
+  }
+
+  participaciones(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[]) {
+    return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(6).toString(), 'participaciones', ev);
+  }
+
+  dias(id: string, etiqueta: string, v: number, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, String(v), 'dias', ev, calculo);
+  }
+}
+
+export const excel = (fichero: string, filas: number[]): Evidencia => ({ tipo: 'excel', fichero, filas: [...new Set(filas)].sort((a, b) => a - b) });
+export const pdf = (fichero: string, pagina: number): Evidencia => ({ tipo: 'pdf', fichero, pagina });
+export const norma = (texto: string): Evidencia => ({ tipo: 'norma', texto });
+export const supuesto = (texto: string): Evidencia => ({ tipo: 'supuesto', texto });

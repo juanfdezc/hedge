@@ -17,7 +17,7 @@ Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el c
 | 1 | Arquitectura y repo | ✅ |
 | 2 | Motor determinista (FIFO, traspasos, rentabilidad, fiscalidad ES) | ✅ |
 | 3 | Datos e ingesta (Supabase por capas, Excel/PDF nuevos) | ✅ esquema, material del reto e importador (`pnpm importar`) · 36 tests |
-| 4 | Agente (herramientas, bucle con streaming, guardián, auditor de cifras) | ⏳ |
+| 4 | Agente (herramientas, bucle con streaming, guardián, auditor de cifras) | 🟡 herramientas y guardián (`pnpm herramienta`) · 55 tests · falta el bucle con Claude y el auditor |
 | 5 | Interfaz (chat del cliente, consola del gestor) y servidor MCP | ⏳ |
 | 6 | Evals, despliegue, vídeo y entrega | ⏳ |
 
@@ -27,6 +27,7 @@ Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el c
 - [`docs/decisiones.md`](docs/decisiones.md): registro de decisiones.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos (bronze → silver → motor → gold).
 - [`AGENTS.md`](AGENTS.md): reglas para agentes de código que trabajen en el repo.
+- [`CONTEXTO.md`](CONTEXTO.md): estado, cifras de referencia y siguiente paso, para retomar el trabajo con cualquier modelo.
 
 ## Stack previsto
 

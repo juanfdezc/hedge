@@ -56,3 +56,13 @@ Formato: fecha · decisión · por qué.
     - Un extracto trae el histórico completo, así que uno nuevo de la misma cartera sustituye sus movimientos. Bronze guarda los dos ficheros.
     - Ejemplo nuevo: Pablo R. (no asesorada, perfil dinámico) está cargado en Supabase y cuadra con su Excel (efectivo 2.575,25 €, total 14.996,42 €).
     - Dependencias: unpdf 2.2.3 en lugar de 3.1.0 (publicada hoy) para respetar la antigüedad mínima de pnpm. El script de instalación de esbuild queda denegado (`allowBuilds`), porque tsx no lo necesita.
+20. **Herramientas del agente** (`src/herramientas`, 9 herramientas, mismas para el chat y el MCP).
+    - **Una sola puerta:** `ejecutarHerramienta` valida la entrada con zod, toma el cliente de la sesión (nunca de la entrada), comprueba que la cartera es suya, aplica el tipo de servicio y los interruptores del gestor. Nunca lanza: devuelve `ok: false` con un motivo que el modelo puede explicar.
+    - **Cifras con evidencia desde el origen:** cada herramienta apunta sus cifras en un `Registro` al calcularlas (filas del Excel, página del PDF, artículo o supuesto). El auditor solo tendrá que comprobar que cada número del texto está en esa lista.
+    - **Servicio por herramienta:**
+      - En una no asesorada no hay `comparar_con_modelo` ni distancia al modelo, porque compararla con la cartera modelo de su perfil sería una recomendación personalizada (MiFID II).
+      - En una discrecional no hay `simular_operacion`, porque las órdenes las decide el gestor.
+      - `crear_propuesta` solo existe en asesoradas.
+    - **Simular reutiliza el motor entero:** las operaciones se añaden como movimientos ficticios y se recalcula todo. Así sale gratis que vender el S&P 500 libera la pérdida de 8,07 € que la regla de recompra había diferido: 191,51 € más de IRPF, no 193,05.
+    - **Rentabilidad:** TIR ponderada por dinero (como XIRR), anual y del periodo. La TWR necesita precios diarios que el extracto no trae, y se dice así.
+    - **Lo que falta del catálogo de la arquitectura:** `vision_comite`, `buscar_informes`, `eventos_y_riesgos` y `escenarios`. Necesitan las páginas de los PDF de estrategia en Supabase.

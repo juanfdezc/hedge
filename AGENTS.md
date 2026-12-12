@@ -2,6 +2,8 @@
 
 Instrucciones para cualquier agente de código (Claude Code, Codex, Cursor…) que trabaje en este repo.
 
+**Antes de empezar, lee [`CONTEXTO.md`](CONTEXTO.md):** estado del proyecto, decisiones, cifras de referencia y siguiente paso. Actualízalo al cerrar cada paso.
+
 ## Qué es
 
 Faro es un agente para que un cliente de banca privada, y su gestor, hablen con su cartera de inversión. Es el reto de incorporación de GPTadvisor y se entrega el 17/12/2026.
@@ -16,7 +18,7 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
    - asesorada: Faro puede proponer;
    - no asesorada: solo informa y simula;
    - discrecional: explica lo que decide el gestor.
-   Un harness externo conectado por MCP debe recibir las mismas restricciones.
+   Un harness externo conectado por MCP debe recibir las mismas restricciones. Todo pasa por `ejecutarHerramienta` (`src/herramientas/guardian.ts`).
 5. **Faro nunca ejecuta operaciones.** Las propuestas pasan por el gestor y cada paso queda en `agent.propuestas.historial` (MiFID II).
 6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g) y escala del ahorro (66 y 76). Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
 
@@ -29,6 +31,7 @@ pnpm typecheck   # tsc --noEmit
 pnpm importar --prueba <ficheros>   # lee y valida Excel/PDF sin escribir nada
 pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
 pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R.
+pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
 ```
 
 Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
@@ -38,15 +41,19 @@ Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, expli
 ```
 src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fiscal.ts, valoracion.ts
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, preparar.ts arma la carga, supabase.ts la envía
-scripts/          importar.ts (CLI) y ejemplo.ts (genera un Excel de prueba)
-tests/            tests del motor y del importador
-datos/            Excel del reto, fixtures en JSON y ejemplos
+src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
+                  consulta.ts, simulacion.ts y gestion.ts; cifras.ts apunta cada cifra con su evidencia
+scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba) y probar-herramientas.ts
+tests/            tests del motor, del importador y de las herramientas
+datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
 supabase/seed/        carga del material del reto
 docs/             arquitectura, decisiones y datos
 ```
 
-Cuando llegue la web, `src/motor` pasa a `packages/motor`. Las herramientas del agente irán en `packages/herramientas` y las usarán tanto `apps/web` (chat) como `apps/mcp` (servidor MCP).
+Cuando llegue la web, `src/motor` pasa a `packages/motor` y `src/herramientas` a `packages/herramientas`, que usarán tanto `apps/web` (chat) como `apps/mcp` (servidor MCP).
+
+Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada con `Registro` (en `datos` solo van sueltos los valores leídos tal cual de una fila, con su número de fila), indica `servicios` y `porCartera`, añádela a `HERRAMIENTAS` **al final** (el orden fijo protege la caché del prompt) y escribe su test en `tests/herramientas.test.ts`.
 
 ## Datos y Supabase
 

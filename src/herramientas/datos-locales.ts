@@ -1,0 +1,100 @@
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { type Perfil } from '../ingesta/comun';
+import { leerExcel } from '../ingesta/excel';
+import { prepararExtracto } from '../ingesta/preparar';
+import type { Catalogo } from '../ingesta/productos';
+import type { Movimiento } from '../motor';
+import type { CarteraModelo, ConsultaGestor, Datos, FichaCliente, PropuestaNueva, ValoracionInforme } from './tipos';
+
+interface CarteraJson {
+  id: string;
+  nombre: string;
+  servicio: FichaCliente['carteras'][number]['servicio'];
+  servicioSupuesto: boolean;
+  movimientos?: string;
+  valoraciones?: ValoracionInforme[];
+}
+interface ClienteJson {
+  alias: string;
+  perfil: Perfil;
+  perfilEscala?: string;
+  carteras: CarteraJson[];
+}
+
+/**
+ * Datos desde los ficheros del repo (datos/): los mismos que hay en Supabase.
+ * Sirve para los tests y para probar el agente sin red. Las propuestas se guardan en memoria.
+ */
+export class DatosLocales implements Datos {
+  readonly propuestas: (PropuestaNueva & { id: string })[] = [];
+  readonly consultas: (ConsultaGestor & { id: string })[] = [];
+
+  private constructor(
+    private clientes: ClienteJson[],
+    private movs: Map<string, { fichero: string; movimientos: Movimiento[] }>,
+    private catalogo: Catalogo,
+    private modelo: { comite: string; fichero: string; pagina: number; perfiles: Record<Perfil, CarteraModelo['pesos']> },
+  ) {}
+
+  static async crear(raiz = process.cwd()): Promise<DatosLocales> {
+    const leer = (ruta: string) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
+    const clientes = (leer('datos/clientes.json') as { clientes: ClienteJson[] }).clientes;
+    const catalogo: Catalogo = { ...(leer('datos/productos.json') as { productos: Catalogo }).productos };
+    const movs = new Map<string, { fichero: string; movimientos: Movimiento[] }>();
+    for (const c of clientes) {
+      for (const k of c.carteras) {
+        if (!k.movimientos) continue;
+        const contenido = new Uint8Array(readFileSync(join(raiz, k.movimientos)));
+        const ex = await leerExcel(contenido);
+        // Igual que el importador: lo que no está en el catálogo se clasifica por el nombre y queda marcado.
+        const prep = prepararExtracto(contenido, ex, catalogo, { nombreFichero: basename(k.movimientos), servicio: k.servicio });
+        if (!prep.payload) throw new Error(`${k.movimientos}: ${prep.errores.map((e) => e.mensaje).join('; ')}`);
+        for (const p of prep.payload.productos) {
+          const { isin, ...ficha } = p;
+          catalogo[isin] = ficha;
+        }
+        movs.set(k.id, { fichero: basename(k.movimientos), movimientos: ex.movimientos });
+      }
+    }
+    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'));
+  }
+
+  async cliente(alias: string): Promise<FichaCliente | null> {
+    const c = this.clientes.find((x) => x.alias === alias);
+    if (!c) return null;
+    return {
+      alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}),
+      carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto }) => ({ id, nombre, servicio, servicioSupuesto })),
+    };
+  }
+
+  async movimientos(cartera: string) {
+    return this.movs.get(cartera) ?? null;
+  }
+
+  async productos() {
+    return this.catalogo;
+  }
+
+  async valoraciones(cartera: string) {
+    return this.clientes.flatMap((c) => c.carteras).find((k) => k.id === cartera)?.valoraciones ?? [];
+  }
+
+  async carteraModelo(perfil: Perfil): Promise<CarteraModelo | null> {
+    const pesos = this.modelo.perfiles[perfil];
+    return pesos ? { comite: this.modelo.comite, fichero: this.modelo.fichero, pagina: this.modelo.pagina, pesos } : null;
+  }
+
+  async guardarPropuesta(p: PropuestaNueva) {
+    const id = `prop-${this.propuestas.length + 1}`;
+    this.propuestas.push({ ...p, id });
+    return { id };
+  }
+
+  async guardarConsulta(c: ConsultaGestor) {
+    const id = `cons-${this.consultas.length + 1}`;
+    this.consultas.push({ ...c, id });
+    return { id };
+  }
+}
