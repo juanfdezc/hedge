@@ -4,13 +4,19 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "importar": "tsx scripts/importar.ts",
+    "ejemplo": "tsx scripts/ejemplo.ts"
   },
   "dependencies": {
-    "decimal.js": "^10.6.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "decimal.js": "^10.6.0",
+    "exceljs": "^4.4.0",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

@@ -25,21 +25,65 @@ fichero ──► bronze (tal cual + hash) ──► silver (tipado y validado) 
 - **gold** guarda la salida del motor (valoración, lotes, resumen fiscal) con su versión. La escribe solo el código.
 - **agent** guarda las trazas de cada respuesta y las propuestas con su historial (quién, cuándo y con qué cifras).
 
-## Validaciones al pasar de bronze a silver
+## El importador
 
-Hoy se comprueban con SQL. Mañana las ejecutará el importador.
+```bash
+pnpm importar --prueba "Movimientos.xlsx" informe.pdf   # lee y valida; no escribe nada ni necesita claves
+pnpm importar "Movimientos.xlsx" informe.pdf            # además sube el original a Storage y carga Supabase
+pnpm importar --ayuda                                    # opciones (--nombre, --perfil, --servicio, --categoria...)
+```
 
-- Importe = REDONDEAR(participaciones × precio; 2) en compras y ventas: 0 descuadres.
-- El efectivo reconstruido coincide con el saldo final del Excel: 927,00 € = 927,00 €.
-- Las subcarteras del cliente B suman el total del informe: 2.060.258,93 €.
-- Todo ISIN de un movimiento existe en `ref.productos`; si no, el fichero se rechaza con la fila exacta.
+Para cargar de verdad hacen falta `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en `.env` (ver `.env.example`).
+
+### Cómo trabaja
+
+1. **Lee** (`src/ingesta/excel.ts`, `src/ingesta/pdf.ts`).
+   - Busca la hoja de movimientos por sus cabeceras. Acepta sinónimos, como "Títulos" o "Valor liquidativo", y fechas y números en formato español.
+   - Guarda cada fila tal cual para bronze.
+   - Los PDF se parten en páginas.
+2. **Valida** fila a fila. Los **errores** bloquean la carga y los **avisos** no. Siempre se indica la fila exacta.
+3. **Prepara** (`src/ingesta/preparar.ts`).
+   - Resuelve el cliente: titular, perfil y servicio salen de la hoja Cuenta o de la línea de comandos.
+   - Resuelve los productos con el catálogo de `ref.productos`.
+   - Pasa los movimientos por el motor y genera las instantáneas de gold: valoración, lotes y fiscalidad.
+4. **Carga** con una sola llamada a `public.faro_importar_extracto` o `public.faro_importar_pdf`. Son funciones transaccionales que solo ejecuta `service_role`.
+   - Un fichero con la misma huella no se duplica.
+   - Un extracto nuevo de la misma cartera sustituye sus movimientos, y bronze conserva los dos ficheros.
+
+### Qué comprueba
+
+| Comprobación | Si falla |
+|---|---|
+| Columnas obligatorias: fecha, tipo, producto, importe | error |
+| Fecha real, tipo de movimiento conocido y euros | error |
+| ISIN con formato y dígito de control válidos (ISO 6166) | error |
+| Importe = REDONDEAR(participaciones × precio; 2) | error, o aviso si es un céntimo de redondeo |
+| Fórmula sin valor guardado (Excel generado por código) | Faro calcula el importe y avisa |
+| No se vende ni se traspasa más de lo que hay | error |
+| Cada traspaso de salida tiene su entrada por el mismo importe | error |
+| Solo se traspasan fondos, no ETF ni ETC (LIRPF 94.1.a) | error |
+| Saldo de efectivo del fichero = saldo calculado | error, o aviso si es un céntimo |
+| Retención = 19 % de la ganancia FIFO en ventas de fondos | aviso |
+| ISIN fuera del catálogo | se clasifica por el nombre y queda `clasificacion_supuesta` hasta que alguien lo confirme, porque decide el plazo de la regla de recompra |
+| El fichero no dice el tipo de servicio | se supone asesorada y queda `servicio_supuesto` |
+| PDF sin texto (escaneado) | error: necesitaría OCR |
+
+### Ejemplo nuevo
+
+`pnpm ejemplo` genera `datos/ejemplos/Movimientos Pablo R.xlsx`, con un cliente ficticio distinto de Lucía. Está cargado en Supabase. Trae:
+- tres productos fuera del catálogo;
+- un ETF, una venta de fondo con retención, un traspaso y una retirada;
+- el saldo de efectivo con fórmulas;
+- el servicio no asesorada en la hoja Cuenta.
+
+Resultado: efectivo 2.575,25 € y total 14.996,42 €, que cuadran con su Excel.
 
 ## Ficheros nuevos ("probamos con ejemplos nuevos")
 
-1. **Mismo formato** (otro Excel de movimientos): `importar <fichero>` lo sube a Storage, crea bronze, valida y crea silver. Si un ISIN no está en `ref.productos`, se pide su ficha antes de seguir. El motor recalcula gold.
-2. **Otro formato** (otro banco u otras columnas): se escribe un adaptador que traduce sus columnas al contrato de `silver.movimientos`. El resto no cambia.
-3. **PDF de cliente:** se guarda el texto por página. Las cifras que se extraen van a silver con su página y se cuadran contra los totales del propio informe.
-4. **PDF de estrategia:** se trocea por página para citarlo, y lo estructurado (cartera modelo, vistas tácticas) va a `ref`, versionado por fecha de comité.
+1. **Mismo formato**, o un Excel parecido con otras cabeceras: `pnpm importar` y listo.
+2. **Otro formato**, como un CSV u otro banco: se escribe un adaptador que produzca los mismos `Movimiento` que `leerExcel`. La validación, el motor y la carga no cambian.
+3. **PDF de cliente:** el texto se guarda por página. Las cifras que se extraen van a silver con su página y se cuadran con los totales del propio informe.
+4. **PDF de estrategia:** se trocea por página para citarlo. Lo estructurado, como la cartera modelo o las vistas tácticas, va a `ref`, versionado por fecha de comité.
 
 ## En producción
 

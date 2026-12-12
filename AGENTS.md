@@ -26,6 +26,9 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
 pnpm install
 pnpm test        # vitest: motor contra el Excel de Lucía y reglas fiscales con casos sintéticos
 pnpm typecheck   # tsc --noEmit
+pnpm importar --prueba <ficheros>   # lee y valida Excel/PDF sin escribir nada
+pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
+pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R.
 ```
 
 Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
@@ -34,8 +37,10 @@ Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, expli
 
 ```
 src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fiscal.ts, valoracion.ts
-tests/            tests del motor
-datos/            fixtures en JSON generados desde el material del reto
+src/ingesta/      importador: excel.ts y pdf.ts leen y validan, preparar.ts arma la carga, supabase.ts la envía
+scripts/          importar.ts (CLI) y ejemplo.ts (genera un Excel de prueba)
+tests/            tests del motor y del importador
+datos/            Excel del reto, fixtures en JSON y ejemplos
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
 supabase/seed/        carga del material del reto
 docs/             arquitectura, decisiones y datos
@@ -48,6 +53,8 @@ Cuando llegue la web, `src/motor` pasa a `packages/motor`. Las herramientas del 
 - Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
 - Las tablas solo son accesibles con `service_role`: el navegador nunca habla directamente con la base.
 - Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas.
+- Se escribe a través de `public.faro_importar_extracto` y `public.faro_importar_pdf` (security definer, solo `service_role`). Las capas no se exponen en la API.
+- Un ISIN con `clasificacion_supuesta` o una cartera con `servicio_supuesto` tienen que decirse como supuestos al cliente.
 - Credenciales: en `.env` (ignorado por git). Ver `.env.example`. Nunca en el código ni en los commits.
 
 ## Estilo

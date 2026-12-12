@@ -3,3 +3,4 @@ export * from './util';
 export * from './cartera';
 export * from './fiscal';
 export * from './valoracion';
+export * from './version';

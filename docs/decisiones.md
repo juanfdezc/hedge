@@ -49,3 +49,10 @@ Formato: fecha · decisión · por qué.
     - Venta de 4.000 € del S&P 500: +656,92 € con 124,82 € de retención.
     - Venta de todo el ETF de semiconductores: +1.301,77 € y 247,34 € más de impuesto, con la base en 2.152,36 €.
     - El texto de la regla de recompra ya distingue el plazo de un año (fondos) del de dos meses (cotizados).
+19. **Importador de ficheros nuevos** (`pnpm importar`, detalle en `docs/datos.md`).
+    - Se lee y valida en TypeScript y se escribe con una sola función SQL transaccional por fichero, que solo puede ejecutar `service_role`. Las capas siguen fuera de la API pública.
+    - Si un Excel trae fórmulas sin valor guardado, el importe se recalcula como REDONDEAR(participaciones × precio; 2). Una diferencia de un céntimo es un aviso; más es un error.
+    - Un ISIN fuera del catálogo no bloquea: se clasifica por el nombre y queda `clasificacion_supuesta`, porque de esa ficha depende el plazo de la regla de recompra.
+    - Un extracto trae el histórico completo, así que uno nuevo de la misma cartera sustituye sus movimientos. Bronze guarda los dos ficheros.
+    - Ejemplo nuevo: Pablo R. (no asesorada, perfil dinámico) está cargado en Supabase y cuadra con su Excel (efectivo 2.575,25 €, total 14.996,42 €).
+    - Dependencias: unpdf 2.2.3 en lugar de 3.1.0 (publicada hoy) para respetar la antigüedad mínima de pnpm. El script de instalación de esbuild queda denegado (`allowBuilds`), porque tsx no lo necesita.

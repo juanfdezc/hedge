@@ -21,7 +21,7 @@ export interface Producto {
   tipo: 'fondo' | 'etf' | 'etc';
   /** Cotiza en un mercado secundario oficial: decide el plazo de la regla de recompra. */
   cotiza: boolean;
-  clase: 'renta_variable' | 'renta_fija' | 'oro' | 'liquidez';
+  clase: 'renta_variable' | 'renta_fija' | 'oro' | 'alternativos' | 'liquidez';
 }
 
 /** De dónde sale una cifra: filas del extracto y, si aplica, el artículo de la ley. */
