@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
 import {
-  CERO, D, diasEntre, evolucion as evolucionMotor, fechasDeCierre, flujosCliente, NORMA_COMPENSACION, NORMA_FIFO, NORMA_GASTOS, NORMA_RENDIMIENTOS, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra,
+  CERO, D, diaAnterior, diasDelTrimestre, diasEntre, evolucion as evolucionMotor, fechasDeCierre, periodo as periodoMotor, flujosCliente, NORMA_COMPENSACION, NORMA_FIFO, NORMA_GASTOS, NORMA_RENDIMIENTOS, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra,
   r2, resumenFiscal, TIPO_RETENCION, TIPOS_MOVIMIENTO, tasaDelPeriodo, tirAnual,
 } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
@@ -278,6 +278,63 @@ export const evolucion = definir({
       cifras: r.cifras,
       avisos: ['Cada punto usa el último precio conocido hasta ese día, que es el de la última operación de cada producto: no es la cotización diaria.', ...avisoServicio(ctx)],
     };
+  },
+});
+
+/** «2026-10-30» → «2026-T4». */
+export const trimestreDe = (iso: string) => `${iso.slice(0, 4)}-T${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
+/** «2026-T4» → «4.º trimestre de 2026». */
+export const nombreTrimestre = (t: string) => `${t.slice(-1)}.º trimestre de ${t.slice(0, 4)}`;
+
+/** Cómo le ha ido a la cartera en un trimestre o entre dos fechas: para «¿cómo me ha ido este trimestre?» y el informe. */
+export const periodo = definir({
+  nombre: 'periodo',
+  descripcion:
+    'Cómo ha ido la cartera en un periodo (un trimestre o entre dos fechas): valor al principio y al final, lo aportado o retirado dentro, el resultado (lo que ganó o perdió, sin contar lo aportado) y la rentabilidad del periodo (TIR). Por defecto, el trimestre de los últimos datos.',
+  entrada: z.object({
+    cartera: cartera.optional(),
+    trimestre: z.string().regex(/^\d{4}-T[1-4]$/).optional().describe('AAAA-T1 … AAAA-T4'),
+    desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD, incluida (en lugar del trimestre)'),
+    hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD, incluida'),
+  }),
+  servicios: [...TODOS],
+  porCartera: 'obligatoria',
+  async ejecutar(e, ctx) {
+    if (!(await ctx.datos.movimientos(ctx.cartera!.id))) {
+      throw new ErrorHerramienta('no_encontrada', `De la ${ctx.cartera!.nombre} solo hay la foto del informe del banco: sin movimientos no se puede calcular un periodo.`);
+    }
+    const c = await cargarCartera(ctx);
+    const t = e.trimestre ?? (e.desde || e.hasta ? null : trimestreDe(c.st.fechaUltimoMovimiento));
+    const dias = t ? diasDelTrimestre(Number(t.slice(0, 4)), Number(t.slice(-1)) as 1 | 2 | 3 | 4) : null;
+    const primero = [...c.movs].sort((a, b) => (a.fecha < b.fecha ? -1 : 1))[0]!.fecha;
+    const desde = dias?.desde ?? e.desde ?? primero;
+    const hasta = dias?.hasta ?? e.hasta ?? c.st.fechaUltimoMovimiento;
+    let p;
+    try {
+      p = periodoMotor(c.movs, c.productos, desde, hasta);
+    } catch (err) {
+      throw new ErrorHerramienta('no_encontrada', err instanceof Error ? err.message : String(err));
+    }
+    const r = new Registro('periodo');
+    const evIni = p.filasInicio.length ? [excel(c.fichero, p.filasInicio)] : [];
+    const evFin = [excel(c.fichero, p.filasFinal)];
+    const evPer = p.filasPeriodo.length ? [excel(c.fichero, p.filasPeriodo)] : evFin;
+    const datos: Record<string, unknown> = {
+      ...(t ? { trimestre: t, nombre: nombreTrimestre(t) } : {}),
+      desde: p.desde, hasta: p.hasta, incompleto: p.incompleto,
+      valorInicial: r.eur('inicial', `Valor el ${fechaEs(diaAnterior(p.desde))}`, p.inicial, evIni.length ? evIni : evFin, 'movimientos hasta ese día, al último precio conocido entonces'),
+      valorFinal: r.eur('final', `Valor el ${fechaEs(p.hasta)}`, p.final, evFin, 'movimientos hasta ese día, al último precio conocido entonces'),
+      aportado: r.eur('aportado', 'Aportado neto en el periodo (lo que entró menos lo que salió)', p.aportado, evPer),
+      resultado: r.eur('resultado', 'Resultado del periodo (lo que ganó o perdió la cartera)', p.resultado, [...evIni, ...evFin], 'valor final − valor inicial − aportado en el periodo'),
+      movimientos: p.filasPeriodo.length,
+    };
+    if (p.tasa) datos.rentabilidad = r.pct('tir_periodo', 'Rentabilidad del periodo (TIR, sin anualizar)', p.tasa, [...evIni, ...evFin], 'TIR del valor inicial, las aportaciones y retiradas del periodo y el valor final');
+    const avisos = [
+      'Cada valor usa el último precio conocido hasta ese día, que es el de la última operación de cada producto: no es la cotización del día.',
+      ...(p.incompleto ? [`El periodo aún no ha terminado en los datos: llega hasta el ${fechaEs(p.hasta)}, el último día del extracto.`] : []),
+      ...avisoServicio(ctx),
+    ];
+    return { datos, cifras: r.cifras, avisos };
   },
 });
 

@@ -1,6 +1,6 @@
 import { huecosGestor, pedirCita } from './agenda';
 import { z } from 'zod';
-import { compararConModelo, evolucion, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
+import { compararConModelo, evolucion, fiscalidad, movimientos, periodo, posiciones, rentabilidad, resumenCartera } from './consulta';
 import { visionComite } from './comite';
 import { eventos } from './eventos';
 import { buscarInformes } from './informes';
@@ -16,7 +16,7 @@ import {
 /** Orden fijo: cambiarlo rompe la caché del prompt. */
 export const HERRAMIENTAS: HerramientaAlguna[] = [
   resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor, mensajesGestor, eventos, visionComite, buscarInformes, comoMeAfecta, planAlModeloHerramienta, evolucion,
-  fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita,
+  fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };

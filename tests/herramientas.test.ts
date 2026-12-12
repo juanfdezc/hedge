@@ -576,12 +576,41 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
       const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre);
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
-      expect(nombres.slice(-2)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
+      expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
+      // La última, periodo (informe del trimestre), la tiene cualquiera con movimientos.
+      expect(nombres.at(-1)).toBe('periodo');
     }
     const { ejecutarHerramientaGestor } = await import('../src/herramientas');
     const g = await ejecutarHerramientaGestor('ficha_producto', { producto: 'IE0007472115' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'] });
     expect(g.ok && g.cifras.find((c) => c.id.endsWith('ejemplo.coste_anual'))?.valor).toBe('12.00');
     const gc = await ejecutarHerramientaGestor('costes_cartera', { cliente: 'lucia-m' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'] });
     expect(gc.ok && gc.cifras.find((c) => c.id === 'lucia-m.costes.lucia.total')?.valor).toBe('44.84');
+  });
+});
+
+describe('periodo: cómo ha ido un trimestre', () => {
+  it('Lucía, por defecto el trimestre de los últimos datos (aún sin terminar)', async () => {
+    const r = ok(await llamar('lucia-m', 'periodo'));
+    expect(r.datos).toMatchObject({ trimestre: '2026-T4', desde: '2026-10-01', hasta: '2026-10-30', incompleto: true });
+    expect(valor(r, 'periodo.inicial')).toBe('28740.65');
+    expect(valor(r, 'periodo.final')).toBe('28910.04');
+    expect(valor(r, 'periodo.aportado')).toBe('600.00');
+    expect(valor(r, 'periodo.resultado')).toBe('-430.61');
+    expect(r.avisos.join(' ')).toMatch(/llega hasta el 30\/10\/2026/);
+    // El resultado cita las filas de antes y de después: es la diferencia entre las dos fotos.
+    expect(cifra(r, 'periodo.resultado').evidencias.length).toBe(2);
+  });
+
+  it('un trimestre cerrado y uno sin datos', async () => {
+    const r = ok(await llamar('lucia-m', 'periodo', { trimestre: '2026-T3' }));
+    expect(valor(r, 'periodo.resultado')).toBe('-172.85');
+    expect(valor(r, 'periodo.aportado')).toBe('-1500.00');
+    const no = await llamar('lucia-m', 'periodo', { trimestre: '2027-T1' });
+    expect(no.ok).toBe(false);
+  });
+
+  it('sin movimientos (Cliente B) lo dice', async () => {
+    const r = await llamar('cliente-b', 'periodo', { cartera: 'b-asesorada' });
+    expect(!r.ok && r.mensaje).toMatch(/foto del informe/);
   });
 });

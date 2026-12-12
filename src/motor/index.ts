@@ -6,3 +6,4 @@ export * from './valoracion';
 export * from './version';
 export * from './rentabilidad';
 export * from './evolucion';
+export * from './periodo';

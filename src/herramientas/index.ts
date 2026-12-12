@@ -14,3 +14,4 @@ export { catalogoGestor, type ContextoGestor, ejecutarHerramientaGestor, HERRAMI
 export { buscar, buscarEnInformes, leerInformeBanco, normalizar, terminos } from './informes';
 export { buscarFicha, type CatalogoFichas, costeAnual, type FichaProducto, leerFichasProducto, RIESGO } from './fichas';
 export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, huecosLibres, MODOS } from './agenda';
+export { nombreTrimestre, trimestreDe } from './consulta';
