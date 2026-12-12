@@ -99,14 +99,17 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
   return (
     <>
       {bloques.flatMap((b, i) => {
-        // Dentro de un bloque, las líneas «- …» seguidas forman una lista; las demás, un párrafo («Tienes:» y debajo la lista).
-        const tramos: { lista: boolean; lineas: string[] }[] = [];
+        // Dentro de un bloque, las líneas «- …» seguidas forman una lista; las «| … |», una tabla; las demás, un párrafo.
+        const tramos: { tipo: 'lista' | 'tabla' | 'parrafo'; lineas: string[] }[] = [];
         for (const l of b.split('\n')) {
-          const lista = /^\s*[-•*]\s/.test(l);
-          if (tramos.at(-1)?.lista === lista) tramos.at(-1)!.lineas.push(l);
-          else tramos.push({ lista, lineas: [l] });
+          const tipo = /^\s*\|.*\|\s*$/.test(l) ? 'tabla' : /^\s*[-•*]\s/.test(l) ? 'lista' : 'parrafo';
+          if (tramos.at(-1)?.tipo === tipo) tramos.at(-1)!.lineas.push(l);
+          else tramos.push({ tipo, lineas: [l] });
         }
-        return tramos.map((t, k) => t.lista ? (
+        return tramos.map((t, k) => t.tipo === 'tabla' ? (
+          // Se llama como función, no como componente: las cifras se marcan en esta misma pasada (React pinta dos veces en desarrollo).
+          tabla(`${i}-${k}`, t.lineas, (c, clave) => enlinea(c, `${i}-${k}-${clave}`))
+        ) : t.tipo === 'lista' ? (
           <ul key={`${i}-${k}`} style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 15 }}>
             {t.lineas.map((l, j) => <li key={j}>{enlinea(l.replace(/^\s*[-•*]\s/, ''), `${i}-${k}-${j}`)}</li>)}
           </ul>
@@ -115,6 +118,27 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
         ));
       })}
     </>
+  );
+}
+
+/** Una tabla en markdown (cabecera, fila de alineación y filas). Las columnas con «---:» son cifras: a la derecha. */
+function tabla(key: string, lineas: string[], celda: (texto: string, clave: string) => React.ReactNode) {
+  const partir = (l: string) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  const sep = lineas.findIndex((l) => /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(l));
+  const cabecera = sep === 1 ? partir(lineas[0]!) : null;
+  const derecha = sep === 1 ? partir(lineas[1]!).map((c) => c.endsWith(':')) : [];
+  const filas = lineas.slice(sep === 1 ? 2 : 0).map(partir);
+  return (
+    <div key={key} className="tabla-chat">
+      <table>
+        {cabecera && <thead><tr>{cabecera.map((c, j) => <th key={j} style={{ textAlign: derecha[j] ? 'right' : 'left' }}>{c}</th>)}</tr></thead>}
+        <tbody>
+          {filas.map((f, r) => (
+            <tr key={r}>{f.map((c, j) => <td key={j} className={derecha[j] ? 'num' : undefined}>{celda(c, `${r}-${j}`)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

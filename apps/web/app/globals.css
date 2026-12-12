@@ -78,6 +78,13 @@ button { font-family: inherit; }
 /* Una cifra citada dentro del texto: subrayada, abre su fuente. */
 .cifra-citada { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--violeta); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .cifra-citada:hover { color: var(--violeta-osc); }
+/* Tablas en las respuestas: cifras a la derecha y en cifras tabulares, para que se comparen de un vistazo. */
+.tabla-chat { overflow-x: auto; margin: 2px 0; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--linea); }
+.tabla-chat table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabla-chat th { font-size: 12px; font-weight: 500; color: var(--gris); padding: 10px 14px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+.tabla-chat td { padding: 10px 14px; border-bottom: 1px solid var(--linea); line-height: 1.4; }
+.tabla-chat tr:last-child td { border-bottom: 0; }
+.tabla-chat td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Mascota (decisión 12): flota, parpadea y barre con su luz mientras piensa. */
 @keyframes flo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
