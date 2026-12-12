@@ -6,7 +6,8 @@ import { crearServidorMcp } from './servidor';
 /** A quién da acceso un token: un cliente, con los interruptores de su gestor. */
 export interface Acceso {
   cliente: string;
-  controles?: Controles;
+  /** Fijos, o una función para leer en cada petición los que tenga el gestor en ese momento. */
+  controles?: Controles | (() => Controles);
 }
 
 export interface OpcionesHttp {

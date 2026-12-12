@@ -10,7 +10,7 @@ beforeAll(async () => {
 });
 
 /** Un cliente MCP de verdad hablando con el servidor en memoria, como lo haría Claude Desktop. */
-async function conectar(cliente: string, controles: Controles = {}) {
+async function conectar(cliente: string, controles: Controles | (() => Controles) = {}) {
   const servidor = await crearServidorMcp({ datos, cliente, controles });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const c = new Client({ name: 'test', version: '0' });
@@ -67,6 +67,16 @@ describe('servidor MCP', () => {
     const r = await pausado.callTool({ name: 'resumen_cartera', arguments: {} });
     expect(r.isError).toBe(true);
     expect(texto(r)).toMatch(/pausado/);
+  });
+
+  it('si los interruptores son una función, un cambio del gestor vale en la sesión abierta', async () => {
+    let actuales: Controles = {};
+    const c = await conectar('lucia-m', () => actuales);
+    expect(await nombres(c)).toContain('crear_propuesta');
+    expect((await c.callTool({ name: 'resumen_cartera', arguments: {} })).isError).toBeFalsy();
+    actuales = { pausado: true };
+    expect(await nombres(c)).toEqual([]);
+    expect((await c.callTool({ name: 'resumen_cartera', arguments: {} })).isError).toBe(true);
   });
 
   it('instrucciones y prompt "faro": la ficha del cliente y el auditor pedido como herramienta', async () => {
