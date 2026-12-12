@@ -37,6 +37,7 @@
 | 5d | **Hilos cliente ↔ gestor** (§7e): sin botón de aprobar; el gestor contesta y el siguiente extracto confirma lo hecho | ✅ con Claude simulado · migración `20261212180000` **sin aplicar** |
 | 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; Faro abre el chat con las novedades, rentabilidad por posición y portada de demo; 12 herramientas y 146 tests | ✅ con Claude simulado · en `main` |
 | 5f | **Dos Faros y tres carriles** (§7g): el cliente ve la fuente de cada cifra en palabras y el gestor la traza y el original (extracto como en Excel, PDF en su página); el Faro de la gestora con sus clientes; botones y saludo sin modelo; «¿qué me recomiendas vender?» bien contestado; `buscar_informes`; 13 herramientas del cliente y 167 tests | ✅ con Claude simulado · en `main` |
+| 5h | **Lo escrito también sin modelo** (§7j): euros por clase de activo en el motor, reconocedor de preguntas, plantillas con tabla y tablas en el chat; 207 tests | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -108,6 +109,7 @@ Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tie
 
 **Lucía a 30/10/2026** (precios de la última operación):
 - Valor 28.910,04 €, aportado neto 24.200,00 €, resultado +4.710,04 €, efectivo 927,00 €.
+- Por clase: renta fija 5.157,78 € (17,8 %), renta variable 22.825,26 €, liquidez 927,00 €.
 - Renta variable 79,0 % frente al 25 % del modelo Moderado.
 - TIR 22,0 % anual y 20,8 % en sus 347 días (comprobada con XIRR en Python).
 
@@ -270,6 +272,16 @@ Del listado de casos de uso de gptadvisor.com, lo que encaja sin datos que no te
 - Evals nuevos: 5 doradas y 2 adversariales (`afecta-petroleo`, `volver-al-perfil`, `gestora-brent`, `gestora-reunion`, `gestora-idea`, `sin-gestor`, `prevision-petroleo`).
 - Fuera, porque piden datos que Faro no tiene: benchmark, comparar costes (TER) de productos, resumen de mercado diario, competencia, argumentario comercial y formación.
 
+## 7j. Lo escrito también sin modelo (paso 5h, hecho)
+
+Decisión §40. Todo lo que se puede responder con datos lo responde el código, con tabla; el modelo, para lo demás (también por API).
+- **Motor:** `importePorClase` en la valoración (suma de posiciones). `resumen_cartera` lo da como cifras. `posiciones` de un informe PDF da `porGrupo` (tipos de producto, con sus páginas). `VERSION_MOTOR = '2026.12.12.4'`.
+- **`src/agente/intencion.ts`:** `reconocerPregunta(pregunta, vale, conv)` y `reconocerBoton`. Frase de la intención + resto solo relleno + una sola intención + válida para el cliente. `VERSION_INTENCION`.
+- **`src/agente/carriles.ts`:** `responderCliente(conv, pregunta, op)`: plantilla si se reconoce, si no `responder`. `conv.carril` dice quién respondió el último turno.
+- **Plantillas:** `clase:<clase>` y `cada_producto` (sin botón), y `tabla()` en markdown; perfil, qué vender y cada cartera pasan a tabla.
+- **Chat:** pinta tablas markdown con las cifras pulsables.
+- Cifras: Lucía 5.157,78 € en renta fija (17,8 %), 22.825,26 € en renta variable y 927,00 € de liquidez.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -308,4 +320,6 @@ Del listado de casos de uso de gptadvisor.com, lo que encaja sin datos que no te
 - **Constantes de la ley en el auditor:** sin mirar la frase, un «rinde un 21 %» inventado pasaba por el tramo del 21 %.
 - **Evals contra el material del reto:** cada caso usa su `DatosLocales.crear()`, o los hilos de uno aparecen en el siguiente.
 - **Una respuesta fija que depende de una herramienta que el cliente no tiene** salía vacía (el saludo de Diego sin calendario). Las plantillas nunca devuelven un texto sin contenido, y lo que no aplica a un tipo de cliente se filtra antes (`novedadesPara`).
+- **Nada que se marque al pintar puede ir en un componente hijo:** React pinta dos veces en desarrollo y la segunda pasada se encuentra las cifras ya marcadas. Las tablas del chat se pintan como función dentro de `Texto`.
+- **Una pregunta de datos no es una pregunta para el modelo:** si el código la reconoce con todas sus palabras, plantilla; si sobra una palabra, modelo.
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.
