@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (distribución, §7n). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche (consola de la gestora, §7o). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: notas de la gestora por cliente (memoria) e informe trimestral en PDF; que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -42,6 +42,7 @@
 | 5j | **Conversación clara** (§7l): citas en lenguaje claro, un «sí» hace lo que Faro ofreció, catálogo de gráficos y `mostrar_grafico` (el modelo decide, el código construye); 216 tests | ✅ |
 | 5k | **La conversación es la pantalla** (§7m): saldo arriba, chat, «Tu cartera» al lado; citas en línea de tiempo con la cartera en cien puntos; ofertas como botones; recibo de la cifra; sin páginas ni jerga del comité para el cliente; revisado con Playwright en ordenador y móvil; 216 tests | ✅ |
 | 5l | **Una app, no una página** (§7n): Faro a la derecha a toda la altura y el panel a la izquierda, cada uno con su scroll; en el móvil, pestañas; la gestora con «Mientras no mirabas» en su chat y «Para revisar» en la consola; revisado con Playwright en 1440, 1024 y 390 px | ✅ |
+| 5m | **La consola de la gestora, todo junto** (§7o): Faro acoplado que se amplía o se pliega, «Hoy» y «Clientes», tarjetas alineadas | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -195,6 +196,8 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 
 ## 7c. Después
 - Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
+- **Fichas de producto y costes** (siguiente candidato): la entidad pasa su catálogo con el EMT (plantilla europea MiFID de costes) y el KID de cada fondo; Faro lee el KID (riesgo 1-7, costes, escenarios), enseña la ficha y compara costes en euros para el importe del cliente, con la página del KID como fuente. Respaldo público para fondos españoles: los XML trimestrales de la CNMV (comisiones, rentabilidades, cartera). Morningstar o FE fundinfo son de pago.
+- **Citas con la gestora:** puerta `Agenda` (local para la demo; Microsoft Graph `getSchedule`/`findMeetingTimes` con reunión de Teams, o Google Calendar `freebusy`). Faro enseña huecos y el tema; la cita llega como hilo y la gestora la confirma.
 - **Precios de mercado externos** (opcional, §41): puerta `Precios` con fuente por precio y respaldo en el extracto; EODHD como candidata.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
 - **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas; también el corpus de bancos), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
@@ -319,6 +322,14 @@ Decisión §44.
 - `apps/web/components/Pestanas.tsx`: la distribución común. En el ordenador, panel y Faro lado a lado (`.app-rejilla.de-cliente`, `.de-gestora`), cada uno con su scroll; en ≤1000 px, pestañas. Cambia sola a Faro con `faro:escribir` y `faro:preguntar`.
 - `Chat.tsx` escucha `faro:preguntar` (`{texto, plantilla}`) y envía la respuesta fija; el chat siempre tiene su propio scroll.
 - `components/ParaRevisar.tsx` y `paraRevisar()` en `app/gestor/page.tsx`: una tarjeta por cliente con desvío o extracto nuevo. El saludo de la gestora (`resumenDeEntrada`) se pinta como «Mientras no mirabas».
+
+## 7o. La consola de la gestora, todo junto (paso 5m, hecho)
+
+Decisión §45.
+- `components/ConsolaGestora.tsx`: `ConsolaGestora` (acoplado, amplio o plegado; por debajo de 1200 px, barra y pantalla completa), `BotonesFaro` (los pinta el chat en su cabeza, por contexto) y `PartesConsola` («Hoy» y «Clientes»).
+- `app/gestor/page.tsx`: `FichaCliente` sustituye a la tabla y a «Faro, bajo control» (los mismos interruptores y acciones). Ya no hay `?control=`.
+- `Pestanas.tsx` queda solo para el cliente, con pestañas en ≤800 px.
+- **Estudiado, sin hacer** (§7c): fichas de producto y comparar costes con el EMT y el KID que la entidad ya tiene de cada fondo que vende (y los XML trimestrales de la CNMV para los fondos españoles); citas con la gestora por Microsoft Graph (Teams) o Google Calendar.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 
