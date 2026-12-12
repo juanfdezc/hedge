@@ -37,6 +37,18 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(h.cifrasCitadas.map((c) => c.id)).toContain('fiscalidad.cuota');
   });
 
+  it('los gráficos de las respuestas fijas usan cifras del motor y pasan el auditor', async () => {
+    const cuenta = (t: string) => (t.match(/```grafico\n/g) ?? []).length;
+    for (const id of ['como_voy', 'perfil', 'volver', 'clase:renta_fija']) {
+      const r = await responderPlantilla(nuevaConversacion(), id, op('lucia-m'));
+      expect(cuenta(r.texto), id).toBe(1);
+      expect(r.auditoria.ok, id).toBe(true);
+      expect(r.cifrasCitadas.map((c) => c.id), id).toEqual(expect.arrayContaining(r.auditoria.graficos.ids));
+    }
+    // El Cliente B no tiene movimientos: «¿cómo voy?» es cada cartera, sin línea del tiempo.
+    expect(cuenta((await responderPlantilla(nuevaConversacion(), 'cada_cartera', op('cliente-b'))).texto)).toBe(0);
+  });
+
   it('«¿Qué me recomiendas vender?» en la no asesorada: no recomienda, da los datos y ofrece calcular o preguntar al gestor', async () => {
     const r = await responderPlantilla(nuevaConversacion(), 'que_vender', op('pablo-r'));
     expect(r.texto).toMatch(/no puedo decirte qué vender/);

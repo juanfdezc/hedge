@@ -24,7 +24,7 @@ describe('servidor MCP', () => {
   it('tools/list sale del catálogo y respeta el tipo de servicio', async () => {
     const lucia = await conectar('lucia-m');
     expect(await nombres(lucia)).toEqual([
-      'resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'crear_propuesta', 'derivar_a_gestor', 'mensajes_gestor', 'eventos', 'vision_comite', 'buscar_informes', 'como_me_afecta', 'plan_al_modelo', 'comprobar_cifras',
+      'resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'crear_propuesta', 'derivar_a_gestor', 'mensajes_gestor', 'eventos', 'vision_comite', 'buscar_informes', 'como_me_afecta', 'plan_al_modelo', 'evolucion', 'comprobar_cifras',
     ]);
     // Pablo es no asesorada: ni modelo ni propuestas.
     const pablo = await nombres(await conectar('pablo-r'));

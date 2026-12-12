@@ -144,6 +144,20 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(catalogo((await datos.cliente('pablo-r'))!).map((h) => h.nombre)).not.toContain('crear_propuesta');
   });
 
+  it('Lucía: la evolución a fin de cada mes termina en las cifras de referencia, con las filas de hasta ese día', async () => {
+    const r = ok(await llamar('lucia-m', 'evolucion'));
+    const puntos = (r.datos as { puntos: { fecha: string }[] }).puntos;
+    expect(puntos.map((p) => p.fecha)).toEqual(['2025-11-30', '2025-12-31', '2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31', '2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10-30']);
+    expect(valor(r, 'evolucion.2026-10-30.valor')).toBe('28910.04');
+    expect(valor(r, 'evolucion.2026-10-30.aportado')).toBe('24200.00');
+    expect(valor(r, 'evolucion.2025-11-30.aportado')).toBe('20000.00');
+    // Cada punto cita solo las filas de hasta ese día.
+    const filas = (cifra(r, 'evolucion.2025-11-30.valor').evidencias[0] as { filas: number[] }).filas;
+    expect(Math.max(...filas)).toBeLessThan(Math.max(...(cifra(r, 'evolucion.2026-10-30.valor').evidencias[0] as { filas: number[] }).filas));
+    // Sin movimientos no hay evolución, y se dice.
+    expect(await llamar('cliente-b', 'evolucion', { cartera: 'b-asesorada' })).toMatchObject({ ok: false, mensaje: expect.stringMatching(/sin movimientos/) });
+  });
+
   it('Lucía: el resumen da los euros de cada clase, no solo el peso', async () => {
     const r = ok(await llamar('lucia-m', 'resumen_cartera'));
     expect(valor(r, 'resumen.lucia.importe.renta_fija')).toBe('5157.78');

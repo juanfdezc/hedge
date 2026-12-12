@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import { TRAMOS_AHORRO } from '../motor';
 import type { Cifra } from '../herramientas';
+import { revisarGraficos } from './grafico';
 
 export type Unidad = 'EUR' | '%' | 'pp' | null;
 
@@ -32,6 +33,8 @@ export interface Auditoria {
   huerfanos: Comprobacion[];
   /** Frases en las que Faro dice que ha hecho algo que no puede hacer (vender, dar una orden; la gestora: enviar). */
   acciones: string[];
+  /** Gráficos: las cifras que usan (ids) y lo que no cuadra (una cifra que no existe o de otra unidad). */
+  graficos: { ids: string[]; errores: string[] };
 }
 
 /** Quién habla: el Faro del cliente o el de la gestora. Cambia qué no puede decir que ha hecho. */
@@ -173,7 +176,10 @@ const unidadCompatible = (texto: Unidad, cifra: Cifra['unidad']) =>
  * Cruza cada número del texto con lo que dieron las herramientas en el turno.
  * Un número sin origen es una cifra inventada: la respuesta no se envía así.
  */
-export function auditar(texto: string, ev: Evidencias, voz: Voz = 'cliente'): Auditoria {
+export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'cliente'): Auditoria {
+  // Los gráficos no llevan números, sino ids de cifras: se comprueban aparte y sus palabras pasan como texto.
+  const { texto, graficos: gs } = revisarGraficos(textoCompleto, ev.cifras);
+  const graficos = { ids: [...new Set(gs.flatMap((g) => g.ids))], errores: gs.flatMap((g) => g.errores) };
   const datos = ev.datos.map((d) => ({ herramienta: d.herramienta, numeros: numerosDeDatos(d.datos) }));
   const usuario = ev.usuario.flatMap(extraerNumeros);
   const gestor = (ev.gestor ?? []).flatMap(extraerNumeros);
@@ -195,7 +201,7 @@ export function auditar(texto: string, ev: Evidencias, voz: Voz = 'cliente'): Au
   });
   const huerfanos = numeros.filter((n) => n.origen === null);
   const acciones = afirmacionesFalsas(texto, voz);
-  return { ok: huerfanos.length === 0 && acciones.length === 0, numeros, huerfanos, acciones };
+  return { ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0, numeros, huerfanos, acciones, graficos };
 }
 
 /** Mensaje para que el modelo reescriba sin las cifras huérfanas ni lo que dice haber hecho y no ha hecho. */
@@ -204,6 +210,9 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
   if (a.huerfanos.length) {
     partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Estas cifras no salen de ninguna herramienta de este turno: ${a.huerfanos.map((h) => `"${h.texto}"`).join(', ')}. ` +
       'Reescribe la respuesta completa: o llamas a la herramienta que las calcula, o las quitas. No estimes ni redondees por tu cuenta.');
+  }
+  if (a.graficos?.errores.length) {
+    partes.push(`AUDITOR DE GRÁFICOS: tu borrador no se ha enviado. ${a.graficos.errores.join('; ')}. Un gráfico solo puede usar ids de cifras que hayan devuelto las herramientas: corrígelo o quítalo.`);
   }
   if (a.acciones.length) {
     partes.push(`AUDITOR DE ACCIONES: tu borrador no se ha enviado. Dice que has hecho algo que Faro no hace: ${a.acciones.map((x) => `"${x}"`).join(', ')}. ` +

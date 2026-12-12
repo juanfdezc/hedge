@@ -5,3 +5,4 @@ export * from './fiscal';
 export * from './valoracion';
 export * from './version';
 export * from './rentabilidad';
+export * from './evolucion';

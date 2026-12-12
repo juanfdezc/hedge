@@ -5,6 +5,7 @@ import {
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar } from './auditor';
+import { bloqueGrafico } from './grafico';
 import type { Conversacion, Evento, Respuesta } from './bucle';
 import { APERTURA, type Novedades } from './prompt';
 
@@ -34,6 +35,30 @@ const fallo = (rs: Resultados, nombre: string): string | null => {
   const r = rs.get(nombre);
   return r && !r.ok ? r.mensaje : null;
 };
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** "2026-10-30" → "oct 2026" (el auditor lo lee como fecha, no como cifra). */
+const mesAnio = (iso: string) => `${MES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+/** El id si la herramienta lo devolvió en este turno; si no, null (el gráfico deja ese hueco). */
+const idCifra = (rs: Resultados, nombre: string, id: string): string | null => {
+  const r = rs.get(nombre);
+  return r?.ok && r.cifras.some((c) => c.id === id) ? id : null;
+};
+
+/** «Cómo ha ido»: valor frente a lo aportado a fin de cada mes, de la herramienta `evolucion`. */
+function graficoEvolucion(rs: Resultados): string | null {
+  const e = ok(rs, 'evolucion');
+  if (!e || e.puntos.length < 2) return null;
+  return bloqueGrafico({
+    tipo: 'linea', titulo: 'Cómo ha ido tu cartera', unidad: 'EUR',
+    etiquetas: e.puntos.map((p: Obj) => mesAnio(p.fecha)),
+    series: [
+      { nombre: 'Valor', cifras: e.puntos.map((p: Obj) => idCifra(rs, 'evolucion', `evolucion.${p.fecha}.valor`)) },
+      { nombre: 'Aportado', cifras: e.puntos.map((p: Obj) => idCifra(rs, 'evolucion', `evolucion.${p.fecha}.aportado`)) },
+    ],
+    nota: 'A fin de cada mes. El extracto solo trae el precio de cada operación: entre una y otra, el valor no se mueve.',
+  });
+}
+
 const punto = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 
 /**
@@ -87,7 +112,7 @@ const COMO_VOY: Plantilla = {
   id: 'como_voy',
   pregunta: '¿Cómo voy?',
   para: (s) => s.size === 1,
-  llamadas: () => [['resumen_cartera', {}], ['rentabilidad', {}]],
+  llamadas: () => [['resumen_cartera', {}], ['rentabilidad', {}], ['evolucion', {}]],
   redactar(rs) {
     const r = ok(rs, 'resumen_cartera');
     if (!r) return `Ahora no puedo mirarlo: ${fallo(rs, 'resumen_cartera')}`;
@@ -103,8 +128,8 @@ const COMO_VOY: Plantilla = {
       if (Number(t.dias) < 365) partes.push('Como es menos de un año, la cifra anual extrapola: mira mejor la del periodo.');
     }
     if (r.carteras.some((k: Obj) => k.resultado)) partes.push('Está valorada al precio de la última operación de cada producto, porque el extracto no trae cotizaciones de hoy.');
-    partes.push('¿Quieres ver cómo va cada producto?');
-    return partes.join(' ');
+    const g = graficoEvolucion(rs);
+    return [partes.join(' '), ...(g ? [g] : []), '¿Quieres ver cómo va cada producto?'].join('\n\n');
   },
 };
 
@@ -163,11 +188,19 @@ const PERFIL: Plantilla = {
   redactar(rs, ficha) {
     const c = ok(rs, 'comparar_con_modelo');
     if (!c) return `Ahora no puedo compararlo: ${fallo(rs, 'comparar_con_modelo')}`;
-    const filas = c.clases
-      .filter((k: Obj) => k.cartera !== '0.0' || k.modelo !== '0')
-      .map((k: Obj) => [CLASE[k.clase as keyof typeof CLASE], pct(k.cartera), pct(k.modelo)]);
+    const clases: Clase[] = c.clases.filter((k: Obj) => k.cartera !== '0.0' || k.modelo !== '0').map((k: Obj) => k.clase);
     const mayor = c.clases.find((k: Obj) => k.clase === c.mayorDesvio);
-    const partes = [`Comparo tu cartera con la cartera modelo del banco para un perfil ${perfilTexto(c.perfil).toLowerCase()} (comité del ${fecha(c.comite)}):`, tabla(['Clase', 'Tú', 'Modelo'], filas, [1, 2])];
+    const partes = [
+      `Comparo tu cartera con la cartera modelo del banco para un perfil ${perfilTexto(c.perfil).toLowerCase()} (comité del ${fecha(c.comite)}):`,
+      bloqueGrafico({
+        tipo: 'barras', titulo: 'Tu reparto frente a la cartera modelo', unidad: '%',
+        etiquetas: clases.map((cl) => CLASE[cl]),
+        series: [
+          { nombre: 'Tú', cifras: clases.map((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.cartera`)) },
+          { nombre: 'Modelo', cifras: clases.map((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.modelo`)) },
+        ],
+      }),
+    ];
     if (mayor) partes.push(`Lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: ${puntos(mayor.desvio)} puntos ${mayor.desvio.startsWith('-') ? 'por debajo' : 'por encima'} del modelo.`);
     partes.push(servicios(ficha).has('asesorada')
       ? 'Si quieres, preparo una propuesta para acercarla a tu perfil, con lo que costaría en impuestos, y se la paso a tu gestor.'
@@ -299,7 +332,7 @@ const VOLVER: Plantilla = {
   pregunta: '¿Cómo volvería a mi perfil?',
   para: (s) => s.size === 1 && s.has('asesorada'),
   canal: 'banca_privada',
-  llamadas: () => [['plan_al_modelo', {}]],
+  llamadas: () => [['plan_al_modelo', {}], ['comparar_con_modelo', {}]],
   redactar(rs) {
     const d = ok(rs, 'plan_al_modelo');
     if (!d) return `Ahora no puedo calcularlo: ${fallo(rs, 'plan_al_modelo')}`;
@@ -309,6 +342,18 @@ const VOLVER: Plantilla = {
     const t = d.simulacion;
     const imp = Number(t.impuestoAdicional);
     partes.push(`${imp > 0 ? `En impuestos, tu IRPF de este año subiría ${eur(t.impuestoAdicional)}.` : 'No pagarías impuestos por esto.'}${t.distanciaModelo ? ` La parte de tu cartera fuera del modelo pasaría del ${pct(t.distanciaModelo.antes)} al ${pct(t.distanciaModelo.despues)}.` : ''}`);
+    const clases = CLASES.filter((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.modelo`));
+    if (clases.length) {
+      partes.push(bloqueGrafico({
+        tipo: 'barras', titulo: 'Tu reparto: hoy, con el plan y en el modelo', unidad: '%',
+        etiquetas: clases.map((cl) => CLASE[cl]),
+        series: [
+          { nombre: 'Hoy', cifras: clases.map((cl) => idCifra(rs, 'plan_al_modelo', `plan.simulacion.peso.${cl}.antes`)) },
+          { nombre: 'Con el plan', cifras: clases.map((cl) => idCifra(rs, 'plan_al_modelo', `plan.simulacion.peso.${cl}.despues`)) },
+          { nombre: 'Modelo', cifras: clases.map((cl) => idCifra(rs, 'comparar_con_modelo', `modelo.${cl}.modelo`)) },
+        ],
+      }));
+    }
     for (const x of d.sinCubrir) partes.push(`Aún faltarían ${eur(x.falta)} en ${CLASE[x.clase as keyof typeof CLASE].toLowerCase()}: ${minus(x.porque)}`);
     const avisos = (d.idoneidad?.comprobaciones ?? []).filter((c: Obj) => c.resultado !== 'cumple').map((c: Obj) => c.texto);
     if (d.idoneidad?.idonea === false) partes.push(`Como propuesta no encajaría con tu perfil: ${avisos.join(' ')} Si quieres, se lo comento a tu gestor.`);
@@ -359,6 +404,14 @@ function porClase(cl: Clase): Plantilla {
           if (cl === 'liquidez') partes.push('Es el efectivo que no está invertido en ningún producto.');
           const suyas = (pos?.posiciones ?? []).filter((p: Obj) => p.clase === cl);
           if (suyas.length) partes.push(tablaPosiciones(suyas));
+          const conDinero = CLASES.filter((x) => k.importePorClase[x] !== '0.00');
+          if (!varias && conDinero.length > 1) {
+            partes.push(bloqueGrafico({
+              tipo: 'barras', titulo: 'Cómo se reparte tu cartera', unidad: 'EUR',
+              etiquetas: conDinero.map((x) => CLASE[x]),
+              series: [{ nombre: 'Tu cartera', cifras: conDinero.map((x) => idCifra(rs, 'resumen_cartera', `resumen.${k.id}.importe.${x}`)) }],
+            }));
+          }
         } else if (pos?.porGrupo) {
           // El informe dice tipos de producto. Si un grupo se llama como la clase, eso sí lo dice el banco.
           const igual = pos.porGrupo.find((g: Obj) => normal(g.grupo) === normal(CLASE[cl]));
@@ -461,7 +514,7 @@ async function turnoFijo(
   conv.mensajes.push({ role: 'assistant', content: texto });
   if (!t.apertura) conv.carril = 'fijo';
   traza.ms = Date.now() - t0;
-  const ids = new Set(auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])));
+  const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
   const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
   const respuesta: Respuesta = { texto, cifrasCitadas: [...citadas.values()], auditoria, traza };
   emitir({ tipo: 'fin', respuesta });

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { afirmacionesFalsas, auditar, type Evidencias, extraerNumeros } from '../src/agente/auditor';
+import { afirmacionesFalsas, auditar, avisoAuditor, type Evidencias, extraerNumeros } from '../src/agente/auditor';
+import { bloqueGrafico } from '../src/agente/grafico';
 import { DatosLocales, ejecutarHerramienta } from '../src/herramientas';
 
 let ev: Evidencias;
@@ -104,5 +105,26 @@ describe('Constantes de la ley solo en frases de impuestos', () => {
     expect(auditar('Te retienen el 19 % al vender.', vacio).ok).toBe(true);
     expect(auditar('Tu rentabilidad anual es del 21 %.', vacio).huerfanos.map((h) => h.texto)).toEqual(['21 %']);
     expect(auditar('Tu cartera vale 50.000,00 €.', vacio).huerfanos.map((h) => h.texto)).toEqual(['50.000,00 €']);
+  });
+});
+
+describe('gráficos: solo con cifras que ha calculado el motor', () => {
+  const g = (series: { nombre: string; cifras: (string | null)[] }[], extra: Record<string, unknown> = {}) =>
+    bloqueGrafico({ tipo: 'barras', titulo: 'Tu reparto frente al modelo', unidad: '%', etiquetas: ['Renta fija', 'Renta variable'], series, ...extra });
+
+  it('un gráfico con cifras registradas pasa, y sus ids cuentan como citadas', () => {
+    const a = auditar(`Mira:\n\n${g([{ nombre: 'Tú', cifras: ['modelo.renta_fija.cartera', 'modelo.renta_variable.cartera'] }])}`, ev);
+    expect(a.ok).toBe(true);
+    expect(a.graficos.ids).toEqual(['modelo.renta_fija.cartera', 'modelo.renta_variable.cartera']);
+  });
+
+  it('una cifra que no existe, otra unidad o un número en el título lo bloquean', () => {
+    expect(auditar(g([{ nombre: 'Tú', cifras: ['modelo.renta_fija.cartera', 'inventada.90'] }]), ev).graficos.errores[0]).toMatch(/no ha calculado ninguna herramienta/);
+    expect(auditar(g([{ nombre: 'Tú', cifras: ['resumen.lucia.valor', null] }]), ev).graficos.errores[0]).toMatch(/mezcla unidades/);
+    const a = auditar(g([{ nombre: 'Tú', cifras: [null, null] }], { titulo: 'Ganarás un 12,5 % más' }), ev);
+    expect(a.ok).toBe(false);
+    expect(a.huerfanos.map((h) => h.texto)).toEqual(['12,5 %']);
+    expect(auditar('```grafico\n{"tipo":"tarta"}\n```', ev).graficos.errores).toEqual(['un gráfico que no se puede leer']);
+    expect(avisoAuditor(auditar(g([{ nombre: 'Tú', cifras: ['x', null] }]), ev))).toMatch(/AUDITOR DE GRÁFICOS/);
   });
 });

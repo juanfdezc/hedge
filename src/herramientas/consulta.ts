@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
 import {
-  CERO, D, diasEntre, flujosCliente, NORMA_COMPENSACION, NORMA_FIFO, NORMA_GASTOS, NORMA_RENDIMIENTOS, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra,
+  CERO, D, diasEntre, evolucion as evolucionMotor, fechasDeCierre, flujosCliente, NORMA_COMPENSACION, NORMA_FIFO, NORMA_GASTOS, NORMA_RENDIMIENTOS, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra,
   r2, resumenFiscal, TIPO_RETENCION, TIPOS_MOVIMIENTO, tasaDelPeriodo, tirAnual,
 } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
@@ -246,6 +246,37 @@ export const rentabilidad = definir({
         ...(diasEntre(desde, hasta) < 365 ? ['El periodo es menor de un año: la TIR anualizada extrapola y conviene leer la del periodo.'] : []),
         ...avisoServicio(ctx),
       ],
+    };
+  },
+});
+
+/** Valor y aportado a fin de cada mes: para ver cómo ha ido, en una línea. */
+export const evolucion = definir({
+  nombre: 'evolucion',
+  descripcion:
+    'Cómo ha ido la cartera: valor y aportado neto a fin de cada mes desde la primera aportación, y el último día con datos. Para un gráfico o para «¿cómo he ido?». El extracto solo trae precios de operaciones: entre una y otra, el valor no se mueve.',
+  entrada: z.object({ cartera: cartera.optional() }),
+  servicios: [...TODOS],
+  porCartera: 'obligatoria',
+  async ejecutar(_e, ctx) {
+    if (!(await ctx.datos.movimientos(ctx.cartera!.id))) {
+      throw new ErrorHerramienta('no_encontrada', `De la ${ctx.cartera!.nombre} solo hay la foto del informe del banco: sin movimientos no se puede ver cómo ha ido.`);
+    }
+    const c = await cargarCartera(ctx);
+    const desde = [...c.movs].sort((a, b) => (a.fecha < b.fecha ? -1 : 1))[0]!.fecha;
+    const r = new Registro('evolucion');
+    const puntos = evolucionMotor(c.movs, c.productos, fechasDeCierre(desde, c.st.fechaUltimoMovimiento)).map((p) => {
+      const ev = [excel(c.fichero, p.filas)];
+      return {
+        fecha: p.fecha,
+        valor: r.eur(`${p.fecha}.valor`, `Valor de la cartera el ${fechaEs(p.fecha)}`, p.valor, ev, 'movimientos hasta ese día, al último precio conocido entonces'),
+        aportado: r.eur(`${p.fecha}.aportado`, `Aportado neto hasta el ${fechaEs(p.fecha)}`, p.aportado, ev, 'ingresos − retiradas hasta ese día'),
+      };
+    });
+    return {
+      datos: { desde, hasta: c.st.fechaUltimoMovimiento, puntos },
+      cifras: r.cifras,
+      avisos: ['Cada punto usa el último precio conocido hasta ese día, que es el de la última operación de cada producto: no es la cotización diaria.', ...avisoServicio(ctx)],
     };
   },
 });

@@ -5,3 +5,4 @@ export * from './prompt-gestor';
 export * from './plantillas';
 export * from './carriles';
 export * from './intencion';
+export * from './grafico';

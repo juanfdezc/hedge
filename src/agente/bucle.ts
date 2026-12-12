@@ -236,7 +236,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   };
   const cerrar = (texto: string, auditoria: Auditoria): Respuesta => {
     traza.ms = Date.now() - t0;
-    const ids = new Set(auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])));
+    const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
     // Una herramienta repetida en la conversación vuelve a registrar sus cifras: cada una se cita una vez, la más reciente.
     const citadas = new Map(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
     const respuesta = { texto, cifrasCitadas: [...citadas.values()], auditoria, traza };
