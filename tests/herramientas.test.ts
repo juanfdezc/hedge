@@ -203,26 +203,28 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(hilo.propuesta!.datos).toMatchObject({ operaciones: [{ tipo: 'traspaso', impuestos: '0.00' }] });
     expect(hilo.mensajes[0]).toMatchObject({ de: 'cliente', texto: expect.stringMatching(/deuda pública europea/) });
 
-    // El gestor lo ve, contesta y lo tramita en el banco. Cada paso queda en el historial.
+    // El gestor lo ve y contesta. Cada paso queda en el historial.
     await datos.verHilo(hilo.id, 'marta-r');
     await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Me parece bien. Lo preparo mañana.' });
-    const cerrado = await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Hecho: traspaso cursado.', tramitado: true });
-    expect(cerrado?.historial.map((h) => [h.estado, h.quien])).toEqual([
-      ['nuevo', 'faro (por lucia-m)'], ['visto', 'marta-r'], ['respondido', 'marta-r'], ['tramitado', 'marta-r'],
+    // Lo da por hecho el extracto, no un botón: Faro lo confirma con sus filas.
+    const confirmado = await datos.confirmarHilo(hilo.id, { texto: 'Ya se ve en tu cartera.', fichero: 'extracto.csv', filas: [84, 85] });
+    expect(confirmado?.historial.map((h) => [h.estado, h.quien])).toEqual([
+      ['nuevo', 'faro (por lucia-m)'], ['visto', 'marta-r'], ['respondido', 'marta-r'], ['confirmado', 'faro (extracto extracto.csv)'],
     ]);
-    // Un hilo tramitado ya no admite respuestas.
-    expect(await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Otra cosa' })).toBeNull();
+    expect(await datos.confirmarHilo(hilo.id, { texto: 'otra vez', fichero: 'x', filas: [] })).toBeNull();
+    // Contestar después no lo reabre.
+    expect((await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Perfecto.' }))?.estado).toBe('confirmado');
 
-    // Las respuestas llegan una vez al chat del cliente, y Faro las puede consultar.
+    // La respuesta del gestor y el aviso de Faro llegan una vez al chat del cliente, y Faro los puede consultar.
     const avisos = await datos.avisosCliente('lucia-m');
-    expect(avisos.map((m) => m.texto)).toEqual(['Me parece bien. Lo preparo mañana.', 'Hecho: traspaso cursado.']);
+    expect(avisos.map((m) => [m.de, m.texto])).toEqual([['gestor', 'Me parece bien. Lo preparo mañana.'], ['faro', 'Ya se ve en tu cartera.'], ['gestor', 'Perfecto.']]);
     // Hasta que el chat no confirma que los ha enseñado, siguen pendientes; otro cliente no puede marcarlos.
     await datos.marcarEntregados('pablo-r', avisos.map((m) => m.id));
-    expect(await datos.avisosCliente('lucia-m')).toHaveLength(2);
+    expect(await datos.avisosCliente('lucia-m')).toHaveLength(3);
     await datos.marcarEntregados('lucia-m', avisos.map((m) => m.id));
     expect(await datos.avisosCliente('lucia-m')).toEqual([]);
     const m = ok(await llamar('lucia-m', 'mensajes_gestor'));
-    expect(m.datos).toMatchObject({ hilos: [{ hilo: hilo.id, estado: 'tramitado por el gestor en el banco', mensajes: [{ de: 'cliente' }, { de: 'gestor' }, { de: 'gestor', tramitado: true }] }] });
+    expect(m.datos).toMatchObject({ hilos: [{ hilo: hilo.id, estado: 'hecho: el extracto del banco ya lo trae', mensajes: [{ de: 'cliente' }, { de: 'gestor' }, { de: 'faro', extracto: 'extracto.csv', filas: [84, 85] }, { de: 'gestor' }] }] });
     // Otro cliente no ve los hilos de Lucía.
     expect(ok(await llamar('pablo-r', 'mensajes_gestor')).datos).toEqual({ hilos: [] });
   });

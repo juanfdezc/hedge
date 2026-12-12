@@ -3,6 +3,8 @@ import { extname, join } from 'node:path';
 import { z } from 'zod';
 import { sha256 } from '../ingesta/comun';
 import type { AlmacenFormatos, ProponerMapeo } from '../ingesta/mapeo-asistido';
+import type { Movimiento } from '../motor';
+import { confirmarConExtracto, movimientosNuevos } from './confirmar';
 import type { DatosLocales } from './datos-locales';
 import { importarCliente, type InformeImportacion } from './importar';
 
@@ -46,6 +48,10 @@ export interface Novedad {
   fichero: string;
   /** El cliente no estaba: la entidad lo ha añadido. Si no, son datos al día de uno que ya estaba. */
   nuevo: boolean;
+  /** Si ya estaba: los movimientos que trae este fichero y no estaban antes. */
+  movimientos: Movimiento[];
+  /** Propuestas que este extracto confirma (ya trae sus operaciones). */
+  confirmados: string[];
 }
 
 export interface OpcionesFuentes {
@@ -100,7 +106,13 @@ export class CarpetaEntidad {
           : informe.errores[0] ?? 'No se ha podido leer.',
       };
       this.estados.set(nombre, estado);
-      if (informe.ok && informe.alias) novedades.push({ alias: informe.alias, nombre: informe.nombre ?? informe.alias, fichero: nombre, nuevo: !informe.reemplaza });
+      if (informe.ok && informe.alias) {
+        const ahora: Movimiento[] = [];
+        for (const k of informe.carteras) ahora.push(...((await datos.movimientos(k.id))?.movimientos ?? []));
+        const movimientos = informe.reemplaza ? movimientosNuevos(informe.previos ?? [], ahora) : [];
+        const confirmados = await confirmarConExtracto(datos, informe.alias, nombre, movimientos);
+        novedades.push({ alias: informe.alias, nombre: informe.nombre ?? informe.alias, fichero: nombre, nuevo: !informe.reemplaza, movimientos, confirmados });
+      }
     }
     // Un fichero que la entidad ha retirado deja de listarse; el cliente sigue con lo último que se cargó.
     for (const f of this.estados.keys()) if (!presentes.has(f)) this.estados.delete(f);

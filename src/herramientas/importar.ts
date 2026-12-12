@@ -5,6 +5,7 @@ import { type AlmacenFormatos, leerConAyuda, type ProponerMapeo } from '../inges
 import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto, type Servicio } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
+import type { Movimiento } from '../motor';
 import { type AltaCliente, type DatosLocales, valoracionDeInforme } from './datos-locales';
 
 /**
@@ -26,6 +27,8 @@ export interface InformeImportacion {
   falta: ('perfil' | 'nombre')[];
   /** El cliente ya estaba en Faro: estos datos sustituyen a los anteriores. */
   reemplaza: boolean;
+  /** Si ya estaba: sus movimientos de antes, para saber qué trae de nuevo este fichero (no se enseña). */
+  previos?: Movimiento[];
   errores: string[];
   avisos: string[];
 }
@@ -38,6 +41,16 @@ export interface OpcionesImportar {
   servicio?: Servicio;
   formatos?: AlmacenFormatos;
   proponer?: ProponerMapeo;
+}
+
+/** Si el cliente ya estaba: ids de sus carteras y, en el informe, sus movimientos de antes. */
+async function anteriores(datos: DatosLocales, alias: string, inf: InformeImportacion): Promise<string[] | null> {
+  const previo = await datos.cliente(alias);
+  if (!previo) return null;
+  inf.reemplaza = true;
+  inf.previos = [];
+  for (const k of previo.carteras) inf.previos.push(...((await datos.movimientos(k.id))?.movimientos ?? []));
+  return previo.carteras.map((k) => k.id);
 }
 
 const donde = (i: { hoja?: string; fila?: number; pagina?: number; mensaje: string }) =>
@@ -68,15 +81,15 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
     if (!informe.cuadra || inf.falta.length) return inf;
     const alias = op.alias ?? aliasDe(inf.nombre!);
     const multiples = informe.subcarteras.length > 1;
+    const antes = await anteriores(datos, alias, inf);
     inf.carteras = informe.subcarteras.map((s, i) => ({
-      id: multiples ? `${alias}-${i + 1}` : alias, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
+      id: antes?.length === informe.subcarteras.length ? antes[i]! : multiples ? `${alias}-${i + 1}` : alias, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
     }));
     if (inf.carteras.some((k) => k.servicioSupuesto)) inf.avisos.push('El informe no dice el tipo de servicio de alguna subcartera: se trata como asesorada (supuesto).');
     const alta: AltaCliente = {
       alias, perfil: perfil!,
       carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero)] })),
     };
-    inf.reemplaza = !!(await datos.cliente(alias));
     datos.agregarCliente(alta);
     inf.filas = informe.subcarteras.reduce((n, s) => n + s.posiciones.length, 0);
     inf.alias = alias;
@@ -113,9 +126,10 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
   for (const a of prep.avisos.map(donde)) if (!inf.avisos.includes(a)) inf.avisos.push(a);
   if (!prep.payload) return inf;
   const { cliente, cartera, productos } = prep.payload;
-  const id = cliente.alias;
+  const antes = await anteriores(datos, cliente.alias, inf);
+  // Con una sola cartera antes y ahora, se conserva su id: los hilos y lo que el gestor tenga apuntado siguen valiendo.
+  const id = antes?.length === 1 ? antes[0]! : cliente.alias;
   inf.carteras = [{ id, nombre: cartera.nombre, servicio: cartera.servicio, servicioSupuesto: cartera.servicio_supuesto }];
-  inf.reemplaza = !!(await datos.cliente(cliente.alias));
   datos.agregarCliente(
     { alias: cliente.alias, perfil: cliente.perfil_riesgo as Perfil, carteras: [{ ...inf.carteras[0]!, movimientos: { fichero, movimientos: ex.movimientos } }] },
     Object.fromEntries(productos.map(({ isin, ...ficha }) => [isin, ficha])),

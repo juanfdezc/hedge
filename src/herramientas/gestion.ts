@@ -4,7 +4,7 @@ import { definir } from './tipos';
 
 /**
  * Faro no ejecuta nada ni pide aprobaciones: lleva lo que el cliente quiere decir a su gestor, que lo ve, contesta y,
- * si hay que hacer algo, lo tramita él en el banco. La respuesta del gestor le llega al cliente en el chat.
+ * si hay que hacer algo, lo hace él en el banco. Cuando el siguiente extracto trae la operación, el hilo queda confirmado. La respuesta del gestor le llega al cliente en el chat.
  */
 const AVISO_HILO = 'Tu gestor lo verá en su bandeja. Si decide hacer algo, lo tramita él en el banco: Faro no ejecuta nada. Cuando conteste, su respuesta aparecerá en este chat.';
 
@@ -52,12 +52,12 @@ export const derivarAGestor = definir({
   },
 });
 
-const ESTADO = { nuevo: 'enviado, sin leer', visto: 'leído por el gestor', respondido: 'contestado por el gestor', tramitado: 'tramitado por el gestor en el banco' } as const;
+const ESTADO = { nuevo: 'enviado, sin leer', visto: 'leído por el gestor', respondido: 'contestado por el gestor', confirmado: 'hecho: el extracto del banco ya lo trae' } as const;
 
 export const mensajesGestor = definir({
   nombre: 'mensajes_gestor',
   descripcion:
-    'Lo que el cliente ha enviado a su gestor a través de Faro y lo que este ha contestado: estado de cada mensaje (sin leer, leído, contestado o tramitado en el banco) y sus respuestas. Para preguntas como "¿me ha contestado mi gestora?" o "¿en qué quedó lo del traspaso?".',
+    'Lo que el cliente ha enviado a su gestor a través de Faro y lo que este ha contestado: estado de cada mensaje (sin leer, leído, contestado o ya hecho según el extracto del banco) y sus respuestas. Para preguntas como "¿me ha contestado mi gestora?" o "¿en qué quedó lo del traspaso?".',
   entrada: z.object({ cartera: z.string().optional() }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
   porCartera: 'opcional',
@@ -67,7 +67,7 @@ export const mensajesGestor = definir({
       datos: {
         hilos: hilos.map((h) => ({
           hilo: h.id, tipo: h.tipo, cartera: h.cartera, estado: ESTADO[h.estado], enviado: h.creado.slice(0, 10),
-          mensajes: h.mensajes.map((m) => ({ de: m.de === 'gestor' ? 'gestor' : 'cliente', fecha: m.cuando.slice(0, 10), texto: m.texto, ...(m.tramitado ? { tramitado: true } : {}) })),
+          mensajes: h.mensajes.map((m) => ({ de: m.de, fecha: m.cuando.slice(0, 10), texto: m.texto, ...(m.evidencia ? { extracto: m.evidencia.fichero, filas: m.evidencia.filas } : {}) })),
         })),
       },
       cifras: [],

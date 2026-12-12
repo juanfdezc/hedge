@@ -33,14 +33,13 @@ export async function marcarVisto(formData: FormData) {
 }
 
 /**
- * El gestor contesta al cliente. Con «tramitado», dice que ya lo ha hecho en el banco (Faro no ejecuta nada) y el hilo se cierra.
- * La respuesta le aparece al cliente en su chat.
+ * El gestor contesta al cliente; la respuesta le aparece en su chat. Si hay que hacer algo, lo hace él en el banco:
+ * Faro no ejecuta, y lo da por hecho cuando el siguiente extracto de la entidad trae la operación.
  */
 export async function responder(formData: FormData) {
   const s = await gestor();
-  const tramitado = formData.get('tramitado') === '1';
-  const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200) || (tramitado ? 'Hecho: lo he tramitado en el banco. Lo verás en tu próximo extracto.' : '');
+  const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200);
   if (!texto) return;
-  await (await datos()).responderHilo(String(formData.get('id')), { quien: s.usuario, texto, tramitado });
+  await (await datos()).responderHilo(String(formData.get('id')), { quien: s.usuario, texto });
   revalidatePath('/gestor');
 }

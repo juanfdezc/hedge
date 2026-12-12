@@ -4,7 +4,7 @@ import { leerSesion, usuario } from '@/lib/sesion';
 export const dynamic = 'force-dynamic';
 
 /**
- * Respuestas del gestor que el cliente aún no ha visto. El chat las pide cada pocos segundos y las enseña solas:
+ * Respuestas del gestor (y avisos de Faro, como que el extracto ya trae la operación) que el cliente aún no ha visto. El chat las pide cada pocos segundos y las enseña solas:
  * no pasan por el modelo (son palabras del gestor, tal cual). Cuando las ha enseñado, lo confirma con POST.
  */
 export async function GET() {
@@ -18,8 +18,7 @@ export async function GET() {
     avisos: nuevos.map((m) => {
       const h = hilos.get(m.hilo);
       return {
-        id: m.id, hilo: m.hilo, quien: usuario(m.quien)?.nombre ?? m.quien, texto: m.texto, cuando: m.cuando,
-        tramitado: !!m.tramitado, sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '',
+        id: m.id, hilo: m.hilo, de: m.de, quien: m.de === 'faro' ? 'Faro' : (usuario(m.quien)?.nombre ?? m.quien), texto: m.texto, cuando: m.cuando, sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '',
       };
     }),
   });

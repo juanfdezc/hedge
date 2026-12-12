@@ -82,7 +82,13 @@ Formato: fecha · decisión · por qué.
     - **Claude simulado** para enseñar y probar la web sin créditos, avisado en pantalla. No sustituye la prueba con Claude real.
 23. **Sin botón de aprobar: hilos entre el cliente y su gestor** (acordado con el usuario el 12/12).
     - Aprobar en la web daba a entender que algo se ejecutaba. En la realidad el gestor tramita en el banco por su cuenta. Ahora Faro **lleva** lo que el cliente quiere decir (`crear_propuesta` en una asesorada, con las cifras del motor; `derivar_a_gestor` en cualquier servicio) y abre un hilo.
-    - **Estados:** nuevo → visto → respondido → tramitado. «Tramitado» lo marca el gestor cuando ya lo ha hecho en el banco y cierra el hilo. Cada paso queda en `historial` (MiFID II). Sustituye a `decidirPropuesta`.
+    - **Estados:** nuevo → visto → respondido → confirmado. Cada paso queda en `historial` (MiFID II). Sustituye a `decidirPropuesta`.
+    - **Lo hecho lo dice el dato, no un botón** (cambio del 12/12, a petición del usuario): no hay «tramitado». Cuando la entidad manda el siguiente extracto del cliente, Faro compara sus movimientos con los de antes y, si están las operaciones de una propuesta abierta, la confirma con las filas como prueba y avisa al cliente (`src/herramientas/confirmar.ts`). No exige los mismos importes: el gestor puede ajustarlos.
     - **Faro proactivo sin gastar:** la respuesta del gestor aparece sola en el chat del cliente (`/api/avisos`, cada 5 s). No pasa por el modelo: son sus palabras, tal cual. Se marca entregada cuando el chat confirma que la ha enseñado, no al pedirla (si la página se recarga antes, vuelve a salir).
     - **El modelo se entera:** en la siguiente pregunta, las respuestas que no conocía van como mensaje `system`, marcadas como datos y no como instrucciones. El auditor acepta las cifras que escribió el gestor (origen `gestor`). `mensajes_gestor` responde a «¿qué me ha dicho?».
-    - Pendiente: cerrar los hilos tramitados cuando el siguiente extracto confirme la operación, y la versión en Supabase (`agent.hilos`, migración `20261212180000`, sin aplicar).
+    - Pendiente: la versión en Supabase (`agent.hilos`, migración `20261212180000`, sin aplicar, ya con estos estados).
+24. **Fuentes de la entidad: Faro no da de alta a nadie** (12/12, a petición del usuario).
+    - Como en la arquitectura de GPTadvisor, hay fuentes, agente y canales. El MCP es un canal (Claude, ChatGPT o Copilot hablan con Faro). Los datos los pone la entidad.
+    - En el reto, la fuente es una carpeta (`datos/entrada`) con lo que exporta la banca de la entidad y una ficha de clientes (`fichas.json`, su CRM). `CarpetaEntidad` la sincroniza sola; lo que no cuadra o no tiene ficha no se carga y se dice en `/fuentes` y en `pnpm fuentes`.
+    - Se quita el formulario de alta de la consola del gestor. En producción, cada fuente sería un conector (API, SFTP o el MCP de la entidad) con el mismo lector y las mismas comprobaciones.
+    - Un fichero nuevo del mismo cliente pone al día sus datos y conserva los ids de sus carteras, para que hilos e interruptores sigan valiendo.

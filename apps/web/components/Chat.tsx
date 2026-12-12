@@ -7,7 +7,7 @@ interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: str
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
-interface AvisoGestor { id: string; hilo: string; quien: string; texto: string; cuando: string; tramitado: boolean; sobre: string; original: string }
+interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string }
 interface Turno {
   aviso?: AvisoGestor;
   pregunta: string;
@@ -95,6 +95,19 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
 
 function Aviso({ a }: { a: AvisoGestor }) {
   const hora = new Date(a.cuando).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  if (a.de === 'faro') {
+    return (
+      <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 6, padding: '14px 18px', borderRadius: 22, background: 'var(--cian-claro)', color: 'var(--cian-osc)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="punto" />
+          <b style={{ fontWeight: 600, fontSize: 14 }}>Hecho: ya se ve en tu cartera</b>
+          <span className="mono" style={{ marginLeft: 'auto', fontSize: 11 }}>{hora}</span>
+        </div>
+        <p style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--tinta)' }}>{a.texto}</p>
+        {a.original && <p style={{ fontSize: 12, color: 'var(--gris)' }}>Tu propuesta: {a.original}</p>}
+      </div>
+    );
+  }
   return (
     <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 24, background: 'var(--violeta-claro)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -105,7 +118,6 @@ function Aviso({ a }: { a: AvisoGestor }) {
       </div>
       {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--violeta)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
       <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
-      {a.tramitado && <p className="mono" style={{ fontSize: 12, color: 'var(--cian-osc)' }}>Lo ha tramitado en el banco. Lo verás en tu próximo extracto.</p>}
       <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual. Puedes preguntarme lo que quieras sobre ello.</p>
     </div>
   );

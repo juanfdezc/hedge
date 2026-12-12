@@ -45,8 +45,7 @@ export default async function Gestor() {
   const fueraDePerfil = clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).length;
   const hilos = await d.hilos();
   const sinLeer = hilos.filter((h) => h.estado === 'nuevo').length;
-  const abiertos = hilos.filter((h) => h.estado !== 'tramitado');
-  const cerrados = hilos.filter((h) => h.estado === 'tramitado');
+  const abiertos = hilos.filter((h) => h.estado !== 'respondido' && h.estado !== 'confirmado');
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
 
@@ -67,9 +66,9 @@ export default async function Gestor() {
               <div style={{ fontSize: 12, color: '#E4DDFF' }}>mensajes de clientes</div>
             </div>
             <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--naranja-claro)' }}>
-              <div style={{ fontSize: 13, color: '#7A2E0A' }}>Abiertos</div>
+              <div style={{ fontSize: 13, color: '#7A2E0A' }}>Por contestar</div>
               <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--naranja)' }}>{abiertos.length}</div>
-              <div style={{ fontSize: 12, color: '#7A2E0A' }}>sin tramitar todavía</div>
+              <div style={{ fontSize: 12, color: '#7A2E0A' }}>de tus clientes</div>
             </div>
             <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--tinta)', color: '#fff' }}>
               <div style={{ fontSize: 13, color: '#A9AECB' }}>Fuera de perfil</div>
@@ -82,7 +81,7 @@ export default async function Gestor() {
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ margin: '8px 4px 0' }}>
             <h2 style={{ fontSize: 20, fontWeight: 700 }}>Lo que tus clientes te dicen a través de Faro</h2>
-            <p style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>Faro no ejecuta nada. Tú contestas y, si hay que hacer algo, lo tramitas en el banco. Tu respuesta le aparece al cliente en su chat.</p>
+            <p style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>Faro no ejecuta nada. Tú contestas y, si hay que hacer algo, lo haces en el banco. Tu respuesta le aparece al cliente en su chat, y cuando el extracto del banco trae la operación, Faro le avisa de que ya está hecha.</p>
           </div>
           {!hilos.length && (
             <div className="tarjeta" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -90,15 +89,7 @@ export default async function Gestor() {
               <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Faro te lo traerá aquí con las cifras ya calculadas.</p>
             </div>
           )}
-          {abiertos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
-          {cerrados.length > 0 && (
-            <details className="tarjeta">
-              <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 15 }}>Tramitados ({cerrados.length})</summary>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>
-                {cerrados.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
-              </div>
-            </details>
-          )}
+          {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
         </section>
 
         <ResumenFuentes />
@@ -185,7 +176,7 @@ const ESTADO = {
   nuevo: { texto: 'SIN LEER', fondo: 'var(--violeta)', color: '#fff' },
   visto: { texto: 'LEÍDO', fondo: 'var(--violeta-claro)', color: 'var(--violeta-osc)' },
   respondido: { texto: 'CONTESTADO', fondo: 'var(--naranja-claro)', color: 'var(--naranja)' },
-  tramitado: { texto: 'TRAMITADO', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
+  confirmado: { texto: 'HECHO · LO TRAE EL EXTRACTO', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
 } as const;
 
 const MOTIVO: Record<string, string> = { pide_gestor: 'quiere hablar contigo', recomendacion: 'pide una recomendación', faltan_datos: 'faltan datos', queja: 'queja', otro: 'consulta' };
@@ -193,7 +184,6 @@ const MOTIVO: Record<string, string> = { pide_gestor: 'quiere hablar contigo', r
 function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
   const cu = usuario(h.cliente);
   const e = ESTADO[h.estado];
-  const abierto = h.estado !== 'tramitado';
   return (
     <article className="tarjeta" style={{ padding: 0, overflow: 'hidden', boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--violeta), 0 24px 60px rgba(106,79,240,.16)' : undefined }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '18px 24px', borderBottom: '1px solid var(--linea)' }}>
@@ -206,29 +196,31 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
       </div>
       <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {h.mensajes.map((m) => (
+          m.de === 'faro' ? (
+            <div key={m.id} style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '8px 14px', borderRadius: 14, background: 'var(--cian-claro)', color: 'var(--cian-osc)' }}>
+              <span className="punto" /> {m.texto} <span className="mono" style={{ fontSize: 11 }}>· {hora(m.cuando)}</span>
+            </div>
+          ) : (
           <div key={m.id} style={{ alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start', maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="mono" style={{ fontSize: 11, color: 'var(--gris)', alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start' }}>
-              {m.de === 'gestor' ? `${usuario(m.quien)?.nombre ?? m.quien}${m.tramitado ? ' · tramitado' : ''}` : `${cu?.nombre ?? h.cliente}, por boca de Faro`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
+              {m.de === 'gestor' ? (usuario(m.quien)?.nombre ?? m.quien) : `${cu?.nombre ?? h.cliente}, por boca de Faro`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
             </span>
             <div style={{ fontSize: 15, lineHeight: 1.5, padding: '12px 16px', borderRadius: m.de === 'gestor' ? '20px 20px 6px 20px' : '20px 20px 20px 6px', background: m.de === 'gestor' ? 'var(--tinta)' : 'var(--fondo)', color: m.de === 'gestor' ? '#fff' : undefined }}>{m.texto}</div>
           </div>
+          )
         ))}
 
         {h.propuesta && <DetallePropuesta d={h.propuesta.datos as DatosPropuesta} cifras={h.propuesta.cifras.length} />}
 
-        {abierto && (
           <form action={responder} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input type="hidden" name="id" value={h.id} />
             <label htmlFor={`resp-${h.id}`} className="oculto">Tu respuesta a {cu?.nombre ?? h.cliente}</label>
             <textarea id={`resp-${h.id}`} name="texto" maxLength={1200} rows={2} placeholder={`Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               <button className="boton primario">Responder</button>
-              <button className="boton" name="tramitado" value="1">Responder y marcar tramitado</button>
               {h.estado === 'nuevo' && <button className="boton" formAction={marcarVisto} style={{ color: 'var(--gris)' }}>Marcar como leído</button>}
-              <span style={{ fontSize: 12, color: 'var(--gris)' }}>«Tramitado» quiere decir que ya lo has hecho tú en el banco.</span>
             </div>
           </form>
-        )}
 
         <ol className="mono" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--gris)', display: 'flex', flexDirection: 'column', gap: 4 }}>
           {h.historial.map((p, i) => (

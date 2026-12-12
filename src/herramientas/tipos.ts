@@ -95,21 +95,23 @@ export interface PropuestaHilo {
 
 /**
  * Hilo entre el cliente y su gestor. Faro lo abre cuando el cliente quiere comunicar algo (una propuesta o una consulta);
- * el gestor lo ve, contesta y, si hay que hacer algo, lo tramita él en el banco. Faro nunca ejecuta.
- * nuevo → visto → respondido → tramitado. Cada paso queda en `historial` (MiFID II, decisión 10).
+ * el gestor lo ve, contesta y, si hay que hacer algo, lo hace él en el banco. Faro nunca ejecuta.
+ * nuevo → visto → respondido, y confirmado cuando el siguiente extracto de la entidad trae la operación propuesta
+ * (lo dice el dato, no un botón). Cada paso queda en `historial` (MiFID II, decisión 10).
  */
-export type EstadoHilo = 'nuevo' | 'visto' | 'respondido' | 'tramitado';
+export type EstadoHilo = 'nuevo' | 'visto' | 'respondido' | 'confirmado';
 
 export interface MensajeHilo {
   id: string;
-  de: 'cliente' | 'gestor';
-  /** Quién lo escribe: el alias del cliente (por boca de Faro) o el usuario del gestor. */
+  /** faro: aviso automático, por ejemplo que el extracto ya trae la operación. */
+  de: 'cliente' | 'gestor' | 'faro';
+  /** Quién lo escribe: el alias del cliente (por boca de Faro), el usuario del gestor o «faro». */
   quien: string;
   texto: string;
   cuando: string;
-  /** El gestor marca con él que lo ha tramitado en el banco. */
-  tramitado?: boolean;
-  /** Ya se le ha enseñado al cliente en su chat (solo mensajes del gestor). */
+  /** Si lo confirma un extracto: el fichero y sus filas. */
+  evidencia?: { fichero: string; filas: number[] };
+  /** Ya se le ha enseñado al cliente en su chat (mensajes del gestor y de Faro). */
   entregado?: boolean;
 }
 
@@ -152,9 +154,11 @@ export interface Datos {
   hilos(filtro?: { cliente?: string }): Promise<Hilo[]>;
   /** El gestor lo ha visto (solo pasa de nuevo a visto). */
   verHilo(id: string, quien: string): Promise<Hilo | null>;
-  /** El gestor contesta. Con `tramitado`, dice que ya lo ha hecho en el banco y el hilo se cierra. */
-  responderHilo(id: string, m: { quien: string; texto: string; tramitado?: boolean }): Promise<Hilo | null>;
-  /** Mensajes del gestor que el cliente aún no ha visto en su chat, del más antiguo al más reciente. No cambia nada. */
+  /** El gestor contesta. */
+  responderHilo(id: string, m: { quien: string; texto: string }): Promise<Hilo | null>;
+  /** Un extracto de la entidad trae la operación propuesta: el hilo queda confirmado, con sus filas. */
+  confirmarHilo(id: string, c: { texto: string; fichero: string; filas: number[] }): Promise<Hilo | null>;
+  /** Mensajes del gestor y avisos de Faro que el cliente aún no ha visto en su chat, del más antiguo al más reciente. No cambia nada. */
   avisosCliente(cliente: string): Promise<(MensajeHilo & { hilo: string })[]>;
   /** El chat del cliente confirma que ya los ha enseñado. Solo marca mensajes del gestor de ese cliente. */
   marcarEntregados(cliente: string, ids: string[]): Promise<void>;

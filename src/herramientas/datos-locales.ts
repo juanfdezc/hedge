@@ -180,24 +180,33 @@ export class DatosLocales implements Datos {
     return h;
   }
 
-  async responderHilo(id: string, m: { quien: string; texto: string; tramitado?: boolean }) {
+  async responderHilo(id: string, m: { quien: string; texto: string }) {
     const h = this.bandeja.find((x) => x.id === id);
     const texto = m.texto.trim();
-    if (!h || h.estado === 'tramitado' || !texto) return null;
-    h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'gestor', quien: m.quien, texto, cuando: new Date().toISOString(), ...(m.tramitado ? { tramitado: true } : {}) });
+    if (!h || !texto) return null;
+    h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'gestor', quien: m.quien, texto, cuando: new Date().toISOString() });
     if (h.estado === 'nuevo') this.paso(h, 'visto', m.quien);
-    this.paso(h, m.tramitado ? 'tramitado' : 'respondido', m.quien);
+    // Contestar a un hilo ya confirmado no lo reabre.
+    if (h.estado !== 'confirmado') this.paso(h, 'respondido', m.quien);
+    return h;
+  }
+
+  async confirmarHilo(id: string, c: { texto: string; fichero: string; filas: number[] }) {
+    const h = this.bandeja.find((x) => x.id === id);
+    if (!h || h.estado === 'confirmado') return null;
+    h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'faro', quien: 'faro', texto: c.texto, cuando: new Date().toISOString(), evidencia: { fichero: c.fichero, filas: c.filas } });
+    this.paso(h, 'confirmado', `faro (extracto ${c.fichero})`);
     return h;
   }
 
   async avisosCliente(cliente: string) {
     return this.bandeja.filter((h) => h.cliente === cliente)
-      .flatMap((h) => h.mensajes.filter((x) => x.de === 'gestor' && !x.entregado).map((x) => ({ ...x, hilo: h.id })))
+      .flatMap((h) => h.mensajes.filter((x) => x.de !== 'cliente' && !x.entregado).map((x) => ({ ...x, hilo: h.id })))
       .sort((a, b) => a.cuando.localeCompare(b.cuando));
   }
 
   async marcarEntregados(cliente: string, ids: string[]) {
-    for (const h of this.bandeja.filter((x) => x.cliente === cliente)) for (const m of h.mensajes) if (m.de === 'gestor' && ids.includes(m.id)) m.entregado = true;
+    for (const h of this.bandeja.filter((x) => x.cliente === cliente)) for (const m of h.mensajes) if (m.de !== 'cliente' && ids.includes(m.id)) m.entregado = true;
   }
 
 }
