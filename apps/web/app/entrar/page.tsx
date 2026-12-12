@@ -1,11 +1,13 @@
 import { Mascota } from '@/components/Mascota';
+import { datos } from '@/lib/servidor';
 import { usuarios } from '@/lib/sesion';
 import { entrar } from '../acciones';
 
-// Los clientes dados de alta desde la consola del gestor aparecen aquí sin reiniciar.
+// Los clientes que la entidad deja en su carpeta de entrada aparecen aquí sin reiniciar.
 export const dynamic = 'force-dynamic';
 
-export default function Entrar() {
+export default async function Entrar() {
+  await datos(); // sincroniza las fuentes de la entidad antes de listar
   return (
     <main className="pagina" style={{ maxWidth: 880, margin: '0 auto', paddingTop: 72 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>

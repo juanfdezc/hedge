@@ -2,11 +2,10 @@ import Decimal from 'decimal.js';
 import type { Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
-import { Importador } from '@/components/Importador';
 import { Mascota } from '@/components/Mascota';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
-import { controlesDe, datos } from '@/lib/servidor';
+import { controlesDe, datos, fuentes } from '@/lib/servidor';
 import { clientes as listaClientes, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { cambiarControl, marcarVisto, responder } from './acciones';
@@ -102,7 +101,7 @@ export default async function Gestor() {
           )}
         </section>
 
-        <Importador />
+        <ResumenFuentes />
 
         <section className="tarjeta" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '20px 24px 8px', display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -269,6 +268,24 @@ function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: number }) 
       </div>
       <p className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>Calculado por el motor al enviarla · {cifras} cifras con fuente</p>
     </div>
+  );
+}
+
+/** Lo que la entidad le ha pasado a Faro. El gestor no sube nada: solo ve si todo ha entrado bien. */
+function ResumenFuentes() {
+  const f = fuentes();
+  const ficheros = f.ficheros();
+  const mal = ficheros.filter((x) => x.estado !== 'cargado').length + (f.errorFichas ? 1 : 0);
+  return (
+    <a href="/fuentes" className="tarjeta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', textDecoration: 'none', color: 'inherit', padding: '16px 24px' }}>
+      <span className="punto" style={mal ? { background: 'var(--naranja)' } : undefined} />
+      <b style={{ fontWeight: 600 }}>Datos de la entidad</b>
+      <span style={{ fontSize: 14, color: 'var(--gris)' }}>
+        {ficheros.length} {ficheros.length === 1 ? 'fichero' : 'ficheros'} en la carpeta de entrada · {mal ? `${mal} por revisar` : 'todo cargado y cuadrado'}
+        {f.ultimaSincronizacion ? ` · mirado a las ${new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : ''}
+      </span>
+      <span style={{ marginLeft: 'auto', fontSize: 14, color: 'var(--violeta)', fontWeight: 600 }}>Ver fuentes →</span>
+    </a>
   );
 }
 

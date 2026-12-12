@@ -1,4 +1,4 @@
-import { aliasDe, perfilDe, type Perfil, sha256 } from '../ingesta/comun';
+import { aliasDe, perfilDe, type Perfil } from '../ingesta/comun';
 import { tipoDeFichero } from '../ingesta/tabla';
 import { leerInformeCartera } from '../ingesta/informe-pdf';
 import { type AlmacenFormatos, leerConAyuda, type ProponerMapeo } from '../ingesta/mapeo-asistido';
@@ -24,11 +24,15 @@ export interface InformeImportacion {
   carteras: { id: string; nombre: string; servicio: Servicio; servicioSupuesto: boolean }[];
   /** Lo que falta para poder darlo de alta (perfil, servicio…), para pedírselo al gestor. */
   falta: ('perfil' | 'nombre')[];
+  /** El cliente ya estaba en Faro: estos datos sustituyen a los anteriores. */
+  reemplaza: boolean;
   errores: string[];
   avisos: string[];
 }
 
 export interface OpcionesImportar {
+  /** Alias del cliente en la entidad. Si no viene, sale del nombre. Las carteras toman ids estables a partir de él. */
+  alias?: string;
   nombre?: string;
   perfil?: string;
   servicio?: Servicio;
@@ -39,12 +43,14 @@ export interface OpcionesImportar {
 const donde = (i: { hoja?: string; fila?: number; pagina?: number; mensaje: string }) =>
   `${i.pagina ? `p. ${i.pagina}: ` : i.fila ? `fila ${i.fila}: ` : ''}${i.mensaje}`;
 
-/** Lee un extracto o informe de un cliente nuevo y, si se puede leer entero y cuadra, lo da de alta en `datos`. */
+/**
+ * Lee el extracto o el informe de un cliente que manda la entidad y, si se lee entero y cuadra, lo carga en `datos`.
+ * Si el cliente ya existe, sus datos se sustituyen por los nuevos (mismo alias, mismas carteras).
+ */
 export async function importarCliente(datos: DatosLocales, contenido: Uint8Array, fichero: string, op: OpcionesImportar = {}): Promise<InformeImportacion> {
   const inf: InformeImportacion = {
-    ok: false, fichero, alias: null, nombre: op.nombre?.trim() || null, contenido: null, via: null, formato: null, filas: 0, carteras: [], falta: [], errores: [], avisos: [],
+    ok: false, fichero, alias: null, nombre: op.nombre?.trim() || null, contenido: null, via: null, formato: null, filas: 0, carteras: [], falta: [], reemplaza: false, errores: [], avisos: [],
   };
-  const sufijo = sha256(contenido).slice(0, 6);
 
   if (tipoDeFichero(contenido) === 'pdf') {
     inf.contenido = 'informe PDF';
@@ -60,16 +66,17 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
     if (!perfil) inf.falta.push('perfil');
     if (!inf.nombre) inf.falta.push('nombre');
     if (!informe.cuadra || inf.falta.length) return inf;
-    const alias = aliasDe(inf.nombre!);
+    const alias = op.alias ?? aliasDe(inf.nombre!);
     const multiples = informe.subcarteras.length > 1;
     inf.carteras = informe.subcarteras.map((s, i) => ({
-      id: `${alias}-${i + 1}-${sufijo}`, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
+      id: multiples ? `${alias}-${i + 1}` : alias, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
     }));
     if (inf.carteras.some((k) => k.servicioSupuesto)) inf.avisos.push('El informe no dice el tipo de servicio de alguna subcartera: se trata como asesorada (supuesto).');
     const alta: AltaCliente = {
       alias, perfil: perfil!,
       carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero)] })),
     };
+    inf.reemplaza = !!(await datos.cliente(alias));
     datos.agregarCliente(alta);
     inf.filas = informe.subcarteras.reduce((n, s) => n + s.posiciones.length, 0);
     inf.alias = alias;
@@ -100,14 +107,15 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
   if (!inf.nombre) inf.falta.push('nombre');
   if (inf.falta.length) return inf;
   const prep = prepararExtracto(contenido, ex, catalogo, {
-    nombreFichero: fichero, nombre: inf.nombre!, perfil: perfil!, ...(op.servicio ? { servicio: op.servicio } : {}),
+    nombreFichero: fichero, nombre: inf.nombre!, perfil: perfil!, ...(op.servicio ? { servicio: op.servicio } : {}), ...(op.alias ? { alias: op.alias } : {}),
   });
   inf.errores.push(...prep.errores.map(donde));
-  inf.avisos.push(...prep.avisos.map(donde));
+  for (const a of prep.avisos.map(donde)) if (!inf.avisos.includes(a)) inf.avisos.push(a);
   if (!prep.payload) return inf;
   const { cliente, cartera, productos } = prep.payload;
-  const id = `${cliente.alias}-${sufijo}`;
+  const id = cliente.alias;
   inf.carteras = [{ id, nombre: cartera.nombre, servicio: cartera.servicio, servicioSupuesto: cartera.servicio_supuesto }];
+  inf.reemplaza = !!(await datos.cliente(cliente.alias));
   datos.agregarCliente(
     { alias: cliente.alias, perfil: cliente.perfil_riesgo as Perfil, carteras: [{ ...inf.carteras[0]!, movimientos: { fichero, movimientos: ex.movimientos } }] },
     Object.fromEntries(productos.map(({ isin, ...ficha }) => [isin, ficha])),

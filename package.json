@@ -20,7 +20,8 @@
     "mcp": "tsx scripts/mcp.ts",
     "mcp:http": "tsx scripts/mcp-http.ts",
     "web": "pnpm --filter @faro/web dev",
-    "corpus": "tsx scripts/corpus.ts"
+    "corpus": "tsx scripts/corpus.ts",
+    "fuentes": "tsx scripts/fuentes.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

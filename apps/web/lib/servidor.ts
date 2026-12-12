@@ -1,17 +1,25 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Conversacion } from 'faro/agente';
-import { type Controles, DatosLocales } from 'faro/herramientas';
+import { CarpetaEntidad, type Controles, DatosLocales, type Novedad } from 'faro/herramientas';
+import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
+import { registrarCliente } from './sesion';
 
 /**
  * Estado del servidor de la demo, en memoria. Los datos salen de datos/ (los mismos que en Supabase);
- * las conversaciones, propuestas e interruptores se pierden al reiniciar hasta que exista DatosSupabase.
+ * las conversaciones, hilos e interruptores se pierden al reiniciar hasta que exista DatosSupabase.
  */
 interface Estado {
   datos: Promise<DatosLocales>;
   conversaciones: Map<string, Conversacion>;
   /** Interruptores del gestor por cliente. */
   controles: Map<string, Controles>;
+  /** La carpeta de entrada de la entidad (lib/fuentes): lo que le pasa a Faro, sincronizado solo. */
+  fuentes?: CarpetaEntidad;
+  sincronizando?: Promise<void> | null;
+  ultimaVez?: number;
+  /** Clientes que han entrado o se han puesto al día con un fichero de la entidad, con su hora. */
+  novedades?: (Novedad & { cuando: string })[];
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -23,7 +31,38 @@ if (existsSync(resolve(RAIZ, '.env'))) process.loadEnvFile(resolve(RAIZ, '.env')
 const g = globalThis as typeof globalThis & { __faro?: Estado };
 const estado: Estado = (g.__faro ??= { datos: DatosLocales.crear(RAIZ), conversaciones: new Map(), controles: new Map() });
 
-export const datos = () => estado.datos;
+// Fuentes de la entidad: FARO_ENTRADA cambia la carpeta (por defecto datos/entrada).
+estado.fuentes ??= new CarpetaEntidad(resolve(RAIZ, process.env.FARO_ENTRADA ?? 'datos/entrada'), {
+  formatos: new FormatosLocales(resolve(RAIZ, 'datos/formatos')),
+  // Un formato que el código no entiende lo propone un modelo y el código lo comprueba. Con Claude simulado, no.
+  ...(process.env.FARO_CLAUDE === 'simulado' ? {} : { proponer: (muestra: string, correccion?: string) => proponerConClaude()(muestra, correccion) }),
+});
+estado.novedades ??= [];
+export const fuentes = () => estado.fuentes!;
+export const novedades = () => estado.novedades!;
+
+/** Sincroniza la carpeta de la entidad como mucho cada 3 segundos; las peticiones a la vez esperan a la misma. */
+async function sincronizar(d: DatosLocales) {
+  if (estado.sincronizando) return estado.sincronizando;
+  if (Date.now() - (estado.ultimaVez ?? 0) < 3000) return;
+  estado.sincronizando = (async () => {
+    for (const n of await estado.fuentes!.sincronizar(d)) {
+      registrarCliente(n.alias, n.nombre, `Datos de la entidad · ${n.fichero}`);
+      estado.novedades!.push({ ...n, cuando: new Date().toISOString() });
+    }
+  })().finally(() => {
+    estado.sincronizando = null;
+    estado.ultimaVez = Date.now();
+  });
+  return estado.sincronizando;
+}
+
+/** Los datos, al día con lo que la entidad haya dejado en su carpeta. */
+export async function datos() {
+  const d = await estado.datos;
+  await sincronizar(d).catch((e) => console.error('Fuentes de la entidad:', e));
+  return d;
+}
 export const conversaciones = estado.conversaciones;
 export const controlesDe = (cliente: string): Controles => estado.controles.get(cliente) ?? {};
 export const ponerControles = (cliente: string, c: Controles) => void estado.controles.set(cliente, c);

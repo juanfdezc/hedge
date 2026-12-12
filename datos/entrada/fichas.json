@@ -1,0 +1,5 @@
+{
+  "clientes": [
+    { "fichero": "banco-atlantico.csv", "nombre": "Ana P.", "perfil": "moderado", "servicio": "no_asesorada" }
+  ]
+}

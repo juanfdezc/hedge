@@ -1,0 +1,129 @@
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { z } from 'zod';
+import { sha256 } from '../ingesta/comun';
+import type { AlmacenFormatos, ProponerMapeo } from '../ingesta/mapeo-asistido';
+import type { DatosLocales } from './datos-locales';
+import { importarCliente, type InformeImportacion } from './importar';
+
+/**
+ * Fuentes de la entidad. Faro no se conecta a los bancos ni da de alta a nadie: es la entidad quien le pasa sus datos.
+ * En el reto, la fuente es una carpeta donde la entidad deja lo que exporta su banca (extractos en Excel o CSV,
+ * informes en PDF) y una ficha de clientes, que en un banco sería su CRM: nombre, perfil de riesgo y tipo de servicio.
+ * Faro la sincroniza sola: cada fichero nuevo o cambiado se lee, se comprueba entero y, si cuadra, se carga.
+ * Con un fichero de un cliente que ya existe, sus datos se ponen al día.
+ */
+
+const FichaSchema = z.object({
+  fichero: z.string().min(1),
+  alias: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  nombre: z.string().min(1).max(80).optional(),
+  perfil: z.string().optional(),
+  servicio: z.enum(['asesorada', 'no_asesorada', 'discrecional']).optional(),
+});
+const FichasSchema = z.object({ clientes: z.array(FichaSchema) });
+export type FichaEntidad = z.infer<typeof FichaSchema>;
+
+export const FICHAS = 'fichas.json';
+const EXTENSIONES = new Set(['.xlsx', '.csv', '.txt', '.pdf', '.xls']);
+
+export interface EstadoFichero {
+  fichero: string;
+  huella: string;
+  /** Cuándo se leyó por última vez (ISO). */
+  leido: string;
+  estado: 'cargado' | 'pendiente' | 'error';
+  /** Lo que falta en la ficha del cliente para poder cargarlo, o por qué no se ha podido leer. */
+  motivo: string | null;
+  informe: InformeImportacion;
+  /** La ficha con la que se leyó, para volver a leerlo si la entidad la cambia. */
+  ficha: string | null;
+}
+
+export interface Novedad {
+  alias: string;
+  nombre: string;
+  fichero: string;
+  /** El cliente no estaba: la entidad lo ha añadido. Si no, son datos al día de uno que ya estaba. */
+  nuevo: boolean;
+}
+
+export interface OpcionesFuentes {
+  formatos?: AlmacenFormatos;
+  proponer?: ProponerMapeo;
+}
+
+export class CarpetaEntidad {
+  private readonly estados = new Map<string, EstadoFichero>();
+  private fichas: FichaEntidad[] = [];
+  private huellaFichas = '';
+  errorFichas: string | null = null;
+  ultimaSincronizacion: string | null = null;
+
+  constructor(readonly dir: string, private readonly op: OpcionesFuentes = {}) {}
+
+  ficheros(): EstadoFichero[] {
+    return [...this.estados.values()].sort((a, b) => a.fichero.localeCompare(b.fichero));
+  }
+
+  /** Lee lo nuevo o cambiado de la carpeta. Devuelve los clientes que han entrado o se han puesto al día. */
+  async sincronizar(datos: DatosLocales): Promise<Novedad[]> {
+    this.ultimaSincronizacion = new Date().toISOString();
+    const nombres = await readdir(this.dir).catch(() => [] as string[]);
+    await this.leerFichas(nombres.includes(FICHAS));
+    const novedades: Novedad[] = [];
+    const presentes = new Set<string>();
+    for (const nombre of nombres.sort()) {
+      if (nombre.startsWith('.') || nombre === FICHAS || !EXTENSIONES.has(extname(nombre).toLowerCase())) continue;
+      const ruta = join(this.dir, nombre);
+      if (!(await stat(ruta)).isFile()) continue;
+      presentes.add(nombre);
+      const contenido = new Uint8Array(await readFile(ruta));
+      const huella = sha256(contenido);
+      const ficha = this.fichas.find((f) => f.fichero === nombre);
+      const textoFicha = ficha ? JSON.stringify(ficha) : null;
+      const previo = this.estados.get(nombre);
+      // Un fichero ya leído solo se vuelve a leer si cambia él o su ficha.
+      if (previo && previo.huella === huella && previo.ficha === textoFicha) continue;
+      const informe = await importarCliente(datos, contenido, nombre, {
+        ...(ficha?.alias ? { alias: ficha.alias } : {}),
+        ...(ficha?.nombre ? { nombre: ficha.nombre } : {}),
+        ...(ficha?.perfil ? { perfil: ficha.perfil } : {}),
+        ...(ficha?.servicio ? { servicio: ficha.servicio } : {}),
+        ...this.op,
+      });
+      const estado: EstadoFichero = {
+        fichero: nombre, huella, leido: new Date().toISOString(), informe, ficha: textoFicha,
+        estado: informe.ok ? 'cargado' : informe.falta.length && !informe.errores.length ? 'pendiente' : 'error',
+        motivo: informe.ok ? null : informe.falta.length && !informe.errores.length
+          ? `Falta ${informe.falta.map((f) => (f === 'perfil' ? 'el perfil de riesgo' : 'el nombre')).join(' y ')} en la ficha del cliente (${FICHAS}).`
+          : informe.errores[0] ?? 'No se ha podido leer.',
+      };
+      this.estados.set(nombre, estado);
+      if (informe.ok && informe.alias) novedades.push({ alias: informe.alias, nombre: informe.nombre ?? informe.alias, fichero: nombre, nuevo: !informe.reemplaza });
+    }
+    // Un fichero que la entidad ha retirado deja de listarse; el cliente sigue con lo último que se cargó.
+    for (const f of this.estados.keys()) if (!presentes.has(f)) this.estados.delete(f);
+    return novedades;
+  }
+
+  private async leerFichas(hay: boolean): Promise<void> {
+    const texto = hay ? await readFile(join(this.dir, FICHAS), 'utf8') : '';
+    const huella = sha256(new TextEncoder().encode(texto));
+    if (huella === this.huellaFichas) return;
+    this.huellaFichas = huella;
+    if (!hay) {
+      this.fichas = [];
+      this.errorFichas = null;
+      return;
+    }
+    try {
+      const r = FichasSchema.safeParse(JSON.parse(texto));
+      this.fichas = r.success ? r.data.clientes : [];
+      this.errorFichas = r.success ? null : `${FICHAS}: ${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`;
+    } catch (e) {
+      this.fichas = [];
+      this.errorFichas = `${FICHAS} no es un JSON válido: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+}

@@ -18,11 +18,11 @@ const DEMO: Record<string, Usuario> = {
   'cliente-b': { rol: 'cliente', nombre: 'Cliente B', iniciales: 'B', detalle: 'Asesorada, discrecional y no asesorada · informe PDF' },
   'marta-r': { rol: 'gestor', nombre: 'Marta R.', iniciales: 'MR', detalle: 'Gestora de los clientes' },
 };
-// Los clientes que el gestor da de alta subiendo un fichero viven en memoria, como su cartera (lib/servidor.ts).
+// Los clientes que llegan por las fuentes de la entidad (datos/entrada) viven en memoria, como su cartera (lib/servidor.ts).
 const g0 = globalThis as typeof globalThis & { __faroAltas?: Map<string, Usuario> };
 const altas = (g0.__faroAltas ??= new Map());
 
-/** Usuarios de la demo más los clientes dados de alta en esta ejecución. */
+/** Usuarios de la demo más los clientes que ha pasado la entidad en esta ejecución. */
 export const usuarios = (): Record<string, Usuario> => ({ ...DEMO, ...Object.fromEntries(altas) });
 export const usuario = (alias: string): Usuario | undefined => DEMO[alias] ?? altas.get(alias);
 export const clientes = () => Object.entries(usuarios()).filter(([, u]) => u.rol === 'cliente').map(([a]) => a);
