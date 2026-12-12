@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-12.i3';
+export const VERSION_INTENCION = '2026-12-12.i4';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -96,6 +96,11 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'costes',
     frases: ['comisiones', 'costes', 'gastos', 'cuanto me cuestan', 'cuanto me cuesta', 'cuanto pago', 'que me cobran', 'cuanto me cobran'],
     admite: ['pago', 'pagando', 'cobran', 'cobra', 'cobrando', 'cuestan', 'cuesta', 'fondos', 'fondo', 'productos', 'anual', 'anuales', 'gestion', 'mis'],
+  },
+  {
+    plantilla: 'informe',
+    frases: ['informe', 'informe del trimestre', 'informe trimestral', 'trimestre', 'en pdf'],
+    admite: ['trimestre', 'trimestral', 'pdf', 'descargar', 'descargarme', 'bajar', 'bajarme', 'preparas', 'prepara', 'preparame', 'mandame', 'manda', 'ultimo', 'ha', 'ido', 'mio', 'periodo'],
   },
 ];
 

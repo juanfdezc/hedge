@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-12.f3';
+export const VERSION_PLANTILLAS = '2026-12-12.f4';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -604,7 +604,35 @@ export async function responderTemaCita(conv: Conversacion, texto: string, inici
   }, op);
 }
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, CITA];
+/** El informe del trimestre en PDF: lo arma el código (`faro/informe`) y la web lo sirve en /api/informe. Aquí, lo esencial y el enlace. */
+export const ENLACE_INFORME = '/api/informe';
+const INFORME: Plantilla = {
+  id: 'informe',
+  pregunta: '¿Me preparas el informe del trimestre?',
+  para: () => true,
+  llamadas: (ficha) => (ficha.carteras.length === 1 ? [['resumen_cartera', {}], ['periodo', {}]] : [['resumen_cartera', {}]]),
+  redactar(rs) {
+    const r = ok(rs, 'resumen_cartera');
+    if (!r) return `Ahora no puedo prepararlo: ${fallo(rs, 'resumen_cartera')}`;
+    const partes: string[] = [];
+    const p = ok(rs, 'periodo');
+    if (p) {
+      partes.push(`Aquí tienes el informe del ${p.nombre ?? 'periodo'}, del ${fecha(p.desde)} al ${fecha(p.hasta)}${p.incompleto ? ' (el último día con datos)' : ''}.`);
+      const aportado = Number(p.aportado) === 0 ? 'no hubo aportaciones ni retiradas' : `${p.aportado.startsWith('-') ? 'retiraste' : 'aportaste'} ${eur(p.aportado)} en neto`;
+      partes.push(`Tu cartera pasó de ${eur(p.valorInicial)} a ${eur(p.valorFinal)}; ${aportado}, y el resultado del trimestre fue de ${eur(p.resultado, true)}.`);
+      partes.push('En el PDF tienes además cómo ha ido desde que empezaste, tu reparto, tus productos y lo que te cuestan. Cada cifra lleva un número que te lleva a su nota: de dónde sale y cómo se calcula.');
+    } else {
+      const total = r.valorTotal ?? r.carteras[0]?.valor;
+      const f = r.carteras.map((k: Obj) => k.fechaDatos).filter(Boolean).sort().at(-1);
+      partes.push(`Aquí tienes el informe con la foto de ${r.carteras.length > 1 ? 'tus carteras' : 'tu cartera'}${f ? ` a ${fecha(f)}` : ''}${total ? `: ${eur(total)} en total` : ''}.`);
+      partes.push('El banco solo manda esa foto, sin los movimientos, así que no lleva trimestre ni impuestos. Cada cifra lleva un número que te lleva a su nota: de dónde sale.');
+    }
+    partes.push(`[Descargar el informe (PDF)](${ENLACE_INFORME})`);
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, CITA, INFORME];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE];
 const plantillaDeCliente = (id: string) => {

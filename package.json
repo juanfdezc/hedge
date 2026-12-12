@@ -10,7 +10,8 @@
     "./motor": "./src/motor/index.ts",
     "./ingesta": "./src/ingesta/index.ts",
     "./formato": "./src/formato.ts",
-    "./evals": "./evals/index.ts"
+    "./evals": "./evals/index.ts",
+    "./informe": "./src/informe/index.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -25,7 +26,8 @@
     "web": "pnpm --filter @faro/web dev",
     "corpus": "tsx scripts/corpus.ts",
     "fuentes": "tsx scripts/fuentes.ts",
-    "evals": "tsx evals/ejecutar.ts"
+    "evals": "tsx evals/ejecutar.ts",
+    "informe": "tsx scripts/informe.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -33,11 +35,13 @@
     "@supabase/supabase-js": "^2.120.0",
     "decimal.js": "^10.6.0",
     "exceljs": "^4.4.0",
+    "pdfkit": "0.17.2",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
