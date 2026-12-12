@@ -5,7 +5,7 @@ import { leerExcel } from '../ingesta/excel';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import type { CarteraModelo, ConsultaGestor, Datos, FichaCliente, PropuestaNueva, ValoracionInforme } from './tipos';
+import type { CarteraModelo, Consulta, ConsultaGestor, Datos, FichaCliente, Propuesta, PropuestaNueva, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -27,8 +27,8 @@ interface ClienteJson {
  * Sirve para los tests y para probar el agente sin red. Las propuestas se guardan en memoria.
  */
 export class DatosLocales implements Datos {
-  readonly propuestas: (PropuestaNueva & { id: string })[] = [];
-  readonly consultas: (ConsultaGestor & { id: string })[] = [];
+  private readonly bandeja: Propuesta[] = [];
+  private readonly avisos: Consulta[] = [];
 
   private constructor(
     private clientes: ClienteJson[],
@@ -87,14 +87,30 @@ export class DatosLocales implements Datos {
   }
 
   async guardarPropuesta(p: PropuestaNueva) {
-    const id = `prop-${this.propuestas.length + 1}`;
-    this.propuestas.push({ ...p, id });
+    const id = `prop-${this.bandeja.length + 1}`;
+    this.bandeja.push({ ...p, id, estado: 'pendiente_gestor', historial: [{ estado: 'pendiente_gestor', quien: `faro (para ${p.cliente})`, cuando: new Date().toISOString() }] });
     return { id };
   }
 
   async guardarConsulta(c: ConsultaGestor) {
-    const id = `cons-${this.consultas.length + 1}`;
-    this.consultas.push({ ...c, id });
+    const id = `cons-${this.avisos.length + 1}`;
+    this.avisos.push({ ...c, id, cuando: new Date().toISOString() });
     return { id };
+  }
+
+  async propuestas() {
+    return [...this.bandeja].reverse();
+  }
+
+  async consultas() {
+    return [...this.avisos].reverse();
+  }
+
+  async decidirPropuesta(id: string, d: { estado: 'aprobada' | 'rechazada'; quien: string; nota?: string }) {
+    const p = this.bandeja.find((x) => x.id === id);
+    if (!p || p.estado !== 'pendiente_gestor') return null;
+    p.estado = d.estado;
+    p.historial.push({ estado: d.estado, quien: d.quien, cuando: new Date().toISOString(), ...(d.nota ? { nota: d.nota } : {}) });
+    return p;
   }
 }

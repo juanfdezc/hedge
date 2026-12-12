@@ -75,7 +75,25 @@ export interface PropuestaNueva {
   cartera: string;
   motivo: string;
   operaciones: unknown[];
+  /** Lo que calculó el motor al prepararla: operaciones con nombres, impuestos y pesos antes y después. */
+  datos: Record<string, unknown>;
   cifras: Cifra[];
+}
+
+export type EstadoPropuesta = 'pendiente_gestor' | 'aprobada' | 'rechazada';
+
+/** Cada paso de una propuesta: quién, cuándo y por qué (registro para MiFID II, decisión 10). */
+export interface PasoPropuesta {
+  estado: EstadoPropuesta;
+  quien: string;
+  cuando: string;
+  nota?: string;
+}
+
+export interface Propuesta extends PropuestaNueva {
+  id: string;
+  estado: EstadoPropuesta;
+  historial: PasoPropuesta[];
 }
 
 export interface ConsultaGestor {
@@ -83,6 +101,11 @@ export interface ConsultaGestor {
   cartera: string | null;
   motivo: string;
   resumen: string;
+}
+
+export interface Consulta extends ConsultaGestor {
+  id: string;
+  cuando: string;
 }
 
 /** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
@@ -94,6 +117,11 @@ export interface Datos {
   carteraModelo(perfil: Perfil): Promise<CarteraModelo | null>;
   guardarPropuesta(p: PropuestaNueva): Promise<{ id: string }>;
   guardarConsulta(c: ConsultaGestor): Promise<{ id: string }>;
+  /** Bandeja del gestor, de la más reciente a la más antigua. */
+  propuestas(): Promise<Propuesta[]>;
+  consultas(): Promise<Consulta[]>;
+  /** El gestor aprueba o rechaza una propuesta pendiente. Devuelve null si no existe o ya estaba decidida. */
+  decidirPropuesta(id: string, decision: { estado: Exclude<EstadoPropuesta, 'pendiente_gestor'>; quien: string; nota?: string }): Promise<Propuesta | null>;
 }
 
 /** Interruptores del gestor (decisión 16). */

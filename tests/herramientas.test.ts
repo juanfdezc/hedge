@@ -137,7 +137,7 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(await llamar('pablo-r', 'comparar_con_modelo')).toMatchObject({ ok: false, motivo: 'no_permitida', mensaje: expect.stringMatching(/recomendación personalizada/) });
     const p = await llamar('pablo-r', 'crear_propuesta', { motivo: 'Quiero reducir renta variable', operaciones: [{ tipo: 'retirada', importe: 100 }] });
     expect(p).toMatchObject({ ok: false, motivo: 'no_permitida' });
-    expect(datos.propuestas.length).toBe(0);
+    expect(await datos.propuestas()).toHaveLength(0);
     // Sin la distancia al modelo en la simulación tampoco.
     const s = ok(await llamar('pablo-r', 'simular_operacion', { operaciones: [{ tipo: 'retirada', importe: 100 }] }));
     expect((s.datos.total as Record<string, unknown>).distanciaModelo).toBeUndefined();
@@ -191,9 +191,16 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     }));
     expect(r.datos).toMatchObject({ estado: 'pendiente_gestor' });
     expect(valor(r, 'propuesta.op1.impuestos')).toBe('0.00');
-    const guardada = datos.propuestas.at(-1)!;
-    expect(guardada).toMatchObject({ cliente: 'lucia-m', cartera: 'lucia' });
+    const guardada = (await datos.propuestas())[0]!;
+    expect(guardada).toMatchObject({ cliente: 'lucia-m', cartera: 'lucia', estado: 'pendiente_gestor' });
     expect(guardada.cifras).toEqual(r.cifras);
+    expect(guardada.datos).toMatchObject({ operaciones: [{ tipo: 'traspaso', impuestos: '0.00' }] });
+
+    // El gestor la decide una vez y queda en el historial; no se puede decidir dos veces.
+    const decidida = await datos.decidirPropuesta(guardada.id, { estado: 'aprobada', quien: 'marta-r', nota: 'Adelante' });
+    expect(decidida?.estado).toBe('aprobada');
+    expect(decidida?.historial.map((h) => [h.estado, h.quien])).toEqual([['pendiente_gestor', 'faro (para lucia-m)'], ['aprobada', 'marta-r']]);
+    expect(await datos.decidirPropuesta(guardada.id, { estado: 'rechazada', quien: 'marta-r' })).toBeNull();
   });
 
   it('el catálogo sale en JSON Schema para Claude y para MCP', async () => {

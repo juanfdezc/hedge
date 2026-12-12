@@ -100,7 +100,7 @@ describe('bucle del agente', () => {
     const resultado = (g.peticiones[1]!.messages.at(-1)!.content as { is_error?: boolean; content: string }[])[0]!;
     expect(resultado.is_error).toBe(true);
     expect(resultado.content).toMatch(/no propone cambios/);
-    expect(datos.propuestas).toHaveLength(0);
+    expect(await datos.propuestas()).toHaveLength(0);
     // Y ni siquiera se le ofrece: no está en su catálogo.
     expect(g.peticiones[0]!.tools!.map((t) => ('name' in t ? t.name : ''))).not.toContain('crear_propuesta');
   });

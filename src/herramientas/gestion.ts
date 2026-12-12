@@ -16,7 +16,7 @@ export const crearPropuesta = definir({
   control: 'proponer',
   async ejecutar(e, ctx) {
     const sim = await simular(ctx, e.operaciones, 'propuesta');
-    const { id } = await ctx.datos.guardarPropuesta({ cliente: ctx.ficha.alias, cartera: ctx.cartera!.id, motivo: e.motivo, operaciones: e.operaciones, cifras: sim.cifras });
+    const { id } = await ctx.datos.guardarPropuesta({ cliente: ctx.ficha.alias, cartera: ctx.cartera!.id, motivo: e.motivo, operaciones: e.operaciones, datos: sim.datos, cifras: sim.cifras });
     return {
       datos: { propuesta: id, estado: 'pendiente_gestor', ...sim.datos },
       cifras: sim.cifras,
