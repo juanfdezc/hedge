@@ -1,0 +1,44 @@
+# Faro · habla con tu cartera
+
+Agente conversacional para que un cliente de banca privada (y su gestor) hable con su cartera de inversión.
+Reto de incorporación de GPTadvisor · entrega el jueves 17 de diciembre de 2026 a las 23:59.
+
+> Nombre provisional. Repo privado.
+
+## Idea en una frase
+
+Claude orquesta y explica; un motor determinista calcula. Cada cifra que ve el cliente lleva su fuente
+(fila del Excel, página del PDF, precio con fecha y proveedor) y un auditor bloquea cualquier número sin evidencia.
+
+## Estado
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 1 | Arquitectura y repo | ✅ en curso |
+| 2 | Motor determinista (FIFO, traspasos, rentabilidad, fiscalidad ES) | ⏳ |
+| 3 | Datos e ingesta (Supabase por capas, Excel/PDF nuevos) | ⏳ |
+| 4 | Agente (herramientas, bucle con streaming, guardián, auditor de cifras) | ⏳ |
+| 5 | Interfaz (chat del cliente, consola del gestor) y servidor MCP | ⏳ |
+| 6 | Evals, despliegue, vídeo y entrega | ⏳ |
+
+## Documentos
+
+- [`docs/arquitectura.html`](docs/arquitectura.html): arquitectura, hallazgos del material, herramientas, datos, ideas y plan.
+- [`docs/decisiones.md`](docs/decisiones.md): registro de decisiones.
+
+## Stack previsto
+
+Next.js (TypeScript) en Vercel · Supabase (Postgres + pgvector + Storage) · API de Claude con bucle propio
+(Claude Opus 5.5 para razonar, Claude Haiku 5.5 para tareas baratas) · servidor MCP con las mismas herramientas.
+
+## Estructura prevista
+
+```
+apps/web/          chat del cliente, consola del gestor, /api/chat (SSE), /api/mcp
+packages/engine/   motor determinista puro: movimientos, lotes, fiscalidad, rentabilidad, pesos
+packages/agent/    prompts, herramientas, bucle, guardián, auditor de cifras
+packages/ingest/   Excel/CSV → movimientos · PDF → páginas, hechos y pasajes
+supabase/          migraciones por capa (ref, bronze, silver, gold, sec, agent) y semillas
+evals/             preguntas doradas, adversariales y runner
+docs/              arquitectura y decisiones
+```

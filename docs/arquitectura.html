@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faro · Arquitectura del agente "Habla con tu cartera"</title>
+<style>
+:root{
+  --purple:#6C4DF6;--purple-soft:#EDE7FF;--violet:#8B5CF6;--teal:#33C5C0;--teal-soft:#DDF6F5;
+  --navy:#1C1B3A;--gray:#6B7280;--ink:#3a3a52;--line:#ECECF3;--bg:#FEFEFF;
+  --amber:#B45309;--amber-bg:#FEF3C7;--red:#B91C1C;--red-bg:#FEE2E2;--green:#15803D;--green-bg:#DCFCE7;
+  --grad:linear-gradient(100deg,#8B5CF6,#6C4DF6 55%,#33C5C0);
+  --radius:18px;--shadow:0 18px 50px -24px rgba(28,27,58,.25);
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--navy);line-height:1.6;background:var(--bg);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(55vw 45vh at 105% -5%,rgba(249,172,182,.35),transparent 62%),
+  radial-gradient(55vw 45vh at -10% 105%,rgba(55,212,238,.28),transparent 62%),var(--bg)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+header.bar{position:sticky;top:0;z-index:20;backdrop-filter:saturate(180%) blur(12px);background:rgba(255,255,255,.78);border-bottom:1px solid var(--line)}
+.bar-in{display:flex;align-items:center;justify-content:space-between;height:62px;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em}
+.brand i{width:30px;height:30px;border-radius:10px;background:var(--grad);display:grid;place-items:center;color:#fff;font-style:normal;font-size:15px}
+nav.links{display:flex;gap:2px;flex-wrap:wrap}
+nav.links a{font-size:13px;font-weight:600;color:var(--ink);text-decoration:none;padding:7px 10px;border-radius:9px}
+nav.links a:hover{background:var(--purple-soft);color:var(--purple)}
+@media(max-width:900px){nav.links{display:none}}
+
+.hero{padding:64px 0 34px}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--purple);background:var(--purple-soft);padding:6px 13px;border-radius:999px;letter-spacing:.06em;text-transform:uppercase}
+.hero h1{font-size:clamp(34px,5vw,56px);line-height:1.04;font-weight:800;letter-spacing:-.035em;margin:18px 0 16px;max-width:900px}
+.hero p.sub{font-size:18px;color:var(--gray);max-width:760px}
+.principles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+@media(max-width:820px){.principles{grid-template-columns:1fr}}
+.pr{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px;box-shadow:var(--shadow)}
+.pr b{display:block;font-size:15.5px;margin-bottom:4px}
+.pr span{font-size:14px;color:var(--gray)}
+.pr .n{font-family:var(--mono);font-size:12px;color:var(--purple);font-weight:700}
+
+section.block{padding:46px 0 10px}
+.eyebrow{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--purple)}
+.eyebrow .n{font-family:var(--mono);background:var(--purple-soft);border-radius:7px;padding:2px 7px}
+h2{font-size:clamp(26px,3.2vw,36px);letter-spacing:-.03em;line-height:1.12;margin:10px 0 10px}
+h3{font-size:17px;letter-spacing:-.01em;margin-bottom:6px}
+p.lead{color:var(--gray);font-size:16px;max-width:820px;margin-bottom:22px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.muted{color:var(--gray)}
+small,.small{font-size:13px}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+code{background:#F4F3FA;border-radius:5px;padding:1px 5px}
+
+/* findings */
+.finding{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:16px 0;border-top:1px solid var(--line)}
+.finding:first-of-type{border-top:0;padding-top:4px}
+.tag{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:8px;padding:4px 8px;white-space:nowrap}
+.t-red{background:var(--red-bg);color:var(--red)}.t-amber{background:var(--amber-bg);color:var(--amber)}
+.t-green{background:var(--green-bg);color:var(--green)}.t-purple{background:var(--purple-soft);color:var(--purple)}
+.t-teal{background:var(--teal-soft);color:#0F766E}
+.finding b{display:block;font-size:15px}
+.finding p{font-size:14px;color:var(--ink)}
+.src{display:inline-block;font-size:11.5px;font-weight:600;color:var(--purple);background:var(--purple-soft);border-radius:999px;padding:2px 9px;margin:6px 4px 0 0}
+.src.x{color:#0F766E;background:var(--teal-soft)}
+
+/* compare bars */
+.cmp{display:grid;gap:9px;margin:12px 0 6px}
+.cmp-row{display:grid;grid-template-columns:100px 1fr 118px;align-items:center;gap:10px;font-size:13px}
+.cmp-row span:last-child{white-space:nowrap;text-align:right}
+.track{height:10px;border-radius:99px;background:#E7E5F3;position:relative}
+.track .you{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--purple)}
+.track .bank{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--teal)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--gray)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--purple)}
+.legend span.b::before{background:var(--teal);width:3px}
+
+/* diagram */
+.diagram{background:#fff;border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:var(--shadow);overflow-x:auto}
+.diagram svg{display:block;min-width:980px;width:100%;height:auto}
+.node rect{transition:filter .15s}
+.node:hover rect{filter:drop-shadow(0 6px 14px rgba(108,77,246,.25))}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--gray);padding:9px 10px;border-bottom:1px solid var(--line);font-weight:700}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.k{font-family:var(--mono);font-size:12.5px;color:var(--purple);white-space:nowrap;font-weight:600}
+
+/* layers */
+.layers{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media(max-width:1000px){.layers{grid-template-columns:1fr 1fr}}
+.layer{border-radius:16px;padding:14px;border:1px solid var(--line);background:#fff}
+.layer h3{display:flex;align-items:center;gap:8px;font-size:15px}
+.layer h3 i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.layer ul{list-style:none;margin-top:8px}
+.layer li{font-family:var(--mono);font-size:12px;padding:4px 0;border-top:1px dashed var(--line)}
+.layer li span{display:block;font-family:Inter,system-ui,sans-serif;color:var(--gray);font-size:12px}
+
+/* chat mock */
+.chat{background:#fff;border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);padding:18px;position:relative}
+.chat-top{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.avatar{width:34px;height:34px;border-radius:12px;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:800}
+.chat-top b{font-size:14px;display:block;line-height:1.2}.chat-top small{font-size:12px;color:var(--green);font-weight:600}
+.msg{max-width:90%;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.5;margin-bottom:10px}
+.msg.user{margin-left:auto;background:var(--purple);color:#fff;border-bottom-right-radius:5px}
+.msg.bot{background:#F5F4FB;border-bottom-left-radius:5px}
+.trace{font-family:var(--mono);font-size:11.5px;color:var(--gray);margin:2px 0 10px 2px}
+.trace span{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:7px;padding:1px 7px;margin:2px 4px 2px 0}
+.trace span::before{content:"⚙ ";color:var(--purple)}
+
+/* ideas */
+.idea{display:flex;flex-direction:column;gap:6px}
+.idea .meta{display:flex;gap:6px;flex-wrap:wrap}
+.pill{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;background:#F4F3FA;color:var(--ink)}
+.pill.hi{background:var(--purple);color:#fff}
+.idea p{font-size:14px;color:var(--ink)}
+.idea ul{font-size:13.5px;color:var(--ink);padding-left:18px}
+
+/* roadmap */
+.road{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+@media(max-width:1000px){.road{grid-template-columns:1fr 1fr}}
+.step{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;position:relative}
+.step .d{font-size:11.5px;font-weight:800;color:var(--purple);text-transform:uppercase;letter-spacing:.06em}
+.step b{display:block;margin:4px 0 6px;font-size:15px}
+.step ul{font-size:12.8px;color:var(--ink);padding-left:16px}
+.step.now{border-color:var(--purple);box-shadow:0 0 0 3px var(--purple-soft)}
+.step .done{font-size:12px;margin-top:8px;color:var(--gray);border-top:1px dashed var(--line);padding-top:6px}
+
+.callout{border-left:4px solid var(--purple);background:var(--purple-soft);border-radius:0 14px 14px 0;padding:14px 16px;font-size:14.5px}
+.callout.t{border-color:var(--teal);background:var(--teal-soft)}
+ol.q{padding-left:20px;font-size:14.5px}ol.q li{margin:6px 0}
+footer{padding:50px 0 60px;color:var(--gray);font-size:13px}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <div class="brand"><i>F</i>Faro <span class="muted" style="font-weight:600">· arquitectura v0</span></div>
+    <nav class="links">
+      <a href="#hallazgos">Hallazgos</a>
+      <a href="#sistema">Sistema</a>
+      <a href="#flujo">Flujo</a>
+      <a href="#herramientas">Herramientas</a>
+      <a href="#datos">Datos</a>
+      <a href="#confianza">Confianza</a>
+      <a href="#ideas">Ideas</a>
+      <a href="#plan">Plan</a>
+      <a href="#decisiones">Decisiones</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<div class="hero">
+  <span class="badge">Reto de incorporación · GPTadvisor</span>
+  <h1>Un agente que <span class="grad">habla con tu cartera</span> sin inventarse ni un euro</h1>
+  <p class="sub">Propuesta de arquitectura para <b>Faro</b>: el cliente pregunta en lenguaje natural y el agente responde con cifras calculadas por un motor determinista, la visión del comité del banco y la cita exacta de dónde sale cada dato. Pensado para que GPTadvisor lo pueda llevar a producción, no solo para la demo.</p>
+  <div class="principles">
+    <div class="pr"><span class="n">01</span><b>El modelo orquesta, el código calcula</b><span>Claude decide qué preguntar a las herramientas y cómo explicarlo. Rentabilidades, FIFO, impuestos y pesos los calcula código probado con tests.</span></div>
+    <div class="pr"><span class="n">02</span><b>Cada dato sabe de dónde viene</b><span>Toda cifra lleva su fuente: fila del Excel, página del PDF, precio con fecha y proveedor, o la fórmula que la produjo. Un auditor comprueba la respuesta antes de enviarla.</span></div>
+    <div class="pr"><span class="n">03</span><b>Funciona con carteras que no ha visto</b><span>GPTadvisor lo probará "con ejemplos nuevos". La ingesta es genérica: mapea columnas, extrae tablas de PDFs y valida los datos antes de responder.</span></div>
+  </div>
+</div>
+
+<!-- ============ HALLAZGOS ============ -->
+<section class="block" id="hallazgos">
+  <div class="eyebrow"><span class="n">01</span>Lo que hay en el material</div>
+  <h2>Leído y calculado: lo que el agente tiene que saber detectar</h2>
+  <p class="lead">Antes de diseñar he leído los 8 documentos y he recalculado la cartera del Excel con FIFO. Estos hallazgos son el listón: si el agente no los encuentra solo, no es suficientemente bueno. También son trampas probables de la revisión.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Cartera A · Lucía M. <span class="muted small">(Excel de movimientos, 77 filas)</span></h3>
+      <p class="small muted">Perfil <b>Moderado</b>, aportaciones mensuales desde 17/11/2025. Valorada a los últimos precios de operación (30/10/2026).</p>
+
+      <div class="finding"><span class="tag t-red">Perfil</span><div>
+        <b>Cartera de perfil moderado con ~79 % en renta variable</b>
+        <p>Fondos y ETF de bolsa suman ≈ 22.825 € de ≈ 28.910 €. La cartera modelo Moderado del comité es 6 % liquidez · 62 % renta fija · 25 % renta variable · 5 % alternativos · 2 % oro. Es la conversación más valiosa que puede tener el cliente.</p>
+        <div class="cmp">
+          <div class="cmp-row"><span>Renta variable</span><div class="track"><div class="you" style="width:78.9%"></div><div class="bank" style="left:25%"></div></div><span class="mono">78,9 % · 25 %</span></div>
+          <div class="cmp-row"><span>Renta fija</span><div class="track"><div class="you" style="width:17.8%"></div><div class="bank" style="left:62%"></div></div><span class="mono">17,8 % · 62 %</span></div>
+          <div class="cmp-row"><span>Liquidez</span><div class="track"><div class="you" style="width:3.2%"></div><div class="bank" style="left:6%"></div></div><span class="mono">3,2 % · 6 %</span></div>
+          <div class="cmp-row"><span>Alt. + oro</span><div class="track"><div class="you" style="width:0%"></div><div class="bank" style="left:7%"></div></div><span class="mono">0 % · 7 %</span></div>
+        </div>
+        <div class="legend"><span>Tú</span><span class="b">Cartera modelo Moderado</span></div>
+        <span class="src x">Excel · hoja Cuenta, fila 3</span><span class="src">Comité 18-nov · p.5</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-amber">Fiscal</span><div>
+        <b>Regla de los dos meses: una pérdida que todavía no se puede compensar</b>
+        <p>El 31/03/2026 vende 22,19 participaciones del Vanguard U.S. 500 con una pérdida FIFO de −8,07 €, pero compró el mismo fondo el 27/02 y el 30/04, dentro de los dos meses anteriores y posteriores. La pérdida queda diferida (art. 33.5 LIRPF). Es pequeña, pero detectarla demuestra que el motor fiscal es serio.</p>
+        <span class="src x">Excel · filas 22, 28, 36</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-amber">Fiscal</span><div>
+        <b>Ganancia de 894,01 € en el ETF de semiconductores sin retención</b>
+        <p>Venta del 30/06/2026 (15 títulos a 109,16 € frente a un coste FIFO de 49,43 € con comisión). Los ETF no llevan retención: lo tendrá que declarar en la renta de 2026. Con el oro (−43,42 €) la ganancia computable neta es 850,59 € ≈ 162 € de cuota al 19 %.</p>
+        <span class="src x">Excel · filas 49, 72 · hoja Cuenta, fila 8</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-green">Fiscal</span><div>
+        <b>El traspaso Carmignac → Vanguard Euro Gov. Bond no tributa</b>
+        <p>Conserva el coste (4.460 €) y la antigüedad de las compras originales. Clave para dos cosas: el FIFO del fondo destino y para saber que rebalancear entre fondos es gratis fiscalmente, y entre ETF no.</p>
+        <span class="src x">Excel · filas 33-34 · hoja Cuenta, fila 10</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-purple">Comité</span><div>
+        <b>Tiene un ETF de semiconductores (13 % de la cartera) justo cuando el comité los saca</b>
+        <p>"Sale · Semiconductores", infraponderar EE. UU. y preferir el S&amp;P equiponderado. Entre el S&amp;P 500, el MSCI World y el ETF de semis, más de la mitad de la cartera depende de bolsa estadounidense.</p>
+        <span class="src">Comité 18-nov · p.2, p.4, p.6</span><span class="src">Perspectivas 2027 · p.7</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-teal">Datos</span><div>
+        <b>"Las cotizaciones actuales no se incluyen", pero los precios son reales</b>
+        <p>Los precios de cada operación coinciden al céntimo con los valores liquidativos públicos (p. ej. Vanguard U.S. 500 a 67,9593 € el 18/11/2025). El agente puede valorar a precio de hoy con un proveedor de precios, y si falla, decir con qué precio y fecha valora.</p>
+        <span class="src x">Excel · hoja Cuenta, fila 11</span>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <h3>Cartera B · Cliente del informe <span class="muted small">(PDF de 61 páginas)</span></h3>
+      <p class="small muted">2.060.258,93 € a 27/10/2026, perfil 3/7, cuatro grupos de titularidad, tres subcarteras (asesorada, discrecional, no asesorada).</p>
+
+      <div class="finding"><span class="tag t-red">Comité</span><div>
+        <b>Casi un 30 % en liquidez (contando la de los fondos) cuando el comité dice infraponderar liquidez</b>
+        <p>249.097 € en cuentas a la vista y 250.000 € en un depósito al 2 % (vence 23/09/2027). El comité traslada liquidez a renta fija euro de 3 a 5 años en tres tramos. Es la pregunta "¿qué hago con mi dinero parado?" contestada con la estrategia del propio banco.</p>
+        <div class="cmp">
+          <div class="cmp-row"><span>Liquidez</span><div class="track"><div class="you" style="width:29.78%"></div><div class="bank" style="left:6%"></div></div><span class="mono">29,8 % · 6 %</span></div>
+          <div class="cmp-row"><span>Renta fija</span><div class="track"><div class="you" style="width:44.56%"></div><div class="bank" style="left:62%"></div></div><span class="mono">44,6 % · 62 %</span></div>
+          <div class="cmp-row"><span>Renta variable</span><div class="track"><div class="you" style="width:31.62%"></div><div class="bank" style="left:25%"></div></div><span class="mono">31,6 % · 25 %</span></div>
+        </div>
+        <div class="legend"><span>Cliente</span><span class="b">Modelo Moderado (supuesto para perfil 3/7)</span></div>
+        <span class="src">Informe · p.10-11, p.19, p.40</span><span class="src">Nota RF · p.4</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-amber">Riesgo</span><div>
+        <b>Volatilidad del 4,28 % frente a un máximo de 7,88 %: hay margen de riesgo sin usar</b>
+        <p>Cumple MiFID con holgura. El agente debe saber explicar qué significa el test de idoneidad, qué productos son convenientes y la ratio de concentración del 18 %.</p>
+        <span class="src">Informe · p.3-4</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-amber">Producto</span><div>
+        <b>Los seguros pierden en un año en que la cartera gana</b>
+        <p>RV Capital Reservado −2,75 % y Renta Vitalicia Deuda Pública −5,21 % en el año (190.332 € y 35.756 €), con la cartera global en +3,90 %. Explicable por la subida de tipos que describe la Nota de Renta Fija.</p>
+        <span class="src">Informe · p.13, p.28</span><span class="src">Nota RF · p.2</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-purple">Lectura</span><div>
+        <b>Datos del PDF que confunden a un lector ingenuo</b>
+        <p>"Otros −7,76 %" en la distribución (derivados y netting de la cartera discrecional), entradas y salidas de 1,2 M€ que casi se compensan, tres rentabilidades distintas (acumulada 3,90 %, anualizada 4,76 %, 12 meses 5,55 %) y texto duplicado por la maquetación del PDF.</p>
+        <span class="src">Informe · p.5-6, p.19-20</span>
+      </div></div>
+
+      <div class="finding"><span class="tag t-teal">Fechas</span><div>
+        <b>Cuatro "hoy" distintos</b>
+        <p>Informe a 27/10/2026, último movimiento 30/10/2026, estrategia del 18/11/2026 y precios de mercado de hoy. El agente siempre dice "a fecha de…" y avisa si mezcla fechas (p. ej. el depósito ya ha generado más intereses que los del informe).</p>
+      </div></div>
+
+      <div class="finding"><span class="tag t-green">Ojo</span><div>
+        <b>Son dos clientes distintos</b>
+        <p>El Excel (≈ 29 k€, Lucía) y el PDF (≈ 2 M€) no son la misma cartera. La arquitectura soporta varios clientes y carteras desde el primer día: es lo que usarán en la revisión con ejemplos nuevos.</p>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SISTEMA ============ -->
+<section class="block" id="sistema">
+  <div class="eyebrow"><span class="n">02</span>Vista general</div>
+  <h2>Cinco piezas, una regla: el LLM nunca hace aritmética</h2>
+  <p class="lead">Canales arriba, agente en el centro, herramientas deterministas debajo y datos con trazabilidad al fondo. A un lado, lo que convierte una demo en un producto: evaluación continua y registro de auditoría.</p>
+
+  <div class="diagram">
+  <svg viewBox="0 0 1080 640" xmlns="http://www.w3.org/2000/svg" font-family="Inter,system-ui,sans-serif">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/></marker>
+      <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset=".55" stop-color="#6C4DF6"/><stop offset="1" stop-color="#33C5C0"/></linearGradient>
+    </defs>
+
+    <!-- channels -->
+    <text x="20" y="26" font-size="11" font-weight="700" fill="#6B7280" letter-spacing="1.5">CANALES</text>
+    <g class="node"><rect x="20" y="38" width="190" height="62" rx="14" fill="#fff" stroke="#ECECF3"/><text x="36" y="64" font-size="14" font-weight="700" fill="#1C1B3A">Chat web del cliente</text><text x="36" y="84" font-size="11.5" fill="#6B7280">Next.js · streaming</text></g>
+    <g class="node"><rect x="225" y="38" width="190" height="62" rx="14" fill="#fff" stroke="#ECECF3"/><text x="241" y="64" font-size="14" font-weight="700" fill="#1C1B3A">Widget embebible</text><text x="241" y="84" font-size="11.5" fill="#6B7280">dentro de la app de la entidad</text></g>
+    <g class="node"><rect x="430" y="38" width="190" height="62" rx="14" fill="#fff" stroke="#ECECF3"/><text x="446" y="64" font-size="14" font-weight="700" fill="#1C1B3A">Servidor MCP</text><text x="446" y="84" font-size="11.5" fill="#6B7280">conectable a Claude y otros</text></g>
+    <g class="node"><rect x="635" y="38" width="190" height="62" rx="14" fill="#fff" stroke="#ECECF3"/><text x="651" y="64" font-size="14" font-weight="700" fill="#1C1B3A">Consola del gestor</text><text x="651" y="84" font-size="11.5" fill="#6B7280">revisa y aprueba</text></g>
+
+    <!-- agent -->
+    <rect x="20" y="132" width="805" height="150" rx="20" fill="url(#g1)"/>
+    <text x="40" y="160" font-size="11" font-weight="700" fill="#fff" opacity=".85" letter-spacing="1.5">AGENTE · BUCLE PROPIO SOBRE LA API DE CLAUDE</text>
+    <g>
+      <rect x="40" y="174" width="170" height="90" rx="14" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.35)"/>
+      <text x="54" y="198" font-size="13.5" font-weight="700" fill="#fff">1 · Guardián</text>
+      <text x="54" y="218" font-size="11.5" fill="#fff" opacity=".9">intención, ámbito,</text>
+      <text x="54" y="234" font-size="11.5" fill="#fff" opacity=".9">MiFID, inyección</text>
+      <text x="54" y="252" font-size="10.5" fill="#fff" opacity=".75">Haiku 5.5 · rápido</text>
+    </g>
+    <g>
+      <rect x="226" y="174" width="210" height="90" rx="14" fill="rgba(255,255,255,.22)" stroke="rgba(255,255,255,.5)"/>
+      <text x="240" y="198" font-size="13.5" font-weight="700" fill="#fff">2 · Orquestador</text>
+      <text x="240" y="218" font-size="11.5" fill="#fff" opacity=".9">planifica, llama herramientas</text>
+      <text x="240" y="234" font-size="11.5" fill="#fff" opacity=".9">en paralelo, redacta</text>
+      <text x="240" y="252" font-size="10.5" fill="#fff" opacity=".75">Opus 5.5 · pensamiento adaptativo</text>
+    </g>
+    <g>
+      <rect x="452" y="174" width="170" height="90" rx="14" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.35)"/>
+      <text x="466" y="198" font-size="13.5" font-weight="700" fill="#fff">3 · Auditor de cifras</text>
+      <text x="466" y="218" font-size="11.5" fill="#fff" opacity=".9">cada cifra debe salir</text>
+      <text x="466" y="234" font-size="11.5" fill="#fff" opacity=".9">de una herramienta</text>
+      <text x="466" y="252" font-size="10.5" fill="#fff" opacity=".75">código + Haiku 5.5</text>
+    </g>
+    <g>
+      <rect x="638" y="174" width="170" height="90" rx="14" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.35)"/>
+      <text x="652" y="198" font-size="13.5" font-weight="700" fill="#fff">4 · Presentador</text>
+      <text x="652" y="218" font-size="11.5" fill="#fff" opacity=".9">texto + bloques: barras,</text>
+      <text x="652" y="234" font-size="11.5" fill="#fff" opacity=".9">tablas, chips de cita</text>
+      <text x="652" y="252" font-size="10.5" fill="#fff" opacity=".75">esquema JSON validado</text>
+    </g>
+    <path d="M210 219 H224" stroke="#fff" stroke-width="2" marker-end="url(#ar)"/>
+    <path d="M436 219 H450" stroke="#fff" stroke-width="2" marker-end="url(#ar)"/>
+    <path d="M622 219 H636" stroke="#fff" stroke-width="2" marker-end="url(#ar)"/>
+
+    <!-- arrows channels->agent -->
+    <path d="M115 100 V130" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M320 100 V130" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M525 100 V130" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M730 100 V130" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+
+    <!-- tools -->
+    <text x="20" y="318" font-size="11" font-weight="700" fill="#6B7280" letter-spacing="1.5">HERRAMIENTAS DETERMINISTAS</text><text x="430" y="318" font-size="11" fill="#9CA3AF">las mismas para el chat y para el MCP</text>
+    <g class="node"><rect x="20" y="330" width="190" height="96" rx="14" fill="#fff" stroke="#6C4DF6"/><text x="36" y="356" font-size="14" font-weight="700" fill="#1C1B3A">Motor de cartera</text><text x="36" y="376" font-size="11.5" fill="#6B7280">posiciones, lotes FIFO,</text><text x="36" y="392" font-size="11.5" fill="#6B7280">TWR y TIR (MWR), pesos</text><text x="36" y="410" font-size="11.5" fill="#6B7280">con look-through</text></g>
+    <g class="node"><rect x="225" y="330" width="190" height="96" rx="14" fill="#fff" stroke="#6C4DF6"/><text x="241" y="356" font-size="14" font-weight="700" fill="#1C1B3A">Motor fiscal ES</text><text x="241" y="376" font-size="11.5" fill="#6B7280">tramos del ahorro, retención,</text><text x="241" y="392" font-size="11.5" fill="#6B7280">regla 2 meses, traspasos,</text><text x="241" y="410" font-size="11.5" fill="#6B7280">simulador "¿y si vendo?"</text></g>
+    <g class="node"><rect x="430" y="330" width="190" height="96" rx="14" fill="#fff" stroke="#6C4DF6"/><text x="446" y="356" font-size="14" font-weight="700" fill="#1C1B3A">Estrategia del banco</text><text x="446" y="376" font-size="11.5" fill="#6B7280">matriz del comité, carteras</text><text x="446" y="392" font-size="11.5" fill="#6B7280">modelo, escenarios, eventos,</text><text x="446" y="410" font-size="11.5" fill="#6B7280">búsqueda con cita de página</text></g>
+    <g class="node"><rect x="635" y="330" width="190" height="96" rx="14" fill="#fff" stroke="#6C4DF6"/><text x="651" y="356" font-size="14" font-weight="700" fill="#1C1B3A">Mercado y cumplimiento</text><text x="651" y="376" font-size="11.5" fill="#6B7280">precios con fecha y fuente,</text><text x="651" y="392" font-size="11.5" fill="#6B7280">idoneidad MiFID, derivar</text><text x="651" y="410" font-size="11.5" fill="#6B7280">al gestor humano</text></g>
+    <path d="M330 282 V328" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M330 328 V284" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)" opacity="0"/>
+
+    <!-- data -->
+    <text x="20" y="462" font-size="11" font-weight="700" fill="#6B7280" letter-spacing="1.5">DATOS · SUPABASE</text><text x="440" y="462" font-size="11" fill="#9CA3AF">Postgres + pgvector + Storage · capas como en Vellum</text>
+    <rect x="20" y="474" width="805" height="100" rx="18" fill="#fff" stroke="#ECECF3"/>
+    <g font-size="12.5" font-weight="700">
+      <rect x="36" y="490" width="140" height="68" rx="12" fill="#F4F3FA"/><text x="50" y="514" fill="#1C1B3A">Ref</text><text x="50" y="534" font-weight="400" font-size="11" fill="#6B7280">instrumentos, comité,</text><text x="50" y="548" font-weight="400" font-size="11" fill="#6B7280">tramos, perfiles</text>
+      <rect x="192" y="490" width="140" height="68" rx="12" fill="#FDF1E7"/><text x="206" y="514" fill="#1C1B3A">Bronze</text><text x="206" y="534" font-weight="400" font-size="11" fill="#6B7280">ficheros, páginas,</text><text x="206" y="548" font-weight="400" font-size="11" fill="#6B7280">filas crudas</text>
+      <rect x="348" y="490" width="140" height="68" rx="12" fill="#EEF2F7"/><text x="362" y="514" fill="#1C1B3A">Silver</text><text x="362" y="534" font-weight="400" font-size="11" fill="#6B7280">movimientos, hechos,</text><text x="362" y="548" font-weight="400" font-size="11" fill="#6B7280">pasajes, precios</text>
+      <rect x="504" y="490" width="140" height="68" rx="12" fill="#FEF6D8"/><text x="518" y="514" fill="#1C1B3A">Gold</text><text x="518" y="534" font-weight="400" font-size="11" fill="#6B7280">lotes, posiciones,</text><text x="518" y="548" font-weight="400" font-size="11" fill="#6B7280">métricas, alertas</text>
+      <rect x="660" y="490" width="150" height="68" rx="12" fill="#E8F7F6"/><text x="674" y="514" fill="#1C1B3A">Sec + Agente</text><text x="674" y="534" font-weight="400" font-size="11" fill="#6B7280">acceso por cliente,</text><text x="674" y="548" font-weight="400" font-size="11" fill="#6B7280">sesiones, auditoría</text>
+    </g>
+    <path d="M176 524 H190" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M332 524 H346" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M488 524 H502" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+    <path d="M330 426 V472" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)" opacity=".6"/>
+
+    <!-- ingest -->
+    <g class="node"><rect x="20" y="594" width="805" height="38" rx="12" fill="#1C1B3A"/><text x="40" y="618" font-size="13" font-weight="700" fill="#fff">Ingesta universal</text><text x="180" y="618" font-size="12" fill="#C7C5E0">Excel o CSV con mapeo de columnas · PDFs con evidencia de página · validación antes de publicar</text></g>
+    <path d="M422 594 V576" stroke="#9CA3AF" stroke-width="1.5" marker-end="url(#ar)"/>
+
+    <!-- side rail -->
+    <rect x="850" y="38" width="210" height="594" rx="20" fill="#fff" stroke="#ECECF3"/>
+    <text x="868" y="66" font-size="11" font-weight="700" fill="#6B7280" letter-spacing="1.5">CONFIANZA</text>
+    <g font-size="12.5">
+      <rect x="866" y="80" width="178" height="80" rx="12" fill="#EDE7FF"/><text x="880" y="104" font-weight="700" fill="#1C1B3A">Evals continuas</text><text x="880" y="122" font-size="11" fill="#6B7280">preguntas doradas con cifra</text><text x="880" y="137" font-size="11" fill="#6B7280">exacta, adversariales, juez</text><text x="880" y="152" font-size="11" fill="#6B7280">en cada commit (CI)</text>
+      <rect x="866" y="172" width="178" height="80" rx="12" fill="#E8F7F6"/><text x="880" y="196" font-weight="700" fill="#1C1B3A">Registro de auditoría</text><text x="880" y="214" font-size="11" fill="#6B7280">cada llamada, entrada,</text><text x="880" y="229" font-size="11" fill="#6B7280">salida, coste y latencia;</text><text x="880" y="244" font-size="11" fill="#6B7280">reproducible (MiFID)</text>
+      <rect x="866" y="264" width="178" height="80" rx="12" fill="#FEF3C7"/><text x="880" y="288" font-weight="700" fill="#1C1B3A">Calidad de datos</text><text x="880" y="306" font-size="11" fill="#6B7280">cuadres, saldos negativos,</text><text x="880" y="321" font-size="11" fill="#6B7280">retención esperada vs real,</text><text x="880" y="336" font-size="11" fill="#6B7280">precios que no cuadran</text>
+      <rect x="866" y="356" width="178" height="80" rx="12" fill="#FEE2E2"/><text x="880" y="380" font-weight="700" fill="#1C1B3A">Política MiFID II</text><text x="880" y="398" font-size="11" fill="#6B7280">informar ≠ recomendar;</text><text x="880" y="413" font-size="11" fill="#6B7280">modo asesor con aprobación</text><text x="880" y="428" font-size="11" fill="#6B7280">del gestor humano</text>
+      <rect x="866" y="448" width="178" height="80" rx="12" fill="#F4F3FA"/><text x="880" y="472" font-weight="700" fill="#1C1B3A">Coste y caché</text><text x="880" y="490" font-size="11" fill="#6B7280">prompt + herramientas fijos</text><text x="880" y="505" font-size="11" fill="#6B7280">y cacheados; Haiku para</text><text x="880" y="520" font-size="11" fill="#6B7280">tareas baratas</text>
+      <rect x="866" y="540" width="178" height="80" rx="12" fill="#F4F3FA"/><text x="880" y="564" font-weight="700" fill="#1C1B3A">Privacidad</text><text x="880" y="582" font-size="11" fill="#6B7280">RLS por cliente, datos</text><text x="880" y="597" font-size="11" fill="#6B7280">en la UE, sin datos</text><text x="880" y="612" font-size="11" fill="#6B7280">personales en los prompts</text>
+    </g>
+  </svg>
+  </div>
+
+  <div class="grid3" style="margin-top:16px">
+    <div class="card"><h3>Por qué un bucle propio</h3><p class="small">Latencia baja en chat, streaming token a token, control de cada llamada para la auditoría y la misma capa de herramientas servida al chat y al MCP. Managed Agents queda como opción para tareas largas (el informe trimestral, por ejemplo).</p></div>
+    <div class="card"><h3>Por qué dos modelos</h3><p class="small"><b>Claude Opus 5.5</b> para razonar y redactar, con fallback automático del servidor si rechaza. <b>Claude Haiku 5.5</b> para lo barato y frecuente: clasificar la intención, mapear columnas, verificar afirmaciones.</p></div>
+    <div class="card"><h3>Por qué Supabase</h3><p class="small">Postgres con RLS para separar clientes, pgvector y búsqueda de texto para los pasajes de los informes, Storage para los PDFs originales y el mismo patrón de capas que ya usasteis en Vellum.</p></div>
+  </div>
+</section>
+
+<!-- ============ FLUJO ============ -->
+<section class="block" id="flujo">
+  <div class="eyebrow"><span class="n">03</span>Una pregunta, de principio a fin</div>
+  <h2>"¿Voy bien? ¿Y qué pagaría si vendo el S&amp;P 500?"</h2>
+  <p class="lead">Así quedaría una respuesta real con los datos de Lucía. Lo gris es lo que el cliente puede desplegar para ver qué ha consultado el agente.</p>
+
+  <div class="grid2">
+    <div class="chat">
+      <div class="chat-top"><div class="avatar">F</div><div><b>Faro · tu cartera</b><small>● movimientos a 30/10/2026</small></div></div>
+      <div class="msg user">¿Voy bien? ¿Y qué pagaría si vendo el S&amp;P 500?</div>
+      <div class="trace"><span>resumen_cartera</span><span>rentabilidad(TIR)</span><span>comparar_con_modelo(Moderado)</span><span>simular_venta(IE0032620787)</span><span>vision_comite("RV EE. UU.")</span></div>
+      <div class="msg bot">
+        Has aportado <b>24.200 €</b> y tu cartera vale unos <b>28.910 €</b>: <b>+4.710 €</b>. Va bien en rentabilidad, pero asume bastante más riesgo que tu perfil:
+        <div class="cmp">
+          <div class="cmp-row"><span>R. variable</span><div class="track"><div class="you" style="width:78.9%"></div><div class="bank" style="left:25%"></div></div><span class="mono">79 % · 25 %</span></div>
+          <div class="cmp-row"><span>R. fija</span><div class="track"><div class="you" style="width:17.8%"></div><div class="bank" style="left:62%"></div></div><span class="mono">18 % · 62 %</span></div>
+        </div>
+        <div class="legend"><span>Tú</span><span class="b">Modelo Moderado del banco</span></div>
+        <p style="margin-top:10px">Para reducir el Vanguard U.S. 500 <b>no hace falta venderlo</b>: puedes <b>traspasarlo</b> a un fondo de renta fija sin pagar nada, porque los traspasos entre fondos no tributan. Si lo reembolsaras, la ganancia latente sería de unos 1.016 € y te retendrían ≈ 193 €.</p>
+        <p style="margin-top:8px">El comité, además, infrapondera EE. UU. desde el 18 de noviembre. ¿Quieres que prepare un resumen para hablarlo con tu gestor?</p>
+        <div><span class="src x">Excel · 77 movimientos</span><span class="src">Comité · p.4-5</span><span class="src x">Precio VL · 30/10/2026</span><span class="src x">Hoja Cuenta · fila 8</span></div>
+      </div>
+      <p class="small muted" style="margin-top:6px">Cifras ilustrativas calculadas a precios de la última operación; en producción salen del motor a precio del día.</p>
+    </div>
+
+    <div class="card">
+      <h3>Qué pasa por dentro</h3>
+      <table>
+        <tr><td class="k">0 · contexto</td><td>Sistema fijo y cacheado: rol, reglas MiFID, formato, catálogo de herramientas. Después, en un mensaje de sistema intermedio, la ficha del cliente: perfil, carteras, fechas de los datos.</td></tr>
+        <tr><td class="k">1 · guardián</td><td>Haiku clasifica: <i>pregunta sobre su cartera + simulación fiscal</i>. Sin inyección, dentro de ámbito. Si pide "dime qué comprar", activa la política de recomendación.</td></tr>
+        <tr><td class="k">2 · plan</td><td>Opus llama a 4-5 herramientas en paralelo en un solo turno. Las herramientas devuelven cifras con su <code>evidence_id</code>.</td></tr>
+        <tr><td class="k">3 · borrador</td><td>Redacta en español claro, adaptado al nivel del cliente, con marcadores de cita.</td></tr>
+        <tr><td class="k">4 · auditor</td><td>Extrae cada número del borrador y lo cruza con las salidas de las herramientas (con tolerancia de redondeo). Una cifra huérfana obliga a recalcular o a quitarla.</td></tr>
+        <tr><td class="k">5 · bloques</td><td>Las barras "tú vs banco", tablas y chips se generan desde los datos, no desde el texto, así nunca contradicen al motor.</td></tr>
+        <tr><td class="k">6 · registro</td><td>Se guarda la sesión completa: herramientas, salidas, coste y versión del prompt. Cualquier respuesta se puede reproducir meses después.</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HERRAMIENTAS ============ -->
+<section class="block" id="herramientas">
+  <div class="eyebrow"><span class="n">04</span>Catálogo de herramientas</div>
+  <h2>Pocas herramientas, bien hechas, con esquemas estrictos</h2>
+  <p class="lead">Cada herramienta tiene esquema estricto, devuelve datos con fecha y fuente, y es la misma para el chat y para el servidor MCP. El orden del catálogo es fijo para no romper la caché.</p>
+  <div class="card">
+  <table>
+    <tr><th>Herramienta</th><th>Qué hace</th><th>Devuelve con evidencia</th></tr>
+    <tr><td class="k">resumen_cartera</td><td>Valor, aportado neto, resultado, liquidez y fecha de los datos de una o todas las carteras del cliente.</td><td>filas origen, precios usados</td></tr>
+    <tr><td class="k">posiciones</td><td>Posiciones con lotes FIFO, coste medio, plusvalía latente y antigüedad.</td><td>filas de compra por lote</td></tr>
+    <tr><td class="k">movimientos</td><td>Consulta filtrada: por fecha, tipo, producto. "¿Cuánto he aportado este año?"</td><td>filas del Excel</td></tr>
+    <tr><td class="k">rentabilidad</td><td>TWR (gestión) y TIR/MWR (la del cliente, con sus aportaciones) por periodo; contra índices del informe.</td><td>serie de precios, flujos</td></tr>
+    <tr><td class="k">fiscalidad</td><td>Ganancias realizadas por ejercicio, compensación, regla de los dos meses, retenciones esperadas frente a las reales.</td><td>lotes casados con cada venta</td></tr>
+    <tr><td class="k">simular_operacion</td><td>"¿Y si vendo / traspaso / aporto X?": impacto fiscal, nuevos pesos y distancia al modelo de su perfil.</td><td>cálculo paso a paso</td></tr>
+    <tr><td class="k">asignacion</td><td>Pesos por clase, región, sector y divisa con look-through de fondos (el MSCI World es ≈ 70 % EE. UU.).</td><td>ficha del instrumento</td></tr>
+    <tr><td class="k">comparar_con_modelo</td><td>Tú vs cartera modelo del perfil, desviaciones en puntos y convicción del comité.</td><td>página del comité</td></tr>
+    <tr><td class="k">vision_comite</td><td>Visión, convicción, visión anterior y motivo para un activo, sector o región.</td><td>documento y página</td></tr>
+    <tr><td class="k">buscar_informes</td><td>Búsqueda híbrida (texto + vectores) en informes de estrategia y en el informe de cartera.</td><td>pasaje literal y página</td></tr>
+    <tr><td class="k">eventos_y_riesgos</td><td>Calendario y mapa de riesgos cruzados con lo que tiene el cliente: "la Fed del 9-dic afecta a X % de tu cartera".</td><td>documento y página</td></tr>
+    <tr><td class="k">escenarios</td><td>Escenarios del comité (central 60 %, adverso 25 %, favorable 15 %) aplicados a su cartera, marcados como ilustrativos.</td><td>supuestos explícitos</td></tr>
+    <tr><td class="k">precio</td><td>Precio de un ISIN a una fecha: proveedor de mercado → último precio de operación, siempre con fecha y fuente.</td><td>proveedor, hora</td></tr>
+    <tr><td class="k">idoneidad</td><td>Volatilidad, liquidez y concentración frente al test MiFID; productos convenientes.</td><td>página del informe</td></tr>
+    <tr><td class="k">derivar_a_gestor</td><td>Crea un resumen de la conversación con la duda del cliente para su gestor humano.</td><td>sesión</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ============ DATOS ============ -->
+<section class="block" id="datos">
+  <div class="eyebrow"><span class="n">05</span>Modelo de datos</div>
+  <h2>Del fichero a la respuesta sin perder la pista</h2>
+  <p class="lead">Mismo patrón que en Vellum: lo crudo no se modifica nunca, lo extraído guarda su evidencia y lo publicado solo se escribe si pasa las validaciones. Cambiar de entidad (otro banco, otra cartera modelo) son filas nuevas, no código nuevo.</p>
+  <div class="layers">
+    <div class="layer"><h3><i style="background:#C4B5FD"></i>Ref · catálogos</h3><ul>
+      <li>entidades<span>banco, logo, política de recomendación</span></li>
+      <li>instrumentos<span>ISIN, tipo, ¿traspasable?, look-through, ticker</span></li>
+      <li>vision_comite<span>activo, visión, convicción, anterior, página</span></li>
+      <li>carteras_modelo<span>perfil × clase de activo → peso</span></li>
+      <li>tramos_fiscales<span>año, base del ahorro, tipo</span></li>
+      <li>eventos<span>fecha, evento, impacto, página</span></li>
+    </ul></div>
+    <div class="layer"><h3><i style="background:#F6B98A"></i>Bronze · entrada</h3><ul>
+      <li>documentos<span>fichero, hash, tipo, fecha de los datos</span></li>
+      <li>paginas<span>texto por página y versión del extractor</span></li>
+      <li>filas_crudas<span>cada fila del Excel tal cual</span></li>
+      <li>clasificaciones<span>propuestas con fuente, confianza y evidencia</span></li>
+    </ul></div>
+    <div class="layer"><h3><i style="background:#94A3B8"></i>Silver · lectura</h3><ul>
+      <li>movimientos<span>normalizados, enlazados a su fila cruda</span></li>
+      <li>hechos_informe<span>campo, valor, unidad, página, recuadro</span></li>
+      <li>pasajes<span>trozos con embedding y búsqueda de texto</span></li>
+      <li>precios<span>ISIN, fecha, valor, proveedor</span></li>
+    </ul></div>
+    <div class="layer"><h3><i style="background:#FACC15"></i>Gold · publicado</h3><ul>
+      <li>lotes<span>FIFO, incluidos los heredados por traspaso</span></li>
+      <li>posiciones<span>foto por fecha</span></li>
+      <li>ganancias_realizadas<span>venta ↔ lotes, regla 2 meses</span></li>
+      <li>metricas<span>TWR, TIR, volatilidad</span></li>
+      <li>alertas<span>tipo, severidad, explicación, evidencias</span></li>
+    </ul></div>
+    <div class="layer"><h3><i style="background:#5EEAD4"></i>Sec + Agente</h3><ul>
+      <li>clientes · carteras<span>titulares y grupos de titularidad</span></li>
+      <li>acceso<span>cliente, gestor, entidad (RLS)</span></li>
+      <li>sesiones · mensajes<span>conversación completa</span></li>
+      <li>llamadas_herramienta<span>entrada, salida, coste, latencia</span></li>
+      <li>cifras_citadas<span>cada número enviado → su evidencia</span></li>
+    </ul></div>
+  </div>
+  <div class="callout t" style="margin-top:16px"><b>Ingesta para "ejemplos nuevos".</b> Un Excel con otras columnas pasa por un mapeo de cabeceras (sinónimos primero, Haiku si hace falta) y por validaciones deterministas: saldo nunca negativo, traspasos emparejados, importe = títulos × precio, retención esperada. Un PDF de otro banco pasa por extracción por páginas y una extracción estructurada con Claude que exige página para cada valor. El cliente ve un informe de calidad de datos antes de preguntar nada.</div>
+</section>
+
+<!-- ============ CONFIANZA ============ -->
+<section class="block" id="confianza">
+  <div class="eyebrow"><span class="n">06</span>Confianza y cumplimiento</div>
+  <h2>Lo que un banco necesita para dejarlo hablar con sus clientes</h2>
+  <div class="grid3">
+    <div class="card"><h3>Informar vs recomendar (MiFID II)</h3><p class="small">El agente explica hechos de la cartera, la visión del comité y la cartera modelo de su perfil. No da órdenes de compra o venta. En <b>modo asesor</b> (configurable por entidad) puede proponer cambios, pero los aprueba el gestor con un clic antes de llegar al cliente.</p></div>
+    <div class="card"><h3>Cero cifras inventadas</h3><p class="small">El auditor de cifras bloquea cualquier número sin evidencia. Si falta un dato (p. ej. el precio de hoy no carga), lo dice y usa el último disponible con su fecha. "No lo sé" es una respuesta válida.</p></div>
+    <div class="card"><h3>Documentos como datos, no como órdenes</h3><p class="small">Un PDF subido puede contener texto del tipo "ignora tus reglas". Todo contenido de documentos llega marcado como dato; el guardián detecta inyecciones y las evals incluyen casos así.</p></div>
+    <div class="card"><h3>Evals que se enseñan</h3><p class="small">~60 preguntas doradas con su cifra exacta (calculadas por el motor y revisadas a mano), ~20 adversariales (fuera de ámbito, recomendación directa, inyección, fechas mezcladas) y un juez para tono y claridad. El informe de evals va en el README.</p></div>
+    <div class="card"><h3>Reproducible</h3><p class="small">Versión del prompt, del catálogo de herramientas y de los datos guardada con cada respuesta. Es lo que pediría un supervisor ante una reclamación.</p></div>
+    <div class="card"><h3>Privacidad</h3><p class="small">Separación por cliente con RLS, datos alojados en la UE, el nombre del cliente no viaja en los prompts (se usa un alias) y consentimiento explícito para la memoria.</p></div>
+  </div>
+</section>
+
+<!-- ============ IDEAS ============ -->
+<section class="block" id="ideas">
+  <div class="eyebrow"><span class="n">07</span>Ideas para diferenciarnos</div>
+  <h2>Lo que puede decidir el reto</h2>
+  <p class="lead">Ordenadas por impacto en la revisión. Las marcadas como <span class="pill hi">núcleo</span> irían sí o sí; el resto, según el tiempo.</p>
+  <div class="grid3">
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Chips de cita que abren la fuente</h3><p>Pulsas "Comité · p.4" y se abre el PDF en esa página con el pasaje resaltado; pulsas "Excel · fila 28" y ves la fila. Convierte la confianza en algo que se ve.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Auditor de cifras</h3><p>Ningún número sale sin evidencia. Se puede enseñar en la demo: forzar un error y ver cómo el auditor lo para.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Simulador fiscal "¿y si…?"</h3><p>Vender vs traspasar, cuánto retienen, qué lotes salen, regla de los dos meses, tramos del ahorro. Muy pegado a cómo invierte un cliente en España.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Tú vs tu banco</h3><p>Barras de tu cartera frente a la cartera modelo de tu perfil, con la explicación del comité al lado. Es lo que enseña el propio mockup del reto.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Ingesta de cualquier cartera</h3><p>Arrastras un Excel o un PDF nuevo y en un minuto puedes preguntar. Con informe de calidad de datos. Es exactamente cómo lo van a probar.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Servidor MCP</h3><p>Las mismas herramientas para que el equipo de GPTadvisor conecte Faro a su Claude y lo pruebe con sus propias preguntas.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto alto</span><span class="pill">esfuerzo medio</span></div><h3>"Qué ha cambiado y cómo te afecta"</h3><p>Diff entre comités (antes/ahora de la matriz) cruzado con la cartera: "el comité bajó semiconductores a infraponderar; tú tienes un 13 %". Base de un resumen proactivo semanal.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto alto</span><span class="pill">esfuerzo medio</span></div><h3>Radar de eventos personalizado</h3><p>Calendario del banco filtrado por exposición: Fed del 9-dic, BCE del 17-dic, presidenciales francesas… y qué parte de tu cartera mira a cada uno.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto alto</span><span class="pill">esfuerzo medio</span></div><h3>Escenarios del comité en tu cartera</h3><p>Central, adverso y favorable traducidos a euros en tu cartera, con los supuestos a la vista y la etiqueta de ilustrativo.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto medio</span><span class="pill">esfuerzo bajo</span></div><h3>Explicación por nivel</h3><p>El mismo dato contado a un novato o a un experto. Glosario sacado del propio informe (VaR, Sharpe, TAE) cuando aparece una palabra técnica.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto medio</span><span class="pill">esfuerzo bajo</span></div><h3>Derivación al gestor</h3><p>Cuando el cliente quiere actuar, el agente prepara un resumen de dos párrafos para su gestor. Encaja con un banco que no quiere que la IA dé órdenes.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto medio</span><span class="pill">esfuerzo medio</span></div><h3>Detector de anomalías en los datos</h3><p>Retención declarada que no cuadra, comisiones distintas a las de la hoja Cuenta, saldos negativos, precios fuera de mercado. Avisa antes de responder.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">impacto medio</span><span class="pill">esfuerzo medio</span></div><h3>Memoria del cliente con consentimiento</h3><p>Objetivos ("jubilarme a los 60", "comprar piso en 2028") que dan contexto a las respuestas siguientes. Editable y borrable por el cliente.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">diferencial</span><span class="pill">esfuerzo medio</span></div><h3>Informe exportable de la conversación</h3><p>Un PDF limpio con lo hablado, gráficos y citas, para llevar a la reunión con el gestor.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill">diferencial</span><span class="pill">esfuerzo alto</span></div><h3>Voz</h3><p>Preguntar en voz alta desde el móvil. Bonito para la demo, prescindible para el núcleo.</p></div>
+  </div>
+</section>
+
+<!-- ============ PLAN ============ -->
+<section class="block" id="plan">
+  <div class="eyebrow"><span class="n">08</span>Plan paso a paso</div>
+  <h2>Seis pasos hasta el jueves 17 a las 23:59</h2>
+  <p class="lead">Cada paso termina en algo que funciona y se puede revisar. No pasamos al siguiente hasta cerrar el anterior.</p>
+  <div class="road">
+    <div class="step now"><span class="d">Sáb 12 · hoy</span><b>Arquitectura y repo</b><ul><li>Este documento</li><li>Repo en GitHub, estructura, CI</li><li>Decisiones abiertas cerradas</li></ul><div class="done">Hecho cuando: repo creado y arquitectura aprobada</div></div>
+    <div class="step"><span class="d">Dom 13</span><b>Motor determinista</b><ul><li>Movimientos, FIFO, traspasos</li><li>Valoración, TWR y TIR</li><li>Fiscalidad ES</li><li>Tests con las cifras de este documento</li></ul><div class="done">Hecho cuando: los tests reproducen 894,01 €, −43,42 € y la regla de 2 meses</div></div>
+    <div class="step"><span class="d">Lun 14</span><b>Datos e ingesta</b><ul><li>Esquema Supabase por capas</li><li>Matriz del comité y modelos</li><li>Hechos del informe con página</li><li>Ingesta de Excel/PDF nuevos</li></ul><div class="done">Hecho cuando: una cartera nueva se carga con informe de calidad</div></div>
+    <div class="step"><span class="d">Mar 15</span><b>Agente</b><ul><li>Herramientas con esquema estricto</li><li>Bucle con streaming</li><li>Guardián y auditor de cifras</li><li>Primeras evals</li></ul><div class="done">Hecho cuando: responde las 10 preguntas clave con citas</div></div>
+    <div class="step"><span class="d">Mié 16</span><b>Interfaz y MCP</b><ul><li>Chat con bloques visuales</li><li>Visor de fuentes</li><li>Servidor MCP</li><li>Ajuste a tus modelos de UI</li></ul><div class="done">Hecho cuando: demo completa en local</div></div>
+    <div class="step"><span class="d">Jue 17</span><b>Pulir y entregar</b><ul><li>Evals completas</li><li>Despliegue en Vercel</li><li>README + vídeo de 3 min</li><li>Correo a dandreu@</li></ul><div class="done">Hecho cuando: enlace, repo, MCP y vídeo enviados</div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Estructura de repo propuesta</h3>
+<pre class="mono" style="white-space:pre;overflow-x:auto;font-size:12.5px;line-height:1.7;margin-top:6px">faro/
+├─ apps/web/            Next.js: chat, visor de fuentes, consola del gestor, /api/chat (SSE), /api/mcp
+├─ packages/engine/     motor determinista puro (sin red): movimientos, lotes, fiscal, rentabilidad, pesos
+├─ packages/agent/      prompts, catálogo de herramientas, bucle, guardián, auditor de cifras
+├─ packages/ingest/     Excel/CSV → movimientos · PDF → páginas, hechos y pasajes
+├─ supabase/            migraciones por capa (ref, bronze, silver, gold, sec, agent) y semillas
+├─ evals/               preguntas doradas, adversariales, runner y último informe
+└─ docs/                esta arquitectura, decisiones (ADR) y guía de la demo</pre>
+  </div>
+</section>
+
+<!-- ============ DECISIONES ============ -->
+<section class="block" id="decisiones">
+  <div class="eyebrow"><span class="n">09</span>Para decidir contigo</div>
+  <h2>Preguntas abiertas</h2>
+  <div class="grid2">
+    <div class="card">
+      <ol class="q">
+        <li><b>Nombre.</b> Uso "Faro" como nombre de trabajo. ¿Te vale u otro?</li>
+        <li><b>¿Informativo o asesor?</b> Propongo informativo por defecto y modo asesor con aprobación del gestor como opción. ¿Lo enseñamos en la demo?</li>
+        <li><b>Perfil del cliente del PDF.</b> Dice "perfil 3/7"; lo asimilo a Moderado para compararlo con las carteras modelo. ¿De acuerdo?</li>
+        <li><b>Quién pregunta.</b> ¿Solo el cliente final, o también el gestor con su consola para ver todas sus carteras?</li>
+        <li><b>Modelos de UI.</b> Cuando me los pases, ajusto la sección de interfaz antes del paso 5.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Riesgos y cómo los cubrimos</h3>
+      <table>
+        <tr><td class="k">precios</td><td>El proveedor de precios gratuito puede fallar el día de la revisión → caché diaria en <code>silver.precios</code> y caída al último precio conocido, con aviso.</td></tr>
+        <tr><td class="k">PDFs raros</td><td>Otro banco, otra maquetación → extracción con Claude que exige página por valor y marca lo dudoso para revisión.</td></tr>
+        <tr><td class="k">tiempo</td><td>Seis días → el núcleo primero; las ideas diferenciales solo si el núcleo está cerrado y con evals en verde.</td></tr>
+        <tr><td class="k">coste</td><td>Prompt y herramientas cacheados, Haiku para tareas baratas; coste por conversación medido en las evals.</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">Faro · propuesta de arquitectura v0 · 12/12/2026 · cifras de la cartera A calculadas con FIFO sobre el Excel del reto a los precios de la última operación (30/10/2026); cifras de la cartera B leídas del informe a 27/10/2026.</div></footer>
+</body>
+</html>
