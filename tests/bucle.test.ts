@@ -114,6 +114,14 @@ describe('bucle del agente', () => {
     expect(g.peticiones[0]!.messages.filter((m) => m.role === 'system')).toHaveLength(1);
   });
 
+  it('una herramienta repetida en la conversación no duplica las cifras citadas', async () => {
+    const conv = nuevaConversacion();
+    const vuelta = () => guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale 28.910,04 €.' }).llamar;
+    await responder(conv, '¿Cómo voy?', op(vuelta()));
+    const r = await responder(conv, '¿Y ahora?', op(vuelta()));
+    expect(r.cifrasCitadas.map((c) => c.id)).toEqual(['resumen.lucia.valor']);
+  });
+
   it('pausado por el gestor: no llama a Claude', async () => {
     const g = guion();
     const r = await responder(nuevaConversacion(), 'Hola', op(g.llamar, 'lucia-m', { controles: { pausado: true } }));

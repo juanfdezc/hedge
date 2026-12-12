@@ -11,7 +11,8 @@ describe('PDF del informe del cliente B', () => {
     expect(p7.texto).toContain('1.469.797,46');
     expect(p7.texto).toContain('547.236,21');
     expect(p7.texto).toContain('43.225,26');
-  });
+    // Leer las 61 páginas tarda unos segundos; con la web compilando al lado pasaba de los 5 s por defecto.
+  }, 30_000);
 
   it('rechaza un fichero que no es PDF', async () => {
     const doc = await leerPdf(new TextEncoder().encode('no soy un pdf'));

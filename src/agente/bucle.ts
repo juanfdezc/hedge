@@ -123,7 +123,9 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
   const cerrar = (texto: string, auditoria: Auditoria): Respuesta => {
     traza.ms = Date.now() - t0;
     const ids = new Set(auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])));
-    const respuesta = { texto, cifrasCitadas: conv.evidencias.cifras.filter((c) => ids.has(c.id)), auditoria, traza };
+    // Una herramienta repetida en la conversación vuelve a registrar sus cifras: cada una se cita una vez, la más reciente.
+    const citadas = new Map(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
+    const respuesta = { texto, cifrasCitadas: [...citadas.values()], auditoria, traza };
     emitir({ tipo: 'fin', respuesta });
     return respuesta;
   };
