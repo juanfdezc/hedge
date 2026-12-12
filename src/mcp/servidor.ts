@@ -1,10 +1,26 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { CallToolRequestSchema, type CallToolResult, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
-import { catalogo, type Controles, type Datos, ejecutarHerramienta, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
+import {
+  CallToolRequestSchema, type CallToolResult, GetPromptRequestSchema, ListPromptsRequestSchema, ListToolsRequestSchema, McpError, ErrorCode, type Tool,
+} from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { auditar, type Evidencias } from '../agente/auditor';
+import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
+import { instruccionesFaro, promptFaro } from './instrucciones';
 
 /** Herramientas que no escriben nada: el harness puede llamarlas sin pedir permiso. */
-const SOLO_LECTURA = new Set(['resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion']);
+const SOLO_LECTURA = new Set(['resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'comprobar_cifras']);
+
+/** El auditor del chat, como herramienta: por MCP el bucle es del harness y la auditoría hay que pedirla. */
+const COMPROBAR = {
+  nombre: 'comprobar_cifras',
+  descripcion:
+    'Comprueba un borrador de respuesta antes de enviarlo al cliente: cada número tiene que salir de una herramienta de esta sesión, de la ley (tramos del IRPF del ahorro, retención del 19 %) o de lo que escribió el cliente. Devuelve las cifras sin origen, que hay que quitar o calcular con una herramienta.',
+  entrada: z.object({
+    borrador: z.string().min(1).max(8000).describe('La respuesta que vas a enviar, tal cual'),
+    mensaje_cliente: z.string().max(4000).optional().describe('El último mensaje del cliente, literal: sus propios números también valen'),
+  }),
+};
 
 export interface OpcionesMcp {
   datos: Datos;
@@ -14,9 +30,13 @@ export interface OpcionesMcp {
    */
   cliente: string;
   controles?: Controles;
+  /** Fecha de hoy (AAAA-MM-DD) para la ficha del cliente. Por defecto, la del sistema. */
+  hoy?: string;
   /** Para registrar cada llamada (en stdio, por stderr: stdout es del protocolo). */
   alLlamar?: (nombre: string, entrada: unknown, r: ResultadoHerramienta) => void;
 }
+
+const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
 
 /**
  * Servidor MCP de Faro: tools/list sale de `catalogo()` y tools/call va por `ejecutarHerramienta()`,
@@ -26,35 +46,98 @@ export interface OpcionesMcp {
 export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`No existe el cliente "${op.cliente}".`);
-  const ctx = { datos: op.datos, cliente: op.cliente, controles: op.controles ?? {} };
+  const controles = op.controles ?? {};
+  const ctx = { datos: op.datos, cliente: op.cliente, controles };
+  const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
+  // Lo que las herramientas han devuelto en esta sesión: es contra lo que audita comprobar_cifras.
+  const evidencias: Evidencias = { cifras: [], datos: [], usuario: [] };
 
-  const servidor = new Server({ name: 'faro', title: 'Faro', version: VERSION_MOTOR }, { capabilities: { tools: {} } });
+  const servidor = new Server(
+    { name: 'faro', title: 'Faro', version: VERSION_MOTOR },
+    { capabilities: { tools: {}, prompts: {} }, instructions: instruccionesFaro(ficha, hoy, controles) },
+  );
 
-  servidor.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: catalogo(ficha, ctx.controles).map(
-      (h): Tool => ({
-        name: h.nombre,
-        description: h.descripcion,
-        inputSchema: sinMeta(h.esquema) as Tool['inputSchema'],
-        annotations: { readOnlyHint: SOLO_LECTURA.has(h.nombre), destructiveHint: false, openWorldHint: false },
-      }),
-    ),
-  }));
+  servidor.setRequestHandler(ListToolsRequestSchema, async () => {
+    const herramientas = catalogo(ficha, controles);
+    const lista = controles.pausado ? herramientas : [...herramientas, { nombre: COMPROBAR.nombre, descripcion: COMPROBAR.descripcion, esquema: z.toJSONSchema(COMPROBAR.entrada) as Record<string, unknown> }];
+    return {
+      tools: lista.map(
+        (h): Tool => ({
+          name: h.nombre,
+          description: h.descripcion,
+          inputSchema: sinMeta(h.esquema) as Tool['inputSchema'],
+          annotations: { readOnlyHint: SOLO_LECTURA.has(h.nombre), destructiveHint: false, openWorldHint: false },
+        }),
+      ),
+    };
+  });
 
   servidor.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
+    if (req.params.name === COMPROBAR.nombre && !controles.pausado) return comprobar(req.params.arguments);
     const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, ctx);
     op.alLlamar?.(req.params.name, req.params.arguments, r);
     if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.mensaje }] };
-    // A diferencia del chat, aquí no hay auditor detrás: cada cifra va con su fuente para que el harness la cite.
-    const salida = {
+    evidencias.cifras.push(...r.cifras);
+    evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
+    // Cada cifra va con su fuente para que el harness la cite.
+    return resultado({
       datos: r.datos,
-      cifras: r.cifras.map((c) => ({ id: c.id, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, fuente: c.evidencias.map(textoEvidencia).join(' · ') })),
+      cifras: r.cifras.map((c) => ({ id: c.id, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, fuente: fuente(c) })),
       avisos: r.avisos,
-    };
-    return { content: [{ type: 'text', text: JSON.stringify(salida) }], structuredContent: salida };
+    });
+  });
+
+  function comprobar(entrada: unknown): CallToolResult {
+    const e = COMPROBAR.entrada.safeParse(entrada ?? {});
+    if (!e.success) return { isError: true, content: [{ type: 'text', text: e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ') }] };
+    const a = auditar(e.data.borrador, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] });
+    const citadas = a.numeros.map((n) => {
+      const o = n.origen;
+      const de = (() => {
+        if (!o) return 'sin origen';
+        if (o.tipo === 'cifra') {
+          const c = evidencias.cifras.find((x) => x.id === o.id)!;
+          return `${c.etiqueta} (${fuente(c)})`;
+        }
+        return o.tipo === 'norma' ? o.texto : o.tipo === 'usuario' ? 'lo dijo el cliente' : `datos de ${o.herramienta}`;
+      })();
+      return { texto: n.texto, origen: de };
+    });
+    const salida = a.ok
+      ? { ok: true, mensaje: 'Todas las cifras tienen origen. Puedes enviar la respuesta.', cifras: citadas }
+      : {
+          ok: false,
+          mensaje: `No envíes este borrador. Estas cifras no salen de ninguna herramienta: ${a.huerfanos.map((h) => `"${h.texto}"`).join(', ')}. Reescribe la respuesta: o llamas a la herramienta que las calcula, o las quitas. No estimes ni redondees por tu cuenta.`,
+          sin_origen: a.huerfanos.map((h) => h.texto),
+          cifras: citadas,
+        };
+    op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });
+    return resultado(salida);
+  }
+
+  servidor.setRequestHandler(ListPromptsRequestSchema, async () => ({
+    prompts: [
+      {
+        name: 'faro',
+        title: 'Habla con Faro',
+        description: `Convierte la conversación en Faro, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
+        arguments: [{ name: 'pregunta', description: 'La primera pregunta del cliente (opcional)', required: false }],
+      },
+    ],
+  }));
+
+  servidor.setRequestHandler(GetPromptRequestSchema, async (req) => {
+    if (req.params.name !== 'faro') throw new McpError(ErrorCode.InvalidParams, `No existe el prompt ${req.params.name}.`);
+    const pregunta = req.params.arguments?.pregunta?.trim();
+    const texto = `${promptFaro(ficha, hoy, controles)}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
+    return { description: `Faro · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };
   });
 
   return servidor;
+}
+
+function resultado(salida: Record<string, unknown>): CallToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(salida) }], structuredContent: salida };
 }
 
 /** El cliente MCP no necesita "$schema"; el resto del JSON Schema va tal cual. */

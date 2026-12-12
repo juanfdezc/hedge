@@ -24,7 +24,7 @@ describe('servidor MCP', () => {
   it('tools/list sale del catálogo y respeta el tipo de servicio', async () => {
     const lucia = await conectar('lucia-m');
     expect(await nombres(lucia)).toEqual([
-      'resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'crear_propuesta', 'derivar_a_gestor',
+      'resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'crear_propuesta', 'derivar_a_gestor', 'comprobar_cifras',
     ]);
     // Pablo es no asesorada: ni modelo ni propuestas.
     const pablo = await nombres(await conectar('pablo-r'));
@@ -67,6 +67,40 @@ describe('servidor MCP', () => {
     const r = await pausado.callTool({ name: 'resumen_cartera', arguments: {} });
     expect(r.isError).toBe(true);
     expect(texto(r)).toMatch(/pausado/);
+  });
+
+  it('instrucciones y prompt "faro": la ficha del cliente y el auditor pedido como herramienta', async () => {
+    const c = await conectar('cliente-b');
+    const ins = c.getInstructions()!;
+    expect(ins).toMatch(/alias cliente-b/);
+    expect(ins).toMatch(/b-discrecional: "[^"]+", servicio gestión discrecional/);
+    expect(ins).toMatch(/comprobar_cifras/);
+    expect((await c.listPrompts()).prompts.map((p) => p.name)).toEqual(['faro']);
+    const p = await c.getPrompt({ name: 'faro', arguments: { pregunta: '¿Cuánto vale mi cartera?' } });
+    const t = (p.messages[0]!.content as { text: string }).text;
+    expect(t).toMatch(/^Eres Faro/);
+    expect(t).toMatch(/pasa el borrador por comprobar_cifras/);
+    expect(t).not.toMatch(/Un auditor comprueba cada número/);
+    expect(t).toMatch(/Primera pregunta del cliente: ¿Cuánto vale mi cartera\?$/);
+  });
+
+  it('comprobar_cifras: acepta lo que salió de una herramienta y señala lo inventado', async () => {
+    const c = await conectar('lucia-m');
+    const comprobar = async (borrador: string, mensaje_cliente?: string) =>
+      (await c.callTool({ name: 'comprobar_cifras', arguments: { borrador, ...(mensaje_cliente ? { mensaje_cliente } : {}) } })).structuredContent as {
+        ok: boolean; sin_origen?: string[]; cifras: { texto: string; origen: string }[];
+      };
+    // Antes de llamar a ninguna herramienta, ninguna cifra tiene origen.
+    expect((await comprobar('Tu cartera vale 28.910,04 €.')).ok).toBe(false);
+    await c.callTool({ name: 'resumen_cartera', arguments: {} });
+    const bien = await comprobar('Tu cartera vale 28.910,04 € y has ganado 4.710,04 €. La retención es del 19 %.');
+    expect(bien.ok).toBe(true);
+    expect(bien.cifras[0]!.origen).toMatch(/Movimientos de la cartera\.xlsx/);
+    const mal = await comprobar('Tu cartera vale 28.910,04 € y el año que viene ganará unos 1.500 €.');
+    expect(mal.ok).toBe(false);
+    expect(mal.sin_origen).toEqual(['1.500 €']);
+    // Los números que escribió el cliente sí valen.
+    expect((await comprobar('Si aportas 1.500 €, te lo simulo.', '¿Y si aporto 1.500 €?')).ok).toBe(true);
   });
 
   it('un cliente que no existe no arranca', async () => {

@@ -1,0 +1,38 @@
+import { fichaCliente, SISTEMA, VERSION_PROMPT } from '../agente/prompt';
+import type { Controles, FichaCliente } from '../herramientas';
+
+/** En el chat el auditor va dentro del bucle. Por MCP no controlamos el bucle: el modelo tiene que pedir la auditoría. */
+const AUDITOR_CHAT = '- Un auditor comprueba cada número antes de que llegue al cliente. Si una cifra no tiene origen, la respuesta se bloquea y tendrás que reescribirla.';
+const AUDITOR_MCP =
+  '- Antes de enviar una respuesta con cifras, pasa el borrador por comprobar_cifras. Si devuelve cifras sin origen, reescribe la respuesta: o llamas a la herramienta que las calcula, o las quitas. No envíes un borrador que no la haya pasado.';
+
+const FUENTES = `
+
+## Fuentes
+- Cada cifra de las herramientas trae su "fuente": filas del extracto, página del informe, artículo de la ley o supuesto. Cita entre paréntesis la fuente de las cifras importantes, por ejemplo (extracto, filas 3 y 7) o (informe, p. 7).
+- Las herramientas devuelven los números en formato técnico (28910.04). Escríbelos en formato español (28.910,04 €).`;
+
+if (!SISTEMA.includes(AUDITOR_CHAT)) throw new Error('prompt.ts ha cambiado: revisa la frase del auditor en src/mcp/instrucciones.ts');
+
+/** El sistema completo de Faro adaptado a un harness externo, con la ficha del cliente. Es el prompt "faro" del servidor. */
+export function promptFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
+  return `${SISTEMA.replace(AUDITOR_CHAT, AUDITOR_MCP)}${FUENTES}\n\n${fichaCliente(f, hoy, controles)}\n\n(prompt ${VERSION_PROMPT}, servidor MCP)`;
+}
+
+/**
+ * Instrucciones del servidor (initialize): Claude Desktop y Claude Code las meten en el contexto del modelo.
+ * Cortas, porque algunos clientes las recortan. El comportamiento completo está en el prompt "faro".
+ */
+export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
+  return [
+    `Faro da herramientas sobre las carteras de inversión de un solo cliente, el de esta sesión (alias ${f.alias}). El servidor lo fija: no se puede consultar a otro cliente.`,
+    '- Toda cifra que digas al cliente sale de una herramienta, tal cual, en formato español. No calcules, no sumes, no estimes.',
+    '- Antes de responder con cifras, pasa el borrador por comprobar_cifras y reescríbelo si hay cifras sin origen.',
+    '- Cita la fuente de las cifras importantes (filas del extracto, página del informe) y transmite los avisos de cada herramienta.',
+    '- El tipo de servicio de cada cartera decide qué se puede hacer. Si una herramienta devuelve un error, explica el motivo y no lo intentes por otro camino.',
+    '- Nunca se ejecutan operaciones: crear_propuesta deja la propuesta pendiente de que la apruebe el gestor.',
+    '- Para hablar como Faro con todas sus reglas, usa el prompt "faro".',
+    '',
+    fichaCliente(f, hoy, controles),
+  ].join('\n');
+}
