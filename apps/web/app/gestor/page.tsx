@@ -1,8 +1,9 @@
 import Decimal from 'decimal.js';
-import type { Hilo } from 'faro/herramientas';
+import type { Cifra, Evidencia, Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
+import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
@@ -304,6 +305,7 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
           m.de === 'faro' ? (
             <div key={m.id} style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '8px 14px', borderRadius: 14, background: 'var(--cian-claro)', color: 'var(--cian-osc)' }}>
               <span className="punto" /> {m.texto} <span className="mono" style={{ fontSize: 11 }}>· {hora(m.cuando)}</span>
+              {m.evidencia && <BotonFuente compacto fuente={{ tipo: 'excel', fichero: m.evidencia.fichero, filas: m.evidencia.filas }} titulo="Lo que confirma el extracto" />}
             </div>
           ) : (
           <div key={m.id} style={{ alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start', maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -315,7 +317,7 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
           )
         ))}
 
-        {h.propuesta && <DetallePropuesta d={h.propuesta.datos as DatosPropuesta} cifras={h.propuesta.cifras.length} />}
+        {h.propuesta && <DetallePropuesta d={h.propuesta.datos as DatosPropuesta} cifras={h.propuesta.cifras} />}
 
           <form action={responder} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input type="hidden" name="id" value={h.id} />
@@ -337,7 +339,24 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
   );
 }
 
-function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: number }) {
+/** Las evidencias que se pueden abrir, juntas por fichero: todas las filas de un extracto en un botón y cada página de un PDF en otro. */
+function fuentesAbribles(ev: Evidencia[]): FuenteAbrible[] {
+  const filas = new Map<string, Set<number>>();
+  const paginas = new Map<string, FuenteAbrible>();
+  for (const e of ev) {
+    if (e.tipo === 'excel') {
+      const s = filas.get(e.fichero) ?? new Set<number>();
+      for (const f of e.filas) s.add(f);
+      filas.set(e.fichero, s);
+    } else if (e.tipo === 'pdf') paginas.set(`${e.fichero}#${e.pagina}`, { tipo: 'pdf', fichero: e.fichero, pagina: e.pagina });
+  }
+  return [...[...filas].map(([fichero, s]): FuenteAbrible => ({ tipo: 'excel', fichero, filas: [...s].sort((a, b) => a - b) })), ...paginas.values()];
+}
+
+function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: Cifra[] }) {
+  // Cada operación abre las filas de sus propias cifras (los lotes FIFO que mueve); abajo, todo lo que usó el motor.
+  const deOperacion = (i: number) => fuentesAbribles(cifras.filter((c) => c.id.includes(`.op${i + 1}.`)).flatMap((c) => c.evidencias));
+  const todas = fuentesAbribles(cifras.flatMap((c) => c.evidencias));
   const rv = d.total?.pesos?.find((x) => x.clase === 'renta_variable');
   const rf = d.total?.pesos?.find((x) => x.clase === 'renta_fija');
   return (
@@ -352,6 +371,11 @@ function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: number }) 
             <div style={{ flex: '2 1 300px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
               {o.origen && <span style={{ flex: 1, padding: '10px 12px', borderRadius: 16, background: '#fff' }}><span style={{ fontSize: 12, color: 'var(--gris)' }}>Desde</span><br /><b style={{ fontWeight: 600 }}>{o.origen}</b></span>}
               {o.destino && <span style={{ flex: 1, padding: '10px 12px', borderRadius: 16, background: '#fff' }}><span style={{ fontSize: 12, color: 'var(--gris)' }}>Hacia</span><br /><b style={{ fontWeight: 600 }}>{o.destino}</b></span>}
+            </div>
+          )}
+          {deOperacion(i).length > 0 && (
+            <div style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {deOperacion(i).map((f) => <BotonFuente compacto key={f.tipo === 'pdf' ? `${f.fichero}#${f.pagina}` : f.fichero} fuente={f} titulo={`Lotes que mueve la operación ${i + 1}`} />)}
             </div>
           )}
         </div>
@@ -376,7 +400,10 @@ function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: number }) 
           ))}
         </div>
       )}
-      <p className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>Calculado por el motor al enviarla · {cifras} cifras con fuente</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <span className="mono" style={{ fontSize: 11, color: 'var(--gris)', marginRight: 4 }}>Calculado por el motor al enviarla · {cifras.length} cifras con fuente</span>
+        {todas.map((f) => <BotonFuente compacto key={f.tipo === 'pdf' ? `${f.fichero}#${f.pagina}` : f.fichero} fuente={f} titulo="Todo lo que usó el motor" />)}
+      </div>
     </div>
   );
 }

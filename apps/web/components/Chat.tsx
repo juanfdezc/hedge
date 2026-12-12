@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Mascota } from './Mascota';
+import { BotonFuente } from './VisorFuente';
 
 type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto'; texto: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
@@ -289,6 +290,11 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente' }: 
             )}
             {fuente.calculo && <p style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: '#A9AECB' }}>{gestor ? 'Cálculo' : 'Cómo se calcula'}: {fuente.calculo}</p>}
             {!gestor && <p style={{ marginTop: 8, fontSize: 12, color: '#8E93B4' }}>La calcula el motor del banco con tus datos, no la escribe Faro.</p>}
+            {gestor && (fuente.evidencias ?? []).some((e) => e.tipo === 'excel' || e.tipo === 'pdf') && (
+              <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {(fuente.evidencias ?? []).flatMap((e, i) => (e.tipo === 'excel' || e.tipo === 'pdf' ? [<BotonFuente key={i} compacto fuente={e.tipo === 'excel' ? { tipo: 'excel', fichero: e.fichero, filas: e.filas } : { tipo: 'pdf', fichero: e.fichero, pagina: e.pagina }} titulo={fuente.etiqueta} />] : []))}
+              </div>
+            )}
           </div>
         )}
 

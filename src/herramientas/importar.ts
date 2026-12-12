@@ -90,6 +90,7 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
       alias, perfil: perfil!,
       carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero)] })),
     };
+    datos.guardarDocumento(fichero, contenido);
     datos.agregarCliente(alta);
     inf.filas = informe.subcarteras.reduce((n, s) => n + s.posiciones.length, 0);
     inf.alias = alias;
@@ -130,6 +131,7 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
   // Con una sola cartera antes y ahora, se conserva su id: los hilos y lo que el gestor tenga apuntado siguen valiendo.
   const id = antes?.length === 1 ? antes[0]! : cliente.alias;
   inf.carteras = [{ id, nombre: cartera.nombre, servicio: cartera.servicio, servicioSupuesto: cartera.servicio_supuesto }];
+  datos.guardarDocumento(fichero, contenido);
   datos.agregarCliente(
     { alias: cliente.alias, perfil: cliente.perfil_riesgo as Perfil, carteras: [{ ...inf.carteras[0]!, movimientos: { fichero, movimientos: ex.movimientos } }] },
     Object.fromEntries(productos.map(({ isin, ...ficha }) => [isin, ficha])),

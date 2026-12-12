@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Cifra, catalogo, type Contexto, DatosLocales, ejecutarHerramienta, FuentesCliente, type ResultadoHerramienta } from '../src/herramientas';
+import { type Cifra, catalogo, type Contexto, DatosLocales, ejecutarHerramienta, FuentesCliente, hojasParaVisor, type ResultadoHerramienta } from '../src/herramientas';
 
 let datos: DatosLocales;
 beforeAll(async () => {
@@ -204,6 +204,23 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     const fb = await FuentesCliente.crear(datos, (await datos.cliente('cliente-b'))!);
     const b = ok(await llamar('cliente-b', 'resumen_cartera'));
     expect(fb.explicar(b.cifras[0]!)[0]).toMatch(/^El informe de tu cartera que manda el banco, página \d+\.$/);
+  });
+
+  it('el visor abre el extracto original en las filas citadas; solo ficheros que Faro conoce, nunca una ruta', async () => {
+    const doc = (await datos.documento!('Movimientos de la cartera.xlsx'))!;
+    expect(doc.tipo).toBe('xlsx');
+    const hojas = await hojasParaVisor(doc, [3, 7]);
+    const mov = hojas.find((h) => h.principal)!;
+    expect(mov.nombre).toBe('Movimientos');
+    expect(mov.columnas.slice(0, 3)).toEqual(['A', 'B', 'C']);
+    expect(mov.filas[0]!.celdas[0]!.texto).toBe('Fecha');
+    expect(mov.filas.filter((f) => f.citada).map((f) => f.n)).toEqual([3, 7]);
+    const f3 = mov.filas[2]!.celdas.map((c) => c.texto);
+    expect(f3.slice(0, 3)).toEqual(['18/11/2025', 'Compra', 'IE0032620787']);
+    expect(hojas.find((h) => h.nombre === 'Cuenta')!.filas.some((f) => f.citada)).toBe(false);
+    expect((await datos.documento!('04_Orvenza_Comite_Inversiones_18nov2026.pdf'))!.tipo).toBe('pdf');
+    expect(await datos.documento!('../.env')).toBeNull();
+    expect(await datos.documento!('datos/clientes.json')).toBeNull();
   });
 
   it('idoneidad: una propuesta que aleja la cartera del perfil no llega al gestor como propuesta (MiFID II)', async () => {

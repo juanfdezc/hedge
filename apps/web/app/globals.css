@@ -98,3 +98,17 @@ button { font-family: inherit; }
 .p3 { animation-delay: 0.3s; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Visor del original (gestor): el extracto como en Excel, acercándose a las filas citadas. */
+.visor-entra { animation: visor-entra .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes visor-entra { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+.hoja-excel { border-collapse: separate; border-spacing: 0; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; font-variant-numeric: tabular-nums; }
+.hoja-excel th, .hoja-excel td { border-right: 1px solid #e3e3ea; border-bottom: 1px solid #e3e3ea; padding: 5px 10px; white-space: nowrap; max-width: 340px; overflow: hidden; text-overflow: ellipsis; height: 26px; }
+.hoja-excel thead th { position: sticky; top: 0; z-index: 2; background: #f3f3f6; color: #5d6080; font-weight: 500; text-align: center; min-width: 64px; }
+.hoja-excel tbody th { position: sticky; left: 0; z-index: 1; background: #f3f3f6; color: #5d6080; font-weight: 500; text-align: right; min-width: 44px; }
+.hoja-excel thead th.esquina { left: 0; z-index: 3; }
+.hoja-excel td.formula { color: #8e93b4; font-style: italic; }
+.hoja-excel tr.citada td { background: var(--violeta-claro); }
+.hoja-excel tr.citada th { background: var(--violeta); color: #fff; }
+.hoja-excel tr.citada.foco td { background: #e2dcff; box-shadow: inset 0 2px 0 var(--violeta), inset 0 -2px 0 var(--violeta); }
+@media (prefers-reduced-motion: reduce) { .visor-entra { animation: none; } }

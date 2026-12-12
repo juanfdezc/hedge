@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type Perfil } from '../ingesta/comun';
 import { leerExcel } from '../ingesta/excel';
@@ -7,7 +7,8 @@ import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import type { Calendario, CarteraModelo, Comite, Datos, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
+import { tipoDeFichero } from '../ingesta/tabla';
+import type { Calendario, CarteraModelo, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -71,6 +72,8 @@ function informe(ruta: string) {
  */
 export class DatosLocales implements Datos {
   private readonly bandeja: Hilo[] = [];
+  /** Ficheros originales por nombre: la ruta en datos/ o los bytes de lo que ha llegado después. */
+  private readonly docs = new Map<string, string | Uint8Array>();
 
   private constructor(
     private clientes: ClienteJson[],
@@ -104,7 +107,13 @@ export class DatosLocales implements Datos {
     }
     const agenda = existsSync(join(raiz, 'datos/ref/calendario.json')) ? (leer('datos/ref/calendario.json') as Calendario) : null;
     const decisiones = existsSync(join(raiz, 'datos/ref/comite.json')) ? (leer('datos/ref/comite.json') as Comite) : null;
-    return new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda, decisiones);
+    const d = new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda, decisiones);
+    for (const k of clientes.flatMap((c) => c.carteras)) {
+      for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
+    }
+    const estrategia = join(raiz, 'datos/estrategia');
+    if (existsSync(estrategia)) for (const f of readdirSync(estrategia)) if (/\.pdf$/i.test(f)) d.docs.set(f, join(estrategia, f));
+    return d;
   }
 
   async cliente(alias: string): Promise<FichaCliente | null> {
@@ -114,6 +123,19 @@ export class DatosLocales implements Datos {
       alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}),
       carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto }) => ({ id, nombre, servicio, servicioSupuesto })),
     };
+  }
+
+  /** Guarda el original de un fichero que ha llegado (alta o extracto nuevo), para poder enseñarlo. */
+  guardarDocumento(fichero: string, bytes: Uint8Array) {
+    this.docs.set(fichero, bytes);
+  }
+
+  async documento(fichero: string): Promise<Documento | null> {
+    const d = this.docs.get(fichero);
+    if (!d) return null;
+    const bytes = typeof d === 'string' ? new Uint8Array(readFileSync(d)) : d;
+    const t = tipoDeFichero(bytes);
+    return { fichero, bytes, tipo: t === 'xlsx' ? 'xlsx' : t === 'pdf' ? 'pdf' : 'csv' };
   }
 
   async movimientos(cartera: string) {

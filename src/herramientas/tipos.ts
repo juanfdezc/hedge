@@ -185,8 +185,17 @@ export interface Hilo extends Omit<HiloNuevo, 'texto'> {
 }
 
 /** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
+/** Un fichero original que pasó la entidad (extracto, informe o informe de estrategia), para enseñarlo tal cual. */
+export interface Documento {
+  fichero: string;
+  tipo: 'xlsx' | 'csv' | 'pdf';
+  bytes: Uint8Array;
+}
+
 export interface Datos {
   cliente(alias: string): Promise<FichaCliente | null>;
+  /** El fichero original por su nombre, tal como lo citan las evidencias. Solo los que Faro conoce: nunca una ruta. */
+  documento?(fichero: string): Promise<Documento | null>;
   movimientos(cartera: string): Promise<{ fichero: string; movimientos: Movimiento[] } | null>;
   productos(): Promise<Catalogo>;
   valoraciones(cartera: string): Promise<ValoracionInforme[]>;
