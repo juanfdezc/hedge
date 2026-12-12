@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { esquemaOperacion, simular } from './simulacion';
+import { evaluarIdoneidad } from './idoneidad';
 import { definir } from './tipos';
 
 /**
@@ -22,15 +23,26 @@ export const crearPropuesta = definir({
   porCartera: 'obligatoria',
   control: 'proponer',
   async ejecutar(e, ctx) {
-    const sim = await simular(ctx, e.operaciones, 'propuesta');
+    const { destinos, ...sim } = await simular(ctx, e.operaciones, 'propuesta');
+    // Asesoramiento: lo que se propone tiene que ser idóneo para el cliente (MiFID II). Si no lo es, no sale como propuesta.
+    const idoneidad = await evaluarIdoneidad(ctx, sim.datos, destinos);
+    const avisos = sim.avisos.filter((a) => !a.startsWith('Simulación:'));
+    if (!idoneidad.idonea) {
+      return {
+        datos: { estado: 'no_enviada', idoneidad, ...sim.datos },
+        cifras: sim.cifras,
+        avisos: [...avisos, `No la he enviado como propuesta: no es idónea para el perfil del cliente (${idoneidad.norma}). Explícale por qué, con las comprobaciones, sin presentarla como recomendación. Si aun así quiere hacerlo, puede decírselo a su gestor (derivar_a_gestor), que es quien decide.`],
+      };
+    }
     const { id } = await ctx.datos.abrirHilo({
       cliente: ctx.ficha.alias, cartera: ctx.cartera!.id, tipo: 'propuesta', motivo: e.motivo, texto: e.mensaje ?? e.motivo,
-      propuesta: { operaciones: e.operaciones, datos: sim.datos, cifras: sim.cifras },
+      propuesta: { operaciones: e.operaciones, datos: { ...sim.datos, idoneidad }, cifras: sim.cifras },
     });
+    if (idoneidad.comprobaciones.some((c) => c.resultado === 'aviso')) avisos.push('Es idónea, pero tiene avisos (ver idoneidad): cuéntaselos al cliente; el gestor también los ve.');
     return {
-      datos: { hilo: id, estado: 'enviada_al_gestor', ...sim.datos },
+      datos: { hilo: id, estado: 'enviada_al_gestor', idoneidad, ...sim.datos },
       cifras: sim.cifras,
-      avisos: [...sim.avisos.filter((a) => !a.startsWith('Simulación:')), AVISO_HILO],
+      avisos: [...avisos, AVISO_HILO],
     };
   },
 });

@@ -188,6 +188,39 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(catalogo(ficha, { proponer: false }).map((h) => h.nombre)).not.toContain('crear_propuesta');
   });
 
+  it('idoneidad: una propuesta que aleja la cartera del perfil no llega al gestor como propuesta (MiFID II)', async () => {
+    type Id = { idonea: boolean; norma: string; comprobaciones: { regla: string; resultado: string; texto: string }[] };
+    // Datos propios: esta prueba abre un hilo y no debe dejárselo a las demás.
+    const datos = await DatosLocales.crear();
+    const llamar = (cliente: string, nombre: string, entrada: unknown = {}) => ejecutarHerramienta(nombre, entrada, { datos, cliente });
+    // Lucía (moderada) quiere pasar su fondo de deuda al S&P 500: más renta variable y más lejos del modelo.
+    const mal = ok(await llamar('lucia-m', 'crear_propuesta', {
+      motivo: 'Quiero más bolsa americana', operaciones: [{ tipo: 'traspaso', isin: 'IE0007472115', destino: 'IE0032620787', todo: true }],
+    }));
+    const id = (mal.datos as { estado: string; idoneidad: Id });
+    expect(id.estado).toBe('no_enviada');
+    expect(id.idoneidad.idonea).toBe(false);
+    expect(id.idoneidad.norma).toMatch(/art\. 25\.2/);
+    expect(id.idoneidad.comprobaciones.map((c) => [c.regla, c.resultado])).toEqual([['perfil', 'no_cumple'], ['concentracion', 'aviso'], ['comite', 'aviso']]);
+    expect(id.idoneidad.comprobaciones[0]!.texto).toMatch(/54,0 % al 71,8 %/);
+    expect(mal.avisos.join(' ')).toMatch(/derivar_a_gestor/);
+    expect(await datos.hilos({ cliente: 'lucia-m' })).toEqual([]);
+
+    // La contraria la acerca al perfil: sale, con su idoneidad, y el gestor la ve.
+    const bien = ok(await llamar('lucia-m', 'crear_propuesta', {
+      motivo: 'Acercarme a mi perfil', operaciones: [{ tipo: 'traspaso', isin: 'IE00BYX5NX33', destino: 'IE0007472115', todo: true }],
+    }));
+    expect((bien.datos as { estado: string; idoneidad: Id }).idoneidad.comprobaciones[0]).toMatchObject({ regla: 'perfil', resultado: 'cumple' });
+    expect((bien.datos as { estado: string }).estado).toBe('enviada_al_gestor');
+    expect((await datos.hilos({ cliente: 'lucia-m' }))[0]!.propuesta!.datos).toMatchObject({ idoneidad: { idonea: true } });
+
+    // En una asesorada, simular ya dice si sería idónea; en una no asesorada no (sería recomendar).
+    const sim = ok(await llamar('lucia-m', 'simular_operacion', { operaciones: [{ tipo: 'traspaso', isin: 'IE0007472115', destino: 'IE0032620787', todo: true }] }));
+    expect((sim.datos as { idoneidad: Id }).idoneidad.idonea).toBe(false);
+    const pablo = ok(await llamar('pablo-r', 'simular_operacion', { operaciones: [{ tipo: 'retirada', importe: 100 }] }));
+    expect(pablo.datos).not.toHaveProperty('idoneidad');
+  });
+
   it('crear_propuesta en una asesorada: llega al gestor con las cifras del motor, sin aprobar nada', async () => {
     const r = ok(await llamar('lucia-m', 'crear_propuesta', {
       motivo: 'Acercar la cartera al perfil moderado sin pagar impuestos',

@@ -194,6 +194,8 @@ export interface SimulacionTraspaso {
 /** Traspaso entre fondos por importe, valorado al último precio conocido. No modifica el estado. */
 export function simularTraspaso(
   st: Estado, productos: Record<string, Producto>, origen: string, destino: string, importe: Decimal.Value,
+  /** Participaciones exactas, si se conocen (traspasar «todo»): el importe va redondeado a céntimos y dividirlo por el precio puede dar unas milésimas de más. */
+  participaciones?: Decimal.Value,
 ): SimulacionTraspaso {
   const po = productos[origen];
   const pd = productos[destino];
@@ -202,7 +204,7 @@ export function simularTraspaso(
   const ref = st.ultimoPrecio.get(origen);
   if (!ref) throw new Error(`Sin precio para ${origen}`);
   const imp = D(importe);
-  const unidades = imp.div(ref.precio);
+  const unidades = participaciones !== undefined ? D(participaciones) : imp.div(ref.precio);
   const consumo = consumirFIFO(clonarLotes(st.lotes).get(origen) ?? [], unidades);
   return {
     origen, destino, importe: imp, unidades, impuestos: CERO, costeHeredado: consumo.coste,

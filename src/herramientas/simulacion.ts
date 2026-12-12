@@ -8,6 +8,7 @@ import { cargarCartera, fechaEs } from './cartera';
 import { excel, norma, pdf, Registro, supuesto } from './cifras';
 import { avisoServicio } from './consulta';
 import { CLASES, type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
+import { evaluarIdoneidad } from './idoneidad';
 
 export const esquemaOperacion = z.discriminatedUnion('tipo', [
   z.object({
@@ -119,7 +120,7 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
         const u = unidadesDe(op);
         const precioO = precioDe(op.isin)!;
         const importe = r2(u.mul(precioO));
-        const s = simularTraspaso(st, productos, op.isin, op.destino, importe);
+        const s = simularTraspaso(st, productos, op.isin, op.destino, importe, u);
         let precioD = precioDe(op.destino);
         if (!precioD) {
           precioD = D(1);
@@ -187,6 +188,9 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
       despues: r.pct(`peso.${cl}.despues`, `Peso en ${cl.replace('_', ' ')} después`, valDespues.porClase[cl], evBase),
     })),
   };
+  // El producto con más peso después de las operaciones (para la idoneidad: concentración).
+  const mayor = [...valDespues.posiciones].sort((a, b) => b.peso.cmp(a.peso))[0];
+  if (mayor) total.mayorPosicion = { isin: mayor.isin, nombre: mayor.nombre, peso: r.pct('mayor_posicion', `Peso de ${mayor.nombre} después`, mayor.peso, evBase) };
   // La distancia a la cartera modelo solo se da donde comparar con ella no es recomendar (no en una no asesorada).
   if (ctx.cartera!.servicio !== 'no_asesorada') {
     const modelo = await ctx.datos.carteraModelo(ctx.ficha.perfil);
@@ -200,7 +204,9 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
     }
   }
   avisos.push('Simulación: no se ha ejecutado nada. Faro nunca opera; cualquier orden la da el cliente o su gestor.');
-  return { datos: { fecha, operaciones: detalle, total, movimientosFicticios: ficticios.length }, cifras: r.cifras, avisos: [...new Set([...avisos, ...avisoServicio(ctx)])] };
+  const destinos = ops.flatMap((o) => (o.tipo === 'traspaso' ? [o.destino] : o.tipo === 'aportacion' && o.isin ? [o.isin] : []))
+    .map((isin) => ({ isin, nombre: productos[isin]?.nombre ?? isin, clase: productos[isin]?.clase ?? null, supuesto: !!productos[isin]?.clasificacion_supuesta }));
+  return { datos: { fecha, operaciones: detalle, total, movimientosFicticios: ficticios.length }, cifras: r.cifras, avisos: [...new Set([...avisos, ...avisoServicio(ctx)])], destinos };
 }
 
 export const simularOperacion = definir({
@@ -212,5 +218,11 @@ export const simularOperacion = definir({
   servicios: ['asesorada', 'no_asesorada'],
   porCartera: 'obligatoria',
   control: 'fiscalidad',
-  ejecutar: (e, ctx) => simular(ctx, e.operaciones, 'simulacion'),
+  async ejecutar(e, ctx) {
+    const { destinos, ...sim } = await simular(ctx, e.operaciones, 'simulacion');
+    // En una asesorada, la simulación ya dice si como propuesta sería idónea (en una no asesorada eso sería recomendar).
+    if (ctx.cartera!.servicio !== 'asesorada') return sim;
+    const idoneidad = await evaluarIdoneidad(ctx, sim.datos, destinos);
+    return { ...sim, datos: { ...sim.datos, idoneidad } };
+  },
 });

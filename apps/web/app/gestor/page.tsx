@@ -273,6 +273,7 @@ function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEvento
 interface OpPropuesta { tipo: string; origen?: string; destino?: string; importe?: string; impuestos?: string; gananciaAplazada?: string; resultado?: string }
 interface DatosPropuesta {
   operaciones?: OpPropuesta[];
+  idoneidad?: { idonea: boolean; norma: string; comprobaciones: { regla: string; resultado: 'cumple' | 'no_cumple' | 'aviso'; texto: string; fuente?: string }[] };
   total?: { impuestoAdicional?: string; pesos?: { clase: string; antes: string; despues: string }[]; distanciaModelo?: { antes: string; despues: string } };
 }
 
@@ -362,6 +363,19 @@ function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: number }) 
         {d.operaciones?.some((o) => o.gananciaAplazada) && <Dato titulo="Ganancia aplazada" valor={eur(d.operaciones.find((o) => o.gananciaAplazada)!.gananciaAplazada!)} />}
         {d.total?.distanciaModelo && <Dato titulo="Fuera del modelo" valor={`${pct(d.total.distanciaModelo.antes)} → ${pct(d.total.distanciaModelo.despues)}`} />}
       </div>
+      {d.idoneidad && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>IDONEIDAD · {d.idoneidad.norma}</span>
+          {d.idoneidad.comprobaciones.map((c, i) => (
+            <span key={i} title={c.fuente} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 13 }}>
+              <b style={{ fontWeight: 600, color: c.resultado === 'cumple' ? 'var(--cian-osc)' : c.resultado === 'aviso' ? 'var(--naranja)' : '#B42318', flex: 'none' }}>
+                {c.resultado === 'cumple' ? 'Cumple' : c.resultado === 'aviso' ? 'Aviso' : 'No cumple'}
+              </b>
+              {c.texto}
+            </span>
+          ))}
+        </div>
+      )}
       <p className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>Calculado por el motor al enviarla · {cifras} cifras con fuente</p>
     </div>
   );

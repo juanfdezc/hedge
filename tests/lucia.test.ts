@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import movimientosJson from '../datos/lucia/movimientos.json';
 import productosJson from '../datos/productos.json';
@@ -13,6 +14,7 @@ const venta = (fila: number) => st.ventas.find((v) => v.fila === fila)!;
 const US500 = 'IE0032620787';
 const SEMIS = 'IE00BMC38736';
 const EURO_BOND = 'IE0007472115';
+const MSCI = 'IE00BYX5NX33';
 
 describe('Cartera de Lucía (Excel de movimientos)', () => {
   it('cuadra el efectivo y lo aportado', () => {
@@ -84,6 +86,16 @@ describe('Cartera de Lucía (Excel de movimientos)', () => {
     expect(n2(s.impuestos)).toBe(0);
     expect(s.tramos.map((t) => t.fila)).toEqual([3]); // salen las participaciones más antiguas
     expect(n2(s.gananciaAplazada)).toBe(656.92);
+  });
+
+  it('traspasa «todo» un fondo aunque el importe, redondeado a céntimos, dé unas milésimas de participación de más', () => {
+    const hay = (st.lotes.get(MSCI) ?? []).reduce((t, l) => t.add(l.unidades), new Decimal(0));
+    const importe = hay.mul(st.ultimoPrecio.get(MSCI)!.precio).toDecimalPlaces(2);
+    // Con el importe solo, salen más participaciones de las que hay y el FIFO se queda corto.
+    expect(() => simularTraspaso(st, productos, MSCI, EURO_BOND, importe)).toThrow(/participaciones suficientes/);
+    const s = simularTraspaso(st, productos, MSCI, EURO_BOND, importe, hay);
+    expect(n2(s.impuestos)).toBe(0);
+    expect(s.unidades.toString()).toBe(hay.toString());
   });
 
   it('no deja traspasar un ETF', () => {

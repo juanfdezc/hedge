@@ -115,11 +115,16 @@ function redactar(rs: Resultado[]): string {
       partes.push(!d.hilos.length ? 'No le has enviado nada a tu gestor a través de Faro.' : ultimo ? `Tu gestión te contestó el ${fecha(ultimo.fecha)}: «${ultimo.texto}». Estado: ${d.hilos[0].estado}.` : `Tu mensaje está ${d.hilos[0].estado}. Cuando te conteste, lo verás aquí.`);
     } else if (d.estado === 'enviada_al_gestor' && !d.operaciones) {
       partes.push('Se lo he pasado a tu gestor. Si hay que hacer algo, lo hace él en el banco. Cuando te conteste, su respuesta aparecerá aquí.');
+    } else if (d.estado === 'no_enviada' && d.idoneidad) {
+      const no = d.idoneidad.comprobaciones.filter((c: any) => c.resultado === 'no_cumple');
+      partes.push(`No se la he enviado a tu gestor como propuesta, porque no encaja con tu perfil: ${no.map((c: any) => c.texto.charAt(0).toLowerCase() + c.texto.slice(1)).join(' ')} Si aun así quieres hacerlo, puedo pasarle tu mensaje a tu gestor, que es quien decide.`);
     } else if (d.hilo && d.operaciones) {
       const op = d.operaciones?.[0];
       const rv = d.total?.pesos?.find((p: any) => p.clase === 'renta_variable');
       partes.push(`He enviado a tu gestor esta propuesta: un traspaso de ${eur(op.importe)} de ${op.origen} a ${op.destino}, con ${eur(op.impuestos)} de impuestos.`);
       if (rv) partes.push(`La renta variable pasaría del ${pct(rv.antes)} al ${pct(rv.despues)}.`);
+      const avisos = (d.idoneidad?.comprobaciones ?? []).filter((c: any) => c.resultado === 'aviso');
+      if (avisos.length) partes.push(`Encaja con tu perfil, con ${avisos.length === 1 ? 'un aviso' : 'estos avisos'}: ${avisos.map((c: any) => c.texto).join(' ')}`);
       partes.push('No se ha ejecutado nada: tu gestor la verá y, si le parece bien, la hace él en el banco. Su respuesta aparecerá aquí, y cuando el extracto la traiga te avisaré.');
     } else if (Array.isArray(d.posiciones)) {
       // Sin nada que proponer (por ejemplo, ya está en el modelo): no se inventa una operación.

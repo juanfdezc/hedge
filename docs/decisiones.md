@@ -104,3 +104,12 @@ Formato: fecha · decisión · por qué.
     - En asesoradas y discrecionales cruza la visión con cada producto: lo asigna a una línea de la matriz por palabras de su nombre o, si no, por su clase. Es un supuesto y se dice así; lo que no encaja (planes, seguros, mixtos) queda sin línea, sin inventarle una visión.
     - En una no asesorada solo cuenta la visión general: cruzarla con sus productos, o filtrar las ideas por su perfil, sería una recomendación personalizada.
     - Las ideas que entran llevan el perfil mínimo del comité: Faro dice si encajan con el perfil del cliente (primer paso de la idoneidad, decisión 27).
+27. **Idoneidad en las propuestas** (12/12). MiFID II exige que lo que se recomienda en asesoramiento sea idóneo para el cliente (art. 25.2 de la Directiva 2014/65/UE y art. 54 del Reglamento Delegado 2017/565). `src/herramientas/idoneidad.ts` comprueba lo que se puede comprobar con los datos:
+    - **perfil** (bloquea): la propuesta no puede alejar la cartera de la cartera modelo de su perfil. Cuenta como alejarse que la parte fuera del modelo suba más de 1 punto y quede por encima del 10 %;
+    - **complejidad** (bloquea en perfiles conservador y moderado): productos apalancados, inversos o derivados, por el nombre (supuesto). Un producto fuera del catálogo da aviso;
+    - **concentración** (aviso): un solo producto por encima del 40 %;
+    - **comité** (aviso): ir hacia algo que el comité infrapondera.
+
+    Si no es idónea, `crear_propuesta` no abre hilo (`estado: 'no_enviada'`) y Faro ofrece contárselo al gestor con `derivar_a_gestor`, que es quien decide. En una asesorada, `simular_operacion` ya devuelve la idoneidad; en una no asesorada no, porque sería recomendar. El gestor ve las comprobaciones bajo cada propuesta.
+
+    De paso se corrigió el motor: traspasar «todo» un fondo fallaba porque el importe redondeado a céntimos, dividido por el precio, daba unas milésimas de participación de más. `simularTraspaso` acepta las participaciones exactas. `VERSION_MOTOR = '2026.12.12.3'`.
