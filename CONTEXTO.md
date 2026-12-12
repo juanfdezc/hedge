@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, servidor MCP hecho (rama `feat/mcp`); falta probarlo con Claude de verdad, por MCP con la suscripción o con la API.
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, ingesta universal hecha (rama `feat/web`, §7d); siguiente: mensajes cliente ↔ gestor (§7c).
 
 ## 1. El encargo
 
@@ -33,6 +33,7 @@
 | 4b | Bucle con Claude `src/agente` (streaming, auditor de cifras, traza) y `pnpm chat`; 73 tests | ✅ con Claude simulado · ⏳ prueba real cuando haya `ANTHROPIC_API_KEY` |
 | 5a | **Servidor MCP** `src/mcp` (stdio y Streamable HTTP, prompt `faro`, `comprobar_cifras`) | ✅ · ⏳ prueba del usuario en Claude Desktop/Code |
 | 5b | **Web** `apps/web` (Next.js 16): chat del cliente por SSE, consola del gestor y `/api/mcp`; 88 tests | ✅ con Claude simulado · rama `feat/web` · ⏳ prueba con Claude real |
+| 5c | **Ingesta universal** (§7d): Excel/CSV de cualquier banco, movimientos o posiciones, productos sin ISIN, tipos nuevos en el motor, mapeo asistido por modelo comprobado y guardado, informe PDF cuadrado, alta desde la web; 136 tests | ✅ · migraciones `20261212160000` y `20261212170000` **sin aplicar** (esperan el visto bueno del usuario) |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
@@ -82,7 +83,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 |---|---|---|---|
 | `lucia-m` | `lucia` | asesorada (**supuesto**: el Excel no lo dice) | Excel, perfil moderado |
 | `pablo-r` | `pablo` | no asesorada | Excel inventado (`pnpm ejemplo`), perfil dinámico, 3 productos fuera del catálogo |
-| `cliente-b` | `b-asesorada`, `b-discrecional`, `b-no-asesorada` | los tres | solo valoración del informe, p. 7 (sin movimientos) |
+| `cliente-b` | `b-asesorada`, `b-discrecional`, `b-no-asesorada` | los tres | informe PDF leído por `informe-pdf.ts` (pp. 12-15): 21 posiciones, sin movimientos |
 
 ## 6. Cifras de referencia (si cambian, algo se ha roto)
 
@@ -162,12 +163,34 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
 
 ## 7c. Después
-- **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
+- **Siguiente (acordado con el usuario):** sin botón de aprobar. El cliente comunica su intención al gestor a través de Faro; el gestor ejecuta en el banco por su cuenta y puede contestar; la respuesta aparece sola en el chat del cliente (Faro proactivo). Hilos con estados nuevo → visto → respondido → tramitado y cierre al llegar el siguiente extracto. Sustituye a `decidirPropuesta`; necesita migración.
+- Lo que falta del prototipo: `vision_comite`, alertas, «Mientras no mirabas». UI: logo y marca, entrada a dos columnas, móvil con el chat primero, informe en PDF.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
 - Decidir con el usuario si `feat/mcp` y `feat/web` se fusionan en `main`.
-- **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
+- **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas; también el corpus de bancos), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
+
+## 7d. La ingesta universal (paso 5c, hecha)
+
+Principio: **el código decide; el modelo solo ayuda donde el código no llega, lo que propone se comprueba contra el fichero entero y se guarda para que la próxima vez sea determinista.**
+
+- `src/ingesta/tabla.ts`: lee xlsx o CSV (UTF-8 con BOM o Windows-1252, `sep=`, separador `;`/tab/`,`/`|`, RFC 4180) por sus bytes, no por la extensión. `.xls` y PDF dan un error claro.
+- `src/ingesta/formato.ts`: diccionario de columnas en español e inglés, cabecera en las filas 1-40, orden de fechas, decimales, números con paréntesis o signo final, tipos de movimiento por palabras clave. `huellaDeFila` identifica el formato de un banco.
+- `src/ingesta/excel.ts` (`leerExtracto`): movimientos o **solo posiciones** (pasan a «Posición inicial»), cargo/abono, divisas con contravalor o tipo de cambio, importes netos de comisión, rendimientos netos, filas de total. `forzado` lee con un formato dado (columnas y diccionario de tipos).
+- `src/ingesta/identificar.ts`: productos sin ISIN por ticker, nombre en el catálogo o identificador sintético estable `QZ…` (pasa el dígito de control). Si es ambiguo, no elige.
+- **Motor:** Dividendo, Cupón, Interés, Comisión, Desdoblamiento y Posición inicial; rendimientos del capital mobiliario (art. 25), gastos deducibles (26.1.a), compensación con el 25 % (49) y traspasos con otra entidad. `VERSION_MOTOR = '2026.12.12.2'`.
+- `src/ingesta/mapeo-asistido.ts` (`leerConAyuda`): formato guardado → diccionario → modelo. El modelo (`claude-opus-5-5`, salida estructurada con zod, `fallbacks: 'default'`) ve las primeras 30 filas y los valores distintos de cada columna; dice qué columna es cada campo y qué tipo es cada concepto, **sin cifras**. Se acepta solo si el fichero entero se lee sin errores; si no, se le devuelven los errores una vez. Aceptado, se guarda por huella en `datos/formatos/` (y `ref.formatos` cuando se aplique la migración). Comprobación extra: precio y participaciones cambiados.
+- `src/ingesta/informe-pdf.ts` (`leerInformeCartera`): tablas de posición por subcartera; cada grupo suma su «Total…», los grupos su subcartera y las subcarteras el total del informe. Un grupo puede seguir en la página siguiente. Un nombre que el PDF saca de su línea se recupera del texto suelto de la página y queda supuesto. Si no cuadra, sus cifras no se usan.
+- `src/herramientas/importar.ts` (`importarCliente`): lee, pide lo que falta (perfil, nombre) y da de alta en `DatosLocales.agregarCliente`. La web lo usa en la consola del gestor (`components/Importador.tsx`, `app/gestor/importar.ts`); los clientes nuevos van al registro de `lib/sesion.ts`.
+- `posiciones` sin movimientos devuelve las del informe, con su página.
+- **Corpus** `pnpm corpus` → `datos/corpus/`: 7 bancos inventados (CSV Windows-1252, inglés con fechas mm/dd, cargo/abono con ISIN en el nombre, CSV con comillas, sin ISIN, solo posiciones y uno en francés para el modelo). Todos dan la cartera de Lucía (28.910,04 €). Los bytes son estables.
+- `pnpm importar` acepta CSV, enseña el formato entendido, usa el modelo si hay credenciales (`--sin-modelo` para no usarlo) y, en un PDF de cliente, el cuadre.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
+
+- **Tubos en bash:** usa `set -o pipefail` al pasar tests o typecheck por `grep`/`tail`, o un fallo pasa por bueno.
+- **Tests y PDF:** varios ficheros leen el PDF de 61 páginas a la vez; `vitest.config.ts` sube los límites a 60 s (son para detectar cuelgues).
+- **Corpus:** los `.xlsx` generados fijan `created/modified` para que los bytes no cambien en cada `pnpm corpus`.
+- **`unpdf`** saca los nombres de producto que ocupan dos líneas al final de la página: no confíes en el orden del texto para nombres, sí para cifras.
 
 - El `\b` de JavaScript no trata "é" como letra: usa los lookarounds Unicode de `src/ingesta/productos.ts`.
 - **pnpm** tiene antigüedad mínima de versiones. No añadas excepciones en `pnpm-workspace.yaml`: fija una versión anterior. El build de esbuild está denegado a propósito.
