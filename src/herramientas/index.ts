@@ -8,3 +8,4 @@ export { CarpetaEntidad, type EstadoFichero, FICHAS, type FichaEntidad, type Nov
 export { confirmarConExtracto, filasDeOperaciones, movimientosNuevos } from './confirmar';
 export { UMBRAL_DESVIO } from './eventos';
 export { vistaDe } from './comite';
+export { FuentesCliente } from './fuente-cliente';

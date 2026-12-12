@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Cifra, catalogo, type Contexto, DatosLocales, ejecutarHerramienta, type ResultadoHerramienta } from '../src/herramientas';
+import { type Cifra, catalogo, type Contexto, DatosLocales, ejecutarHerramienta, FuentesCliente, type ResultadoHerramienta } from '../src/herramientas';
 
 let datos: DatosLocales;
 beforeAll(async () => {
@@ -186,6 +186,24 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     const ficha = (await datos.cliente('lucia-m'))!;
     expect(catalogo(ficha, { pausado: true })).toEqual([]);
     expect(catalogo(ficha, { proponer: false }).map((h) => h.nombre)).not.toContain('crear_propuesta');
+  });
+
+  it('la fuente de cada cifra, dicha al cliente en palabras: movimientos con fecha, informes con página, ley y estimaciones', async () => {
+    const fl = await FuentesCliente.crear(datos, (await datos.cliente('lucia-m'))!);
+    const res = ok(await llamar('lucia-m', 'resumen_cartera'));
+    expect(fl.explicar(cifra(res, 'resumen.lucia.valor'))).toEqual(['Tu extracto del banco: 77 movimientos, del 17/11/2025 al 30/10/2026.']);
+    const pos = ok(await llamar('lucia-m', 'posiciones'));
+    const lote = pos.cifras.find((c) => c.id.includes('IE0032620787.lote.3.'))!;
+    expect(fl.explicar(lote)).toEqual([
+      'Tu extracto del banco: la compra del 18/11/2025 de Vanguard U.S. 500 Stock Index Fund…',
+      expect.stringMatching(/^Lo que dice la ley: .*37/),
+    ]);
+    const modelo = ok(await llamar('lucia-m', 'comparar_con_modelo')).cifras.find((c) => c.evidencias.some((e) => e.tipo === 'pdf'))!;
+    expect(fl.explicar(modelo)).toContain('Informe del banco «Orvenza Comite Inversiones 18nov2026», página 5.');
+
+    const fb = await FuentesCliente.crear(datos, (await datos.cliente('cliente-b'))!);
+    const b = ok(await llamar('cliente-b', 'resumen_cartera'));
+    expect(fb.explicar(b.cifras[0]!)[0]).toMatch(/^El informe de tu cartera que manda el banco, página \d+\.$/);
   });
 
   it('idoneidad: una propuesta que aleja la cartera del perfil no llega al gestor como propuesta (MiFID II)', async () => {

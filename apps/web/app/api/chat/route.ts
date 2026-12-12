@@ -1,5 +1,5 @@
-import { APERTURA, llamarConSdk, notaApertura, nuevaConversacion, responder } from 'faro/agente';
-import { textoEvidencia } from 'faro/herramientas';
+import { APERTURA, llamarConSdk, notaApertura, nuevaConversacion, type Respuesta, responder } from 'faro/agente';
+import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 import { llamarSimulado } from '@/lib/simulado';
@@ -52,8 +52,11 @@ export async function POST(req: Request) {
       const enviar = (evento: string, d: unknown) => ctrl.enqueue(enc.encode(`event: ${evento}\ndata: ${JSON.stringify(d)}\n\n`));
       enviar('inicio', { simulado: simulado() });
       try {
+        let fin: Respuesta | null = null;
+        const d = await datos();
+        const ficha = await d.cliente(s.usuario);
         await responder(conv, pregunta, {
-          datos: await datos(), cliente: s.usuario, controles: controlesDe(s.usuario), hoy: new Date().toISOString().slice(0, 10),
+          datos: d, cliente: s.usuario, controles: controlesDe(s.usuario), hoy: new Date().toISOString().slice(0, 10),
           llamar: simulado() ? llamarSimulado : llamarConSdk(),
           ...(nota ? { apertura: nota } : {}),
           alEvento(e) {
@@ -61,17 +64,24 @@ export async function POST(req: Request) {
             else if (e.tipo === 'herramienta') enviar('herramienta', { id: e.id, nombre: e.nombre, entrada: e.entrada });
             else if (e.tipo === 'resultado') enviar('resultado', { id: e.id, nombre: e.nombre, ok: e.ok, mensaje: e.mensaje, cifras: e.cifras.length });
             else if (e.tipo === 'reescribiendo') enviar('reescribiendo', { huerfanos: e.huerfanos });
-            else {
-              const r = e.respuesta;
-              enviar('fin', {
-                texto: r.texto,
-                // Las cifras que cita el texto, con su fuente: la interfaz las convierte en chips.
-                cifras: r.cifrasCitadas.map((c) => ({ id: c.id, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, fuente: c.evidencias.map(textoEvidencia).join(' · '), calculo: c.calculo })),
-                traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: simulado() ? 'simulado' : r.traza.modelo },
-              });
-            }
+            else fin = e.respuesta;
           },
         });
+        if (fin) {
+          const r: Respuesta = fin;
+          // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).
+          const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
+          enviar('fin', {
+            texto: r.texto,
+            cifras: r.cifrasCitadas.map((c) => ({
+              id: c.id, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, calculo: c.calculo,
+              fuente: c.evidencias.map(textoEvidencia).join(' · '),
+              explicacion: fuentes?.explicar(c) ?? [],
+              evidencias: c.evidencias,
+            })),
+            traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: simulado() ? 'simulado' : r.traza.modelo },
+          });
+        }
       } catch (err) {
         deshacer();
         const m = err instanceof Error ? err.message : String(err);

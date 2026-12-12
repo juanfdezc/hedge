@@ -1,0 +1,84 @@
+import type { Movimiento } from '../motor';
+import type { Cifra, Datos, Evidencia, FichaCliente } from './tipos';
+
+/**
+ * De dónde sale una cifra, dicho como se lo diría el gestor al cliente: «la compra del 18/11/2025 de Vanguard U.S. 500»
+ * en lugar de «Movimientos.xlsx · fila 3». La versión técnica (fichero y filas) es para el gestor: `textoEvidencia`.
+ */
+export class FuentesCliente {
+  private constructor(
+    /** fichero → fila → movimiento, de todas las carteras del cliente. */
+    private filas: Map<string, Map<number, Movimiento>>,
+    /** Ficheros de los informes del banco (comité, calendario), para no confundirlos con el informe de su cartera. */
+    private informesBanco: Set<string>,
+  ) {}
+
+  static async crear(datos: Datos, ficha: FichaCliente): Promise<FuentesCliente> {
+    const filas = new Map<string, Map<number, Movimiento>>();
+    for (const k of ficha.carteras) {
+      const m = await datos.movimientos(k.id);
+      if (m) filas.set(m.fichero, new Map(m.movimientos.map((x) => [x.fila, x])));
+    }
+    const informes = new Set([(await datos.comite())?.fichero, (await datos.calendario())?.fichero].filter((f): f is string => !!f));
+    return new FuentesCliente(filas, informes);
+  }
+
+  /** Una línea por evidencia, sin repetir. */
+  explicar(c: Cifra): string[] {
+    return [...new Set(c.evidencias.map((e) => this.una(e)))];
+  }
+
+  private una(e: Evidencia): string {
+    switch (e.tipo) {
+      case 'excel': {
+        const t = this.movimientos(e.fichero, e.filas);
+        return `Tu extracto del banco: ${t}${t.endsWith('…') ? '' : '.'}`;
+      }
+      case 'pdf': return this.informesBanco.has(e.fichero) || /^\d{2}_/.test(e.fichero)
+        ? `Informe del banco «${nombreInforme(e.fichero)}», página ${e.pagina}.`
+        : `El informe de tu cartera que manda el banco, página ${e.pagina}.`;
+      case 'norma': return `Lo que dice la ley: ${e.texto}.`;
+      case 'supuesto': return `Estimación de Faro: ${e.texto.replace(/\.$/, '')}.`;
+    }
+  }
+
+  private movimientos(fichero: string, filas: number[]): string {
+    const idx = this.filas.get(fichero);
+    const ms = filas.map((f) => idx?.get(f)).filter((m): m is Movimiento => !!m).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.fila - b.fila);
+    if (!ms.length) return filas.length === 1 ? 'un movimiento' : `${filas.length} movimientos`;
+    if (ms.length <= 3) return ms.map(describir).join(', ').replace(/, ([^,]*)$/, ' y $1');
+    return `${ms.length} movimientos, del ${fechaEs(ms[0]!.fecha)} al ${fechaEs(ms.at(-1)!.fecha)}`;
+  }
+}
+
+const fechaEs = (iso: string) => iso.split('-').reverse().join('/');
+
+const QUE: Record<string, string> = {
+  Compra: 'la compra', Venta: 'la venta', Ingreso: 'la aportación', Retirada: 'la retirada',
+  'Traspaso entrada': 'el traspaso de entrada', 'Traspaso salida': 'el traspaso de salida',
+  Dividendo: 'el dividendo', Cupón: 'el cupón', Interés: 'el interés', Comisión: 'la comisión',
+  Desdoblamiento: 'el desdoblamiento', 'Posición inicial': 'la posición inicial',
+};
+
+/** «la compra del 18/11/2025 de Vanguard U.S. 500 Stock Index Fund…». */
+function describir(m: Movimiento): string {
+  const que = QUE[m.tipo] ?? m.tipo.toLowerCase();
+  const de = m.isin && m.producto ? ` de ${corto(m.producto)}` : '';
+  return `${que} del ${fechaEs(m.fecha)}${de}`;
+}
+
+/** Un nombre de producto largo, cortado por una palabra entera. */
+function corto(nombre: string, max = 36): string {
+  if (nombre.length <= max + 4) return nombre;
+  let out = '';
+  for (const w of nombre.split(/\s+/)) {
+    if (`${out} ${w}`.trim().length > max) break;
+    out = `${out} ${w}`.trim();
+  }
+  return `${out || nombre.slice(0, max)}…`;
+}
+
+/** «04_Orvenza_Comite_Inversiones_18nov2026.pdf» → «Orvenza Comite Inversiones 18nov2026». */
+function nombreInforme(fichero: string): string {
+  return fichero.replace(/\.pdf$/i, '').replace(/^\d{2}_/, '').replace(/_/g, ' ');
+}

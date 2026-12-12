@@ -3,7 +3,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Mascota } from './Mascota';
 
-interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; calculo?: string }
+type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto'; texto: string };
+/** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
+interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
@@ -146,7 +148,12 @@ async function* leerSse(r: Response): AsyncGenerator<{ evento: string; datos: an
   }
 }
 
-export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; nota: string; sugerencias: string[]; simulado: boolean }) {
+/**
+ * El chat con Faro. El cliente ve la respuesta y, al tocar una cifra, de dónde sale en palabras.
+ * El gestor (modo 'gestor') ve además cómo se ha hecho: consultas al motor, reescrituras del auditor y el fichero y filas de cada cifra.
+ */
+export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente' }: { nombre: string; nota: string; sugerencias: string[]; simulado: boolean; modo?: 'cliente' | 'gestor' }) {
+  const gestor = modo === 'gestor';
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [pregunta, setPregunta] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -267,14 +274,21 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
 
       <div style={{ position: 'relative', flex: 1, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
         {fuente && (
-          <div role="dialog" aria-label="Fuente de la cifra" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 32px))', zIndex: 20, background: 'var(--tinta)', color: '#fff', borderRadius: 24, padding: '18px 22px', boxShadow: '0 24px 48px rgba(14,16,32,.28)' }}>
+          <div role="dialog" aria-label="De dónde sale la cifra" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 32px))', zIndex: 20, background: 'var(--tinta)', color: '#fff', borderRadius: 24, padding: '18px 22px', boxShadow: '0 24px 48px rgba(14,16,32,.28)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--cian)' }}>FUENTE</span>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--cian)' }}>{gestor ? 'FUENTE' : 'DE DÓNDE SALE'}</span>
               <b style={{ fontWeight: 600, flex: 1 }}>{fuente.etiqueta}</b>
-              <button onClick={() => setFuente(null)} aria-label="Cerrar la fuente" style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'rgba(255,255,255,.08)', color: '#fff', cursor: 'pointer', fontSize: 20 }}>×</button>
+              <button onClick={() => setFuente(null)} aria-label="Cerrar" style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'rgba(255,255,255,.08)', color: '#fff', cursor: 'pointer', fontSize: 20 }}>×</button>
             </div>
-            <p className="mono" style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6, color: '#D9D8EA' }}>{fuente.fuente}</p>
-            {fuente.calculo && <p style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5, color: '#A9AECB' }}>Cálculo: {fuente.calculo}</p>}
+            {gestor || !fuente.explicacion?.length ? (
+              <p className="mono" style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6, color: '#D9D8EA' }}>{fuente.fuente}</p>
+            ) : (
+              <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {fuente.explicacion.map((x) => <li key={x} style={{ fontSize: 14, lineHeight: 1.5, color: '#E6E5F2' }}>{x}</li>)}
+              </ul>
+            )}
+            {fuente.calculo && <p style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: '#A9AECB' }}>{gestor ? 'Cálculo' : 'Cómo se calcula'}: {fuente.calculo}</p>}
+            {!gestor && <p style={{ marginTop: 8, fontSize: 12, color: '#8E93B4' }}>La calcula el motor del banco con tus datos, no la escribe Faro.</p>}
           </div>
         )}
 
@@ -299,7 +313,13 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
               <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
             )}
 
-            {(t.pasos.length > 0 || (!t.hecho && !t.texto)) && !t.traza && (
+            {!gestor && !t.hecho && !t.texto && (
+              <div className="entra" style={{ alignSelf: 'flex-start', fontSize: 14, color: 'var(--gris)', padding: '12px 16px', borderRadius: 18, background: 'var(--suave)' }}>
+                {t.apertura ? 'Faro está mirando qué ha cambiado desde tu última visita' : 'Faro está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span>
+              </div>
+            )}
+
+            {gestor && (t.pasos.length > 0 || (!t.hecho && !t.texto)) && !t.traza && (
               <div className="entra" style={{ alignSelf: 'flex-start', background: 'var(--suave)', borderRadius: 22, padding: '16px 18px', minWidth: 280, display: 'flex', flexDirection: 'column', gap: 9 }}>
                 {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>{t.apertura ? 'Faro está mirando qué ha cambiado desde tu última visita' : 'Faro está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
                 {t.pasos.map((p) => (
@@ -311,13 +331,13 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
               </div>
             )}
 
-            {t.reescrituras.map((h, j) => (
+            {gestor && t.reescrituras.map((h, j) => (
               <div key={j} className="entra mono" style={{ alignSelf: 'flex-start', fontSize: 12, padding: '8px 12px', borderRadius: 12, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>
                 El auditor ha parado {h.join(', ')}: no salen de ninguna herramienta. Faro lo reescribe.
               </div>
             ))}
 
-            {t.traza && (
+            {gestor && t.traza && (
               <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, color: t.traza.bloqueada ? 'var(--naranja)' : 'var(--cian-osc)', background: t.traza.bloqueada ? 'var(--naranja-claro)' : 'var(--cian-claro)', padding: '7px 12px', borderRadius: 12 }}>
                 <span className="punto" style={t.traza.bloqueada ? { background: 'var(--naranja)' } : undefined} />
                 {t.traza.llamadas.length} {t.traza.llamadas.length === 1 ? 'consulta' : 'consultas'} al motor · {t.cifras.length} {t.cifras.length === 1 ? 'cifra citada' : 'cifras citadas'}, todas con fuente
@@ -332,7 +352,7 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
               </div>
             )}
 
-            {t.hecho && t.cifras.length > 0 && (
+            {gestor && t.hecho && t.cifras.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>
                 <span style={{ fontSize: 12, color: 'var(--gris)', marginRight: 4 }}>Fuentes:</span>
                 {t.cifras.map((c) => (
