@@ -537,7 +537,7 @@ footer{padding:50px 0 60px;color:var(--gray);font-size:13px}
   <h2>Seis pasos hasta el jueves 17 a las 23:59</h2>
   <p class="lead">Cada paso termina en algo que funciona y se puede revisar. No pasamos al siguiente hasta cerrar el anterior.</p>
   <div class="road">
-    <div class="step now"><span class="d">Sáb 12 · hoy</span><b>Arquitectura y repo</b><ul><li>Este documento</li><li>Repo en GitHub, estructura, CI</li><li>Decisiones abiertas cerradas</li></ul><div class="done">Hecho cuando: repo creado y arquitectura aprobada</div></div>
+    <div class="step now"><span class="d">Sáb 12 · hoy</span><b>Arquitectura y repo</b><ul><li>Este documento</li><li>Repo en GitHub, estructura, CI</li><li>Decisiones cerradas y prototipo de UI</li></ul><div class="done">Hecho cuando: repo creado y arquitectura aprobada</div></div>
     <div class="step"><span class="d">Dom 13</span><b>Motor determinista</b><ul><li>Movimientos, FIFO, traspasos</li><li>Valoración, TWR y TIR</li><li>Fiscalidad ES</li><li>Tests con las cifras de este documento</li></ul><div class="done">Hecho cuando: los tests reproducen 894,01 €, −43,42 € y la regla de 2 meses</div></div>
     <div class="step"><span class="d">Lun 14</span><b>Datos e ingesta</b><ul><li>Esquema Supabase por capas</li><li>Matriz del comité y modelos</li><li>Hechos del informe con página</li><li>Ingesta de Excel/PDF nuevos</li></ul><div class="done">Hecho cuando: una cartera nueva se carga con informe de calidad</div></div>
     <div class="step"><span class="d">Mar 15</span><b>Agente</b><ul><li>Herramientas con esquema estricto</li><li>Bucle con streaming</li><li>Guardián y auditor de cifras</li><li>Primeras evals</li></ul><div class="done">Hecho cuando: responde las 10 preguntas clave con citas</div></div>
@@ -560,16 +560,16 @@ footer{padding:50px 0 60px;color:var(--gray);font-size:13px}
 
 <!-- ============ DECISIONES ============ -->
 <section class="block" id="decisiones">
-  <div class="eyebrow"><span class="n">09</span>Para decidir contigo</div>
-  <h2>Preguntas abiertas</h2>
+  <div class="eyebrow"><span class="n">09</span>Decidido el 12/12</div>
+  <h2>Decisiones tomadas</h2>
   <div class="grid2">
     <div class="card">
       <ol class="q">
-        <li><b>Nombre.</b> Uso "Faro" como nombre de trabajo. ¿Te vale u otro?</li>
-        <li><b>¿Informativo o asesor?</b> Propongo informativo por defecto y modo asesor con aprobación del gestor como opción. ¿Lo enseñamos en la demo?</li>
-        <li><b>Perfil del cliente del PDF.</b> Dice "perfil 3/7"; lo asimilo a Moderado para compararlo con las carteras modelo. ¿De acuerdo?</li>
-        <li><b>Quién pregunta.</b> ¿Solo el cliente final, o también el gestor con su consola para ver todas sus carteras?</li>
-        <li><b>Modelos de UI.</b> Cuando me los pases, ajusto la sección de interfaz antes del paso 5.</li>
+        <li><b>Nombre.</b> Faro, de momento.</li>
+        <li><b>Informa y propone.</b> El agente informa y puede preparar propuestas (traspasos, ventas, aportaciones) con su impacto fiscal, de perfil y frente al comité. El cliente la envía a su gestor, que la aprueba, cambia o rechaza. Faro nunca ejecuta.</li>
+        <li><b>Perfil 3/7 = Moderado</b> para compararlo con las carteras modelo del comité.</li>
+        <li><b>Dos usuarios.</b> Cliente (chat sobre sus carteras) y gestor (consola con alertas, clientes y bandeja de propuestas).</li>
+        <li><b>Interfaz.</b> Referencias: tuyo.com (saldo grande, tarjetas, "recibos" dentro del chat, IA bajo control) y los dashboards de Vellum (rejilla de puntos, tinta y un acento lima, chips mono, traza visible del agente). Prototipo: 4 pantallas en el canvas de diseño.</li>
       </ol>
     </div>
     <div class="card">
