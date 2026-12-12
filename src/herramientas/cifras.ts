@@ -30,6 +30,11 @@ export class Registro {
     return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toString(), '%', ev, calculo);
   }
 
+  /** Porcentaje que ya viene en %, con los decimales fijos que se enseñan (costes de un KID: 0,10 %). */
+  pctDec(id: string, etiqueta: string, v: Decimal.Value, decimales: number, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(decimales, Decimal.ROUND_HALF_UP).toFixed(decimales), '%', ev, calculo);
+  }
+
   /** Puntos porcentuales con un decimal. */
   pp(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[], calculo?: string) {
     return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed(1), 'pp', ev, calculo);

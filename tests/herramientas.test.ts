@@ -509,3 +509,77 @@ describe('plan_al_modelo: volver al perfil con traspasos primero, calculado por 
     expect((await llamar('diego-s', 'plan_al_modelo', {})).ok).toBe(false);
   });
 });
+
+describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la entidad', () => {
+  it('la tabla de fichas se lee entera y cada fila se comprueba', async () => {
+    const c = (await datos.fichasProducto())!;
+    expect(c.fichero).toBe('fichas-producto.csv');
+    expect(c.fichas).toHaveLength(11);
+    expect(c.fichas.find((f) => f.isin === 'FR0010149120')).toMatchObject({ riesgo: 2, plazoAnios: 2, corrientes: '1.11', operacion: '0.11', entrada: '1.00', fila: 5 });
+  });
+
+  it('una fila mal se dice con su fila, no se usa a medias', async () => {
+    const { leerFichasProducto } = await import('../src/herramientas/fichas');
+    const cab = 'isin;nombre;gestora;tipo;divisa;riesgo;plazo_anios;costes_corrientes_pct;costes_operacion_pct;entrada_max_pct;salida_max_pct;rendimiento_pct;fecha_kid;kid;nota';
+    const mal = (fila: string) => leerFichasProducto('f.csv', new TextEncoder().encode(`${cab}\n${fila}\n`));
+    await expect(mal('IE0032620787;X;Y;fondo;EUR;9;5;0,10;0,01;0;0;0;;https://a.b/c;')).rejects.toThrow(/fila 2: el riesgo va de 1 a 7/);
+    await expect(mal('IE0032620787;X;Y;fondo;EUR;4;5;diez;0,01;0;0;0;;https://a.b/c;')).rejects.toThrow(/no es un porcentaje/);
+    await expect(mal('IE0032620787;X;Y;fondo;EUR;4;5;0,10;0,01;0;0;0;;http://a.b/c;')).rejects.toThrow(/https/);
+  });
+
+  it('costes_cartera de Lucía: producto a producto (valor × costes de cada año) y el total, con su fila del extracto y de la ficha', async () => {
+    const r = ok(await llamar('lucia-m', 'costes_cartera'));
+    expect(valor(r, 'costes.lucia.IE00BMC38736.anual')).toBe('13.27');
+    expect(valor(r, 'costes.lucia.IE0032620787.anual')).toBe('7.92');
+    expect(valor(r, 'costes.lucia.total')).toBe('44.84');
+    expect(valor(r, 'costes.lucia.medio')).toBe('0.16');
+    const ev = cifra(r, 'costes.lucia.IE00BMC38736.anual').evidencias;
+    expect(ev.some((e) => e.tipo === 'excel' && e.fichero === 'fichas-producto.csv' && e.filas.join() === '8')).toBe(true);
+    expect(ev.some((e) => e.tipo === 'excel' && e.fichero !== 'fichas-producto.csv')).toBe(true);
+    expect(r.avisos.join(' ')).toMatch(/descontados de su precio/);
+  });
+
+  it('del informe en PDF no se inventa: sin ISIN no se cruza con las fichas', async () => {
+    const r = ok(await llamar('cliente-b', 'costes_cartera'));
+    expect(r.cifras).toHaveLength(0);
+    expect(JSON.stringify(r.datos)).toMatch(/no trae el ISIN/);
+  });
+
+  it('ficha_producto: lo que tiene (Diego, el ETF de energía) y lo que no (por cada 10.000 €), con el enlace al KID', async () => {
+    const d = ok(await llamar('diego-s', 'ficha_producto', { producto: 'energy' }));
+    expect(d.datos).toMatchObject({ isin: 'IE00B42NKQ00', riesgo: { nivel: 5, de: 7 }, plazoRecomendadoAnios: 5, kid: { url: expect.stringMatching(/^https:\/\/www\.blackrock\.com\//) } });
+    expect(valor(d, 'ficha.IE00B42NKQ00.diego.coste_anual')).toBe('2.49');
+    const l = ok(await llamar('lucia-m', 'ficha_producto', { producto: 'Carmignac' }));
+    expect(valor(l, 'ficha.FR0010149120.anual')).toBe('1.22');
+    expect(valor(l, 'ficha.FR0010149120.ejemplo.coste_anual')).toBe('122.00');
+  });
+
+  it('un nombre que encaja con varios: el que tiene el cliente; si no tiene ninguno, pregunta cuál', async () => {
+    expect(ok(await llamar('lucia-m', 'ficha_producto', { producto: 'S&P 500' })).datos).toMatchObject({ isin: 'IE0032620787' });
+    const p = await llamar('pablo-r', 'ficha_producto', { producto: 'S&P 500' });
+    expect(!p.ok && p.motivo).toBe('entrada_invalida');
+    const n = await llamar('lucia-m', 'ficha_producto', { producto: 'Bitcoin' });
+    expect(!n.ok && n.mensaje).toMatch(/no ha pasado la ficha/);
+  });
+
+  it('comparar_productos: mismo importe, de menos a más coste, y avisa si el riesgo no es el mismo', async () => {
+    const r = ok(await llamar('pablo-r', 'comparar_productos', { productos: ['Carmignac', 'semiconductores'], importe: 20000 }));
+    expect((r.datos as { productos: { isin: string }[] }).productos.map((p) => p.isin)).toEqual(['IE00BMC38736', 'FR0010149120']);
+    expect(valor(r, 'comparar.IE00BMC38736.coste_anual')).toBe('70.00');
+    expect(valor(r, 'comparar.FR0010149120.coste_anual')).toBe('244.00');
+    expect(valor(r, 'comparar.diferencia')).toBe('174.00');
+    expect(r.avisos.join(' ')).toMatch(/no una recomendación.*de 2 a 6 sobre 7/s);
+  });
+
+  it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
+    for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre);
+      expect(nombres.slice(-3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
+    }
+    const { ejecutarHerramientaGestor } = await import('../src/herramientas');
+    const g = await ejecutarHerramientaGestor('ficha_producto', { producto: 'IE0007472115' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'] });
+    expect(g.ok && g.cifras.find((c) => c.id.endsWith('ejemplo.coste_anual'))?.valor).toBe('12.00');
+    const gc = await ejecutarHerramientaGestor('costes_cartera', { cliente: 'lucia-m' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'] });
+    expect(gc.ok && gc.cifras.find((c) => c.id === 'lucia-m.costes.lucia.total')?.valor).toBe('44.84');
+  });
+});

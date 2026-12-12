@@ -9,6 +9,7 @@ import { PERFILES } from '../ingesta/comun';
 import { pct } from '../formato';
 import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
 import { eventos } from './eventos';
+import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
@@ -575,7 +576,32 @@ const clientesParaProducto = herramienta({
 });
 
 /** Orden fijo: cambiarlo rompe la caché del prompt. Lo nuevo, al final. */
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto];
+/**
+ * Fichas y costes. La ficha y la comparación no necesitan un cliente: sin él, el coste se calcula por cada 10.000 € (o el
+ * importe que diga la gestora); con él, también lo que le cuesta a ese cliente lo que ya tiene. Los costes de cartera, de un cliente.
+ */
+const CATALOGO = [fichaProducto, compararProductos].map((h) => herramienta({
+  nombre: h.nombre,
+  descripcion: `${h.descripcion} Con cliente, también lo que le cuesta lo que ya tiene.`,
+  entrada: (h.entrada as unknown as z.ZodObject).extend({ cliente: cliente.optional() }),
+  async ejecutar(e, ctx) {
+    const { cliente: alias, ...resto } = e as { cliente?: string } & Record<string, unknown>;
+    if (alias) return enCliente(ctx, alias, h, resto);
+    const ficha: FichaCliente = { alias: '', perfil: 'moderado', carteras: [] };
+    return h.ejecutar(h.entrada.parse(resto), { datos: ctx.datos, cliente: '', ficha, ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
+  },
+}));
+const costesDeCliente = herramienta({
+  nombre: costesCartera.nombre,
+  descripcion: `${costesCartera.descripcion} Indica el cliente.`,
+  entrada: (costesCartera.entrada as unknown as z.ZodObject).extend({ cliente }),
+  async ejecutar(e, ctx) {
+    const { cliente: alias, ...resto } = e as { cliente: string } & Record<string, unknown>;
+    return enCliente(ctx, alias, costesCartera, resto);
+  },
+});
+
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

@@ -11,6 +11,8 @@ export class FuentesCliente {
     private filas: Map<string, Map<number, Movimiento>>,
     /** Ficheros de los informes del banco (comité, calendario), para no confundirlos con el informe de su cartera. */
     private informesBanco: Set<string>,
+    /** La tabla de fichas de producto (KID) de la entidad. */
+    private fichas: string | null = null,
   ) {}
 
   static async crear(datos: Datos, ficha: FichaCliente): Promise<FuentesCliente> {
@@ -20,7 +22,8 @@ export class FuentesCliente {
       if (m) filas.set(m.fichero, new Map(m.movimientos.map((x) => [x.fila, x])));
     }
     const informes = new Set([(await datos.comite())?.fichero, (await datos.calendario())?.fichero].filter((f): f is string => !!f));
-    return new FuentesCliente(filas, informes);
+    const fichas = (await datos.fichasProducto?.())?.fichero ?? null;
+    return new FuentesCliente(filas, informes, fichas);
   }
 
   /** Una línea por evidencia, sin repetir. */
@@ -31,6 +34,7 @@ export class FuentesCliente {
   private una(e: Evidencia): string {
     switch (e.tipo) {
       case 'excel': {
+        if (e.fichero === this.fichas) return 'La ficha oficial del producto (el KID que publica su gestora y tiene tu banco).';
         const t = this.movimientos(e.fichero, e.filas);
         return `Tu extracto del banco: ${t}${t.endsWith('…') ? '' : '.'}`;
       }

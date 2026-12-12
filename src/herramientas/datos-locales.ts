@@ -8,8 +8,12 @@ import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
+import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
 import type { Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+
+/** Las fichas de producto (KID) que pasa la entidad. */
+const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
 
 interface CarteraJson {
   id: string;
@@ -119,6 +123,7 @@ export class DatosLocales implements Datos {
     for (const k of clientes.flatMap((c) => c.carteras)) {
       for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
     }
+    if (existsSync(join(raiz, FICHAS_PRODUCTO))) d.docs.set(basename(FICHAS_PRODUCTO), join(raiz, FICHAS_PRODUCTO));
     const estrategia = join(raiz, 'datos/estrategia');
     if (existsSync(estrategia)) {
       for (const f of readdirSync(estrategia)) {
@@ -166,6 +171,16 @@ export class DatosLocales implements Datos {
     return this.informesBanco;
   }
 
+
+  private fichas?: Promise<CatalogoFichas | null>;
+  /** La tabla de fichas de producto de la entidad (datos/ref/fichas-producto.csv), leída y comprobada una vez. */
+  fichasProducto(): Promise<CatalogoFichas | null> {
+    this.fichas ??= (async () => {
+      const d = await this.documento(basename(FICHAS_PRODUCTO));
+      return d ? leerFichasProducto(d.fichero, d.bytes) : null;
+    })();
+    return this.fichas;
+  }
 
   async movimientos(cartera: string) {
     return this.movs.get(cartera) ?? null;

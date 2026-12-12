@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { Perfil } from '../ingesta/comun';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento, Producto } from '../motor';
+import type { CatalogoFichas } from './fichas';
 
 export type Servicio = 'asesorada' | 'no_asesorada' | 'discrecional';
 export type Clase = Producto['clase'];
@@ -248,6 +249,8 @@ export interface Datos {
   calendario(): Promise<Calendario | null>;
   /** Decisiones del último comité de inversiones (matriz de preferencias, mensaje e ideas). */
   comite(): Promise<Comite | null>;
+  /** Fichas de producto (riesgo y costes de cada KID) que pasa la entidad: ficha_producto, comparar_productos y costes_cartera. */
+  fichasProducto?(): Promise<CatalogoFichas | null>;
   /** Temas de mercado («el petróleo», «los tipos»…) y qué productos tocan, para como_me_afecta y a_quien_llamar. */
   temas?(): Promise<Tema[]>;
   /** Abre un hilo con el gestor (estado nuevo). */
