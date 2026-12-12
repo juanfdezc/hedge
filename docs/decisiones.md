@@ -12,6 +12,8 @@ Formato: fecha · decisión · por qué.
 6. **Dos usuarios: cliente y gestor.** El cliente ve sus carteras; el gestor ve todas las de sus clientes, las alertas y la bandeja de propuestas.
 7. **Perfil "3/7" del informe PDF = Moderado** para compararlo con las carteras modelo del comité.
 8. **Referencias de UI/UX: tuyo.com y los dashboards de Vellum.**
-9. **Prototipo de UI** en un canvas de diseño (privado): chat del cliente (web y móvil), consola del gestor y cómo se implementa. Lenguaje visual: blanco con rejilla de puntos, tinta casi negra, un acento lima, Geist y Geist Mono.
+9. **Prototipo de UI** en un canvas de diseño (privado): chat del cliente (web y móvil), consola del gestor y cómo se implementa. Lenguaje visual: base de GPTadvisor (tinta #0E1020, fondo #F6F6FA, violeta #6A4FF0, cian #0A8FBE, degradado rosa-violeta-cian, Hind Madurai), estructura de Tuyo (saldo grande con céntimos en gris, tarjetas con sombra, píldoras, recibos y deslizador para enviar) y piezas de Vellum (rejilla de puntos, chips de fuente en Geist Mono, traza del agente).
 10. **Ciclo de una propuesta:** borrador (Faro) → enviada (cliente) → en revisión (gestor) → aprobada, cambiada o rechazada → ejecutada en el banco por el gestor. Cada paso guarda quién, cuándo y con qué cifras.
 11. **El agente responde en bloques tipados** (texto, cifra con cita, barras, tabla, propuesta, aviso) que pinta la interfaz; el modelo no escribe HTML.
+12. **Mascota animada de Faro**: un pequeño faro con ojos; flota, parpadea y barre con su luz mientras piensa. La traza de herramientas aparece paso a paso.
+13. **Modo proactivo en la consola del gestor**, como cuenta GPTadvisor en su web: un evento (p. ej. el comité del 18/11) dispara la revisión de carteras y deja alertas y propuestas listas.
