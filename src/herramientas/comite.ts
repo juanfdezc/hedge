@@ -36,6 +36,7 @@ export const visionComite = definir({
     'Lo que opina el comité de inversiones del banco y en qué página lo dice: visión por clase de activo, región y sector (sobreponderar, neutral, infraponderar) y qué ha cambiado, el mensaje para el cliente, las ideas que entran y salen, el próximo comité y la cartera modelo del perfil. En carteras asesoradas y discrecionales, también qué dice el comité de cada producto que tiene el cliente. Para "¿qué piensa el banco?", "¿qué dice el comité de mis fondos?" o "¿por qué me proponen esto?".',
   entrada: z.object({ cartera: z.string().optional().describe('Id de la cartera; si no se indica, todas las del cliente') }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
+  soloBancaPrivada: true,
   porCartera: 'opcional',
   async ejecutar(_e, ctx) {
     const com = await ctx.datos.comite();

@@ -31,7 +31,7 @@ export default async function Cliente() {
       </Cabecera>
       <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <Panel cliente={s.usuario} />
-        <Chat nombre={u.nombre} nota={nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />
+        <Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Faro te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />
       </div>
     </div>
   );

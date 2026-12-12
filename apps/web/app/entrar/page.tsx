@@ -25,7 +25,8 @@ const QUE_HACE: Record<Servicio, string> = {
 };
 
 /** Una pregunta para probar a cada cliente: lo que mejor enseña su tipo de servicio. */
-function pruebaPara(s: Set<Servicio>): string {
+function pruebaPara(s: Set<Servicio>, porSuCuenta: boolean): string {
+  if (porSuCuenta) return '¿Cómo me afecta que suba el petróleo?';
   if (s.size > 1) return '¿Puedo meter dinero en la discrecional?';
   if (s.has('asesorada')) return '¿Qué dice el comité de mis fondos?';
   if (s.has('no_asesorada')) return '¿Qué me recomiendas vender?';
@@ -67,7 +68,8 @@ export default async function Entrar() {
   );
   const gestores = todos.filter(([, u]) => u.rol === 'gestor');
   const valorDe = (r: Resumen | null) => (r ? (r.valorTotal ?? r.carteras[0]?.valor ?? '0') : '0');
-  const patrimonio = clientes.reduce((t, c) => t.add(valorDe(c.r)), new Decimal(0)).toFixed(2);
+  // Lo que lleva la gestora: quien invierte por su cuenta no es cliente suyo.
+  const patrimonio = clientes.filter((c) => c.u.gestor).reduce((t, c) => t.add(valorDe(c.r)), new Decimal(0)).toFixed(2);
   const sinLeer = (await d.hilos()).filter((h) => h.estado === 'nuevo').length;
 
   return (
@@ -121,13 +123,13 @@ export default async function Entrar() {
                     <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                       <span className="punto" style={{ background: COLOR_SERVICIO[s] }} />
                       <b style={{ fontWeight: 600 }}>{SERVICIO[s]}</b>
-                      <span style={{ color: 'var(--gris)' }}>{QUE_HACE[s]}</span>
+                      <span style={{ color: 'var(--gris)' }}>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Faro informa y calcula; decide él'}</span>
                     </span>
                   ))}
                 </span>
                 <span style={{ marginTop: 'auto', fontSize: 13, padding: '10px 14px', borderRadius: 16, background: 'var(--suave)', color: 'var(--tinta)' }}>
                   <span className="mono" style={{ fontSize: 10, color: 'var(--violeta-osc)' }}>PRUEBA A PREGUNTARLE</span>
-                  <br />«{pruebaPara(servicios)}»
+                  <br />«{pruebaPara(servicios, !u.gestor)}»
                 </span>
               </button>
             );

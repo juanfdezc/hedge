@@ -6,7 +6,7 @@ import { buscarInformes } from './informes';
 import { crearPropuesta, derivarAGestor, mensajesGestor } from './gestion';
 import { simularOperacion } from './simulacion';
 import {
-  type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio,
+  type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from './tipos';
 
 /** Orden fijo: cambiarlo rompe la caché del prompt. */
@@ -35,10 +35,13 @@ const POR_QUE: Record<string, Partial<Record<Servicio, string>>> = {
   },
 };
 
+/** Un cliente que invierte por su cuenta no tiene gestor ni visión de la casa: qué le contesta Faro y qué sí puede hacer. */
+const POR_SU_CUENTA = 'Este cliente usa Faro por su cuenta, sin gestor ni asesoramiento: no hay nadie a quien pasarle la pregunta ni una visión de la casa que contarle. Lo que sí puede hacer Faro: enseñarle sus posiciones, su rentabilidad y sus impuestos, calcular lo que costaría una operación que él plantee (simular_operacion) y explicarle cómo le afecta un tema de mercado (como_me_afecta). Las decisiones son suyas.';
+
 /** Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción. */
 export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}) {
   if (controles.pausado) return [];
-  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false))
+  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)))
     .map((h) => {
       const si = ficha.carteras.filter((k) => h.servicios.includes(k.servicio));
       if (!si.length) return null;
@@ -77,6 +80,7 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, ctx:
   try {
     const ficha = await ctx.datos.cliente(ctx.cliente);
     if (!ficha) return fallo('no_encontrada', 'No hay datos de este cliente.');
+    if (h.soloBancaPrivada && porSuCuenta(ficha)) return fallo('no_permitida', POR_SU_CUENTA);
     const datosEntrada = e.data as { cartera?: string };
     const cartera = resolverCartera(ficha, datosEntrada.cartera, h.porCartera);
     if (cartera && !h.servicios.includes(cartera.servicio)) {

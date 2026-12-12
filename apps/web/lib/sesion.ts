@@ -10,12 +10,15 @@ export interface Usuario {
   nombre: string;
   iniciales: string;
   detalle: string;
+  /** El gestor del cliente. Sin gestor: invierte por su cuenta (un neobanco o un bróker que le ofrece Faro). */
+  gestor?: string;
 }
 
 const DEMO: Record<string, Usuario> = {
-  'lucia-m': { rol: 'cliente', nombre: 'Lucía M.', iniciales: 'LM', detalle: 'Una cartera asesorada · Excel de movimientos' },
-  'pablo-r': { rol: 'cliente', nombre: 'Pablo R.', iniciales: 'PR', detalle: 'Una cartera no asesorada · Excel inventado' },
-  'cliente-b': { rol: 'cliente', nombre: 'Cliente B', iniciales: 'B', detalle: 'Asesorada, discrecional y no asesorada · informe PDF' },
+  'lucia-m': { rol: 'cliente', nombre: 'Lucía M.', iniciales: 'LM', detalle: 'Una cartera asesorada · Excel de movimientos', gestor: 'marta-r' },
+  'pablo-r': { rol: 'cliente', nombre: 'Pablo R.', iniciales: 'PR', detalle: 'Una cartera no asesorada · Excel inventado', gestor: 'marta-r' },
+  'cliente-b': { rol: 'cliente', nombre: 'Cliente B', iniciales: 'B', detalle: 'Asesorada, discrecional y no asesorada · informe PDF', gestor: 'marta-r' },
+  'diego-s': { rol: 'cliente', nombre: 'Diego S.', iniciales: 'DS', detalle: 'Por su cuenta, sin gestor · CSV de su neobanco' },
   'marta-r': { rol: 'gestor', nombre: 'Marta R.', iniciales: 'MR', detalle: 'Gestora de los clientes' },
 };
 // Los clientes que llegan por las fuentes de la entidad (datos/entrada) viven en memoria, como su cartera (lib/servidor.ts).
@@ -26,9 +29,12 @@ const altas = (g0.__faroAltas ??= new Map());
 export const usuarios = (): Record<string, Usuario> => ({ ...DEMO, ...Object.fromEntries(altas) });
 export const usuario = (alias: string): Usuario | undefined => DEMO[alias] ?? altas.get(alias);
 export const clientes = () => Object.entries(usuarios()).filter(([, u]) => u.rol === 'cliente').map(([a]) => a);
+/** Los clientes de un gestor: solo los suyos. Los que invierten por su cuenta no son de nadie. */
+export const clientesDe = (gestor: string) => clientes().filter((a) => usuario(a)?.gestor === gestor);
 export function registrarCliente(alias: string, nombre: string, detalle: string) {
   const iniciales = nombre.split(/\s+/).map((p) => p[0]).join('').replace(/[^\p{L}]/gu, '').slice(0, 2).toUpperCase() || '?';
-  altas.set(alias, { rol: 'cliente', nombre, iniciales, detalle });
+  // La carpeta de la entidad es la de la banca privada de la demo: sus clientes son de su gestora.
+  altas.set(alias, { rol: 'cliente', nombre, iniciales, detalle, gestor: 'marta-r' });
 }
 export type Alias = string;
 

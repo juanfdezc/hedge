@@ -409,3 +409,25 @@ describe('buscar_informes', () => {
     expect(b.avisos[0]).toMatch(/No he encontrado nada sobre «bitcoin»/);
   });
 });
+
+describe('cliente por su cuenta (sin gestor ni asesoramiento)', () => {
+  it('ve su cartera, y no tiene gestor, propuestas, calendario ni visión de la casa', async () => {
+    const ctx: Contexto = { datos, cliente: 'diego-s' };
+    const r = await ejecutarHerramienta('resumen_cartera', {}, ctx);
+    expect(r.ok && (r.datos.carteras as { valor: string; efectivo: string }[])[0]).toMatchObject({ valor: '15554.40', efectivo: '1376.65' });
+    const ficha = (await datos.cliente('diego-s'))!;
+    const nombres = catalogo(ficha).map((h) => h.nombre);
+    for (const n of ['crear_propuesta', 'derivar_a_gestor', 'mensajes_gestor', 'eventos', 'vision_comite', 'buscar_informes', 'comparar_con_modelo']) expect(nombres).not.toContain(n);
+    expect(nombres).toEqual(expect.arrayContaining(['posiciones', 'rentabilidad', 'fiscalidad', 'simular_operacion']));
+    for (const n of ['derivar_a_gestor', 'vision_comite']) {
+      const x = await ejecutarHerramienta(n, n === 'derivar_a_gestor' ? { motivo: 'pide_gestor', resumen: 'Quiere hablar con alguien de su cartera' } : {}, ctx);
+      expect(x.ok === false && x.motivo).toBe('no_permitida');
+      expect(x.ok === false && x.mensaje).toMatch(/por su cuenta/);
+    }
+  });
+
+  it('un cliente de banca privada sigue teniendo gestor', async () => {
+    const nombres = catalogo((await datos.cliente('pablo-r'))!).map((h) => h.nombre);
+    expect(nombres).toEqual(expect.arrayContaining(['derivar_a_gestor', 'mensajes_gestor', 'vision_comite']));
+  });
+});

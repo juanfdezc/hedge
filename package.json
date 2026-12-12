@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "importar": "tsx scripts/importar.ts",
     "ejemplo": "tsx scripts/ejemplo.ts",
+    "ejemplo:diego": "tsx scripts/ejemplo-diego.ts",
     "herramienta": "tsx scripts/probar-herramientas.ts",
     "chat": "tsx scripts/chat.ts",
     "mcp": "tsx scripts/mcp.ts",

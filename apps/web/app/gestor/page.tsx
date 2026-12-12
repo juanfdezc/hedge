@@ -11,7 +11,7 @@ import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import Link from 'next/link';
 import { controlesPropios, datos, fuentes, novedades, pausaGeneral } from '@/lib/servidor';
-import { clientes as listaClientes, leerSesion, usuario } from '@/lib/sesion';
+import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { cambiarControl, cambiarPausaGeneral, marcarVisto, responder } from './acciones';
 
@@ -95,7 +95,7 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
   const u = usuario(s.usuario)!;
   const d = await datos();
 
-  const clientes = await Promise.all(listaClientes().map(async (alias) => {
+  const clientes = await Promise.all(clientesDe(s.usuario).map(async (alias) => {
     const resumen = await datosPanel<Resumen>(alias, 'resumen_cartera');
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');

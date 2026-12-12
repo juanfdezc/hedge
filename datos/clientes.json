@@ -37,21 +37,41 @@
           "nombre": "Cartera Asesorada",
           "servicio": "asesorada",
           "servicioSupuesto": false,
-          "informe": { "fichero": "datos/reto/Informe de la cartera.pdf" }
+          "informe": {
+            "fichero": "datos/reto/Informe de la cartera.pdf"
+          }
         },
         {
           "id": "b-discrecional",
           "nombre": "Cartera de Gestión Discrecional",
           "servicio": "discrecional",
           "servicioSupuesto": false,
-          "informe": { "fichero": "datos/reto/Informe de la cartera.pdf" }
+          "informe": {
+            "fichero": "datos/reto/Informe de la cartera.pdf"
+          }
         },
         {
           "id": "b-no-asesorada",
           "nombre": "Cartera No Asesorada",
           "servicio": "no_asesorada",
           "servicioSupuesto": false,
-          "informe": { "fichero": "datos/reto/Informe de la cartera.pdf" }
+          "informe": {
+            "fichero": "datos/reto/Informe de la cartera.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "alias": "diego-s",
+      "perfil": "dinamico",
+      "canal": "por_su_cuenta",
+      "carteras": [
+        {
+          "id": "diego",
+          "nombre": "Cartera de Diego",
+          "servicio": "no_asesorada",
+          "servicioSupuesto": false,
+          "movimientos": "datos/ejemplos/Movimientos Diego S.csv"
         }
       ]
     }

@@ -10,14 +10,15 @@ async function gestor() {
   return s;
 }
 
-const esCliente = (c: string) => usuario(c)?.rol === 'cliente';
+/** Solo sus clientes: uno de otro gestor, o uno que invierte por su cuenta, no es suyo. */
+const esSuyo = (c: string, gestor: string) => usuario(c)?.rol === 'cliente' && usuario(c)?.gestor === gestor;
 
 /** Interruptores de Faro por cliente (decisión 16). Se aplican en el guardián, en el chat y en el MCP de la web. */
 export async function cambiarControl(formData: FormData) {
-  await gestor();
+  const s = await gestor();
   const cliente = String(formData.get('cliente'));
   const control = String(formData.get('control'));
-  if (!esCliente(cliente) || !['proponer', 'fiscalidad', 'eventos', 'pausado'].includes(control)) return;
+  if (!esSuyo(cliente, s.usuario) || !['proponer', 'fiscalidad', 'eventos', 'pausado'].includes(control)) return;
   const c = { ...controlesPropios(cliente) };
   if (control === 'pausado') c.pausado = !c.pausado;
   else c[control as 'proponer' | 'fiscalidad' | 'eventos'] = c[control as 'proponer' | 'fiscalidad' | 'eventos'] === false;

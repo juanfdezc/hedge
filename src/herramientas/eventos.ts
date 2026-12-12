@@ -21,6 +21,7 @@ export const eventos = definir({
     'Lo que conviene saber aunque no se pregunte: próximas citas del calendario del banco (bancos centrales, comité de inversiones, elecciones) con lo que espera el comité y su página, y las carteras asesoradas o discrecionales que se han alejado de su perfil. Para "¿qué viene?", "¿algo que deba saber?" o "¿qué ha pasado mientras no miraba?".',
   entrada: z.object({ dias: z.number().int().min(1).max(200).optional().describe(`Horizonte del calendario en días (${DIAS} si no se indica)`) }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
+  soloBancaPrivada: true,
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
     const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);

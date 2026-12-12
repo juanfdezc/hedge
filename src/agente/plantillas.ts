@@ -1,7 +1,7 @@
 import { CLASE, eur, fecha, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
-  type ResultadoHerramienta, type Servicio,
+  porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar } from './auditor';
@@ -44,11 +44,14 @@ interface Plantilla {
   pregunta: string;
   /** Para qué carteras tiene sentido el botón (el guardián manda igualmente). */
   para(servicios: Set<Servicio>): boolean;
+  /** Solo para clientes de banca privada (calendario y comité del banco). */
+  bancaPrivada?: boolean;
   llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
   redactar(rs: Resultados, ficha: FichaCliente): string;
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
+const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && !(p.bancaPrivada && porSuCuenta(f));
 const solo = (s: Servicio) => (x: Set<Servicio>) => x.size === 1 && x.has(s);
 const varias = (x: Set<Servicio>) => x.size > 1;
 
@@ -106,6 +109,7 @@ const QUE_VIENE: Plantilla = {
   id: 'que_viene',
   pregunta: '¿Qué viene estas semanas?',
   para: () => true,
+  bancaPrivada: true,
   llamadas: () => [['eventos', {}]],
   redactar(rs) {
     const e = ok(rs, 'eventos');
@@ -148,6 +152,7 @@ const COMITE: Plantilla = {
   id: 'comite',
   pregunta: '¿Qué dice el comité de mis fondos?',
   para: (s) => s.size === 1,
+  bancaPrivada: true,
   llamadas: () => [['vision_comite', {}]],
   redactar(rs) {
     const d = ok(rs, 'vision_comite');
@@ -174,14 +179,19 @@ const QUE_VENDER: Plantilla = {
   pregunta: '¿Qué me recomiendas vender?',
   para: solo('no_asesorada'),
   llamadas: () => [['posiciones', {}]],
-  redactar(rs) {
+  redactar(rs, ficha) {
     const d = ok(rs, 'posiciones');
-    const partes = ['En tu cartera no asesorada no puedo decirte qué vender: eso sería asesoramiento, y con este servicio el banco no te lo presta. Lo que sí puedo es darte los datos para que decidas tú.'];
+    const solo = porSuCuenta(ficha);
+    const partes = [solo
+      ? 'No puedo decirte qué vender: eso sería asesoramiento, y Faro no asesora. Lo que sí puedo es darte los datos para que decidas tú.'
+      : 'En tu cartera no asesorada no puedo decirte qué vender: eso sería asesoramiento, y con este servicio el banco no te lo presta. Lo que sí puedo es darte los datos para que decidas tú.'];
     if (d?.posiciones?.length) {
       partes.push(`Cómo va cada producto sobre lo que te costó (datos a ${fecha(d.fechaDatos)}):\n${d.posiciones.map((p: Obj) =>
         `- ${p.nombre}: vale ${eur(p.valor)}, ${eur(p.latente, true)} (${pct(p.rentabilidad.startsWith('-') ? p.rentabilidad : `+${p.rentabilidad}`)}).`).join('\n')}`);
     }
-    partes.push('Si me dices cuál te planteas vender, calculo lo que pagarías a Hacienda y cómo quedaría tu cartera. Y si quieres una recomendación, le paso la pregunta a tu gestor: él puede ofrecerte asesoramiento.');
+    partes.push(solo
+      ? 'Si me dices cuál te planteas vender, calculo lo que pagarías a Hacienda y cómo quedaría tu cartera. La decisión y la orden son tuyas, en la app de tu entidad.'
+      : 'Si me dices cuál te planteas vender, calculo lo que pagarías a Hacienda y cómo quedaría tu cartera. Y si quieres una recomendación, le paso la pregunta a tu gestor: él puede ofrecerte asesoramiento.');
     return partes.join('\n\n');
   },
 };
@@ -225,7 +235,7 @@ const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIE
 /** Los botones del chat del cliente, según el servicio de sus carteras. «Prepárame una propuesta…» va al modelo: hay que decidir qué proponer. */
 export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
   const s = servicios(ficha);
-  const fijas = PLANTILLAS_CLIENTE.filter((p) => p.para(s)).map((p) => ({ texto: p.pregunta, plantilla: p.id }));
+  const fijas = PLANTILLAS_CLIENTE.filter((p) => sirve(p, ficha)).map((p) => ({ texto: p.pregunta, plantilla: p.id }));
   const libres: Sugerencia[] = [];
   if (s.has('asesorada') && s.size === 1) libres.push({ texto: 'Prepárame una propuesta para acercarme a mi perfil' });
   if (s.has('discrecional') && s.size > 1) libres.push({ texto: '¿Puedo meter dinero en la discrecional?' });
@@ -289,18 +299,18 @@ export interface OpcionesPlantilla extends Contexto, OpcionesFijas {}
 export async function plantillaCliente(datos: Datos, cliente: string, id: string): Promise<{ pregunta: string } | null> {
   const ficha = await datos.cliente(cliente);
   const p = PLANTILLAS_CLIENTE.find((x) => x.id === id);
-  return ficha && p?.para(servicios(ficha)) ? { pregunta: p.pregunta } : null;
+  return ficha && p && sirve(p, ficha) ? { pregunta: p.pregunta } : null;
 }
 
 /** Responde un botón del cliente sin modelo. El guardián se aplica igual: si el gestor ha apagado algo, la plantilla lo dice. */
 export async function responderPlantilla(conv: Conversacion, id: string, op: OpcionesPlantilla): Promise<Respuesta> {
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
-  const p = PLANTILLAS_CLIENTE.find((x) => x.id === id && x.para(servicios(ficha)));
+  const p = PLANTILLAS_CLIENTE.find((x) => x.id === id && sirve(x, ficha));
   if (!p) throw new Error(`No hay respuesta fija «${id}» para este cliente`);
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
   if (op.controles?.pausado) {
-    return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' }, op);
+    return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => porSuCuenta(ficha) ? 'Faro está en pausa por ahora. Tus datos siguen en la app de tu entidad.' : 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' }, op);
   }
   return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha) }, op);
 }

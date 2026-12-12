@@ -9,7 +9,7 @@ import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
 import { leerInformeBanco, quitarComunes } from './informes';
-import type { Calendario, CarteraModelo, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import type { Calendario, Canal, CarteraModelo, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -25,6 +25,7 @@ interface ClienteJson {
   alias: string;
   perfil: Perfil;
   perfilEscala?: string;
+  canal?: Canal;
   carteras: CarteraJson[];
 }
 
@@ -90,6 +91,11 @@ export class DatosLocales implements Datos {
   static async crear(raiz = process.cwd()): Promise<DatosLocales> {
     const leer = (ruta: string) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
     const clientes = (leer('datos/clientes.json') as { clientes: ClienteJson[] }).clientes;
+    // Quien invierte por su cuenta no tiene a nadie que le asesore: todas sus carteras son no asesoradas.
+    for (const c of clientes) {
+      const mal = c.canal === 'por_su_cuenta' ? c.carteras.filter((k) => k.servicio !== 'no_asesorada') : [];
+      if (mal.length) throw new Error(`datos/clientes.json: ${c.alias} invierte por su cuenta, así que sus carteras son no asesoradas (${mal.map((k) => k.id).join(', ')} no lo es).`);
+    }
     const catalogo: Catalogo = { ...(leer('datos/productos.json') as { productos: Catalogo }).productos };
     const movs = new Map<string, { fichero: string; movimientos: Movimiento[] }>();
     for (const c of clientes) {
@@ -98,7 +104,7 @@ export class DatosLocales implements Datos {
         const contenido = new Uint8Array(readFileSync(join(raiz, k.movimientos)));
         const ex = await leerExcel(contenido, { catalogo });
         // Igual que el importador: lo que no está en el catálogo se clasifica por el nombre y queda marcado.
-        const prep = prepararExtracto(contenido, ex, catalogo, { nombreFichero: basename(k.movimientos), servicio: k.servicio });
+        const prep = prepararExtracto(contenido, ex, catalogo, { nombreFichero: basename(k.movimientos), servicio: k.servicio, nombre: ex.cuenta.titular ?? c.alias, perfil: ex.cuenta.perfil ?? c.perfil });
         if (!prep.payload) throw new Error(`${k.movimientos}: ${prep.errores.map((e) => e.mensaje).join('; ')}`);
         for (const p of prep.payload.productos) {
           const { isin, ...ficha } = p;
@@ -128,7 +134,7 @@ export class DatosLocales implements Datos {
     const c = this.clientes.find((x) => x.alias === alias);
     if (!c) return null;
     return {
-      alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}),
+      alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}), ...(c.canal ? { canal: c.canal } : {}),
       carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto }) => ({ id, nombre, servicio, servicioSupuesto })),
     };
   }

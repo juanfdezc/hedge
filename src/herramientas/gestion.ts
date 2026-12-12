@@ -20,6 +20,7 @@ export const crearPropuesta = definir({
     operaciones: z.array(esquemaOperacion).min(1).max(10),
   }),
   servicios: ['asesorada'],
+  soloBancaPrivada: true,
   porCartera: 'obligatoria',
   control: 'proponer',
   async ejecutar(e, ctx) {
@@ -57,6 +58,7 @@ export const derivarAGestor = definir({
     resumen: z.string().min(10).max(1200).describe('Lo que el cliente quiere decir o preguntar a su gestor y lo que Faro le ha contestado, sin datos personales'),
   }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
+  soloBancaPrivada: true,
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
     const { id } = await ctx.datos.abrirHilo({ cliente: ctx.ficha.alias, cartera: ctx.cartera?.id ?? null, tipo: 'consulta', motivo: e.motivo, texto: e.resumen });
@@ -72,6 +74,7 @@ export const mensajesGestor = definir({
     'Lo que el cliente ha enviado a su gestor a través de Faro y lo que este ha contestado: estado de cada mensaje (sin leer, leído, contestado o ya hecho según el extracto del banco) y sus respuestas. Para preguntas como "¿me ha contestado mi gestora?" o "¿en qué quedó lo del traspaso?".',
   entrada: z.object({ cartera: z.string().optional() }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
+  soloBancaPrivada: true,
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
     const hilos = (await ctx.datos.hilos({ cliente: ctx.ficha.alias })).filter((h) => !ctx.cartera || h.cartera === ctx.cartera.id);

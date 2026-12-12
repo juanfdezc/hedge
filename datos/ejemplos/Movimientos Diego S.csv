@@ -1,0 +1,10 @@
+﻿Fecha,Tipo de operación,Producto,ISIN,Participaciones,Valor liquidativo,Importe,Comisión,Retención IRPF,Divisa
+2026-02-02,Ingreso,"Transferencia desde mi cuenta",,,,"12.000,00","0,00","0,00",EUR
+2026-02-04,Compra,"Vanguard Global Stock Index Fund EUR Acc",IE00B03HD191,"150,000000","44,1200","6.618,00","0,00","0,00",EUR
+2026-02-04,Compra,"iShares Core MSCI EM IMI UCITS ETF",IE00BKM4GZ66,"80,000000","35,4000","2.832,00","2,00","0,00",EUR
+2026-02-05,Compra,"iShares S&P 500 Energy Sector UCITS ETF",IE00B42NKQ00,"220,000000","7,8500","1.727,00","2,00","0,00",EUR
+2026-05-04,Ingreso,"Aportación",,,,"3.000,00","0,00","0,00",EUR
+2026-05-06,Compra,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",IE0007472115,"15,000000","112,3500","1.685,25","0,00","0,00",EUR
+2026-08-03,Venta,"iShares S&P 500 Energy Sector UCITS ETF",IE00B42NKQ00,"70,000000","8,6200","603,40","2,00","0,00",EUR
+2026-10-05,Compra,"Vanguard Global Stock Index Fund EUR Acc",IE00B03HD191,"20,000000","47,0500","941,00","0,00","0,00",EUR
+2026-11-16,Compra,"iShares S&P 500 Energy Sector UCITS ETF",IE00B42NKQ00,"50,000000","8,3100","415,50","2,00","0,00",EUR

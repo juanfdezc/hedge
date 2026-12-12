@@ -39,12 +39,24 @@ export interface CarteraInfo {
 }
 
 /** Lo que las herramientas saben del cliente. Sin nombre: solo viaja el alias. */
+/**
+ * Cómo llega el cliente a Faro.
+ * - banca_privada: su entidad le da un gestor; Faro le lleva a su gestor lo que quiera decirle y explica la visión de la casa.
+ * - por_su_cuenta: invierte solo (un bróker o un neobanco que ofrece Faro a sus clientes). No hay gestor ni asesoramiento:
+ *   Faro informa, calcula y simula, y nada más. Todas sus carteras son no asesoradas.
+ */
+export type Canal = 'banca_privada' | 'por_su_cuenta';
+
 export interface FichaCliente {
   alias: string;
   perfil: Perfil;
   perfilEscala?: string;
+  /** Sin valor: banca_privada. */
+  canal?: Canal;
   carteras: CarteraInfo[];
 }
+
+export const porSuCuenta = (f: Pick<FichaCliente, 'canal'>) => f.canal === 'por_su_cuenta';
 
 export interface ValoracionInforme {
   fecha: string;
@@ -268,6 +280,8 @@ export interface Herramienta<E extends z.ZodType = z.ZodType> {
   porCartera: 'obligatoria' | 'opcional';
   /** Interruptor del gestor que la apaga. */
   control?: keyof Omit<Controles, 'pausado'>;
+  /** Solo para clientes de banca privada: necesita un gestor o la visión de la casa. */
+  soloBancaPrivada?: boolean;
   ejecutar(entrada: z.infer<E>, ctx: ContextoResuelto): Promise<Omit<Extract<ResultadoHerramienta, { ok: true }>, 'ok' | 'herramienta'>>;
 }
 

@@ -4,7 +4,7 @@ import {
 } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
-import { clientes, leerSesion } from '@/lib/sesion';
+import { clientesDe, leerSesion } from '@/lib/sesion';
 import { llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
           },
         };
         const delCliente = { ...comun, datos: d, cliente: s.usuario, controles: controlesDe(s.usuario) };
-        const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientes() };
+        const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientesDe(s.usuario) };
         if (novedades) await responderApertura(conv, novedades, delCliente);
         else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, delCliente));
         else if (gestora) await responderGestor(conv, pregunta, deLaGestora);

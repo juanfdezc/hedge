@@ -184,6 +184,7 @@ export const buscarInformes = definir({
   descripcion: DESCRIPCION_BUSCAR,
   entrada: ENTRADA_BUSCAR,
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
+  soloBancaPrivada: true,
   porCartera: 'opcional',
   ejecutar: (e, ctx) => buscarEnInformes(ctx.datos, e.consulta, e.max),
 });
