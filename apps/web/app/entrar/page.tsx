@@ -78,7 +78,7 @@ export default async function Entrar() {
         <div style={{ flex: '1 1 520px', display: 'flex', alignItems: 'center', gap: 18 }}>
           <Mascota />
           <div>
-            <div className="mono" style={{ fontSize: 12, color: 'var(--gris)', letterSpacing: '.04em' }}>FARO · SALA DE DEMO</div>
+            <div className="mono" style={{ fontSize: 12, color: 'var(--gris)', letterSpacing: '.04em' }}>HEDGE · SALA DE DEMO</div>
             <h1 style={{ margin: '4px 0 0', fontSize: 52, fontWeight: 600, letterSpacing: '-0.045em', lineHeight: 1 }}>
               Habla con <em className="gr">tu cartera</em>
             </h1>

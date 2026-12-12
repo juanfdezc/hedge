@@ -483,7 +483,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           <Fragment key={i}>
             {t.apertura ? (
               <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--acento-osc)', background: 'var(--acento-claro)', padding: '6px 12px', borderRadius: 12 }}>
-                <span className="punto" style={{ background: 'var(--acento)' }} />MIENTRAS NO MIRABAS · FARO TE AVISA
+                <span className="punto" style={{ background: 'var(--acento)' }} />MIENTRAS NO MIRABAS · HEDGE TE AVISA
               </div>
             ) : (
               <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>

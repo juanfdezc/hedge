@@ -1,7 +1,8 @@
 import { salir } from '@/app/acciones';
 import { Marca } from './Mascota';
+import { TemaMarca } from './TemaMarca';
 
-/** Cabecera común: marca, quién ha entrado y botón para salir (cambiar de usuario en la demo). */
+/** Cabecera común: marca, quién ha entrado, verde o naranja y botón para salir (cambiar de usuario en la demo). */
 export function Cabecera({ titulo, nombre, iniciales, gestor = false, children }: { titulo: string; nombre: string; iniciales: string; gestor?: boolean; children?: React.ReactNode }) {
   return (
     <header className="cabecera">
@@ -11,6 +12,7 @@ export function Cabecera({ titulo, nombre, iniciales, gestor = false, children }
       </span>
       {children}
       <div style={{ flex: 1 }} />
+      <TemaMarca compacto />
       <form action={salir}>
         <button className="avatar" title="Cambiar de usuario" aria-label={`Salir (${nombre})`} style={gestor ? { background: 'var(--degradado)' } : undefined}>
           {iniciales}

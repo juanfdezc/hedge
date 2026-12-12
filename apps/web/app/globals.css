@@ -476,3 +476,6 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .tema-marca.oscuro { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .tema-marca.oscuro button { color: rgba(255, 255, 255, 0.7); }
 .tema-marca.oscuro button[aria-checked='true'] { background: #fff; color: var(--tinta); }
+.tema-marca.compacto button { padding: 7px; }
+.tema-marca.compacto button i { width: 11px; height: 11px; }
+.tema-marca.compacto button[aria-checked='true'] { background: var(--acento-claro); box-shadow: inset 0 0 0 1.5px var(--acento); }

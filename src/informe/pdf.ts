@@ -8,8 +8,8 @@ import type { Bloque, Celda, Informe, Nota, Valor } from './tipos';
  */
 
 const C = {
-  tinta: '#0E1020', gris: '#5B5E73', suave: '#8C8FA3', linea: '#E3E3EC', fondo: '#F6F6FA', violeta: '#6A4FF0',
-  violetaClaro: '#EEEBFF', cian: '#0A8FBE', verde: '#12805C', rojo: '#C2373B',
+  tinta: '#0E1020', gris: '#5B5E73', suave: '#8C8FA3', linea: '#E3E3EC', fondo: '#F6F6FA', acento: '#0B8457',
+  acentoClaro: '#E3F6EC', cian: '#0A8FBE', verde: '#12805C', rojo: '#C2373B',
 };
 const F = { r: 'Helvetica', b: 'Helvetica-Bold', i: 'Helvetica-Oblique', m: 'Courier' };
 const MARGEN = { izq: 50, der: 50, arriba: 54, abajo: 66 };
@@ -80,7 +80,7 @@ class Pintor {
 
   /** El número de la nota, pequeño y arriba, con enlace a la nota. */
   private nota(n: number, x: number, y: number, s = 5.6) {
-    this.t(String(n), x, y, { f: F.b, s, c: C.violeta });
+    this.t(String(n), x, y, { f: F.b, s, c: C.acento });
     const w = this.w(String(n), F.b, s);
     this.enlace(n, x, y, w, s);
     return w;
@@ -110,18 +110,18 @@ class Pintor {
     const d = this.d;
     // Franja con el degradado de la marca.
     const g = d.linearGradient(0, 0, d.page.width, 0);
-    g.stop(0, '#E85BA8').stop(0.5, C.violeta).stop(1, C.cian);
+    g.stop(0, '#3FD39A').stop(0.5, C.acento).stop(1, C.cian);
     d.rect(0, 0, d.page.width, 5).fill(g);
 
     const x = MARGEN.izq;
     let y = MARGEN.arriba - 8;
-    this.faro(x, y);
-    this.t('FARO', x + 18, y + 2, { f: F.b, s: 9, c: C.violeta, characterSpacing: 2 });
-    this.t(inf.para === 'gestora' ? 'Versión para la gestora' : 'Tu cartera, con cada cifra y su fuente', x + 18 + this.w('FARO', F.b, 9) + 14, y + 2.5, { s: 8, c: C.suave });
+    this.seto(x, y);
+    this.t('HEDGE', x + 20, y + 2, { f: F.b, s: 9, c: C.acento, characterSpacing: 2 });
+    this.t(inf.para === 'gestora' ? 'Versión para la gestora' : 'Tu cartera, con cada cifra y su fuente', x + 20 + this.w('HEDGE', F.b, 9) + 14, y + 2.5, { s: 8, c: C.suave });
     y += 30;
     this.t(inf.titulo, x, y, { f: F.b, s: 24 });
     y += 31;
-    this.t(inf.periodo, x, y, { f: F.b, s: 12.5, c: C.violeta });
+    this.t(inf.periodo, x, y, { f: F.b, s: 12.5, c: C.acento });
     if (inf.detallePeriodo) this.t(inf.detallePeriodo, x + this.w(inf.periodo, F.b, 12.5) + 10, y + 1.5, { s: 10, c: C.gris });
     y += 30;
 
@@ -163,13 +163,19 @@ class Pintor {
     d.y = y + alto + 26;
   }
 
-  /** Un faro pequeño, la marca. */
-  private faro(x: number, y: number) {
+  /** Hedge pequeño, la marca: el seto con ojos (decisión 49), a escala del SVG de la web (viewBox 6 12 84 80). */
+  private seto(x: number, y: number) {
     const d = this.d;
+    const k = 16 / 80;
+    const X = (v: number) => x + (v - 6) * k;
+    const Y = (v: number) => y + (v - 12) * k;
     d.save();
-    d.polygon([x + 4, y + 14], [x + 10, y + 14], [x + 9, y + 4], [x + 5, y + 4]).fill(C.violeta);
-    d.rect(x + 4.2, y + 1.2, 5.6, 3).fill(C.tinta);
-    d.polygon([x + 10, y + 2.7], [x + 15, y], [x + 15, y + 5.4]).fillOpacity(0.35).fill(C.cian);
+    d.moveTo(X(28), Y(74)).lineTo(X(28), Y(86)).moveTo(X(68), Y(74)).lineTo(X(68), Y(86)).lineWidth(5 * k).lineCap('round').strokeColor('#575C7A').stroke();
+    const g = d.linearGradient(X(10), Y(18), X(86), Y(76));
+    g.stop(0, '#3FD39A').stop(0.55, '#19A974').stop(1, '#0A8FBE');
+    d.circle(X(28), Y(52), 18 * k).circle(X(48), Y(40), 22 * k).circle(X(68), Y(52), 18 * k).roundedRect(X(12), Y(50), 72 * k, 26 * k, 12 * k).fill(g);
+    d.ellipse(X(40), Y(54), 5 * k, 6.5 * k).ellipse(X(56), Y(54), 5 * k, 6.5 * k).fill('#FFFFFF');
+    d.ellipse(X(40), Y(54.6), 2.6 * k, 3.2 * k).ellipse(X(56), Y(54.6), 2.6 * k, 3.2 * k).fill(C.tinta);
     d.restore();
   }
 
@@ -226,7 +232,7 @@ class Pintor {
       if (typeof p === 'string') trozos.push({ txt: p, f: F.r, s: 9.5, c: C.gris });
       else {
         trozos.push({ txt: p.texto, f: F.b, s: 9.5, c: this.tono(p) === C.tinta ? C.tinta : this.tono(p) });
-        trozos.push({ txt: ` ${p.nota}`, f: F.b, s: 5.6, c: C.violeta, goTo: `nota-${p.nota}` });
+        trozos.push({ txt: ` ${p.nota}`, f: F.b, s: 5.6, c: C.acento, goTo: `nota-${p.nota}` });
       }
     }
     const vis = trozos.filter((x) => x.txt);
@@ -324,9 +330,9 @@ class Pintor {
       const a = Math.max(X(Date.parse(`${b.desde}T00:00:00Z`)), x0);
       const z = Math.min(X(Date.parse(`${b.hasta}T00:00:00Z`)), x1);
       if (z > a) {
-        d.rect(a, y0 - 6, Math.max(z - a, 3), y1 - y0 + 6).fill(C.violetaClaro);
+        d.rect(a, y0 - 6, Math.max(z - a, 3), y1 - y0 + 6).fill(C.acentoClaro);
         const et = 'Este periodo';
-        this.t(et, Math.min(a + 3, x1 - this.w(et, F.b, 6.5) - 2), y1 - 10, { s: 6.5, c: C.violeta, f: F.b });
+        this.t(et, Math.min(a + 3, x1 - this.w(et, F.b, 6.5) - 2), y1 - 10, { s: 6.5, c: C.acento, f: F.b });
       }
     }
     d.moveTo(x0, y1).lineTo(x1, y1).lineWidth(0.5).strokeColor(C.linea).stroke();
@@ -338,11 +344,11 @@ class Pintor {
     d.restore();
     d.save();
     b.puntos.forEach((p, i) => (i ? d.lineTo(X(ts[i]!), Y(p.valor)) : d.moveTo(X(ts[i]!), Y(p.valor))));
-    d.lineWidth(1.8).lineJoin('round').strokeColor(C.violeta).stroke();
+    d.lineWidth(1.8).lineJoin('round').strokeColor(C.acento).stroke();
     d.restore();
     const ult = b.puntos.at(-1)!;
-    d.circle(X(ts.at(-1)!), Y(ult.valor), 2.6).fill(C.violeta);
-    d.circle(X(ts[0]!), Y(b.puntos[0]!.valor), 2).fill(C.violeta);
+    d.circle(X(ts.at(-1)!), Y(ult.valor), 2.6).fill(C.acento);
+    d.circle(X(ts[0]!), Y(b.puntos[0]!.valor), 2).fill(C.acento);
 
     // Etiquetas: la primera y la última cifra, con su nota.
     this.valor(b.etiquetaInicio, X(ts[0]!) + 2, Y(b.puntos[0]!.valor) - 17, 7.8, { c: C.tinta });
@@ -367,7 +373,7 @@ class Pintor {
 
     // Leyenda y fuente.
     const yl = y1 + 19;
-    d.moveTo(x0, yl + 3).lineTo(x0 + 14, yl + 3).lineWidth(1.8).strokeColor(C.violeta).stroke();
+    d.moveTo(x0, yl + 3).lineTo(x0 + 14, yl + 3).lineWidth(1.8).strokeColor(C.acento).stroke();
     this.t('Valor', x0 + 18, yl, { s: 7.5, c: C.gris });
     d.save();
     d.moveTo(x0 + 52, yl + 3).lineTo(x0 + 66, yl + 3).lineWidth(1).dash(3, { space: 2.5 }).strokeColor(C.suave).stroke();
@@ -392,7 +398,7 @@ class Pintor {
     for (const it of items) {
       this.t(it.etiqueta, x, y + 1, { s: 8.5, c: C.gris });
       this.d.roundedRect(x + etiqueta, y, pista, 9, 4.5).fill(C.fondo);
-      if (it.peso > 0) this.d.roundedRect(x + etiqueta, y, Math.max((it.peso / max) * pista, 4), 9, 4.5).fill(C.violeta);
+      if (it.peso > 0) this.d.roundedRect(x + etiqueta, y, Math.max((it.peso / max) * pista, 4), 9, 4.5).fill(C.acento);
       if (it.modelo !== undefined) {
         const mx = x + etiqueta + (it.modelo / max) * pista;
         this.d.rect(mx - 1, y - 3, 2, 15).fill(C.tinta);
@@ -420,8 +426,8 @@ class Pintor {
       const hTexto = d.font(F.r).fontSize(8.8).heightOfString(winAnsi(it.texto), { width: this.ancho - col, lineGap: 2 });
       this.sitio(hTexto + 26);
       const y = d.y;
-      d.circle(x + 3, y + 4.5, 2.6).fill(C.violeta);
-      this.t(it.cuando, x + 11, y + 1, { f: F.b, s: 8.5, c: C.violeta });
+      d.circle(x + 3, y + 4.5, 2.6).fill(C.acento);
+      this.t(it.cuando, x + 11, y + 1, { f: F.b, s: 8.5, c: C.acento });
       this.t(it.que, x + col, y, { f: F.b, s: 9.5 });
       this.nota(b.nota, x + col + this.w(it.que, F.b, 9.5) + 1.5, y - 1);
       d.font(F.r).fontSize(8.8).fillColor(C.gris).text(winAnsi(it.texto), x + col, y + 14, { width: this.ancho - col, lineGap: 2 });
@@ -484,7 +490,7 @@ class Pintor {
       }
       const x = MARGEN.izq + colu * (w + gap);
       d.addNamedDestination(`nota-${n.n}`, 'XYZ', x, d.page.height - y + 6, null);
-      this.t(String(n.n), x, y, { f: F.b, s: 7.5, c: C.violeta });
+      this.t(String(n.n), x, y, { f: F.b, s: 7.5, c: C.acento });
       let yy = y;
       const wv = n.valor ? this.w(n.valor, F.b, 8) : 0;
       if (n.valor) this.t(n.valor, x + 18 + inner - wv, yy, { f: F.b, s: 8 });

@@ -120,9 +120,9 @@ export default async function Gestor() {
             </form>
             <div className="kpis-gestora">
               <div style={{ background: 'var(--acento)', color: 'var(--sobre-acento)', boxShadow: '0 10px 24px var(--sombra-acento)' }}>
-                <span style={{ color: '#E4DDFF' }}>Sin leer</span>
+                <span style={{ opacity: 0.82 }}>Sin leer</span>
                 <b>{sinLeer}</b>
-                <span style={{ color: '#E4DDFF' }}>mensajes de clientes</span>
+                <span style={{ opacity: 0.82 }}>mensajes de clientes</span>
               </div>
               <div style={{ background: 'var(--naranja-claro)' }}>
                 <span style={{ color: '#7A2E0A' }}>Por contestar</span>
@@ -394,7 +394,7 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
             <label htmlFor={`resp-${h.id}`} className="oculto">Tu respuesta a {cu?.nombre ?? h.cliente}</label>
             {h.borrador && (
               <span className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--acento-osc)' }}>
-                <span className="punto" style={{ background: 'var(--acento)' }} />BORRADOR DE FARO · {hora(h.borrador.cuando)} · REVÍSALO Y ENVÍALO TÚ
+                <span className="punto" style={{ background: 'var(--acento)' }} />BORRADOR DE HEDGE · {hora(h.borrador.cuando)} · REVÍSALO Y ENVÍALO TÚ
               </span>
             )}
             <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={h.cita?.estado === 'pedida' ? `Confirma sin escribir nada, o escribe la hora que propones a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}` : `Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Hedge`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
