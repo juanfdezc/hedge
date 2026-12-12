@@ -39,6 +39,7 @@
 | 5f | **Dos Faros y tres carriles** (§7g): el cliente ve la fuente de cada cifra en palabras y el gestor la traza y el original (extracto como en Excel, PDF en su página); el Faro de la gestora con sus clientes; botones y saludo sin modelo; «¿qué me recomiendas vender?» bien contestado; `buscar_informes`; 13 herramientas del cliente y 167 tests | ✅ con Claude simulado · en `main` |
 | 5h | **Lo escrito también sin modelo** (§7j): euros por clase de activo en el motor, reconocedor de preguntas, plantillas con tabla y tablas en el chat; 207 tests | ✅ |
 | 5i | **Gráficos y calendario entero** (§7k): el saludo dice qué espera el banco en cada cita; gráficos que solo apuntan a cifras del motor (el auditor los comprueba), herramienta `evolucion`; 211 tests | ✅ |
+| 5j | **Conversación clara** (§7l): citas en lenguaje claro, un «sí» hace lo que Faro ofreció, catálogo de gráficos y `mostrar_grafico` (el modelo decide, el código construye); 216 tests | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -293,6 +294,15 @@ Decisión §41.
 - `apps/web/components/Grafico.tsx`: barras y línea en SVG, animadas; cada marca abre su fuente.
 - **Para más adelante (opción 3):** precios de mercado externos detrás de una puerta `Precios` (ver §41). No se ha hecho nada.
 
+## 7l. Conversación clara (paso 5j, hecho)
+
+Decisión §42.
+- `datos/ref/calendario.json`: cada cita con `paraCliente` (lenguaje claro). `cita()` lo usa; el gestor ve el original.
+- `conv.oferta` y `Plantilla.oferta`: lo que ofrece una respuesta fija; `reconocerPregunta` convierte un sí suelto en esa plantilla (`AFIRMATIVO` en `intencion.ts`).
+- `src/agente/graficos.ts`: `TIPOS_GRAFICO`, `bloqueDe` (plantillas), `HERRAMIENTA_GRAFICO`/`ejecutarGrafico` (modelo) y `colocarGrafico` (marca `[[grafico]]`). `conv.graficos` recuerda los ya enseñados.
+- `GRAFICOS_CHAT` en `prompt.ts`: reglas de tablas y gráficos; por MCP se cambia por las de tablas. `VERSION_PROMPT = '2026-12-12.7'`.
+- El Claude simulado pide `mostrar_grafico` con «gráfico», «evolución», «cómo ha ido» o «reparto».
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -333,6 +343,9 @@ Decisión §41.
 - **Una respuesta fija que depende de una herramienta que el cliente no tiene** salía vacía (el saludo de Diego sin calendario). Las plantillas nunca devuelven un texto sin contenido, y lo que no aplica a un tipo de cliente se filtra antes (`novedadesPara`).
 - **Nada que se marque al pintar puede ir en un componente hijo:** React pinta dos veces en desarrollo y la segunda pasada se encuentra las cifras ya marcadas. Las tablas del chat se pintan como función dentro de `Texto`.
 - **Un gráfico nunca lleva números**, solo ids de cifras: así el auditor lo puede comprobar como el texto.
+- **El modelo elige el tipo de gráfico, no lo dibuja:** darle ids de cifras para que monte gráficos sería frágil y caro; el catálogo los construye igual para todos.
+- **Herramientas en paralelo:** el bucle las lanza con `Promise.all` y la traza las apunta en el orden en que terminan. Lo que solo puede pasar una vez por respuesta (un gráfico) se reserva antes del primer `await`.
+- **Una pregunta que no se puede contestar con un sí no es una oferta:** «¿lo miramos con calma?» dejaba al cliente sin saber qué decir.
 - **`pathLength` escala también los trazos discontinuos:** en el SVG, solo la línea continua lleva `pathLength` para animarla.
 - **Una pregunta de datos no es una pregunta para el modelo:** si el código la reconoce con todas sus palabras, plantilla; si sobra una palabra, modelo.
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.
