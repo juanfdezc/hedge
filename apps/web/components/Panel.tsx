@@ -1,5 +1,5 @@
 import { datosPanel } from '@/lib/faro';
-import { CLASE, eur, eurPartes, fecha, pct, SERVICIO } from '@/lib/formato';
+import { CLASE, eur, eurPartes, fecha, pct, perfil as perfilTexto, SERVICIO } from '@/lib/formato';
 import type { Comparacion, Posicion, Resumen } from '@/lib/tipos';
 
 function Euros({ v, tam, signo = false }: { v: string; tam: number; signo?: boolean }) {
@@ -25,7 +25,7 @@ export async function Panel({ cliente }: { cliente: string }) {
   const principal = resumen.carteras[0]!;
   const comparacion = varias ? null : await datosPanel<Comparacion>(cliente, 'comparar_con_modelo');
   const posiciones = varias ? null : await datosPanel<{ posiciones: Posicion[] }>(cliente, 'posiciones');
-  const perfil = `${resumen.perfil.toUpperCase()}${resumen.perfilEscala ? ` · ${resumen.perfilEscala}` : ''}`;
+  const perfil = `${perfilTexto(resumen.perfil).toUpperCase()}${resumen.perfilEscala ? ` · ${resumen.perfilEscala}` : ''}`;
 
   return (
     <aside style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>

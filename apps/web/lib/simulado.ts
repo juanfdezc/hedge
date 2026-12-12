@@ -1,4 +1,5 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import Decimal from 'decimal.js';
 import type { Llamar } from 'faro/agente';
 import { CLASE, eur, fecha, pct } from './formato';
 
@@ -10,12 +11,20 @@ import { CLASE, eur, fecha, pct } from './formato';
 export const llamarSimulado: Llamar = async (params, alTexto) => {
   const ultimo = params.messages.at(-1)!;
   const resultados = resultadosDe(ultimo);
+  const pregunta = ultimaPregunta(params.messages).toLowerCase();
+  const quierePropuesta = /prop[oó]n|propuesta|prep[aá]rame/.test(pregunta);
+  if (!resultados && quierePropuesta) {
+    return usar([['posiciones', {}], ['comparar_con_modelo', {}]]);
+  }
+  // Segunda vuelta de una propuesta: traspasa del fondo de renta variable más grande al de renta fija más grande,
+  // lo que falta para llegar al modelo en renta fija (sin pasarse del fondo). Las cifras de la propuesta las calcula el motor.
+  const propuesta = quierePropuesta && resultados ? entradaPropuesta(resultados) : null;
+  if (propuesta) return usar([['crear_propuesta', propuesta]]);
   if (!resultados) {
-    const pregunta = ultimaPregunta(params.messages).toLowerCase();
     const herramientas = ['resumen_cartera'];
     if (/hacienda|impuesto|irpf|fiscal|pagar|declaraci/.test(pregunta)) herramientas.push('fiscalidad');
     if (/modelo|perfil|riesgo|comit|recomiend|voy bien/.test(pregunta)) herramientas.push('comparar_con_modelo');
-    return mensaje(herramientas.map((name, i) => ({ type: 'tool_use', id: `sim_${Date.now()}_${i}`, name, input: {} })), 'tool_use');
+    return usar(herramientas.map((h) => [h, {}]));
   }
   const texto = redactar(resultados);
   // Como el de verdad: el texto llega a trozos.
@@ -25,6 +34,25 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   }
   return mensaje([{ type: 'text', text: texto, citations: null }], 'end_turn');
 };
+
+function usar(llamadas: [string, unknown][]): BetaMessage {
+  return mensaje(llamadas.map(([name, input], i) => ({ type: 'tool_use', id: `sim_${Date.now()}_${i}`, name, input })), 'tool_use');
+}
+
+function entradaPropuesta(rs: Resultado[]) {
+  const pos = rs.find((r) => r.ok && Array.isArray(r.datos?.posiciones))?.datos?.posiciones as { isin: string; clase: string; tipo: string; valor: string }[] | undefined;
+  const rf = (rs.find((r) => r.ok && Array.isArray(r.datos?.clases))?.datos?.clases as { clase: string; importeHastaModelo: string }[] | undefined)?.find((c) => c.clase === 'renta_fija');
+  if (!pos || !rf || new Decimal(rf.importeHastaModelo).lte(0)) return null;
+  const mayor = (clase: string) => pos.filter((p) => p.clase === clase && p.tipo === 'fondo').sort((a, b) => new Decimal(b.valor).cmp(a.valor))[0];
+  const origen = mayor('renta_variable');
+  const destino = mayor('renta_fija');
+  if (!origen || !destino) return null;
+  const importe = Decimal.min(rf.importeHastaModelo, origen.valor).toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber();
+  return {
+    motivo: 'Acercar la cartera a su perfil pasando renta variable a renta fija con un traspaso, sin tributar',
+    operaciones: [{ tipo: 'traspaso', isin: origen.isin, destino: destino.isin, importe }],
+  };
+}
 
 function mensaje(content: unknown[], stop: string): BetaMessage {
   return {
@@ -63,6 +91,14 @@ function redactar(rs: Resultado[]): string {
     } else if (Array.isArray(d.clases)) {
       const mayor = d.clases.find((c: any) => c.clase === d.mayorDesvio);
       if (mayor) partes.push(`Frente a la cartera modelo de tu perfil, lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: tienes un ${pct(mayor.cartera)} y el modelo lleva un ${pct(mayor.modelo)}.`);
+    } else if (d.propuesta) {
+      const op = d.operaciones?.[0];
+      const rv = d.total?.pesos?.find((p: any) => p.clase === 'renta_variable');
+      partes.push(`He preparado la propuesta ${d.propuesta} para tu gestor: un traspaso de ${eur(op.importe)} de ${op.origen} a ${op.destino}, con ${eur(op.impuestos)} de impuestos.`);
+      if (rv) partes.push(`La renta variable pasaría del ${pct(rv.antes)} al ${pct(rv.despues)}.`);
+      partes.push('No se ha ejecutado nada: queda pendiente de que tu gestor la revise.');
+    } else if (Array.isArray(d.posiciones)) {
+      // Sin nada que proponer (por ejemplo, ya está en el modelo): no se inventa una operación.
     } else if (d.base !== undefined && d.cuota !== undefined) {
       partes.push(`Para la declaración de ${d.anio}, el motor calcula una base del ahorro de ${eur(d.base)} y una cuota de ${eur(d.cuota)}.`);
     }

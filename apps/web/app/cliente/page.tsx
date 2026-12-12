@@ -47,7 +47,7 @@ function nota(s: Set<Servicio>): string {
 function sugerencias(s: Set<Servicio>): string[] {
   const base = ['¿Cómo voy?', '¿Cuánto pagaría a Hacienda este año?'];
   if (s.size > 1) return ['¿Cuánto vale cada una de mis carteras?', '¿Qué puedo hacer en cada cartera?', '¿Puedo meter dinero en la discrecional?'];
-  if (s.has('asesorada')) return [...base, '¿Me alejo mucho de mi perfil?'];
+  if (s.has('asesorada')) return [...base, '¿Me alejo mucho de mi perfil?', 'Prepárame una propuesta para acercarme a mi perfil'];
   if (s.has('no_asesorada')) return [...base, '¿Qué me recomiendas vender?'];
   return base;
 }

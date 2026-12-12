@@ -27,3 +27,9 @@ export const fecha = (iso: string) => iso.split('-').reverse().join('/');
 
 export const SERVICIO = { asesorada: 'Asesorada', no_asesorada: 'No asesorada', discrecional: 'Discrecional' } as const;
 export const CLASE = { liquidez: 'Liquidez', renta_fija: 'Renta fija', renta_variable: 'Renta variable', alternativos: 'Alternativos', oro: 'Oro' } as const;
+
+/** El perfil tal como lo escribe el banco ("dinamico") y como se lee ("Dinámico"). */
+export function perfil(p: string): string {
+  const t = ({ conservador: 'Conservador', moderado: 'Moderado', dinamico: 'Dinámico', agresivo: 'Agresivo', decidido: 'Decidido' } as Record<string, string>)[p.toLowerCase()];
+  return t ?? p[0]!.toUpperCase() + p.slice(1);
+}
