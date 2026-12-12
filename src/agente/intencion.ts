@@ -1,0 +1,126 @@
+import type { Clase } from '../herramientas';
+import type { Conversacion } from './bucle';
+
+/**
+ * El carril sin modelo también para lo que el cliente escribe. Si la pregunta es de las que se responden solo con datos
+ * («¿cuánto tengo en renta fija?», «¿cómo voy?»), la contesta una plantilla: exacta, inmediata y gratis. Lo demás va al modelo.
+ *
+ * Es conservador a propósito. Una pregunta se reconoce solo si:
+ * - contiene la frase de una intención, y
+ * - todas las demás palabras son de relleno conocido (ninguna nueva: «vendo», «por qué», «europea»… la mandan al modelo), y
+ * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
+ * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
+ */
+export const VERSION_INTENCION = '2026-12-12.i1';
+
+/** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
+const RELLENO = new Set(`
+  y o en de del la el los las lo mi mis me te que cuanto cuanta cuantos cuantas tengo tienes hay llevo tiene es son esta estan
+  cartera carteras dinero total parte porcentaje peso pesa cantidad invertido invertida ahora hoy actualmente actual mismo un una unos
+  a al por favor faro hola oye dime dame decirme ver quiero saber podrias puedes ensename muestrame cual cuales con como va van voy tal
+  sobre para mucho tan bien ya este esta ano
+`.trim().split(/\s+/));
+
+interface Intencion {
+  /** Plantilla de `plantillas.ts`. */
+  plantilla: string;
+  /** Frases que la identifican (normalizadas: sin tildes, en minúsculas). Basta una. */
+  frases: string[];
+  /** Palabras propias de esta intención que, además del relleno, no la sacan de aquí. */
+  admite?: string[];
+}
+
+const CLASES: [Clase, string[]][] = [
+  ['renta_fija', ['renta fija', 'fija', 'bonos', 'bono', 'deuda']],
+  ['renta_variable', ['renta variable', 'variable']],
+  ['liquidez', ['liquidez', 'efectivo', 'cash', 'dinero sin invertir', 'dinero parado']],
+  ['oro', ['oro']],
+  ['alternativos', ['alternativos', 'alternativas', 'inversion alternativa']],
+];
+
+const INTENCIONES: Intencion[] = [
+  ...CLASES.map(([cl, frases]) => ({ plantilla: `clase:${cl}`, frases, admite: ['renta', 'peso'] })),
+  {
+    plantilla: 'como_voy',
+    frases: ['como voy', 'como va mi cartera', 'como va la cartera', 'como va todo', 'que tal voy', 'que tal va', 'cuanto vale mi cartera', 'cuanto vale', 'cuanto he ganado', 'cuanto llevo ganado', 'cuanto gano', 'que rentabilidad', 'rentabilidad', 'resumen', 'cuanto tengo'],
+    admite: ['vale', 'ganado', 'gano', 'llevo', 'he', 'rentabilidad', 'tir', 'resumen'],
+  },
+  {
+    plantilla: 'cada_cartera',
+    // Con varias carteras, «¿cómo voy?» o «¿cuánto tengo?» es esta (la de una sola no vale para el cliente).
+    frases: ['cada cartera', 'cada una de mis carteras', 'mis carteras', 'cuanto vale cada', 'cuanto vale', 'cuanto vale mi cartera', 'cuanto tengo', 'como voy'],
+    admite: ['vale', 'valen', 'cada'],
+  },
+  {
+    plantilla: 'cada_producto',
+    frases: ['cada producto', 'cada fondo', 'mis fondos', 'mis productos', 'mis posiciones', 'posiciones', 'que fondos tengo', 'que productos tengo', 'en que estoy invertido', 'donde estoy invertido', 'que tengo'],
+    admite: ['cada', 'fondo', 'fondos', 'producto', 'productos', 'estoy', 'donde', 'tengo', 'invertido'],
+  },
+  {
+    plantilla: 'hacienda',
+    frases: ['hacienda', 'impuestos', 'irpf', 'cuanto pagaria', 'cuanto tributo', 'fiscalidad'],
+    admite: ['pagaria', 'pagar', 'pago', 'tributo', 'tributar', 'impuestos', 'irpf', 'hacienda', 'fiscalidad'],
+  },
+  {
+    plantilla: 'perfil',
+    frases: ['me alejo', 'fuera de mi perfil', 'fuera de perfil', 'me desvio', 'cartera modelo', 'mi perfil', 'el modelo', 'comparada con el modelo', 'comparado con mi perfil'],
+    admite: ['alejo', 'desvio', 'fuera', 'perfil', 'modelo', 'comparada', 'comparado', 'estoy'],
+  },
+  {
+    plantilla: 'volver',
+    frases: ['volver a mi perfil', 'volveria a mi perfil', 'vuelvo a mi perfil', 'volver al modelo', 'acercarme a mi perfil', 'acercarme al modelo'],
+    admite: ['volver', 'volveria', 'vuelvo', 'acercarme', 'perfil', 'modelo', 'tendria', 'hacer', 'puedo', 'hago', 'haria'],
+  },
+  {
+    plantilla: 'que_viene',
+    frases: ['que viene', 'calendario', 'proximas semanas', 'proximos dias', 'eventos', 'agenda'],
+    admite: ['viene', 'calendario', 'proximas', 'proximos', 'semanas', 'dias', 'eventos', 'agenda', 'banco', 'estas', 'estos', 'mes'],
+  },
+  {
+    plantilla: 'comite',
+    frases: ['comite'],
+    admite: ['dice', 'opina', 'piensa', 'fondos', 'productos', 'banco', 'vision'],
+  },
+  {
+    plantilla: 'afecta_petroleo',
+    frases: ['petroleo', 'brent', 'crudo'],
+    admite: ['afecta', 'suba', 'sube', 'baje', 'baja', 'si', 'exposicion', 'expuesto'],
+  },
+  { plantilla: 'que_puedo', frases: ['que puedo hacer'], admite: ['puedo', 'hacer', 'cada'] },
+];
+
+/** Sin tildes ni signos, en minúsculas y con un espacio entre palabras. */
+export function normalizar(t: string): string {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** ¿Encaja la pregunta (normalizada) con la intención? Quita sus frases y mira que lo que queda sea relleno o palabras suyas. */
+function encaja(q: string, i: Intencion): boolean {
+  const frases = i.frases.filter((f) => new RegExp(`(^| )${f}( |$)`).test(q));
+  if (!frases.length) return false;
+  let resto = ` ${q} `;
+  for (const f of frases.sort((a, b) => b.length - a.length)) resto = resto.replaceAll(` ${f} `, ' ');
+  const admite = new Set(i.admite ?? []);
+  return resto.trim().split(' ').filter(Boolean).every((p) => RELLENO.has(p) || admite.has(p));
+}
+
+/**
+ * La plantilla que contesta la pregunta, o `null` para que vaya al modelo.
+ * `vale(id)` dice si esa plantilla sirve para este cliente (servicio y canal): si no, al modelo, que sabe explicar por qué.
+ */
+export function reconocerPregunta(pregunta: string, vale: (plantilla: string) => boolean, conv?: Pick<Conversacion, 'carril'>): string | null {
+  const q = normalizar(pregunta);
+  if (!q || q.length > 120) return null;
+  // «¿Y en renta variable?» justo después de una simulación habla de la simulación: lo sigue el modelo.
+  if (conv?.carril === 'modelo' && /^y /.test(q)) return null;
+  const candidatas = INTENCIONES.filter((i) => encaja(q, i)).map((i) => i.plantilla);
+  // «Cuánto vale» con varias carteras es «cada cartera»: si la general no vale para el cliente, cuenta la otra.
+  const validas = [...new Set(candidatas)].filter(vale);
+  return validas.length === 1 ? validas[0]! : null;
+}
+
+/** Las preguntas de los botones, escritas tal cual, también se reconocen: el mismo texto da la misma respuesta. */
+export function reconocerBoton(pregunta: string, botones: { texto: string; plantilla?: string }[]): string | null {
+  const q = normalizar(pregunta);
+  return botones.find((b) => b.plantilla && normalizar(b.texto) === q)?.plantilla ?? null;
+}

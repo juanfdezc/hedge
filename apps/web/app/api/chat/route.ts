@@ -1,6 +1,6 @@
 import {
   llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestor,
-  responderPlantilla, responderPlantillaGestor,
+  responderCliente, responderPlantilla, responderPlantillaGestor,
 } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
@@ -17,7 +17,8 @@ const abiertas = new Set<string>();
 /**
  * Una pregunta del cliente, con la respuesta por SSE: los eventos de `responder()` tal cual
  * (texto, herramienta, resultado, reescribiendo, fin) y `error`. El cliente sale de la sesión, nunca del cuerpo.
- * Hay dos carriles. Lo que el cliente escribe va a Claude con las herramientas. Los botones (`{plantilla}`) y el saludo de
+ * Hay dos carriles. Lo que el cliente escribe va a Claude con las herramientas, salvo que el código reconozca la pregunta
+ * (`responderCliente`: «¿cuánto tengo en renta fija?» se contesta con datos). Los botones (`{plantilla}`) y el saludo de
  * entrada (`{apertura: true}`, «Mientras no mirabas») se responden con plantillas fijas, sin modelo: mismas herramientas,
  * mismo guardián y mismo auditor, pero inmediatos, gratis y siempre iguales. Si no hay nada que contar al abrir, o la
  * conversación ya ha empezado, responde 204. Con sesión de gestora, la pregunta va a su Faro (todos sus clientes).
@@ -80,7 +81,8 @@ export async function POST(req: Request) {
         if (novedades) await responderApertura(conv, novedades, delCliente);
         else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, delCliente));
         else if (gestora) await responderGestor(conv, pregunta, deLaGestora);
-        else await responder(conv, pregunta, delCliente);
+        // Lo escrito: si el código reconoce la pregunta, plantilla sin modelo; si no, Claude.
+        else await responderCliente(conv, pregunta, delCliente);
         if (fin) {
           const r: Respuesta = fin;
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).

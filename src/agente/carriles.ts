@@ -1,0 +1,19 @@
+import { type Conversacion, type OpcionesAgente, type Respuesta, responder } from './bucle';
+import { reconocerBoton, reconocerPregunta } from './intencion';
+import { plantillaValida, responderPlantilla, sugerenciasCliente } from './plantillas';
+
+/**
+ * Lo que el cliente escribe, por el carril que toca. Si el código reconoce la pregunta (ver `intencion.ts`), la responde una
+ * plantilla con las herramientas, sin modelo: exacta, inmediata y gratis. Si no, va a Claude. En los dos casos, el mismo
+ * guardián y el mismo auditor. Es lo que usan la web y `pnpm chat`.
+ */
+export async function responderCliente(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
+  const ficha = await op.datos.cliente(op.cliente);
+  if (ficha) {
+    const plantilla = reconocerBoton(pregunta, sugerenciasCliente(ficha)) ?? reconocerPregunta(pregunta, (id) => plantillaValida(id, ficha), conv);
+    if (plantilla) return responderPlantilla(conv, plantilla, { ...op, pregunta });
+  }
+  const r = await responder(conv, pregunta, op);
+  conv.carril = 'modelo';
+  return r;
+}

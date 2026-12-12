@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
-import { llamarConSdk, nuevaConversacion, responder } from '../src/agente';
+import { llamarConSdk, nuevaConversacion, responderCliente } from '../src/agente';
 import { DatosLocales, textoEvidencia } from '../src/herramientas';
 
 const AYUDA = `pnpm chat [--cliente lucia-m|pablo-r|cliente-b] [--esfuerzo low|medium|high] [--pregunta "…"]
@@ -38,7 +38,7 @@ const hoy = new Date().toISOString().slice(0, 10);
 
 async function preguntar(texto: string) {
   process.stdout.write('\nFaro: ');
-  const r = await responder(conv, texto, {
+  const r = await responderCliente(conv, texto, {
     datos, cliente: ficha!.alias, llamar, hoy, esfuerzo: values.esfuerzo as 'low' | 'medium' | 'high',
     alEvento(e) {
       if (e.tipo === 'texto') process.stdout.write(e.delta);
