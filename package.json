@@ -8,7 +8,8 @@
     "./mcp": "./src/mcp/index.ts",
     "./mcp/http": "./src/mcp/http.ts",
     "./motor": "./src/motor/index.ts",
-    "./ingesta": "./src/ingesta/index.ts"
+    "./ingesta": "./src/ingesta/index.ts",
+    "./formato": "./src/formato.ts"
   },
   "scripts": {
     "test": "vitest run",

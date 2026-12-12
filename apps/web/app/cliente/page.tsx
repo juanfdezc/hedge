@@ -1,3 +1,4 @@
+import { sugerenciasCliente } from 'faro/agente';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -30,7 +31,7 @@ export default async function Cliente() {
       </Cabecera>
       <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <Panel cliente={s.usuario} />
-        <Chat nombre={u.nombre} nota={nota(servicios)} sugerencias={sugerencias(servicios)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />
+        <Chat nombre={u.nombre} nota={nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />
       </div>
     </div>
   );
@@ -44,12 +45,4 @@ function nota(s: Set<Servicio>): string {
   if (s.has('asesorada')) return 'Cartera asesorada: Faro informa, simula y lleva tus propuestas a tu gestor, que te contesta aquí.';
   if (s.has('no_asesorada')) return 'Cartera no asesorada: Faro te informa y calcula lo que tú elijas, pero no te dice qué hacer.';
   return 'Gestión discrecional: decide tu gestor dentro del mandato; Faro te explica qué hace y por qué.';
-}
-
-function sugerencias(s: Set<Servicio>): string[] {
-  const base = ['¿Cómo voy?', '¿Cuánto pagaría a Hacienda este año?', '¿Qué viene estas semanas?'];
-  if (s.size > 1) return ['¿Cuánto vale cada una de mis carteras?', '¿Qué puedo hacer en cada cartera?', '¿Puedo meter dinero en la discrecional?', '¿Qué viene estas semanas?'];
-  if (s.has('asesorada')) return [...base, '¿Me alejo mucho de mi perfil?', '¿Qué dice el comité de mis fondos?', 'Prepárame una propuesta para acercarme a mi perfil'];
-  if (s.has('no_asesorada')) return [...base, '¿Qué me recomiendas vender?'];
-  return base;
 }

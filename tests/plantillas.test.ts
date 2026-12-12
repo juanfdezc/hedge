@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  type Llamar, MODELO_PLANTILLA, nuevaConversacion, plantillaCliente, responder, responderApertura, responderPlantilla, responderPlantillaGestor,
+  sugerenciasCliente, sugerenciasGestora,
+} from '../src/agente';
+import { DatosLocales } from '../src/herramientas';
+
+let datos: DatosLocales;
+beforeEach(async () => {
+  datos = await DatosLocales.crear();
+});
+const op = (cliente: string, extra = {}) => ({ datos, cliente, hoy: '2026-12-12', ...extra });
+const CLIENTES = ['lucia-m', 'pablo-r', 'cliente-b'];
+
+describe('el carril sin modelo (respuestas fijas)', () => {
+  it('cada botón de cada cliente se responde sin modelo y todas sus cifras pasan el auditor', async () => {
+    for (const cliente of CLIENTES) {
+      const ficha = (await datos.cliente(cliente))!;
+      for (const s of sugerenciasCliente(ficha).filter((x) => x.plantilla)) {
+        const r = await responderPlantilla(nuevaConversacion(), s.plantilla!, op(cliente));
+        expect(r.auditoria.huerfanos, `${cliente} · ${s.texto}: ${r.texto}`).toEqual([]);
+        expect(r.traza).toMatchObject({ modelo: MODELO_PLANTILLA, bloqueada: false, vueltas: 0, uso: { entrada: 0, salida: 0 } });
+      }
+    }
+  });
+
+  it('«¿Cómo voy?» y «Hacienda» de Lucía dicen las cifras de referencia', async () => {
+    const como = await responderPlantilla(nuevaConversacion(), 'como_voy', op('lucia-m'));
+    expect(como.texto).toContain('28.910,04 €');
+    expect(como.texto).toContain('+4.710,04 €');
+    expect(como.texto).toContain('22,0 %');
+    expect(como.texto).toMatch(/menos de un año/);
+    const h = await responderPlantilla(nuevaConversacion(), 'hacienda', op('lucia-m'));
+    expect(h.texto).toContain('850,59 €');
+    expect(h.texto).toContain('161,61 €');
+    expect(h.texto).toMatch(/8,07 € de pérdidas que todavía no puedes compensar/);
+    expect(h.cifrasCitadas.map((c) => c.id)).toContain('fiscalidad.cuota');
+  });
+
+  it('«¿Qué me recomiendas vender?» en la no asesorada: no recomienda, da los datos y ofrece calcular o preguntar al gestor', async () => {
+    const r = await responderPlantilla(nuevaConversacion(), 'que_vender', op('pablo-r'));
+    expect(r.texto).toMatch(/no puedo decirte qué vender/);
+    expect(r.texto).toContain('+519,42 €');
+    expect(r.texto).toMatch(/calculo lo que pagarías/);
+    expect(r.texto).toMatch(/gestor/);
+    // Solo existe para la no asesorada: en la asesorada de Lucía la pregunta va al modelo, que sí puede proponer.
+    expect(await plantillaCliente(datos, 'lucia-m', 'que_vender')).toBeNull();
+    expect(await plantillaCliente(datos, 'pablo-r', 'que_vender')).toEqual({ pregunta: '¿Qué me recomiendas vender?' });
+  });
+
+  it('el guardián manda también aquí: sin fiscalidad, el botón de Hacienda lo dice; en pausa, no consulta nada', async () => {
+    const sin = await responderPlantilla(nuevaConversacion(), 'hacienda', op('lucia-m', { controles: { fiscalidad: false } }));
+    expect(sin.texto).toMatch(/^Ahora no puedo calcularlo/);
+    expect(sin.traza.llamadas).toMatchObject([{ nombre: 'fiscalidad', ok: false }]);
+    const pausa = await responderPlantilla(nuevaConversacion(), 'como_voy', op('lucia-m', { controles: { pausado: true } }));
+    expect(pausa.texto).toMatch(/pausado Faro/);
+    expect(pausa.traza.llamadas).toEqual([]);
+  });
+
+  it('el siguiente turno con modelo recibe la ficha aunque la conversación empezara con un botón', async () => {
+    const conv = nuevaConversacion();
+    await responderPlantilla(conv, 'como_voy', op('lucia-m'));
+    expect(conv.mensajes.map((m) => m.role)).toEqual(['user', 'assistant']);
+    const llamar: Llamar = async (_p, alTexto) => {
+      alTexto('Vale.');
+      return { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: 'Vale.', citations: null }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } as never;
+    };
+    const r = await responder(conv, '¿Y el S&P 500?', { ...op('lucia-m'), llamar });
+    expect(r.texto).toBe('Vale.');
+    expect(conv.mensajes.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'system', 'assistant']);
+    expect(String(conv.mensajes[3]!.content)).toMatch(/lucia-m/);
+    // Lo que dijo el botón vale como origen: el modelo puede repetir sus cifras.
+    expect(conv.evidencias.cifras.some((c) => c.id === 'rentabilidad.tir_anual')).toBe(true);
+  });
+
+  it('«Mientras no mirabas» sin modelo: extracto nuevo, valor y calendario, con su página', async () => {
+    const conv = nuevaConversacion();
+    const r = await responderApertura(conv, {
+      ultimaVisita: '2026-12-10T09:00:00.000Z', dias: 7, citas: 3,
+      extractos: [{ fichero: 'banco.csv', cuando: '2026-12-12T08:00:00.000Z', movimientos: 2, confirmaPropuesta: true }],
+    }, op('lucia-m'));
+    expect(r.auditoria.huerfanos).toEqual([]);
+    expect(r.texto).toMatch(/desde tu última visita, el 10\/12/);
+    expect(r.texto).toMatch(/ya trae lo que le propusiste a tu gestor/);
+    expect(r.texto).toContain('28.910,04 €');
+    expect(r.texto).toMatch(/calendario del banco \(p\. 2\)/);
+    expect(r.texto).toContain('79,0 %');
+    // El turno del cliente es la marca de apertura, que no cuenta como origen de cifras.
+    expect(conv.evidencias.usuario).toEqual([]);
+  });
+
+  it('la gestora: sus botones fijos, sin modelo, con cifras auditadas; el de escribir una respuesta va al modelo', async () => {
+    const s = sugerenciasGestora('Lucía');
+    expect(s.at(-1)).toEqual({ texto: 'Prepárame la respuesta a Lucía' });
+    for (const b of s.filter((x) => x.plantilla)) {
+      const r = await responderPlantillaGestor(nuevaConversacion(), b.plantilla!, { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
+      expect(r.auditoria.huerfanos, `${b.texto}: ${r.texto}`).toEqual([]);
+      expect(r.traza.modelo).toBe(MODELO_PLANTILLA);
+    }
+    const a = await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
+    expect(a.texto).toContain('2.104.165,39 €');
+    expect(a.texto).toMatch(/lucia-m \(asesorada, supuesto\): 79,0 %/);
+    expect(a.texto).toMatch(/no asesoradas \(pablo-r/);
+    const e = await responderPlantillaGestor(nuevaConversacion(), 'eeuu', { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
+    expect(e.texto).toMatch(/lucia-m: Vanguard U\.S\. 500/);
+    expect(e.texto).toMatch(/pasa «Renta variable EE\. UU\.» de neutral a infraponderar \(p\. 4\)/);
+  });
+});

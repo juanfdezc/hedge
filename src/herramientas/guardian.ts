@@ -15,16 +15,22 @@ export const HERRAMIENTAS: HerramientaAlguna[] = [
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };
 
+/**
+ * Por qué no, y qué sí: el modelo (o el harness externo por MCP) recibe el motivo y las alternativas, para que el cliente
+ * no se quede con un «no puedo» seco.
+ */
+const SI_NO_ASESORADA = 'Lo que sí puede hacer: enseñar cómo va cada producto (posiciones, rentabilidad), calcular lo que costaría la operación que el cliente plantee (simular_operacion) y pasar la pregunta a su gestor (derivar_a_gestor), que puede ofrecerle asesoramiento.';
+const SI_DISCRECIONAL = 'Lo que sí puede hacer: explicar qué tiene y por qué (posiciones, rentabilidad, vision_comite) y pasarle a su gestor lo que el cliente quiera decirle (derivar_a_gestor).';
 const POR_QUE: Record<string, Partial<Record<Servicio, string>>> = {
   crear_propuesta: {
-    no_asesorada: 'En una cartera no asesorada Faro informa y simula, pero no propone cambios. Si el cliente quiere una recomendación, se puede derivar a su gestor.',
-    discrecional: 'En una cartera de gestión discrecional las decisiones las toma el gestor dentro del mandato. Faro explica lo que hace el gestor.',
+    no_asesorada: `En una cartera no asesorada Faro informa y simula, pero no propone cambios: sería asesoramiento, y el banco no lo presta en este servicio. ${SI_NO_ASESORADA}`,
+    discrecional: `En una cartera de gestión discrecional las decisiones las toma el gestor dentro del mandato. ${SI_DISCRECIONAL}`,
   },
   comparar_con_modelo: {
-    no_asesorada: 'En una cartera no asesorada Faro no la compara con la cartera modelo de su perfil, porque sería una recomendación personalizada.',
+    no_asesorada: `En una cartera no asesorada Faro no la compara con la cartera modelo de su perfil, porque sería una recomendación personalizada. ${SI_NO_ASESORADA}`,
   },
   simular_operacion: {
-    discrecional: 'En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dentro del mandato.',
+    discrecional: `En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dentro del mandato. ${SI_DISCRECIONAL}`,
   },
 };
 

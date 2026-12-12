@@ -3,6 +3,7 @@ import type { Cifra, Evidencia, Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
+import { sugerenciasGestora } from 'faro/agente';
 import { Mascota } from '@/components/Mascota';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
@@ -231,7 +232,7 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
         <Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
           nombres={Object.fromEntries(clientes.map((c) => [c.alias, usuario(c.alias)?.nombre ?? c.alias]))}
           nota="Analiza y prepara. No envía ni ejecuta nada."
-          sugerencias={['¿Quién necesita mi atención?', '¿Qué me han pedido mis clientes?', '¿Quién tiene EE. UU. y qué dice el comité?', '¿Quién puede compensar ganancias antes de fin de año?', 'Prepárame la respuesta a Lucía']} />
+          sugerencias={sugerenciasGestora(abiertos[0] ? usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined)} />
       </aside>
       </div>
     </div>

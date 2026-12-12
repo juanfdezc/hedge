@@ -1,0 +1,442 @@
+import { CLASE, eur, fecha, pct, perfil as perfilTexto, SERVICIO } from '../formato';
+import {
+  type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
+  type ResultadoHerramienta, type Servicio,
+} from '../herramientas';
+import { VERSION_MOTOR } from '../motor';
+import { auditar } from './auditor';
+import type { Conversacion, Evento, Respuesta } from './bucle';
+import { APERTURA, type Novedades } from './prompt';
+
+/**
+ * El carril sin modelo. Las preguntas de los botones y el saludo de entrada tienen siempre la misma forma: Faro las responde
+ * con plantillas fijas a partir de las herramientas, sin llamar a Claude. Es inmediato, no cuesta nada y, con los mismos datos,
+ * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
+ * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
+ */
+export const VERSION_PLANTILLAS = '2026-12-12.f1';
+export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
+
+/** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
+export interface Sugerencia {
+  texto: string;
+  plantilla?: string;
+}
+
+type Obj = Record<string, any>;
+/** Resultados de las herramientas de un turno fijo, por nombre. */
+type Resultados = Map<string, ResultadoHerramienta>;
+const ok = (rs: Resultados, nombre: string): Obj | null => {
+  const r = rs.get(nombre);
+  return r?.ok ? (r.datos as Obj) : null;
+};
+const fallo = (rs: Resultados, nombre: string): string | null => {
+  const r = rs.get(nombre);
+  return r && !r.ok ? r.mensaje : null;
+};
+const dia = (x: Obj) => `${x.aproximada ? 'hacia el ' : 'el '}${fecha(x.fecha).slice(0, 5)}`;
+const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/** "54.0" → "54,0" (puntos porcentuales, sin signo). */
+const puntos = (v: string) => pct(v.replace('-', '')).replace(' %', '');
+
+interface Plantilla {
+  id: string;
+  pregunta: string;
+  /** Para qué carteras tiene sentido el botón (el guardián manda igualmente). */
+  para(servicios: Set<Servicio>): boolean;
+  llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
+  redactar(rs: Resultados, ficha: FichaCliente): string;
+}
+
+const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
+const solo = (s: Servicio) => (x: Set<Servicio>) => x.size === 1 && x.has(s);
+const varias = (x: Set<Servicio>) => x.size > 1;
+
+const COMO_VOY: Plantilla = {
+  id: 'como_voy',
+  pregunta: '¿Cómo voy?',
+  para: (s) => s.size === 1,
+  llamadas: () => [['resumen_cartera', {}], ['rentabilidad', {}]],
+  redactar(rs) {
+    const r = ok(rs, 'resumen_cartera');
+    if (!r) return `Ahora no puedo mirarlo: ${fallo(rs, 'resumen_cartera')}`;
+    const partes: string[] = [];
+    for (const k of r.carteras) {
+      partes.push(`Tu cartera vale ${eur(k.valor)} con datos a ${fecha(k.fechaDatos)}.`);
+      if (k.resultado) partes.push(`Has aportado ${eur(k.aportadoNeto)} y llevas ${eur(k.resultado, true)} de resultado.`);
+      else if (k.rentabilidadAnioPct) partes.push(`En lo que va de año lleva un ${pct(k.rentabilidadAnioPct)}, según el informe del banco.`);
+    }
+    const t = ok(rs, 'rentabilidad');
+    if (t) {
+      partes.push(`Eso es una rentabilidad del ${pct(t.tirAnual)} anual (TIR), un ${pct(t.tirPeriodo)} en los ${t.dias} días que llevas invertido.`);
+      if (Number(t.dias) < 365) partes.push('Como es menos de un año, la cifra anual extrapola: mira mejor la del periodo.');
+    }
+    if (r.carteras.some((k: Obj) => k.resultado)) partes.push('Está valorada al precio de la última operación de cada producto, porque el extracto no trae cotizaciones de hoy.');
+    partes.push('¿Quieres ver cómo va cada producto?');
+    return partes.join(' ');
+  },
+};
+
+const HACIENDA: Plantilla = {
+  id: 'hacienda',
+  pregunta: '¿Cuánto pagaría a Hacienda este año?',
+  // Con varias carteras hay que elegir una: esa pregunta, con sus palabras, va al modelo.
+  para: (s) => s.size === 1,
+  llamadas: () => [['fiscalidad', {}]],
+  redactar(rs) {
+    const f = ok(rs, 'fiscalidad');
+    if (!f) return `Ahora no puedo calcularlo: ${fallo(rs, 'fiscalidad')}`;
+    const partes: string[] = [];
+    if (!f.ventas.length) partes.push(`En ${f.anio} no has vendido nada que tribute.`);
+    else {
+      partes.push(`En ${f.anio} has vendido:`);
+      partes.push(f.ventas.slice(0, 8).map((v: Obj) => `- ${v.producto}, el ${fecha(v.fecha).slice(0, 5)}: ${eur(v.resultado, true)}${v.noComputable && v.noComputable !== '0.00' ? ' (esta pérdida aún no cuenta: ver abajo)' : ''}`).join('\n'));
+    }
+    const cuerpo = [`Con eso, el motor calcula una base del ahorro de ${eur(f.base)} y una cuota de ${eur(f.cuota)}.`];
+    if (f.retenciones !== '0.00') cuerpo.push(`Ya te han retenido ${eur(f.retenciones)}, así que quedarían ${eur(f.diferencial)} por pagar.`);
+    partes.push(cuerpo.join(' '));
+    for (const t of f.traspasos ?? []) partes.push(`El traspaso de ${t.origen} a ${t.destino} no tributa: la ganancia (${eur(t.gananciaAplazada, true)}) se aplaza hasta que vendas (art. 94 de la ley del IRPF).`);
+    if (f.perdidasPendientes && f.perdidasPendientes !== '0.00') partes.push(`Hay ${eur(f.perdidasPendientes)} de pérdidas que todavía no puedes compensar, porque volviste a comprar el mismo producto dentro del plazo de la regla de recompra (art. 33.5). Contarán cuando vendas esas participaciones.`);
+    partes.push('Es una estimación solo con esta cartera: lo que pagues de verdad depende de tus demás rentas del ahorro. ¿Quieres ver qué pasaría si vendieras algo?');
+    return partes.join('\n\n');
+  },
+};
+
+const QUE_VIENE: Plantilla = {
+  id: 'que_viene',
+  pregunta: '¿Qué viene estas semanas?',
+  para: () => true,
+  llamadas: () => [['eventos', {}]],
+  redactar(rs) {
+    const e = ok(rs, 'eventos');
+    if (!e) return `Ahora no puedo mirarlo: ${fallo(rs, 'eventos')}`;
+    const partes: string[] = [];
+    if (!e.proximos.length) partes.push('El calendario del banco no tiene citas en las próximas semanas.');
+    else {
+      partes.push(`Según el calendario del banco (p. ${e.proximos[0].fuente.pagina}), lo próximo es:`);
+      partes.push(e.proximos.slice(0, 4).map((x: Obj) => `- ${dia(x)}, ${x.evento}: ${minus(x.esperamos)}.`).join('\n'));
+      partes.push('Son previsiones del comité del banco, no certezas.');
+    }
+    const desvios: Obj[] = e.desvios ?? [];
+    for (const d of desvios) partes.push(`Además, la renta variable pesa un ${pct(d.rentaVariable)} ${desvios.length > 1 ? `en ${d.nombre}` : 'de tu cartera'}, frente al ${pct(d.modelo)} de la cartera modelo de tu perfil.`);
+    return partes.join('\n\n');
+  },
+};
+
+const PERFIL: Plantilla = {
+  id: 'perfil',
+  pregunta: '¿Me alejo mucho de mi perfil?',
+  para: (s) => s.size === 1 && !s.has('no_asesorada'),
+  llamadas: () => [['comparar_con_modelo', {}]],
+  redactar(rs, ficha) {
+    const c = ok(rs, 'comparar_con_modelo');
+    if (!c) return `Ahora no puedo compararlo: ${fallo(rs, 'comparar_con_modelo')}`;
+    const lineas = c.clases
+      .filter((k: Obj) => k.cartera !== '0.0' || k.modelo !== '0')
+      .map((k: Obj) => `- ${CLASE[k.clase as keyof typeof CLASE]}: tienes un ${pct(k.cartera)} y el modelo lleva un ${pct(k.modelo)}.`);
+    const mayor = c.clases.find((k: Obj) => k.clase === c.mayorDesvio);
+    const partes = [`Comparo tu cartera con la cartera modelo del banco para un perfil ${perfilTexto(c.perfil).toLowerCase()} (comité del ${fecha(c.comite)}):`, lineas.join('\n')];
+    if (mayor) partes.push(`Lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: ${puntos(mayor.desvio)} puntos ${mayor.desvio.startsWith('-') ? 'por debajo' : 'por encima'} del modelo.`);
+    partes.push(servicios(ficha).has('asesorada')
+      ? 'Si quieres, preparo una propuesta para acercarla a tu perfil, con lo que costaría en impuestos, y se la paso a tu gestor.'
+      : 'En tu cartera discrecional, cómo acercarla al modelo lo decide tu gestor dentro del mandato. Si quieres, le pregunto por qué está así.');
+    return partes.join('\n\n');
+  },
+};
+
+const COMITE: Plantilla = {
+  id: 'comite',
+  pregunta: '¿Qué dice el comité de mis fondos?',
+  para: (s) => s.size === 1,
+  llamadas: () => [['vision_comite', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'vision_comite');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'vision_comite')}`;
+    const partes = [`El comité del banco del ${fecha(d.comite)} resume así su visión (p. ${d.resumen.pagina}): «${d.resumen.texto}»`];
+    const lineas: string[] = [];
+    for (const k of d.tusProductos ?? []) {
+      for (const p of k.productos) if (p.linea && p.vision !== 'neutral') lineas.push(`- ${p.producto} (${pct(p.peso)} de tu cartera): por su nombre, cae en «${p.linea}», que el comité ${p.vision === 'sobreponderar' ? 'sobrepondera' : 'infrapondera'} (p. ${p.pagina}).`);
+    }
+    if (lineas.length) partes.push(`De lo que tienes:\n${lineas.join('\n')}`);
+    else if (!(d.tusProductos ?? []).length) partes.push('En una cartera no asesorada te cuento la visión general del comité, pero no la cruzo con tus productos.');
+    else partes.push('Ninguno de tus productos cae en una línea que el comité quiera subir o bajar.');
+    partes.push(`Es la opinión del comité, no una orden. El próximo comité es el ${fecha(d.proximo.fecha)}.`);
+    return partes.join('\n\n');
+  },
+};
+
+/**
+ * «¿Qué me recomiendas vender?» en una no asesorada. Decir qué vender sería asesoramiento, que el banco no presta en esta cartera:
+ * Faro lo explica y da los datos para que el cliente decida (cómo va cada producto), el cálculo de lo que pagaría y el camino al gestor.
+ */
+const QUE_VENDER: Plantilla = {
+  id: 'que_vender',
+  pregunta: '¿Qué me recomiendas vender?',
+  para: solo('no_asesorada'),
+  llamadas: () => [['posiciones', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'posiciones');
+    const partes = ['En tu cartera no asesorada no puedo decirte qué vender: eso sería asesoramiento, y con este servicio el banco no te lo presta. Lo que sí puedo es darte los datos para que decidas tú.'];
+    if (d?.posiciones?.length) {
+      partes.push(`Cómo va cada producto sobre lo que te costó (datos a ${fecha(d.fechaDatos)}):\n${d.posiciones.map((p: Obj) =>
+        `- ${p.nombre}: vale ${eur(p.valor)}, ${eur(p.latente, true)} (${pct(p.rentabilidad.startsWith('-') ? p.rentabilidad : `+${p.rentabilidad}`)}).`).join('\n')}`);
+    }
+    partes.push('Si me dices cuál te planteas vender, calculo lo que pagarías a Hacienda y cómo quedaría tu cartera. Y si quieres una recomendación, le paso la pregunta a tu gestor: él puede ofrecerte asesoramiento.');
+    return partes.join('\n\n');
+  },
+};
+
+const CADA_CARTERA: Plantilla = {
+  id: 'cada_cartera',
+  pregunta: '¿Cuánto vale cada una de mis carteras?',
+  para: varias,
+  llamadas: () => [['resumen_cartera', {}]],
+  redactar(rs) {
+    const r = ok(rs, 'resumen_cartera');
+    if (!r) return `Ahora no puedo mirarlo: ${fallo(rs, 'resumen_cartera')}`;
+    return [
+      `Según el informe del banco, tus carteras valen ${r.valorTotal ? eur(r.valorTotal) : 'lo siguiente'}${r.valorTotal ? ' en total' : ''}:`,
+      r.carteras.map((k: Obj) => `- ${k.nombre} (${SERVICIO[k.servicio as Servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${eur(k.valor)} a ${fecha(k.fechaDatos)}${k.rentabilidadAnioPct ? `, un ${pct(k.rentabilidadAnioPct)} en lo que va de año` : ''}.`).join('\n'),
+      '¿Quieres que mire alguna con más detalle?',
+    ].join('\n\n');
+  },
+};
+
+const QUE_HACE: Record<Servicio, string> = {
+  asesorada: 'te informo, simulo operaciones y, si quieres cambiar algo, preparo la propuesta y se la llevo a tu gestor.',
+  no_asesorada: 'te informo y calculo lo que tú me plantees, pero no te digo qué hacer: el banco no te asesora en ella.',
+  discrecional: 'la gestiona tu gestor dentro del mandato; yo te explico qué hace y por qué, y le paso lo que quieras decirle.',
+};
+
+const QUE_PUEDO: Plantilla = {
+  id: 'que_puedo',
+  pregunta: '¿Qué puedo hacer en cada cartera?',
+  para: varias,
+  llamadas: () => [],
+  redactar: (_rs, ficha) => [
+    'Depende del servicio que tienes contratado en cada una:',
+    ficha.carteras.map((k) => `- ${k.nombre} (${SERVICIO[k.servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${QUE_HACE[k.servicio]}`).join('\n'),
+    'En ninguna ejecuto operaciones: las hace tu gestor en el banco, y el siguiente extracto me lo confirma.',
+  ].join('\n\n'),
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER];
+
+/** Los botones del chat del cliente, según el servicio de sus carteras. «Prepárame una propuesta…» va al modelo: hay que decidir qué proponer. */
+export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
+  const s = servicios(ficha);
+  const fijas = PLANTILLAS_CLIENTE.filter((p) => p.para(s)).map((p) => ({ texto: p.pregunta, plantilla: p.id }));
+  const libres: Sugerencia[] = [];
+  if (s.has('asesorada') && s.size === 1) libres.push({ texto: 'Prepárame una propuesta para acercarme a mi perfil' });
+  if (s.has('discrecional') && s.size > 1) libres.push({ texto: '¿Puedo meter dinero en la discrecional?' });
+  return [...fijas, ...libres];
+}
+
+/** Opciones comunes de un turno fijo. */
+interface OpcionesFijas {
+  alEvento?: (e: Evento) => void;
+}
+
+/** Un turno sin modelo: llama a las herramientas, redacta con la plantilla, audita y lo guarda en la historia como cualquier otro. */
+async function turnoFijo(
+  conv: Conversacion,
+  t: { pregunta: string; apertura: boolean; llamadas: [string, Record<string, unknown>][]; ejecutar(n: string, e: unknown): Promise<ResultadoHerramienta>; redactar(rs: Resultados): string },
+  op: OpcionesFijas,
+): Promise<Respuesta> {
+  const t0 = Date.now();
+  const emitir = op.alEvento ?? (() => {});
+  conv.mensajes.push({ role: 'user', content: t.pregunta });
+  if (!t.apertura) conv.evidencias.usuario.push(t.pregunta);
+  const traza: Respuesta['traza'] = {
+    modelo: MODELO_PLANTILLA, versionPrompt: VERSION_PLANTILLAS, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
+    uso: { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0,
+  };
+  const rs: Resultados = new Map();
+  for (const [i, [nombre, entrada]] of t.llamadas.entries()) {
+    const id = `fija_${i}`;
+    emitir({ tipo: 'herramienta', id, nombre, entrada });
+    const t1 = Date.now();
+    const r = await t.ejecutar(nombre, entrada);
+    traza.llamadas.push({ nombre, entrada, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t1 });
+    if (r.ok) {
+      conv.evidencias.cifras.push(...r.cifras);
+      conv.evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
+    }
+    emitir({ tipo: 'resultado', id, nombre, ok: r.ok, ...(r.ok ? {} : { mensaje: r.mensaje }), cifras: r.ok ? r.cifras : [] });
+    rs.set(nombre, r);
+  }
+  let texto = t.redactar(rs);
+  let auditoria = auditar(texto, conv.evidencias);
+  // Una plantilla con una cifra sin origen es un fallo del código (los tests lo vigilan): no se enseña.
+  if (!auditoria.ok) {
+    traza.bloqueada = true;
+    texto = 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. Pregúntamelo con tus palabras y lo miro de nuevo.';
+    auditoria = auditar(texto, conv.evidencias);
+  }
+  emitir({ tipo: 'texto', delta: texto });
+  conv.mensajes.push({ role: 'assistant', content: texto });
+  traza.ms = Date.now() - t0;
+  const ids = new Set(auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])));
+  const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
+  const respuesta: Respuesta = { texto, cifrasCitadas: [...citadas.values()], auditoria, traza };
+  emitir({ tipo: 'fin', respuesta });
+  return respuesta;
+}
+
+export interface OpcionesPlantilla extends Contexto, OpcionesFijas {}
+
+/** ¿Existe la plantilla y vale para este cliente? (Si no, la pregunta va al modelo con su texto.) */
+export async function plantillaCliente(datos: Datos, cliente: string, id: string): Promise<{ pregunta: string } | null> {
+  const ficha = await datos.cliente(cliente);
+  const p = PLANTILLAS_CLIENTE.find((x) => x.id === id);
+  return ficha && p?.para(servicios(ficha)) ? { pregunta: p.pregunta } : null;
+}
+
+/** Responde un botón del cliente sin modelo. El guardián se aplica igual: si el gestor ha apagado algo, la plantilla lo dice. */
+export async function responderPlantilla(conv: Conversacion, id: string, op: OpcionesPlantilla): Promise<Respuesta> {
+  const ficha = await op.datos.cliente(op.cliente);
+  if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
+  const p = PLANTILLAS_CLIENTE.find((x) => x.id === id && x.para(servicios(ficha)));
+  if (!p) throw new Error(`No hay respuesta fija «${id}» para este cliente`);
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  if (op.controles?.pausado) {
+    return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' }, op);
+  }
+  return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha) }, op);
+}
+
+/**
+ * «Mientras no mirabas», sin modelo: lo que ha pasado desde la última visita (extractos que ha mandado la entidad y lo que
+ * viene en el calendario del banco), con las cifras de las herramientas. La aplicación decide si hay algo que contar.
+ */
+export async function responderApertura(conv: Conversacion, n: Novedades, op: OpcionesPlantilla): Promise<Respuesta> {
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const llamadas: [string, Record<string, unknown>][] = [];
+  if (n.extractos.length) llamadas.push(['resumen_cartera', {}]);
+  if (n.citas) llamadas.push(['eventos', { dias: n.dias }]);
+  return turnoFijo(conv, {
+    pregunta: APERTURA, apertura: true, llamadas, ejecutar: (nombre, e) => ejecutarHerramienta(nombre, e, ctx),
+    redactar(rs) {
+      const partes = [`Hola. Te cuento lo importante ${n.ultimaVisita ? `desde tu última visita, el ${fecha(n.ultimaVisita.slice(0, 10)).slice(0, 5)}` : 'antes de empezar'}:`];
+      const r = ok(rs, 'resumen_cartera');
+      if (n.extractos.length) {
+        const confirma = n.extractos.some((e) => e.confirmaPropuesta);
+        partes.push(`- Tu banco ha mandado un extracto nuevo${confirma ? ', y ya trae lo que le propusiste a tu gestor' : ''}.${r ? ` Con él, tu cartera vale ${eur(r.carteras[0].valor)} a ${fecha(r.carteras[0].fechaDatos)}.` : ''}`);
+      }
+      const e = ok(rs, 'eventos');
+      if (e?.proximos.length) {
+        partes.push(`- En los próximos días, según el calendario del banco (p. ${e.proximos[0].fuente.pagina}): ${e.proximos.slice(0, 3).map((x: Obj) => `${dia(x)}, ${x.evento}`).join('; ')}. Son sus previsiones, no certezas.`);
+      }
+      for (const d of e?.desvios ?? []) partes.push(`- Tu renta variable pesa un ${pct(d.rentaVariable)}, frente al ${pct(d.modelo)} de la cartera modelo de tu perfil.`);
+      partes.push('¿Quieres que lo miremos con calma?');
+      return partes.join('\n');
+    },
+  }, op);
+}
+
+// ——— La gestora ———
+
+interface PlantillaGestora {
+  id: string;
+  pregunta: string;
+  llamadas(clientes: string[]): [string, Record<string, unknown>][];
+  redactar(rs: Resultados): string;
+}
+
+const ATENCION: PlantillaGestora = {
+  id: 'atencion',
+  pregunta: '¿Quién necesita mi atención?',
+  llamadas: () => [['mis_clientes', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'mis_clientes');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mis_clientes')}`;
+    const partes = [`Llevas ${eur(d.patrimonio)} entre ${d.clientes.length} clientes.`];
+    const msgs = d.clientes.filter((c: Obj) => c.mensajes.porContestar);
+    partes.push(msgs.length ? `Te esperan:\n${msgs.map((c: Obj) => `- ${c.cliente}: ${c.mensajes.porContestar === 1 ? 'un mensaje' : `${c.mensajes.porContestar} mensajes`} por contestar${c.mensajes.sinLeer ? ', sin leer' : ''}.`).join('\n')}` : 'No tienes mensajes por contestar.');
+    const fuera = d.clientes.flatMap((c: Obj) => c.carteras.filter((k: Obj) => k.fueraDePerfil).map((k: Obj) =>
+      `- ${c.cliente} (${SERVICIO[k.servicio as Servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${pct(k.rentaVariable.cartera)} de renta variable frente al ${pct(k.rentaVariable.modelo)} del modelo ${perfilTexto(c.perfil).toLowerCase()}.`));
+    partes.push(fuera.length ? `Fuera de perfil:\n${fuera.join('\n')}` : 'Nadie está fuera de perfil.');
+    const informa = d.clientes.flatMap((c: Obj) => c.carteras.filter((k: Obj) => k.servicio === 'no_asesorada' && k.rentaVariable).map(() => c.cliente));
+    if (informa.length) partes.push(`En las no asesoradas (${informa.join(', ')}) el desvío es solo informativo: el banco no les recomienda acercarse al modelo.`);
+    return partes.join('\n\n');
+  },
+};
+
+const MENSAJES: PlantillaGestora = {
+  id: 'mensajes',
+  pregunta: '¿Qué me han pedido mis clientes?',
+  llamadas: () => [['mensajes_clientes', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'mensajes_clientes');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mensajes_clientes')}`;
+    if (!d.hilos.length) return 'No tienes mensajes pendientes de tus clientes.';
+    return [`Tienes ${d.hilos.length === 1 ? 'un mensaje pendiente' : `${d.hilos.length} mensajes pendientes`}:`, d.hilos.map((h: Obj) => {
+      const op = h.propuesta?.operaciones?.[0];
+      const que = op ? `propone ${op.tipo === 'traspaso' ? 'traspasar' : op.tipo === 'venta' ? 'vender' : 'comprar'} ${eur(op.importe)} de ${op.origen ?? op.producto}${op.destino ? ` a ${op.destino}` : ''}` : `quiere hablar contigo: «${h.motivo}»`;
+      const idon = h.propuesta?.idoneidad ? (h.propuesta.idoneidad.idonea ? ' Encaja con su perfil.' : ' No encaja con su perfil.') : '';
+      return `- ${h.cliente} ${que} (${h.estado}).${idon}${h.borradorPreparado ? ' Tienes un borrador preparado.' : ''}`;
+    }).join('\n'), 'Si quieres, te preparo la respuesta: la dejo en su hilo para que la revises y la envíes tú.'].join('\n\n');
+  },
+};
+
+const EEUU: PlantillaGestora = {
+  id: 'eeuu',
+  pregunta: '¿Quién tiene EE. UU. y qué dice el comité?',
+  llamadas: (clientes) => [['quien_tiene', { busca: 'EE. UU.' }], ['vision_comite', { cliente: clientes[0] }]],
+  redactar(rs) {
+    const q = ok(rs, 'quien_tiene');
+    const v = ok(rs, 'vision_comite');
+    const partes: string[] = [];
+    if (!q) partes.push(`No he podido buscarlo: ${fallo(rs, 'quien_tiene')}`);
+    else partes.push(!q.posiciones.length ? 'Ningún cliente tiene productos de EE. UU. que yo pueda reconocer por el nombre.' : `Lo tienen, por el nombre del producto (supuesto):\n${q.posiciones.map((p: Obj) => `- ${p.cliente}: ${p.producto}, ${eur(p.valor)} (${pct(p.peso)} de su cartera).`).join('\n')}`);
+    const eeuu = v?.vistas.find((x: Obj) => /EE\. ?UU|Estados Unidos/i.test(`${x.activo} ${x.motivo}`));
+    if (eeuu) partes.push(`El comité del ${fecha(v!.comite)} ${eeuu.antes && eeuu.antes !== eeuu.vision ? `pasa «${eeuu.activo}» de ${eeuu.antes} a ${eeuu.vision}` : `deja «${eeuu.activo}» en ${eeuu.vision}`} (p. ${eeuu.pagina}). Su motivo: ${minus(eeuu.motivo)}.`);
+    else if (v) partes.push(`El comité del ${fecha(v.comite)} resume (p. ${v.resumen.pagina}): «${v.resumen.texto}»`);
+    return partes.join('\n\n');
+  },
+};
+
+const COMPENSAR: PlantillaGestora = {
+  id: 'compensar',
+  pregunta: '¿Quién puede compensar ganancias antes de fin de año?',
+  llamadas: () => [['oportunidades_fiscales', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'oportunidades_fiscales');
+    if (!d) return `Ahora no puedo calcularlo: ${fallo(rs, 'oportunidades_fiscales')}`;
+    if (!d.carteras.length) return `En ${d.anio} ninguno de tus clientes tiene ganancias realizadas que compensar ni margen que aprovechar.`;
+    return [`En ${d.anio}:`, d.carteras.map((k: Obj) => k.compensable
+      ? `- ${k.cliente} ha realizado ${eur(k.saldoRealizado)} y tiene pérdidas latentes en ${k.conPerdidas.map((p: Obj) => `${p.producto} (${eur(p.latente)})`).join(', ')}: podría compensar ${eur(k.compensable)}.`
+      : `- ${k.cliente} tiene un saldo de ${eur(k.saldoRealizado)} y podría realizar ${eur(k.aprovechable)} de ganancias sin pagar más impuestos.`).join('\n'),
+    'Para realizar una pérdida en un fondo hace falta un reembolso, no un traspaso, y cuidado con la regla de recompra (dos meses en valores cotizados y un año en los demás, art. 33.5). Es una estimación con lo que hay en Faro: no conoce sus otras rentas.'].join('\n\n');
+  },
+};
+
+const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, EEUU, COMPENSAR];
+
+/**
+ * Los botones del Faro de la gestora. «Prepárame la respuesta…» va al modelo, porque hay que escribirla: sale si algún cliente
+ * espera respuesta (`pendiente` es su nombre de pila).
+ */
+export function sugerenciasGestora(pendiente?: string): Sugerencia[] {
+  return [
+    ...PLANTILLAS_GESTORA.map((p) => ({ texto: p.pregunta, plantilla: p.id })),
+    ...(pendiente ? [{ texto: `Prepárame la respuesta a ${pendiente}` }] : []),
+  ];
+}
+
+export const plantillaGestora = (id: string) => PLANTILLAS_GESTORA.find((p) => p.id === id) ?? null;
+
+export interface OpcionesPlantillaGestora extends OpcionesFijas {
+  hoy: string;
+  datos: Datos;
+  gestor: string;
+  clientes: string[];
+}
+
+/** Responde un botón de la gestora sin modelo, por su misma puerta (solo sus clientes). */
+export async function responderPlantillaGestor(conv: Conversacion, id: string, op: OpcionesPlantillaGestora): Promise<Respuesta> {
+  const p = plantillaGestora(id);
+  if (!p) throw new Error(`No hay respuesta fija «${id}»`);
+  const ctx: ContextoGestor = { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy };
+  return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(op.clientes), ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), redactar: (rs) => p.redactar(rs) }, op);
+}

@@ -1,4 +1,7 @@
-import { APERTURA, llamarConSdk, notaApertura, nuevaConversacion, type Respuesta, responder, responderGestor } from 'faro/agente';
+import {
+  llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestor,
+  responderPlantilla, responderPlantillaGestor,
+} from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
 import { clientes, leerSesion } from '@/lib/sesion';
@@ -14,28 +17,31 @@ const abiertas = new Set<string>();
 /**
  * Una pregunta del cliente, con la respuesta por SSE: los eventos de `responder()` tal cual
  * (texto, herramienta, resultado, reescribiendo, fin) y `error`. El cliente sale de la sesión, nunca del cuerpo.
- * Con `{apertura: true}` Faro abre la conversación con lo que ha pasado desde la última visita («Mientras no mirabas»);
- * si no hay nada que contar, o la conversación ya ha empezado, responde 204 y no se llama al modelo.
- * Con sesión de gestora, la pregunta va a su Faro (todos sus clientes); su resumen de entrada no pasa por el modelo.
+ * Hay dos carriles. Lo que el cliente escribe va a Claude con las herramientas. Los botones (`{plantilla}`) y el saludo de
+ * entrada (`{apertura: true}`, «Mientras no mirabas») se responden con plantillas fijas, sin modelo: mismas herramientas,
+ * mismo guardián y mismo auditor, pero inmediatos, gratis y siempre iguales. Si no hay nada que contar al abrir, o la
+ * conversación ya ha empezado, responde 204. Con sesión de gestora, la pregunta va a su Faro (todos sus clientes).
  */
 export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
   const gestora = s.rol === 'gestor';
-  const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown };
+  const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown; plantilla?: unknown };
   const apertura = cuerpo.apertura === true;
+  const plantilla = typeof cuerpo.plantilla === 'string' ? cuerpo.plantilla : null;
   if (ocupadas.has(s.id)) return Response.json({ error: 'Faro aún está respondiendo a la pregunta anterior.' }, { status: 409 });
-  let nota: string | undefined;
+  let novedades: Novedades | null = null;
   if (apertura) {
     if (gestora) return new Response(null, { status: 204 });
     if (abiertas.has(s.id) || conversaciones.get(s.id)?.mensajes.length) return new Response(null, { status: 204 });
     abiertas.add(s.id);
-    const n = await novedadesPara(s.id, s.usuario);
-    if (!n) return new Response(null, { status: 204 });
-    nota = notaApertura(n);
+    novedades = await novedadesPara(s.id, s.usuario);
+    if (!novedades) return new Response(null, { status: 204 });
   }
-  const pregunta = apertura ? APERTURA : typeof cuerpo.pregunta === 'string' ? cuerpo.pregunta.trim() : '';
-  if (!pregunta || pregunta.length > 2000) return Response.json({ error: 'Escribe una pregunta (hasta 2.000 caracteres).' }, { status: 400 });
+  // Un botón que no existe (o no vale para sus carteras) se trata como una pregunta escrita: va al modelo.
+  const fija = plantilla && (gestora ? plantillaGestora(plantilla) : await plantillaCliente(await datos(), s.usuario, plantilla)) ? plantilla : null;
+  const pregunta = typeof cuerpo.pregunta === 'string' ? cuerpo.pregunta.trim() : '';
+  if (!apertura && !fija && (!pregunta || pregunta.length > 2000)) return Response.json({ error: 'Escribe una pregunta (hasta 2.000 caracteres).' }, { status: 400 });
 
   const conv = conversaciones.get(s.id) ?? nuevaConversacion();
   conversaciones.set(s.id, conv);
@@ -69,8 +75,12 @@ export async function POST(req: Request) {
             else fin = e.respuesta;
           },
         };
-        if (gestora) await responderGestor(conv, pregunta, { ...comun, datos: d, gestor: s.usuario, clientes: clientes() });
-        else await responder(conv, pregunta, { ...comun, datos: d, cliente: s.usuario, controles: controlesDe(s.usuario), ...(nota ? { apertura: nota } : {}) });
+        const delCliente = { ...comun, datos: d, cliente: s.usuario, controles: controlesDe(s.usuario) };
+        const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientes() };
+        if (novedades) await responderApertura(conv, novedades, delCliente);
+        else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, delCliente));
+        else if (gestora) await responderGestor(conv, pregunta, deLaGestora);
+        else await responder(conv, pregunta, delCliente);
         if (fin) {
           const r: Respuesta = fin;
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).
@@ -83,7 +93,7 @@ export async function POST(req: Request) {
               explicacion: fuentes?.explicar(c) ?? [],
               evidencias: c.evidencias,
             })),
-            traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: simulado() ? 'simulado' : r.traza.modelo },
+            traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: r.traza.modelo === MODELO_PLANTILLA || !simulado() ? r.traza.modelo : 'simulado' },
           });
         }
       } catch (err) {

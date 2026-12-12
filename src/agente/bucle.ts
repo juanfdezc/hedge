@@ -114,6 +114,12 @@ function mensajesDelGestor(nuevos: { h: Hilo; m: MensajeHilo }[]): string {
 }
 
 /**
+ * ¿Hay que darle la ficha al modelo en este turno? Va en el primer turno con modelo, que no tiene por qué ser el primero de la
+ * conversación: los botones y el saludo de entrada se responden sin modelo (plantillas.ts) y no dejan mensajes de sistema.
+ */
+const sinFicha = (conv: Conversacion) => !conv.mensajes.some((m) => (m.role as string) === 'system');
+
+/**
  * Responde a una pregunta del cliente: bucle de herramientas con streaming y auditoría de cifras antes de dar la respuesta por buena.
  * Si el borrador tiene cifras sin origen, no se guarda: se pide reescribirlo (hasta dos veces) y, si sigue mal, se bloquea.
  */
@@ -122,7 +128,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
-  const primera = conv.mensajes.length === 0;
+  const primera = sinFicha(conv);
   return bucle(conv, pregunta, op, {
     sistema: SISTEMA,
     versionPrompt: VERSION_PROMPT,
@@ -171,7 +177,7 @@ export interface OpcionesGestor {
  */
 export async function responderGestor(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
   const fichas = (await Promise.all(op.clientes.map((c) => op.datos.cliente(c)))).filter((f): f is FichaCliente => f !== null);
-  const primera = conv.mensajes.length === 0;
+  const primera = sinFicha(conv);
   const ctx: ContextoGestor = {
     datos: op.datos, gestor: op.gestor, clientes: fichas.map((f) => f.alias), hoy: op.hoy,
     comprobar: (texto) => auditar(texto, conv.evidencias).huerfanos.map((h) => h.texto),

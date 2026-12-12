@@ -1,5 +1,6 @@
 'use client';
 
+import type { Sugerencia } from 'faro/agente';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Mascota } from './Mascota';
@@ -75,10 +76,11 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
     });
   };
   const cifrar = (t: string, k: string): React.ReactNode[] => {
-    for (const c of cifras) {
+    // Primero la forma exacta de cada cifra (con decimales) y después la redondeada: así «20/10» no se toma por 20,84 €.
+    for (const exacta of [true, false]) for (const c of cifras) {
       if (marcadas.has(c.id)) continue;
-      for (const f of formas(c)) {
-        const re = new RegExp(`(?<![\\d.,])${f.replace(/[.]/g, '\\.')}(?![\\d]|,\\d)(\\s?(?:€|%|pp))?`);
+      for (const f of formas(c).filter((x) => x.includes(',') === exacta)) {
+        const re = new RegExp(`(?<![\\d.,/])${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))?`);
         const m = re.exec(t);
         if (!m) continue;
         marcadas.add(c.id);
@@ -96,16 +98,21 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
   const bloques = texto.split(/\n{2,}/);
   return (
     <>
-      {bloques.map((b, i) => {
-        const lineas = b.split('\n');
-        if (lineas.every((l) => /^\s*[-•*]\s/.test(l))) {
-          return (
-            <ul key={i} style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 15 }}>
-              {lineas.map((l, j) => <li key={j}>{enlinea(l.replace(/^\s*[-•*]\s/, ''), `${i}-${j}`)}</li>)}
-            </ul>
-          );
+      {bloques.flatMap((b, i) => {
+        // Dentro de un bloque, las líneas «- …» seguidas forman una lista; las demás, un párrafo («Tienes:» y debajo la lista).
+        const tramos: { lista: boolean; lineas: string[] }[] = [];
+        for (const l of b.split('\n')) {
+          const lista = /^\s*[-•*]\s/.test(l);
+          if (tramos.at(-1)?.lista === lista) tramos.at(-1)!.lineas.push(l);
+          else tramos.push({ lista, lineas: [l] });
         }
-        return <p key={i} style={{ fontSize: 15, lineHeight: 1.7 }}>{lineas.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{enlinea(l, `${i}-${j}`)}</Fragment>)}</p>;
+        return tramos.map((t, k) => t.lista ? (
+          <ul key={`${i}-${k}`} style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 15 }}>
+            {t.lineas.map((l, j) => <li key={j}>{enlinea(l.replace(/^\s*[-•*]\s/, ''), `${i}-${k}-${j}`)}</li>)}
+          </ul>
+        ) : (
+          <p key={`${i}-${k}`} style={{ fontSize: 15, lineHeight: 1.7 }}>{t.lineas.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{enlinea(l, `${i}-${k}-${j}`)}</Fragment>)}</p>
+        ));
       })}
     </>
   );
@@ -165,7 +172,7 @@ async function* leerSse(r: Response): AsyncGenerator<{ evento: string; datos: an
  * El gestor (modo 'gestor') ve además cómo se ha hecho: consultas al motor, reescrituras del auditor y el fichero y filas de cada cifra.
  */
 export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bienvenida, nombres = {} }: {
-  nombre: string; nota: string; sugerencias: string[]; simulado: boolean; modo?: 'cliente' | 'gestor';
+  nombre: string; nota: string; sugerencias: Sugerencia[]; simulado: boolean; modo?: 'cliente' | 'gestor';
   /** Gestora: lo que Faro le cuenta al entrar. Lo calcula la consola, sin modelo. */
   bienvenida?: string[];
   /** Gestora: alias → nombre de sus clientes, para enseñarlos. */
@@ -235,14 +242,15 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function preguntar(q: string) {
+  /** Con `plantilla` (un botón), el servidor responde sin modelo; si no, la pregunta va a Claude. */
+  async function preguntar(q: string, plantilla?: string) {
     q = q.trim();
     if (!q || ocupado) return;
     setPregunta('');
-    await enviar({ pregunta: q }, { pregunta: q, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false });
+    await enviar({ pregunta: q, ...(plantilla ? { plantilla } : {}) }, { pregunta: q, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false });
   }
 
-  async function enviar(cuerpo: { pregunta: string } | { apertura: true }, turno: Turno) {
+  async function enviar(cuerpo: { pregunta: string; plantilla?: string } | { apertura: true }, turno: Turno) {
     setOcupado(true);
     ocupadoRef.current = true;
     setTurnos((ts) => [...ts, turno]);
@@ -383,6 +391,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             {gestor && t.traza && (
               <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, color: t.traza.bloqueada ? 'var(--naranja)' : 'var(--cian-osc)', background: t.traza.bloqueada ? 'var(--naranja-claro)' : 'var(--cian-claro)', padding: '7px 12px', borderRadius: 12 }}>
                 <span className="punto" style={t.traza.bloqueada ? { background: 'var(--naranja)' } : undefined} />
+                {t.traza.modelo.startsWith('sin modelo') && 'Respuesta fija, sin modelo · '}
                 {t.traza.llamadas.length} {t.traza.llamadas.length === 1 ? 'consulta' : 'consultas'} al motor · {t.cifras.length} {t.cifras.length === 1 ? 'cifra citada' : 'cifras citadas'}, todas con fuente
                 {t.traza.reescrituras > 0 && ` · ${t.traza.reescrituras} ${t.traza.reescrituras === 1 ? 'reescritura' : 'reescrituras'}`}
                 {t.traza.bloqueada && ' · respuesta bloqueada por el auditor'} · {(t.traza.ms / 1000).toFixed(1).replace('.', ',')} s
@@ -415,7 +424,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
       <div style={{ padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14, background: '#FBFAFE' }}>
         <div className={gestor ? 'sugerencias-fila' : undefined} style={{ display: 'flex', flexWrap: gestor ? 'nowrap' : 'wrap', gap: 10 }}>
           {sugerencias.map((s) => (
-            <button key={s} className="sug" disabled={ocupado} onClick={() => preguntar(s)}>{s}</button>
+            <button key={s.texto} className="sug" disabled={ocupado} onClick={() => preguntar(s.texto, s.plantilla)}>{s.texto}</button>
           ))}
           {turnos.length > 0 && <button className="sug" disabled={ocupado} onClick={nueva} style={{ marginLeft: 'auto', color: 'var(--gris)' }}>Nueva conversación</button>}
         </div>
