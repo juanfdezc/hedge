@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, ingesta universal hecha (rama `feat/web`, §7d); siguiente: mensajes cliente ↔ gestor (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026, hilos cliente ↔ gestor hechos (rama `feat/web`, §7e); siguiente: lo que falta del prototipo y paso 6 (§7c).
 
 ## 1. El encargo
 
@@ -34,6 +34,7 @@
 | 5a | **Servidor MCP** `src/mcp` (stdio y Streamable HTTP, prompt `faro`, `comprobar_cifras`) | ✅ · ⏳ prueba del usuario en Claude Desktop/Code |
 | 5b | **Web** `apps/web` (Next.js 16): chat del cliente por SSE, consola del gestor y `/api/mcp`; 88 tests | ✅ con Claude simulado · rama `feat/web` · ⏳ prueba con Claude real |
 | 5c | **Ingesta universal** (§7d): Excel/CSV de cualquier banco, movimientos o posiciones, productos sin ISIN, tipos nuevos en el motor, mapeo asistido por modelo comprobado y guardado, informe PDF cuadrado, alta desde la web; 136 tests | ✅ · migraciones `20261212160000` y `20261212170000` **sin aplicar** (esperan el visto bueno del usuario) |
+| 5d | **Hilos cliente ↔ gestor** (§7e): sin botón de aprobar; el gestor contesta y tramita, y su respuesta llega sola al chat; 138 tests | ✅ con Claude simulado · migración `20261212180000` **sin aplicar** |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
@@ -163,7 +164,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
 
 ## 7c. Después
-- **Siguiente (acordado con el usuario):** sin botón de aprobar. El cliente comunica su intención al gestor a través de Faro; el gestor ejecuta en el banco por su cuenta y puede contestar; la respuesta aparece sola en el chat del cliente (Faro proactivo). Hilos con estados nuevo → visto → respondido → tramitado y cierre al llegar el siguiente extracto. Sustituye a `decidirPropuesta`; necesita migración.
+- Hilos: falta cerrar los tramitados cuando el siguiente extracto confirme la operación.
 - Lo que falta del prototipo: `vision_comite`, alertas, «Mientras no mirabas». UI: logo y marca, entrada a dos columnas, móvil con el chat primero, informe en PDF.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
 - Decidir con el usuario si `feat/mcp` y `feat/web` se fusionan en `main`.
@@ -185,7 +186,17 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
 - **Corpus** `pnpm corpus` → `datos/corpus/`: 7 bancos inventados (CSV Windows-1252, inglés con fechas mm/dd, cargo/abono con ISIN en el nombre, CSV con comillas, sin ISIN, solo posiciones y uno en francés para el modelo). Todos dan la cartera de Lucía (28.910,04 €). Los bytes son estables.
 - `pnpm importar` acepta CSV, enseña el formato entendido, usa el modelo si hay credenciales (`--sin-modelo` para no usarlo) y, en un PDF de cliente, el cuadre.
 
+## 7e. Hilos cliente ↔ gestor (paso 5d, hecho con Claude simulado)
+
+- `Datos` cambia la bandeja de propuestas por hilos: `abrirHilo`, `hilos`, `verHilo`, `responderHilo` (con `tramitado`), `avisosCliente` y `marcarEntregados`. Ver `docs/decisiones.md` §23.
+- `crear_propuesta` (asesorada, con `mensaje` opcional) y `derivar_a_gestor` abren hilos; `mensajes_gestor` (nueva, al final de `HERRAMIENTAS`) dice el estado y las respuestas.
+- `responder()` pasa al modelo, como `system`, las respuestas del gestor que no conocía (`conv.avisados`, como mucho 10). El auditor acepta sus cifras con origen `gestor`. `VERSION_PROMPT = '2026-12-12.2'`.
+- Web: la consola del gestor enseña los hilos abiertos (y los tramitados plegados) con «Responder», «Responder y marcar tramitado» y «Marcar como leído». El chat del cliente pide `/api/avisos` cada 5 s y confirma con POST lo que ha enseñado.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
+
+- **React en desarrollo monta dos veces los efectos:** no marques nada como leído o entregado al pedirlo; que el cliente confirme lo que ha enseñado.
+- **Sesión de demo en una sola cookie:** entrar como gestor en otra pestaña cierra la sesión del cliente. Para probar los dos lados, alterna.
 
 - **Tubos en bash:** usa `set -o pipefail` al pasar tests o typecheck por `grep`/`tail`, o un fallo pasa por bueno.
 - **Tests y PDF:** varios ficheros leen el PDF de 61 páginas a la vez; `vitest.config.ts` sube los límites a 60 s (son para detectar cuelgues).
