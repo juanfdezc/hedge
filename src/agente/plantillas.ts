@@ -480,18 +480,48 @@ const BRENT: PlantillaGestora = {
 
 const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, EEUU, COMPENSAR];
 
+/** «Prepárame la reunión con …»: una hoja por cliente. El cliente va en el id («reunion:lucia-m»). */
+function reunion(alias: string): PlantillaGestora {
+  return {
+    id: `reunion:${alias}`,
+    pregunta: `Prepárame la reunión con ${alias}`,
+    llamadas: () => [['preparar_reunion', { cliente: alias }]],
+    redactar(rs) {
+      const d = ok(rs, 'preparar_reunion');
+      if (!d) return `Ahora no puedo prepararla: ${fallo(rs, 'preparar_reunion')}`;
+      const partes = [`Reunión con ${d.cliente}, perfil ${perfilTexto(d.perfil).toLowerCase()}.`];
+      partes.push(d.carteras.map((k: Obj) => {
+        const l = [`- ${k.nombre} (${SERVICIO[k.servicio as Servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${k.valor ? eur(k.valor) : 'sin valor'}${k.fechaDatos ? ` a ${fecha(k.fechaDatos)}` : ''}`];
+        if (k.resultado) l.push(`resultado ${eur(k.resultado, true)} sobre ${eur(k.aportadoNeto)} aportados`);
+        if (k.rentabilidad) l.push(`TIR ${pct(k.rentabilidad.tirAnual)} anual`);
+        if (k.rentaVariable) l.push(`renta variable ${pct(k.rentaVariable.cartera)} frente al ${pct(k.rentaVariable.modelo)} del modelo`);
+        if (k.fiscalidad) l.push(`cuota estimada de ${k.fiscalidad.anio}: ${eur(k.fiscalidad.cuota)}`);
+        return `${l.join(', ')}.${k.nota ? ` ${k.nota}` : ''}`;
+      }).join('\n'));
+      if (d.temas.length) partes.push(`Temas para hablar:\n${d.temas.map((t: string) => `- ${t}`).join('\n')}`);
+      if (d.proximos.length) partes.push(`En el calendario del banco: ${d.proximos.map((x: Obj) => `${fecha(x.fecha)}${x.aproximada ? ' (aprox.)' : ''}, ${x.evento}`).join('; ')}.`);
+      if (d.comite?.proximo) partes.push(`Próximo comité: ${fecha(d.comite.proximo.fecha)}.`);
+      return partes.join('\n\n');
+    },
+  };
+}
+
 /**
  * Los botones del Faro de la gestora. «Prepárame la respuesta…» va al modelo, porque hay que escribirla: sale si algún cliente
  * espera respuesta (`pendiente` es su nombre de pila).
  */
-export function sugerenciasGestora(pendiente?: string): Sugerencia[] {
+export function sugerenciasGestora(pendiente?: string, reunionCon?: { alias: string; nombre: string }): Sugerencia[] {
   return [
     ...PLANTILLAS_GESTORA.map((p) => ({ texto: p.pregunta, plantilla: p.id })),
+    ...(reunionCon ? [{ texto: `Prepárame la reunión con ${reunionCon.nombre}`, plantilla: `reunion:${reunionCon.alias}` }] : []),
     ...(pendiente ? [{ texto: `Prepárame la respuesta a ${pendiente}` }] : []),
   ];
 }
 
-export const plantillaGestora = (id: string) => PLANTILLAS_GESTORA.find((p) => p.id === id) ?? null;
+export const plantillaGestora = (id: string) => {
+  const r = /^reunion:([a-z0-9-]{1,40})$/.exec(id);
+  return r ? reunion(r[1]!) : PLANTILLAS_GESTORA.find((p) => p.id === id) ?? null;
+};
 
 export interface OpcionesPlantillaGestora extends OpcionesFijas {
   hoy: string;

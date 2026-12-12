@@ -232,7 +232,8 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
         <Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
           nombres={Object.fromEntries(clientes.map((c) => [c.alias, usuario(c.alias)?.nombre ?? c.alias]))}
           nota="Analiza y prepara. No envía ni ejecuta nada."
-          sugerencias={sugerenciasGestora(abiertos[0] ? usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined)} />
+          sugerencias={sugerenciasGestora(abiertos[0] ? usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined,
+            ((a) => a ? { alias: a, nombre: usuario(a)?.nombre ?? a } : undefined)(abiertos[0]?.cliente ?? clientes[0]?.alias))} />
       </aside>
       </div>
     </div>

@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-2)).toEqual(['buscar_informes', 'a_quien_llamar']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-3)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion']);
   });
 });
 
@@ -125,5 +125,27 @@ describe('a_quien_llamar: ante una noticia, qué clientes tienen exposición dir
     const r = await ejecutarHerramientaGestor('a_quien_llamar', { tema: 'el petróleo' }, ctx({ clientes: ['lucia-m'] }));
     if (!r.ok) throw new Error(r.mensaje);
     expect(JSON.stringify(r.datos)).not.toMatch(/diego|cliente-b/);
+  });
+});
+
+describe('preparar_reunion: la hoja para ver a un cliente', () => {
+  it('Lucía: cartera, TIR, fuera de perfil, fiscalidad, cambios del comité en sus productos y temas', async () => {
+    const r = ok(await ejecutarHerramientaGestor('preparar_reunion', { cliente: 'lucia-m' }, ctx()));
+    const d = r.datos as { carteras: Record<string, any>[]; temas: string[]; comite: { cambiosEnSusProductos: { linea: string }[] } };
+    expect(d.carteras[0]).toMatchObject({ valor: '28910.04', rentabilidad: { tirAnual: '22.0' }, rentaVariable: { cartera: '79.0', modelo: '25' }, fiscalidad: { cuota: '161.61', perdidasPendientes: '8.07' } });
+    expect(d.comite.cambiosEnSusProductos.map((c) => c.linea)).toContain('Renta variable EE. UU.');
+    expect(d.temas.join(' ')).toMatch(/fuera de perfil.*simulación/);
+    expect(r.cifras.every((c) => c.id.startsWith('lucia-m.'))).toBe(true);
+  });
+
+  it('en una no asesorada, los temas dicen informar y no recomendar', async () => {
+    const r = ok(await ejecutarHerramientaGestor('preparar_reunion', { cliente: 'pablo-r' }, ctx()));
+    expect((r.datos.temas as string[]).join(' ')).toMatch(/no recomendarle/);
+    expect((r.datos.temas as string[]).join(' ')).not.toMatch(/simulación/);
+  });
+
+  it('un cliente que no es suyo no se prepara', async () => {
+    const r = await ejecutarHerramientaGestor('preparar_reunion', { cliente: 'diego-s' }, ctx());
+    expect(r.ok).toBe(false);
   });
 });

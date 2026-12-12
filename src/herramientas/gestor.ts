@@ -370,8 +370,89 @@ const aQuienLlamar = herramienta({
   },
 });
 
+type Obj = Record<string, any>;
+
+/**
+ * «Prepárame la reunión con lucia-m»: lo que la gestora necesita en una hoja, cartera a cartera: cuánto vale y cómo va,
+ * frente a su perfil, lo fiscal del año, lo que opina el comité de sus productos, lo que viene y los mensajes abiertos.
+ * Los temas que propone salen de reglas sobre esos datos, no del modelo; cada cifra, de las herramientas del cliente.
+ */
+const prepararReunion = herramienta({
+  nombre: 'preparar_reunion',
+  descripcion:
+    'Prepara la reunión con un cliente: cada cartera con su valor, resultado, rentabilidad (TIR), desvío frente al modelo de su perfil, impuestos del año y pérdidas que no cuentan todavía; lo que opina el comité de sus productos (con página), lo que viene en el calendario, los mensajes abiertos y una lista de temas para hablar, según su tipo de servicio. Indica el cliente.',
+  entrada: z.object({ cliente }),
+  async ejecutar(e, ctx) {
+    const alias = e.cliente;
+    const ficha = await fichaDe(ctx, alias);
+    const cifras: Cifra[] = [];
+    const avisos: string[] = [];
+    const usar = async (h: HerramientaAlguna, entrada: Record<string, unknown> = {}) => {
+      const r = await enCliente(ctx, alias, h, entrada);
+      cifras.push(...r.cifras);
+      avisos.push(...r.avisos);
+      return r.datos as Obj;
+    };
+    const temas: string[] = [];
+    const resumen = await usar(resumenCartera);
+    const carteras = [];
+    for (const k of ficha.carteras) {
+      const f = (resumen.carteras as Obj[]).find((x) => x.id === k.id) ?? {};
+      const fila: Obj = {
+        id: k.id, nombre: k.nombre, servicio: k.servicio, ...(k.servicioSupuesto ? { servicioSupuesto: true } : {}),
+        valor: f.valor ?? null, fechaDatos: f.fechaDatos ?? null, ...(f.resultado ? { aportadoNeto: f.aportadoNeto, resultado: f.resultado } : {}),
+      };
+      if (await ctx.datos.movimientos(k.id)) {
+        const rent = await usar(rentabilidad, { cartera: k.id });
+        fila.rentabilidad = { desde: rent.desde, hasta: rent.hasta, tirAnual: rent.tirAnual, tirPeriodo: rent.tirPeriodo };
+        const comp = await usar(compararConModelo, { cartera: k.id });
+        const rv = (comp.clases as Obj[]).find((c) => c.clase === 'renta_variable');
+        if (rv) {
+          fila.rentaVariable = { cartera: rv.cartera, modelo: rv.modelo, desvio: rv.desvio };
+          if (Math.abs(Number(rv.desvio)) >= UMBRAL_FUERA_DE_PERFIL) {
+            temas.push(k.servicio === 'no_asesorada'
+              ? `${k.nombre}: se separa del modelo de su perfil en renta variable. Es no asesorada: puedes informarle, no recomendarle; si quiere consejo, ofrécele el servicio.`
+              : k.servicio === 'discrecional'
+                ? `${k.nombre}: se separa del modelo de su perfil en renta variable. Explícale cómo lo gestiona el mandato.`
+                : `${k.nombre}: fuera de perfil en renta variable. Lleva una simulación para acercarla al modelo (traspasos primero, sin impuestos).`);
+          }
+        }
+        const fis = await usar(fiscalidad, { cartera: k.id });
+        fila.fiscalidad = { anio: fis.anio, saldo: fis.saldo, cuota: fis.cuota, ...(Number(fis.perdidasPendientes) ? { perdidasPendientes: fis.perdidasPendientes } : {}) };
+        if (Number(fis.perdidasPendientes)) temas.push(`${k.nombre}: tiene pérdidas que aún no cuentan por la regla de recompra; recuérdale cuándo podrán compensarse.`);
+        if (Number(fis.saldo) > 0) temas.push(`${k.nombre}: ganancias realizadas este año: mira si puede compensarlas con pérdidas antes del 31/12 («¿Quién puede compensar ganancias antes de fin de año?»).`);
+      } else {
+        fila.nota = 'Solo hay informe de posiciones: sin movimientos no hay rentabilidad, fiscalidad ni comparación con el modelo.';
+      }
+      carteras.push(fila);
+    }
+    const comite = await usar(visionComite);
+    const cambios = ((comite.tusProductos ?? []) as Obj[]).flatMap((k) => (k.productos as Obj[])
+      .filter((p) => p.antes && p.antes !== p.vision)
+      .map((p) => ({ cartera: k.cartera, producto: p.producto, peso: p.peso, linea: p.linea, antes: p.antes, vision: p.vision, pagina: p.pagina })));
+    const porLinea = new Map<string, Obj[]>();
+    for (const c of cambios) porLinea.set(c.linea, [...(porLinea.get(c.linea) ?? []), c]);
+    for (const [linea, cs] of porLinea) temas.push(`El comité pasa «${linea}» de ${cs[0]!.antes} a ${cs[0]!.vision} (p. ${cs[0]!.pagina}), y tiene ${cs.map((c) => c.producto).join(', ')}.`);
+    const ev = await usar(eventos);
+    const proximos = ((ev.proximos ?? []) as Obj[]).slice(0, 4).map((x) => ({ fecha: x.fecha, aproximada: x.aproximada, evento: x.evento, pagina: x.fuente?.pagina }));
+    const hilos = (await ctx.datos.hilos()).filter((h) => h.cliente === alias && h.estado !== 'confirmado');
+    const abiertos = hilos.map((h) => ({ id: h.id, estado: h.estado, motivo: h.motivo, actualizado: h.actualizado, ...(h.propuesta ? { propuesta: true } : {}) }));
+    if (hilos.some((h) => h.estado === 'nuevo' || h.estado === 'visto')) temas.unshift('Tiene mensajes sin contestar: empieza por ahí.');
+    if (ficha.carteras.some((k) => k.servicioSupuesto)) temas.push('El tipo de servicio de alguna cartera es un supuesto: confírmalo en la reunión.');
+    return {
+      datos: {
+        cliente: alias, perfil: ficha.perfil, carteras,
+        comite: { fecha: comite.comite, resumen: comite.resumen, cambiosEnSusProductos: cambios, proximo: comite.proximo },
+        proximos, mensajesAbiertos: abiertos, temas,
+      },
+      cifras,
+      avisos: [...new Set(avisos)],
+    };
+  },
+});
+
 /** Orden fijo: cambiarlo rompe la caché del prompt. Lo nuevo, al final. */
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

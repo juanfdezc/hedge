@@ -74,6 +74,7 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
   if (!resultados) {
     if (borrador) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
     if (/compens|p[eé]rdida|oportunidad|fiscal|hacienda|fin de a[nñ]o|impuesto/.test(pregunta)) return usar([['oportunidades_fiscales', alias ? { cliente: alias } : {}]]);
+    if (alias && /reuni[oó]n|cita con|visita/.test(pregunta)) return usar([['preparar_reunion', { cliente: alias }]]);
     if (/a qui[eé]n (llamo|llamar|aviso|le afecta)|qui[eé]n est[aá] expuest|afecta a mis clientes/.test(pregunta)) return usar([['a_quien_llamar', { tema: ultimaPregunta(mensajes).slice(0, 300) }]]);
     if (/informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(mensajes).slice(0, 200) }]]);
     if (/ee\.? ?uu|estados unidos|eeuu|am[eé]rica/.test(pregunta)) return usar([['quien_tiene', { busca: 'EE.UU.' }], ['vision_comite', { cliente: alias ?? 'lucia-m' }]]);
@@ -104,7 +105,10 @@ function redactarGestora(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
-    if (Array.isArray(d.temas)) {
+    if (d.cliente && Array.isArray(d.temas)) {
+      partes.push(`Para la reunión con ${d.cliente}: ${d.carteras.map((k: any) => `${k.nombre}, ${k.valor ? eur(k.valor) : 'sin valor'}`).join('; ')}.`);
+      if (d.temas.length) partes.push(`Temas: ${d.temas.join(' ')}`);
+    } else if (Array.isArray(d.temas)) {
       for (const t of d.temas) {
         partes.push(!t.clientes.length ? `Nadie tiene productos ligados directamente a ${t.nombre.toLowerCase()}.` : `Con exposición directa a ${t.nombre.toLowerCase()}: ${t.clientes.map((c: any) => `${c.cliente} (${c.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)}`)).join('; ')})`).join('; ')}.`);
       }

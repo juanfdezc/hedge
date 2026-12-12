@@ -90,8 +90,9 @@ describe('el carril sin modelo (respuestas fijas)', () => {
   });
 
   it('la gestora: sus botones fijos, sin modelo, con cifras auditadas; el de escribir una respuesta va al modelo', async () => {
-    const s = sugerenciasGestora('Lucía');
+    const s = sugerenciasGestora('Lucía', { alias: 'cliente-b', nombre: 'Cliente B' });
     expect(s.at(-1)).toEqual({ texto: 'Prepárame la respuesta a Lucía' });
+    expect(s.map((x) => x.plantilla)).toEqual(expect.arrayContaining(['brent', 'reunion:cliente-b']));
     for (const b of s.filter((x) => x.plantilla)) {
       const r = await responderPlantillaGestor(nuevaConversacion(), b.plantilla!, { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
       expect(r.auditoria.huerfanos, `${b.texto}: ${r.texto}`).toEqual([]);
@@ -104,5 +105,30 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     const e = await responderPlantillaGestor(nuevaConversacion(), 'eeuu', { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
     expect(e.texto).toMatch(/lucia-m: Vanguard U\.S\. 500/);
     expect(e.texto).toMatch(/pasa «Renta variable EE\. UU\.» de neutral a infraponderar \(p\. 4\)/);
+  });
+
+  it('la gestora: «El Brent sube un 3 %» y la reunión con un cliente, sin modelo', async () => {
+    const o = { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' };
+    const b = await responderPlantillaGestor(nuevaConversacion(), 'brent', o);
+    expect(b.texto).toMatch(/cliente-b: Acc Repsol, S\.a\., 18\.141,76 €/);
+    expect(b.texto).toMatch(/sin recomendarle/);
+    expect(b.texto).toMatch(/Sin exposición directa: lucia-m, pablo-r/);
+    expect(b.auditoria.huerfanos).toEqual([]);
+    const r = await responderPlantillaGestor(nuevaConversacion(), 'reunion:lucia-m', o);
+    expect(r.texto).toMatch(/28\.910,04 €/);
+    expect(r.texto).toMatch(/TIR 22,0 % anual/);
+    expect(r.texto).toMatch(/fuera de perfil/);
+    expect(r.auditoria.huerfanos).toEqual([]);
+    // Solo sus clientes: una reunión con quien no es suyo no se prepara.
+    const x = await responderPlantillaGestor(nuevaConversacion(), 'reunion:diego-s', o);
+    expect(x.texto).toMatch(/No llevas a ningún cliente «diego-s»/);
+  });
+
+  it('quien invierte por su cuenta: «¿Cómo me afecta que suba el petróleo?», sin opinión de ningún banco', async () => {
+    const r = await responderPlantilla(nuevaConversacion(), 'afecta_petroleo', op('diego-s'));
+    expect(r.texto).toMatch(/iShares S&P 500 Energy Sector UCITS ETF: 1\.662,00 €, el 10,7 %/);
+    expect(r.texto).not.toMatch(/comité/);
+    expect(r.auditoria.huerfanos).toEqual([]);
+    expect(sugerenciasCliente((await datos.cliente('lucia-m'))!).map((x) => x.plantilla)).not.toContain('afecta_petroleo');
   });
 });
