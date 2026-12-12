@@ -10,6 +10,7 @@
     "herramienta": "tsx scripts/probar-herramientas.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@supabase/supabase-js": "^2.120.0",
     "decimal.js": "^10.6.0",
     "exceljs": "^4.4.0",
