@@ -17,3 +17,10 @@ Formato: fecha · decisión · por qué.
 11. **El agente responde en bloques tipados** (texto, cifra con cita, barras, tabla, propuesta, aviso) que pinta la interfaz; el modelo no escribe HTML.
 12. **Mascota animada de Faro**: un pequeño faro con ojos; flota, parpadea y barre con su luz mientras piensa. La traza de herramientas aparece paso a paso.
 13. **Modo proactivo en la consola del gestor**, como cuenta GPTadvisor en su web: un evento (p. ej. el comité del 18/11) dispara la revisión de carteras y deja alertas y propuestas listas.
+14. **Lo que puede hacer Faro depende del tipo de servicio de cada subcartera, no del cliente.** El informe PDF (p. 7) divide al cliente B en tres subcarteras a 27/10/2026: asesorada (1.469.797,46 €), gestión discrecional (547.236,21 €) y no asesorada (43.225,26 €).
+    - *Asesorada:* Faro propone y el cliente lo envía al gestor.
+    - *No asesorada:* informa y simula lo que el cliente elija, sin recomendar.
+    - *Discrecional:* explica lo que decide el gestor dentro del mandato.
+    - El campo de servicio vive en la base de datos. El guardián lo lee y solo da al agente las herramientas permitidas (crear_propuesta solo en asesoradas).
+    - Lucía (Excel) se trata como asesorada, como supuesto para la demo, porque el Excel no indica el servicio.
+15. **Cartera modelo del comité** = reparto objetivo por clase de activo que publica el comité de inversiones de Orvenza para cada perfil (Comité 18/11/2026, p. 5). Es la referencia para medir desvíos.
