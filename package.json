@@ -2,6 +2,13 @@
   "name": "faro",
   "private": true,
   "type": "module",
+  "exports": {
+    "./herramientas": "./src/herramientas/index.ts",
+    "./agente": "./src/agente/index.ts",
+    "./mcp": "./src/mcp/index.ts",
+    "./mcp/http": "./src/mcp/http.ts",
+    "./motor": "./src/motor/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -10,7 +17,8 @@
     "herramienta": "tsx scripts/probar-herramientas.ts",
     "chat": "tsx scripts/chat.ts",
     "mcp": "tsx scripts/mcp.ts",
-    "mcp:http": "tsx scripts/mcp-http.ts"
+    "mcp:http": "tsx scripts/mcp-http.ts",
+    "web": "pnpm --filter @faro/web dev"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

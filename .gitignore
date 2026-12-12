@@ -8,3 +8,5 @@
 coverage/
 node_modules
 node_modules/
+*.tsbuildinfo
+next-env.d.ts
