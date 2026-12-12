@@ -195,8 +195,8 @@ footer{padding:50px 0 60px;color:var(--gray);font-size:13px}
       </div></div>
 
       <div class="finding"><span class="tag t-amber">Fiscal</span><div>
-        <b>Regla de los dos meses: una pérdida que todavía no se puede compensar</b>
-        <p>El 31/03/2026 vende 22,19 participaciones del Vanguard U.S. 500 con una pérdida FIFO de −8,07 €, pero compró el mismo fondo el 27/02 y el 30/04, dentro de los dos meses anteriores y posteriores. La pérdida queda diferida (art. 33.5 LIRPF). Es pequeña, pero detectarla demuestra que el motor fiscal es serio.</p>
+        <b>Regla de recompra: una pérdida que todavía no se puede compensar</b>
+        <p>El 31/03/2026 vende 22,19 participaciones del Vanguard U.S. 500 con una pérdida FIFO de −8,07 €, pero tiene participaciones del mismo fondo compradas en el año anterior y posterior a la venta. En fondos no cotizados el plazo es de un año (art. 33.5.g LIRPF; dos meses solo para valores cotizados, art. 33.5.f), así que la pérdida queda diferida entera. Es pequeña, pero detectarla demuestra que el motor fiscal es serio.</p>
         <span class="src x">Excel · filas 22, 28, 36</span>
       </div></div>
 
@@ -434,7 +434,7 @@ footer{padding:50px 0 60px;color:var(--gray);font-size:13px}
     <tr><td class="k">posiciones</td><td>Posiciones con lotes FIFO, coste medio, plusvalía latente y antigüedad.</td><td>filas de compra por lote</td></tr>
     <tr><td class="k">movimientos</td><td>Consulta filtrada: por fecha, tipo, producto. "¿Cuánto he aportado este año?"</td><td>filas del Excel</td></tr>
     <tr><td class="k">rentabilidad</td><td>TWR (gestión) y TIR/MWR (la del cliente, con sus aportaciones) por periodo; contra índices del informe.</td><td>serie de precios, flujos</td></tr>
-    <tr><td class="k">fiscalidad</td><td>Ganancias realizadas por ejercicio, compensación, regla de los dos meses, retenciones esperadas frente a las reales.</td><td>lotes casados con cada venta</td></tr>
+    <tr><td class="k">fiscalidad</td><td>Ganancias realizadas por ejercicio, compensación, regla de recompra (dos meses o un año), retenciones esperadas frente a las reales.</td><td>lotes casados con cada venta</td></tr>
     <tr><td class="k">simular_operacion</td><td>"¿Y si vendo / traspaso / aporto X?": impacto fiscal, nuevos pesos y distancia al modelo de su perfil.</td><td>cálculo paso a paso</td></tr>
     <tr><td class="k">asignacion</td><td>Pesos por clase, región, sector y divisa con look-through de fondos (el MSCI World es ≈ 70 % EE. UU.).</td><td>ficha del instrumento</td></tr>
     <tr><td class="k">comparar_con_modelo</td><td>Tú vs cartera modelo del perfil, desviaciones en puntos y convicción del comité.</td><td>página del comité</td></tr>
@@ -515,7 +515,7 @@ footer{padding:50px 0 60px;color:var(--gray);font-size:13px}
   <div class="grid3">
     <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Chips de cita que abren la fuente</h3><p>Pulsas "Comité · p.4" y se abre el PDF en esa página con el pasaje resaltado; pulsas "Excel · fila 28" y ves la fila. Convierte la confianza en algo que se ve.</p></div>
     <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Auditor de cifras</h3><p>Ningún número sale sin evidencia. Se puede enseñar en la demo: forzar un error y ver cómo el auditor lo para.</p></div>
-    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Simulador fiscal "¿y si…?"</h3><p>Vender vs traspasar, cuánto retienen, qué lotes salen, regla de los dos meses, tramos del ahorro. Muy pegado a cómo invierte un cliente en España.</p></div>
+    <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Simulador fiscal "¿y si…?"</h3><p>Vender vs traspasar, cuánto retienen, qué lotes salen, regla de recompra (dos meses o un año), tramos del ahorro. Muy pegado a cómo invierte un cliente en España.</p></div>
     <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Tú vs tu banco</h3><p>Barras de tu cartera frente a la cartera modelo de tu perfil, con la explicación del comité al lado. Es lo que enseña el propio mockup del reto.</p></div>
     <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Ingesta de cualquier cartera</h3><p>Arrastras un Excel o un PDF nuevo y en un minuto puedes preguntar. Con informe de calidad de datos. Es exactamente cómo lo van a probar.</p></div>
     <div class="card idea"><div class="meta"><span class="pill hi">núcleo</span><span class="pill">impacto alto</span></div><h3>Servidor MCP</h3><p>Las mismas herramientas para que el equipo de GPTadvisor conecte Faro a su Claude y lo pruebe con sus propias preguntas.</p></div>

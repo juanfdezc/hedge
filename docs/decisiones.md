@@ -43,3 +43,9 @@ Formato: fecha · decisión · por qué.
       - Venta de todo el ETF de semiconductores: +1.301,77 € (se descuentan los 2 € de comisión de venta) y 247,34 € más de impuesto.
     - **Resumen fiscal 2026:** base del ahorro 850,59 € (894,01 − 43,42), cuota 161,61 €, sin retenciones.
     - **Simplificaciones pendientes:** no se comprueba si la venta que libera una pérdida aplazada es definitiva (sin nueva recompra), ni la compensación con años anteriores.
+18. **El prototipo ya usa las cifras del motor.**
+    - Total 28.910,04 €, efectivo 927,00 € e invertido 27.983,04 €.
+    - Ganancia aplazada al traspasar: 328,46 €, 656,92 € y 971,63 € para 2.000, 4.000 y 6.000 €.
+    - Venta de 4.000 € del S&P 500: +656,92 € con 124,82 € de retención.
+    - Venta de todo el ETF de semiconductores: +1.301,77 € y 247,34 € más de impuesto, con la base en 2.152,36 €.
+    - El texto de la regla de recompra ya distingue el plazo de un año (fondos) del de dos meses (cotizados).
