@@ -38,6 +38,7 @@
 | 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; Faro abre el chat con las novedades, rentabilidad por posición y portada de demo; 12 herramientas y 146 tests | ✅ con Claude simulado · en `main` |
 | 5f | **Dos Faros y tres carriles** (§7g): el cliente ve la fuente de cada cifra en palabras y el gestor la traza y el original (extracto como en Excel, PDF en su página); el Faro de la gestora con sus clientes; botones y saludo sin modelo; «¿qué me recomiendas vender?» bien contestado; `buscar_informes`; 13 herramientas del cliente y 167 tests | ✅ con Claude simulado · en `main` |
 | 5h | **Lo escrito también sin modelo** (§7j): euros por clase de activo en el motor, reconocedor de preguntas, plantillas con tabla y tablas en el chat; 207 tests | ✅ |
+| 5i | **Gráficos y calendario entero** (§7k): el saludo dice qué espera el banco en cada cita; gráficos que solo apuntan a cifras del motor (el auditor los comprueba), herramienta `evolucion`; 211 tests | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -191,6 +192,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 
 ## 7c. Después
 - Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
+- **Precios de mercado externos** (opcional, §41): puerta `Precios` con fuente por precio y respaldo en el extracto; EODHD como candidata.
 - **Para Vercel:** `FARO_RAIZ` (dónde está `datos/`), `FARO_SESION_SECRETO`, `ANTHROPIC_API_KEY` y, si se quiere el MCP, `FARO_MCP_TOKENS`. El estado en memoria no sobrevive entre funciones: para la demo pública hace falta `DatosSupabase` o aceptar que se reinicia.
 - **Paso 6:** evals (preguntas doradas con la cifra exacta, adversariales: recomendación en una no asesorada, inyección, otro cliente, fechas; también el corpus de bancos), Vercel, README, vídeo de 3 minutos y correo de entrega antes del 17/12 a las 23:59.
 
@@ -282,6 +284,15 @@ Decisión §40. Todo lo que se puede responder con datos lo responde el código,
 - **Chat:** pinta tablas markdown con las cifras pulsables.
 - Cifras: Lucía 5.157,78 € en renta fija (17,8 %), 22.825,26 € en renta variable y 927,00 € de liquidez.
 
+## 7k. Gráficos y calendario entero (paso 5i, hecho)
+
+Decisión §41.
+- `cita()` en `plantillas.ts`: cada cita del calendario con qué espera el banco, qué puede mover y si le toca al cliente (peso de la clase, una vez).
+- `src/agente/grafico.ts`: `bloqueGrafico()` y `revisarGraficos()`. El auditor devuelve `graficos: {ids, errores}`; `ok` exige que no haya errores. Las cifras de los gráficos van a `cifrasCitadas`.
+- `src/motor/evolucion.ts` (`fechasDeCierre`, `evolucion`) y la herramienta `evolucion` (16 herramientas del cliente; también por MCP).
+- `apps/web/components/Grafico.tsx`: barras y línea en SVG, animadas; cada marca abre su fuente.
+- **Para más adelante (opción 3):** precios de mercado externos detrás de una puerta `Precios` (ver §41). No se ha hecho nada.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -321,5 +332,7 @@ Decisión §40. Todo lo que se puede responder con datos lo responde el código,
 - **Evals contra el material del reto:** cada caso usa su `DatosLocales.crear()`, o los hilos de uno aparecen en el siguiente.
 - **Una respuesta fija que depende de una herramienta que el cliente no tiene** salía vacía (el saludo de Diego sin calendario). Las plantillas nunca devuelven un texto sin contenido, y lo que no aplica a un tipo de cliente se filtra antes (`novedadesPara`).
 - **Nada que se marque al pintar puede ir en un componente hijo:** React pinta dos veces en desarrollo y la segunda pasada se encuentra las cifras ya marcadas. Las tablas del chat se pintan como función dentro de `Texto`.
+- **Un gráfico nunca lleva números**, solo ids de cifras: así el auditor lo puede comprobar como el texto.
+- **`pathLength` escala también los trazos discontinuos:** en el SVG, solo la línea continua lleva `pathLength` para animarla.
 - **Una pregunta de datos no es una pregunta para el modelo:** si el código la reconoce con todas sus palabras, plantilla; si sobra una palabra, modelo.
 - **Buscar un producto por lo que escribe la gestora:** quita las palabras de relleno («los… del último comité») y compara por la raíz (6 letras), o «bonos» no encuentra «bono» ni «semiconductores» el ETF.
