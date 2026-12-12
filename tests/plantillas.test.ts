@@ -90,6 +90,10 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(r.texto).toContain('28.910,04 €');
     expect(r.texto).toMatch(/calendario del banco \(p\. 2\)/);
     expect(r.texto).toContain('79,0 %');
+    // Cada cita dice qué espera el banco y qué puede mover, y si le toca; el peso de cada clase, una sola vez.
+    expect(r.texto).toMatch(/\*\*16\/12\*\* · Comité de Inversiones de Orvenza\. Lo que espera el banco: revisión de la cartera modelo tras la Fed\. Qué puede mover: posibles ajustes/);
+    expect(r.texto).toMatch(/Te toca por tu renta fija \(17,8 % de tu cartera\) y tu renta variable\./);
+    expect(r.texto.match(/79,0 % de tu cartera/g)).toHaveLength(1);
     // El turno del cliente es la marca de apertura, que no cuenta como origen de cifras.
     expect(conv.evidencias.usuario).toEqual([]);
   });

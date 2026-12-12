@@ -34,7 +34,21 @@ const fallo = (rs: Resultados, nombre: string): string | null => {
   const r = rs.get(nombre);
   return r && !r.ok ? r.mensaje : null;
 };
-const dia = (x: Obj) => `${x.aproximada ? 'hacia el ' : 'el '}${fecha(x.fecha).slice(0, 5)}`;
+const punto = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
+
+/**
+ * Una cita del calendario del banco, entera: cuándo, qué es, qué espera el banco y qué puede mover. Si toca a una clase en la
+ * que el cliente tiene dinero, cuánto pesa en su cartera (`pesos`: el reparto de `resumen_cartera` de su única cartera).
+ */
+function cita(x: Obj, pesos?: Record<string, string>, dichos = new Set<string>()): string {
+  const toca = ((x.clases ?? []) as (keyof typeof CLASE)[]).filter((cl) => pesos?.[cl] && Number(pesos[cl]) > 0);
+  // El peso de cada clase, solo la primera vez que sale.
+  const tuyo = toca.length ? ` Te toca por tu ${toca.map((cl) => `${CLASE[cl].toLowerCase()}${dichos.has(cl) ? '' : ` (${pct(pesos![cl]!)} de tu cartera)`}`).join(' y tu ')}.` : '';
+  for (const cl of toca) dichos.add(cl);
+  return `- **${fecha(x.fecha).slice(0, 5)}${x.aproximada ? ' (aprox.)' : ''}** · ${x.evento}. Lo que espera el banco: ${minus(punto(x.esperamos))} Qué puede mover: ${minus(punto(x.impacto))}${tuyo}`;
+}
+/** El reparto por clase si el cliente tiene una sola cartera con extracto (con varias, no se mezcla). */
+const pesosDe = (r: Obj | null): Record<string, string> | undefined => (r?.carteras?.length === 1 ? r.carteras[0].porClase : undefined);
 const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 /** "54.0" → "54,0" (puntos porcentuales, sin signo). */
 const puntos = (v: string) => pct(v.replace('-', '')).replace(' %', '');
@@ -124,7 +138,7 @@ const QUE_VIENE: Plantilla = {
   pregunta: '¿Qué viene estas semanas?',
   para: () => true,
   canal: 'banca_privada',
-  llamadas: () => [['eventos', {}]],
+  llamadas: () => [['eventos', {}], ['resumen_cartera', {}]],
   redactar(rs) {
     const e = ok(rs, 'eventos');
     if (!e) return `Ahora no puedo mirarlo: ${fallo(rs, 'eventos')}`;
@@ -132,7 +146,7 @@ const QUE_VIENE: Plantilla = {
     if (!e.proximos.length) partes.push('El calendario del banco no tiene citas en las próximas semanas.');
     else {
       partes.push(`Según el calendario del banco (p. ${e.proximos[0].fuente.pagina}), lo próximo es:`);
-      partes.push(e.proximos.slice(0, 4).map((x: Obj) => `- ${dia(x)}, ${x.evento}: ${minus(x.esperamos)}.`).join('\n'));
+      partes.push(((d) => e.proximos.slice(0, 4).map((x: Obj) => cita(x, pesosDe(ok(rs, 'resumen_cartera')), d)))(new Set<string>()).join('\n'));
       partes.push('Son previsiones del comité del banco, no certezas.');
     }
     const desvios: Obj[] = e.desvios ?? [];
@@ -493,7 +507,7 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
 export async function responderApertura(conv: Conversacion, n: Novedades, op: OpcionesPlantilla): Promise<Respuesta> {
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
   const llamadas: [string, Record<string, unknown>][] = [];
-  if (n.extractos.length) llamadas.push(['resumen_cartera', {}]);
+  if (n.extractos.length || n.citas) llamadas.push(['resumen_cartera', {}]);
   if (n.citas) llamadas.push(['eventos', { dias: n.dias }]);
   return turnoFijo(conv, {
     pregunta: APERTURA, apertura: true, llamadas, ejecutar: (nombre, e) => ejecutarHerramienta(nombre, e, ctx),
@@ -505,14 +519,16 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
         partes.push(`- Tu banco ha mandado un extracto nuevo${confirma ? ', y ya trae lo que le propusiste a tu gestor' : ''}.${r ? ` Con él, tu cartera vale ${eur(r.carteras[0].valor)} a ${fecha(r.carteras[0].fechaDatos)}.` : ''}`);
       }
       const e = ok(rs, 'eventos');
-      if (e?.proximos.length) {
-        partes.push(`- En los próximos días, según el calendario del banco (p. ${e.proximos[0].fuente.pagina}): ${e.proximos.slice(0, 3).map((x: Obj) => `${dia(x)}, ${x.evento}`).join('; ')}. Son sus previsiones, no certezas.`);
-      }
       for (const d of e?.desvios ?? []) partes.push(`- Tu renta variable pesa un ${pct(d.rentaVariable)}, frente al ${pct(d.modelo)} de la cartera modelo de tu perfil.`);
+      const conCitas = !!e?.proximos.length;
       // Si al final no hay nada que contar (por ejemplo, el calendario no está disponible para este cliente), no se finge.
-      if (partes.length === 1) return 'Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?';
-      partes.push('¿Quieres que lo miremos con calma?');
-      return partes.join('\n');
+      if (partes.length === 1 && !conCitas) return 'Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?';
+      const texto = [partes.length > 1 ? partes.join('\n') : partes[0]!];
+      if (conCitas) {
+        texto.push(`**Lo que viene**, según el calendario del banco (p. ${e!.proximos[0].fuente.pagina}):\n${((d) => e!.proximos.slice(0, 3).map((x: Obj) => cita(x, pesosDe(r), d)))(new Set<string>()).join('\n')}`);
+        texto.push('Son previsiones del banco, no certezas. ¿Quieres que lo miremos con calma?');
+      } else texto.push('¿Quieres que lo miremos con calma?');
+      return texto.join('\n\n');
     },
   }, op);
 }
