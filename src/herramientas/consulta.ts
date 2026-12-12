@@ -106,6 +106,10 @@ export const posiciones = definir({
         coste: r.eur(`${p.isin}.coste`, `Coste FIFO de ${p.nombre}`, p.coste, [...ev, norma(NORMA_FIFO)]),
         latente: r.eur(`${p.isin}.latente`, `Plusvalía latente de ${p.nombre}`, p.latente, [...ev, norma(NORMA_FIFO)], 'valor − coste'),
         peso: r.pct(`${p.isin}.peso`, `Peso de ${p.nombre}`, p.peso, [c.todas]),
+        // Rentabilidad sobre lo invertido que sigue en la cartera (coste FIFO), sin tener en cuenta el tiempo: la de la cartera entera, con TIR, la da `rentabilidad`.
+        rentabilidad: p.coste.gt(0)
+          ? r.pct(`${p.isin}.rentabilidad`, `Rentabilidad de ${p.nombre} sobre lo invertido`, p.latente.div(p.coste), [...ev, norma(NORMA_FIFO)], 'plusvalía latente ÷ coste FIFO')
+          : null,
         lotes: (c.st.lotes.get(p.isin) ?? []).filter((l) => l.unidades.gt('1e-9')).map((l) => ({
           fechaAdquisicion: l.fechaAdquisicion,
           participaciones: l.unidades.toDecimalPlaces(6).toString(),

@@ -35,7 +35,7 @@
 | 5b | **Web** `apps/web` (Next.js 16): chat del cliente por SSE, consola del gestor y `/api/mcp`; 88 tests | ✅ con Claude simulado · rama `feat/web` · ⏳ prueba con Claude real |
 | 5c | **Ingesta universal** (§7d): Excel/CSV de cualquier banco, movimientos o posiciones, productos sin ISIN, tipos nuevos en el motor, mapeo asistido por modelo comprobado y guardado, informe PDF cuadrado, alta desde la web; 136 tests | ✅ · migraciones `20261212160000` y `20261212170000` **sin aplicar** (esperan el visto bueno del usuario) |
 | 5d | **Hilos cliente ↔ gestor** (§7e): sin botón de aprobar; el gestor contesta y el siguiente extracto confirma lo hecho | ✅ con Claude simulado · migración `20261212180000` **sin aplicar** |
-| 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; 12 herramientas y 145 tests | ✅ con Claude simulado · en `main` |
+| 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; Faro abre el chat con las novedades, rentabilidad por posición y portada de demo; 12 herramientas y 146 tests | ✅ con Claude simulado · en `main` |
 | 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
@@ -206,7 +206,7 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
   - Para la demo: `datos/ejemplos/banco-atlantico-siguiente.csv` es el siguiente extracto de Ana P. (ver `datos/entrada/LEEME.md`).
 - **«Faro, bajo control»** (consola del gestor): por cliente, los interruptores proponer, eventos, fiscalidad y pausa. Encima, «Pausar Faro» para todos (`pausaGeneral`), que vale también en `/api/mcp`.
 - **`eventos`** (§25): el calendario del banco (`datos/ref/calendario.json`, p. 2 del informe 06) y los desvíos de renta variable de 10 puntos o más (solo asesorada y discrecional).
-  - En el cliente, la tarjeta «Mientras no mirabas»: extractos nuevos desde la última visita, su perfil y lo que viene.
+  - En el cliente, «Mientras no mirabas» lo dice Faro: abre el chat solo si hay novedades desde la visita anterior, una vez por sesión (§28, `notaApertura`, `novedadesPara`).
   - En el gestor, las alertas: extractos, clientes nuevos, fuera de perfil y citas del comité.
 - **`vision_comite`** (§26): la matriz del comité del 18/11 (`datos/ref/comite.json`) con su página, el mensaje, las ideas con perfil mínimo, el próximo comité y la cartera modelo.
   - En asesoradas y discrecionales la cruza con cada producto, por el nombre o la clase (supuesto). El panel del cliente lo enseña junto a cada posición.

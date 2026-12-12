@@ -113,3 +113,9 @@ Formato: fecha · decisión · por qué.
     Si no es idónea, `crear_propuesta` no abre hilo (`estado: 'no_enviada'`) y Faro ofrece contárselo al gestor con `derivar_a_gestor`, que es quien decide. En una asesorada, `simular_operacion` ya devuelve la idoneidad; en una no asesorada no, porque sería recomendar. El gestor ve las comprobaciones bajo cada propuesta.
 
     De paso se corrigió el motor: traspasar «todo» un fondo fallaba porque el importe redondeado a céntimos, dividido por el precio, daba unas milésimas de participación de más. `simularTraspaso` acepta las participaciones exactas. `VERSION_MOTOR = '2026.12.12.3'`.
+28. **«Mientras no mirabas» lo dice Faro, no la página** (12/12). Antes era una tarjeta fija en la web; ahora Faro abre la conversación por su cuenta, como un asistente proactivo.
+    - Al entrar, el chat pide `/api/chat` con `{apertura: true}`. El servidor (`novedadesPara` en `lib/servidor.ts`) mira qué ha pasado desde la visita anterior: extractos que ha mandado la entidad y citas del calendario del banco en los próximos 7 días (solo si el gestor deja avisar de eventos).
+    - Si no hay nada, o el cliente está en pausa, o ya se intentó en esta sesión, responde 204 y **no se llama al modelo**. Así cuesta como mucho una llamada por sesión.
+    - Si hay algo, `responder()` recibe `APERTURA` como turno del cliente (la web no lo enseña) y `notaApertura()` como mensaje de sistema. Faro usa las herramientas y el auditor como en cualquier respuesta.
+    - El panel de posiciones añade la rentabilidad de cada producto sobre lo invertido (plusvalía latente ÷ coste FIFO), como cifra con su fuente. No tiene en cuenta el tiempo; la de la cartera entera, con TIR, la da `rentabilidad`.
+    - La portada (`/entrar`) es una sala de demo: dice que un cliente real no la ve (entra desde la app de su banco), explica en tres pasos cómo llega Faro, y cada cliente enseña su valor, su reparto, su tipo de servicio y una pregunta para probar.

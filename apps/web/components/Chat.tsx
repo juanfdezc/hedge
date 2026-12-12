@@ -10,6 +10,8 @@ interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: num
 interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string }
 interface Turno {
   aviso?: AvisoGestor;
+  /** Faro ha abierto la conversación sin que el cliente preguntara («Mientras no mirabas»). */
+  apertura?: boolean;
   pregunta: string;
   texto: string;
   pasos: Paso[];
@@ -31,6 +33,8 @@ const NOMBRES: Record<string, string> = {
   crear_propuesta: 'Propuesta para tu gestor',
   derivar_a_gestor: 'Mensaje para tu gestor',
   mensajes_gestor: 'Mensajes con tu gestor',
+  eventos: 'Calendario del banco',
+  vision_comite: 'Visión del comité',
 };
 
 /** Las formas en que una cifra del motor ("28910.04") puede aparecer en el texto: "28.910,04", "28.910". */
@@ -190,14 +194,34 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
 
   const actualizar = (f: (t: Turno) => Turno) => setTurnos((ts) => [...ts.slice(0, -1), f(ts.at(-1)!)]);
 
+  // «Mientras no mirabas»: al entrar, Faro abre la conversación si ha pasado algo desde la última visita.
+  // Lo decide el servidor (204 si no hay nada que contar); el ref evita la doble llamada de React en desarrollo.
+  const abierta = useRef(false);
+  useEffect(() => {
+    if (abierta.current) return;
+    abierta.current = true;
+    void enviar({ apertura: true }, { apertura: true, pregunta: '', texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function preguntar(q: string) {
     q = q.trim();
     if (!q || ocupado) return;
     setPregunta('');
+    await enviar({ pregunta: q }, { pregunta: q, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false });
+  }
+
+  async function enviar(cuerpo: { pregunta: string } | { apertura: true }, turno: Turno) {
     setOcupado(true);
-    setTurnos((ts) => [...ts, { pregunta: q, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false }]);
+    ocupadoRef.current = true;
+    setTurnos((ts) => [...ts, turno]);
     try {
-      const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta: q }) });
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) });
+      // Faro no tiene nada que contar al abrir: el turno se quita sin dejar rastro.
+      if (r.status === 204) {
+        setTurnos((ts) => ts.filter((t) => t !== turno));
+        return;
+      }
       if (!r.ok || !r.body) {
         const e = (await r.json().catch(() => ({}))) as { error?: string };
         actualizar((t) => ({ ...t, error: e.error ?? `Error ${r.status}`, hecho: true }));
@@ -215,7 +239,7 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
     } catch (err) {
       actualizar((t) => ({ ...t, error: `Se ha cortado la conexión: ${err instanceof Error ? err.message : String(err)}`, hecho: true }));
     } finally {
-      actualizar((t) => ({ ...t, hecho: true }));
+      setTurnos((ts) => ts.map((t) => (t.hecho ? t : { ...t, hecho: true })));
       setOcupado(false);
     }
   }
@@ -227,7 +251,7 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
   }
 
   const actual = turnos.at(-1);
-  const estado = ocupado ? (actual?.pasos.length ? 'Mirando tu cartera…' : 'Pensando…') : 'Te responde con cifras de tu cartera, cada una con su fuente';
+  const estado = ocupado ? (actual?.apertura ? 'Mirando qué ha cambiado…' : actual?.pasos.length ? 'Mirando tu cartera…' : 'Pensando…') : 'Te responde con cifras de tu cartera, cada una con su fuente';
 
   return (
     <main className="tarjeta" style={{ flex: '999 1 560px', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 'calc(100vh - 120px)' }}>
@@ -267,11 +291,17 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
 
         {turnos.map((t, i) => t.aviso ? <Aviso key={i} a={t.aviso} /> : (
           <Fragment key={i}>
-            <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
+            {t.apertura ? (
+              <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--violeta-osc)', background: 'var(--violeta-claro)', padding: '6px 12px', borderRadius: 12 }}>
+                <span className="punto" style={{ background: 'var(--violeta)' }} />MIENTRAS NO MIRABAS · FARO TE AVISA
+              </div>
+            ) : (
+              <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
+            )}
 
             {(t.pasos.length > 0 || (!t.hecho && !t.texto)) && !t.traza && (
               <div className="entra" style={{ alignSelf: 'flex-start', background: 'var(--suave)', borderRadius: 22, padding: '16px 18px', minWidth: 280, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>Faro está mirando tu cartera<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
+                {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>{t.apertura ? 'Faro está mirando qué ha cambiado desde tu última visita' : 'Faro está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
                 {t.pasos.map((p) => (
                   <div key={p.id} className="mono entra" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
                     <span style={{ width: 18, height: 18, borderRadius: '50%', flex: 'none', boxSizing: 'border-box', ...(p.ok === undefined ? { border: '2px solid var(--violeta)' } : { background: p.ok ? 'var(--cian)' : 'var(--naranja)' }) }} />

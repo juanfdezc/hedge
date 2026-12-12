@@ -12,6 +12,15 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   const ultimo = params.messages.at(-1)!;
   const resultados = resultadosDe(ultimo);
   const pregunta = ultimaPregunta(params.messages).toLowerCase();
+  // «Mientras no mirabas»: Faro abre la conversación con lo que dice la nota de apertura.
+  const apertura = pregunta.startsWith('[acabo de abrir faro');
+  if (apertura && !resultados) {
+    const nota = notaSistema(params.messages);
+    const h: [string, unknown][] = [];
+    if (/extracto «/.test(nota)) h.push(['resumen_cartera', {}]);
+    if (!/no quiere que le avises/.test(nota)) h.push(['eventos', { dias: 7 }]);
+    return usar(h.length ? h : [['resumen_cartera', {}]]);
+  }
   const quierePropuesta = /prop[oó]n|propuesta|prep[aá]rame/.test(pregunta);
   if (!resultados && quierePropuesta) {
     return usar([['posiciones', {}], ['comparar_con_modelo', {}]]);
@@ -33,7 +42,7 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     if (/modelo|perfil|riesgo|recomiend|voy bien/.test(pregunta)) herramientas.push('comparar_con_modelo');
     return usar(herramientas.map((h) => [h, {}]));
   }
-  const texto = redactar(resultados);
+  const texto = apertura ? redactar(resultados).replace('sin API.)', 'sin API.) Hola. Mientras no mirabas:') + ' ¿Quieres que lo miremos con calma?' : redactar(resultados);
   // Como el de verdad: el texto llega a trozos.
   for (const trozo of texto.match(/.{1,24}(\s|$)/gs) ?? [texto]) {
     alTexto(trozo);
@@ -66,6 +75,11 @@ function mensaje(content: unknown[], stop: string): BetaMessage {
     id: `sim_${Date.now()}`, type: 'message', role: 'assistant', model: 'simulado', content, stop_reason: stop, stop_sequence: null,
     usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
   } as unknown as BetaMessage;
+}
+
+function notaSistema(m: BetaMessageParam[]): string {
+  for (let i = m.length - 1; i >= 0; i--) if ((m[i]!.role as string) === 'system' && typeof m[i]!.content === 'string') return m[i]!.content as string;
+  return '';
 }
 
 function ultimaPregunta(m: BetaMessageParam[]): string {

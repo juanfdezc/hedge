@@ -1,6 +1,6 @@
-import { llamarConSdk, nuevaConversacion, responder } from 'faro/agente';
+import { APERTURA, llamarConSdk, notaApertura, nuevaConversacion, responder } from 'faro/agente';
 import { textoEvidencia } from 'faro/herramientas';
-import { conversaciones, controlesDe, datos } from '@/lib/servidor';
+import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 import { llamarSimulado } from '@/lib/simulado';
 
@@ -8,18 +8,31 @@ export const dynamic = 'force-dynamic';
 
 const simulado = () => process.env.FARO_CLAUDE === 'simulado';
 const ocupadas = new Set<string>();
+/** Sesiones en las que Faro ya ha intentado abrir la conversación: como mucho una vez por sesión. */
+const abiertas = new Set<string>();
 
 /**
  * Una pregunta del cliente, con la respuesta por SSE: los eventos de `responder()` tal cual
  * (texto, herramienta, resultado, reescribiendo, fin) y `error`. El cliente sale de la sesión, nunca del cuerpo.
+ * Con `{apertura: true}` Faro abre la conversación con lo que ha pasado desde la última visita («Mientras no mirabas»);
+ * si no hay nada que contar, o la conversación ya ha empezado, responde 204 y no se llama al modelo.
  */
 export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s || s.rol !== 'cliente') return Response.json({ error: 'Entra como cliente.' }, { status: 401 });
-  const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown };
-  const pregunta = typeof cuerpo.pregunta === 'string' ? cuerpo.pregunta.trim() : '';
-  if (!pregunta || pregunta.length > 2000) return Response.json({ error: 'Escribe una pregunta (hasta 2.000 caracteres).' }, { status: 400 });
+  const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown };
+  const apertura = cuerpo.apertura === true;
   if (ocupadas.has(s.id)) return Response.json({ error: 'Faro aún está respondiendo a la pregunta anterior.' }, { status: 409 });
+  let nota: string | undefined;
+  if (apertura) {
+    if (abiertas.has(s.id) || conversaciones.get(s.id)?.mensajes.length) return new Response(null, { status: 204 });
+    abiertas.add(s.id);
+    const n = await novedadesPara(s.id, s.usuario);
+    if (!n) return new Response(null, { status: 204 });
+    nota = notaApertura(n);
+  }
+  const pregunta = apertura ? APERTURA : typeof cuerpo.pregunta === 'string' ? cuerpo.pregunta.trim() : '';
+  if (!pregunta || pregunta.length > 2000) return Response.json({ error: 'Escribe una pregunta (hasta 2.000 caracteres).' }, { status: 400 });
 
   const conv = conversaciones.get(s.id) ?? nuevaConversacion();
   conversaciones.set(s.id, conv);
@@ -42,6 +55,7 @@ export async function POST(req: Request) {
         await responder(conv, pregunta, {
           datos: await datos(), cliente: s.usuario, controles: controlesDe(s.usuario), hoy: new Date().toISOString().slice(0, 10),
           llamar: simulado() ? llamarSimulado : llamarConSdk(),
+          ...(nota ? { apertura: nota } : {}),
           alEvento(e) {
             if (e.tipo === 'texto') enviar('texto', { delta: e.delta });
             else if (e.tipo === 'herramienta') enviar('herramienta', { id: e.id, nombre: e.nombre, entrada: e.entrada });

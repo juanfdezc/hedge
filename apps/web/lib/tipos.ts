@@ -33,4 +33,6 @@ export interface Posicion {
   valor: string;
   latente: string;
   peso: string;
+  /** Plusvalía latente ÷ coste FIFO, en %; null si no hay coste. */
+  rentabilidad?: string | null;
 }

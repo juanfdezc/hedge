@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Conversacion } from 'faro/agente';
+import type { Conversacion, Novedades } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, type Novedad } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { registrarCliente } from './sesion';
@@ -18,6 +18,8 @@ interface Estado {
   pausaGeneral?: boolean;
   /** Última vez que cada cliente abrió su página, para «Mientras no mirabas». */
   visitas?: Map<string, string>;
+  /** Por sesión, la visita anterior a la que empezó con ella (recargar la página no la cambia). */
+  desde?: Map<string, string | null>;
   /** La carpeta de entrada de la entidad (lib/fuentes): lo que le pasa a Faro, sincronizado solo. */
   fuentes?: CarpetaEntidad;
   sincronizando?: Promise<void> | null;
@@ -82,6 +84,35 @@ export function visita(cliente: string): string | null {
   const antes = estado.visitas.get(cliente) ?? null;
   estado.visitas.set(cliente, new Date().toISOString());
   return antes;
+}
+/** La visita anterior a esta sesión: se fija la primera vez que la sesión abre la página. */
+export function inicioVisita(sesion: string, cliente: string): string | null {
+  estado.desde ??= new Map();
+  if (!estado.desde.has(sesion)) estado.desde.set(sesion, visita(cliente));
+  return estado.desde.get(sesion) ?? null;
+}
+
+const DIAS_APERTURA = 7;
+/**
+ * Lo que ha pasado desde la visita anterior, para que Faro abra la conversación: extractos que ha mandado la entidad
+ * y citas del calendario del banco (si el gestor deja avisar de eventos). Null si no hay nada que contar:
+ * entonces Faro no habla primero (y no se llama al modelo).
+ */
+export async function novedadesPara(sesion: string, cliente: string): Promise<Novedades | null> {
+  const c = controlesDe(cliente);
+  if (c.pausado) return null;
+  const desde = inicioVisita(sesion, cliente);
+  const extractos = novedades()
+    .filter((n) => n.alias === cliente && !n.nuevo && (!desde || n.cuando > desde))
+    .map((n) => ({ fichero: n.fichero, cuando: n.cuando, movimientos: n.movimientos.length, confirmaPropuesta: n.confirmados.length > 0 }));
+  let citas: number | null = null;
+  if (c.eventos !== false) {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const hasta = new Date(Date.now() + DIAS_APERTURA * 864e5).toISOString().slice(0, 10);
+    citas = ((await (await datos()).calendario())?.eventos ?? []).filter((e) => e.fecha >= hoy && e.fecha <= hasta).length;
+  }
+  if (!extractos.length && !citas) return null;
+  return { ultimaVisita: desde, extractos, citas, dias: DIAS_APERTURA };
 }
 export const ponerPausaGeneral = (v: boolean) => void (estado.pausaGeneral = v);
 export const ponerControles = (cliente: string, c: Controles) => void estado.controles.set(cliente, c);

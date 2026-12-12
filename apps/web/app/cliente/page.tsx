@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
-import { MientrasNoMirabas } from '@/components/MientrasNoMirabas';
 import { Panel } from '@/components/Panel';
-import { datos } from '@/lib/servidor';
+import { datos, inicioVisita } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
 import { SERVICIO } from '@/lib/formato';
 
@@ -16,6 +15,8 @@ export default async function Cliente() {
   const ficha = await (await datos()).cliente(s.usuario);
   if (!ficha) redirect('/entrar');
   const servicios = new Set(ficha.carteras.map((k) => k.servicio));
+  // Fija la visita anterior de esta sesión: Faro abre el chat con lo que ha pasado desde entonces.
+  inicioVisita(s.id, s.usuario);
 
   return (
     <div className="pagina">
@@ -28,7 +29,6 @@ export default async function Cliente() {
         ))}
       </Cabecera>
       <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-        <MientrasNoMirabas cliente={s.usuario} />
         <Panel cliente={s.usuario} />
         <Chat nombre={u.nombre} nota={nota(servicios)} sugerencias={sugerencias(servicios)} simulado={process.env.FARO_CLAUDE === 'simulado'} />
       </div>

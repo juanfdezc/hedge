@@ -120,7 +120,8 @@ export async function Panel({ cliente }: { cliente: string }) {
 
       {posiciones && posiciones.posiciones.length > 0 && (
         <section className="tarjeta" style={{ padding: '22px 24px' }}>
-          <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }}>Posiciones</h2>
+          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>Posiciones</h2>
+          <p style={{ margin: '2px 0 6px', fontSize: 12, color: 'var(--gris)' }}>Valor hoy · lo que ganas o pierdes y su rentabilidad sobre lo que invertiste</p>
           {[...posiciones.posiciones].sort((a, b) => Number(b.valor) - Number(a.valor)).map((p) => {
             const rv = p.clase === 'renta_variable';
             return (
@@ -137,7 +138,9 @@ export async function Panel({ cliente }: { cliente: string }) {
                 <span style={{ textAlign: 'right', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>
                   {eur(p.valor)}
                   <br />
-                  <span style={{ fontSize: 12, fontWeight: 500, color: p.latente.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>{eur(p.latente, true)}</span>
+                  <span title="Plusvalía latente y rentabilidad sobre lo invertido (coste FIFO)" style={{ fontSize: 12, fontWeight: 500, color: p.latente.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
+                    {eur(p.latente, true)}{p.rentabilidad != null && <> · {p.rentabilidad.startsWith('-') ? '' : '+'}{pct(p.rentabilidad)}</>}
+                  </span>
                 </span>
               </div>
             );

@@ -3,7 +3,7 @@ import type { Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
-import { type DatosEventos, diaCita } from '@/components/MientrasNoMirabas';
+import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import Link from 'next/link';

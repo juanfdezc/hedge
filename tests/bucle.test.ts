@@ -1,6 +1,6 @@
 import type { BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Evento, esquemaEstricto, type Llamar, MODELO, nuevaConversacion, responder } from '../src/agente';
+import { APERTURA, type Evento, esquemaEstricto, type Llamar, MODELO, notaApertura, nuevaConversacion, responder } from '../src/agente';
 import { catalogo, DatosLocales } from '../src/herramientas';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden y guarda lo que se le pidió. */
@@ -50,6 +50,29 @@ describe('bucle del agente', () => {
     // Historia: pregunta, ficha, uso de herramienta (con su thinking intacto), resultado y respuesta.
     expect(conv.mensajes.map((m) => m.role)).toEqual(['user', 'system', 'assistant', 'user', 'assistant']);
     expect((conv.mensajes[2]!.content as { type: string }[])[0]!.type).toBe('thinking');
+  });
+
+  it('«Mientras no mirabas»: Faro abre la conversación con la nota de novedades y sus cifras pasan por el auditor', async () => {
+    const nota = notaApertura({
+      ultimaVisita: '2026-12-10T09:00:00.000Z', dias: 7, citas: 3,
+      extractos: [{ fichero: 'banco.csv', cuando: '2026-12-12T08:00:00.000Z', movimientos: 2, confirmaPropuesta: true }],
+    });
+    expect(nota).toMatch(/visita anterior fue el 10\/12/);
+    expect(nota).toMatch(/«banco\.csv» el 12\/12, con 2 movimientos nuevos; trae lo que el cliente propuso/);
+    expect(nota).toMatch(/3 citas en el calendario del banco/);
+    expect(notaApertura({ ultimaVisita: null, extractos: [], citas: null, dias: 7 })).toMatch(/no quiere que le avises de eventos/);
+
+    const g = guion(
+      { herramientas: [{ nombre: 'eventos', entrada: { dias: 7 } }] },
+      { texto: 'Hola. Mientras no mirabas, tu renta variable sigue en el 79,0 %, lejos del 25 % de tu perfil. ¿Lo miramos?' },
+    );
+    const conv = nuevaConversacion();
+    const r = await responder(conv, APERTURA, op(g.llamar, 'lucia-m', { apertura: nota }));
+    expect(r.auditoria.ok).toBe(true);
+    // La nota va como sistema detrás del turno de apertura (con la ficha); el texto de apertura no cuenta como palabras del cliente.
+    expect(conv.mensajes.slice(0, 2).map((m) => m.role)).toEqual(['user', 'system']);
+    expect(conv.mensajes[1]!.content).toContain('APERTURA.');
+    expect(conv.evidencias.usuario).toEqual([]);
   });
 
   it('la petición: Opus 5.5, pensamiento adaptativo, fallback, caché y herramientas estrictas sin forzar', async () => {

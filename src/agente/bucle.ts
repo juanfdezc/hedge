@@ -76,6 +76,8 @@ export interface OpcionesAgente extends Contexto {
   hoy: string;
   esfuerzo?: 'low' | 'medium' | 'high';
   alEvento?: (e: Evento) => void;
+  /** Faro abre la conversación («Mientras no mirabas»): la pregunta es APERTURA y esto, la nota de sistema con las novedades. */
+  apertura?: string;
 }
 
 const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
@@ -135,9 +137,10 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
   const sistema = [
     ...(primera ? [fichaCliente(ficha, op.hoy, op.controles)] : []),
     ...(nuevos.length ? [mensajesDelGestor(nuevos)] : []),
+    ...(op.apertura ? [op.apertura] : []),
   ];
   if (sistema.length) conv.mensajes.push({ role: 'system', content: sistema.join('\n\n') });
-  conv.evidencias.usuario.push(pregunta);
+  if (!op.apertura) conv.evidencias.usuario.push(pregunta);
 
   const traza: Respuesta['traza'] = {
     modelo: MODELO, versionPrompt: VERSION_PROMPT, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
