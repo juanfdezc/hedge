@@ -24,6 +24,8 @@ function van(flujos: Flujo[], r: Decimal): Decimal {
 export function tirAnual(flujos: Flujo[]): Decimal | null {
   if (flujos.length < 2) return null;
   const orden = [...flujos].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+  // Todo en el mismo día (un extracto de posiciones): no hay periodo que medir.
+  if (orden[0]!.fecha === orden.at(-1)!.fecha) return null;
   if (!orden.some((f) => f.importe.lt(0)) || !orden.some((f) => f.importe.gt(0))) return null;
   let bajo = D('-0.99');
   let alto = D(10);
@@ -46,7 +48,7 @@ export function tirAnual(flujos: Flujo[]): Decimal | null {
 export function flujosCliente(movs: Movimiento[], st: Estado, valorFinal: Decimal): Flujo[] {
   const flujos: Flujo[] = [];
   for (const m of movs) {
-    if (m.tipo === 'Ingreso') flujos.push({ fecha: m.fecha, importe: D(m.importe).neg() });
+    if (m.tipo === 'Ingreso' || m.tipo === 'Posición inicial') flujos.push({ fecha: m.fecha, importe: D(m.importe).neg() });
     if (m.tipo === 'Retirada') flujos.push({ fecha: m.fecha, importe: D(m.importe) });
   }
   // Traspasos con otra entidad: patrimonio que entra (como un ingreso) o sale (como una retirada).

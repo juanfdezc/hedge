@@ -1,0 +1,78 @@
+Date,Type,Instrument,Units,Unit price,Amount,Fees,Tax withheld
+2025-11-17,Deposit,"Cash",,,20000,0,0
+2025-11-18,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",88.288137,67.9593,-6000.0,0,0
+2025-11-18,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",414.147271,12.073,-5000.0,0,0
+2025-11-18,Buy,"Vanguard European Stock Index Fund EUR Acc",55.366081,36.1232,-2000.0,0,0
+2025-11-18,Buy,"Carmignac Sécurité AW EUR Acc",2.083398,1919.94,-4000.0,0,0
+2025-11-18,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",49,49.385,-2419.87,2,0
+2025-12-22,Deposit,"Cash",,,1000,0,0
+2025-12-29,Deposit,"Cash",,,500,0,0
+2025-12-30,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.148243,69.8245,-150.0,0,0
+2025-12-30,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",90.294722,12.4592,-1125.0,0,0
+2025-12-30,Buy,"Vanguard European Stock Index Fund EUR Acc",1.313815,38.0571,-50.0,0,0
+2025-12-30,Buy,"Carmignac Sécurité AW EUR Acc",0.052083,1920.02,-100.0,0,0
+2025-12-30,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,53.21,-53.21,2,0
+2026-01-28,Deposit,"Cash",,,600,0,0
+2026-01-30,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.590644,69.4808,-180.0,0,0
+2026-01-30,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",11.989353,12.5111,-150.0,0,0
+2026-01-30,Buy,"Vanguard European Stock Index Fund EUR Acc",1.530273,39.2087,-60.0,0,0
+2026-01-30,Buy,"Carmignac Sécurité AW EUR Acc",0.062161,1930.47,-120.0,0,0
+2026-01-30,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,61.22,-61.22,2,0
+2026-02-25,Deposit,"Cash",,,600,0,0
+2026-02-27,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.591778,69.4504,-180.0,0,0
+2026-02-27,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",11.813256,12.6976,-150.0,0,0
+2026-02-27,Buy,"Vanguard European Stock Index Fund EUR Acc",1.467477,40.8865,-60.0,0,0
+2026-02-27,Buy,"Carmignac Sécurité AW EUR Acc",0.062094,1932.55,-120.0,0,0
+2026-02-27,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,60.8,-60.8,2,0
+2026-03-27,Deposit,"Cash",,,600,0,0
+2026-03-31,Sell,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",22.190728,67.5958,1500.0,0,0
+2026-03-31,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",12.310015,12.1852,-150.0,0,0
+2026-03-31,Buy,"Vanguard European Stock Index Fund EUR Acc",1.592483,37.677,-60.0,0,0
+2026-03-31,Buy,"Carmignac Sécurité AW EUR Acc",0.062796,1910.95,-120.0,0,0
+2026-03-31,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,56.26,-56.26,2,0
+2026-04-15,Switch out,"Carmignac Sécurité AW EUR Acc",2.322532,1919.89,4459.01,0,0
+2026-04-17,Switch in,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",21.923534,203.3892,4459.01,0,0
+2026-04-28,Deposit,"Cash",,,600,0,0
+2026-04-30,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.454332,73.3397,-180.0,0,0
+2026-04-30,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",11.435716,13.1168,-150.0,0,0
+2026-04-30,Buy,"Vanguard European Stock Index Fund EUR Acc",1.51292,39.6584,-60.0,0,0
+2026-04-30,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.59325,202.2756,-120.0,0,0
+2026-04-30,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,76.37,-76.37,2,0
+2026-05-15,Buy,"Xetra-Gold ETC (Xetra: 4GLD)",6,125.76,-754.56,2,0
+2026-05-27,Deposit,"Cash",,,600,0,0
+2026-05-29,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.320467,77.5706,-180.0,0,0
+2026-05-29,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",10.880998,13.7855,-150.0,0,0
+2026-05-29,Buy,"Vanguard European Stock Index Fund EUR Acc",1.464905,40.9583,-60.0,0,0
+2026-05-29,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.586818,204.4928,-120.0,0,0
+2026-05-29,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,95.28,-95.28,2,0
+2026-06-26,Deposit,"Cash",,,600,0,0
+2026-06-30,Sell,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",15,109.16,1637.4,2,0
+2026-06-30,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.296243,78.3889,-180.0,0,0
+2026-06-30,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",10.738447,13.9685,-150.0,0,0
+2026-06-30,Buy,"Vanguard European Stock Index Fund EUR Acc",1.421811,42.1997,-60.0,0,0
+2026-06-30,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.584437,205.3257,-120.0,0,0
+2026-06-30,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,109.16,-109.16,2,0
+2026-07-02,Withdrawal,"Cash",,,-3000,0,0
+2026-07-29,Deposit,"Cash",,,600,0,0
+2026-07-31,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.312929,77.8234,-180.0,0,0
+2026-07-31,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",10.753074,13.9495,-150.0,0,0
+2026-07-31,Buy,"Vanguard European Stock Index Fund EUR Acc",1.408123,42.6099,-60.0,0,0
+2026-07-31,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.59427,201.9283,-120.0,0,0
+2026-07-31,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,88.78,-88.78,2,0
+2026-08-27,Deposit,"Cash",,,300,0,0
+2026-08-31,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",1.263358,79.1541,-100.0,0,0
+2026-08-31,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",7.056565,14.1712,-100.0,0,0
+2026-08-31,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.498203,200.7214,-100.0,0,0
+2026-09-28,Deposit,"Cash",,,600,0,0
+2026-09-30,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.232215,80.6374,-180.0,0,0
+2026-09-30,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",10.472447,14.3233,-150.0,0,0
+2026-09-30,Buy,"Vanguard European Stock Index Fund EUR Acc",1.433103,41.8672,-60.0,0,0
+2026-09-30,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.610751,196.4795,-120.0,0,0
+2026-09-30,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,100.84,-100.84,2,0
+2026-10-15,Sell,"Xetra-Gold ETC (Xetra: 4GLD)",6,119.19,715.14,2,0
+2026-10-28,Deposit,"Cash",,,600,0,0
+2026-10-30,Buy,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",2.213655,81.3135,-180.0,0,0
+2026-10-30,Buy,"Fidelity MSCI World Index Fund P-ACC-EUR",10.376314,14.456,-150.0,0,0
+2026-10-30,Buy,"Vanguard European Stock Index Fund EUR Acc",1.405844,42.679,-60.0,0,0
+2026-10-30,Buy,"Vanguard Euro Government Bond Index Fund Investor EUR Acc",0.60482,198.4062,-120.0,0,0
+2026-10-30,Buy,"VanEck Semiconductor UCITS ETF (Xetra: VVSM)",1,86.19,-86.19,2,0

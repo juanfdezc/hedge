@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import Decimal from 'decimal.js';
 import ExcelJS from 'exceljs';
+import { type Movimiento, procesarMovimientos, type Producto, valorar } from '../src/motor';
 
 interface Mov {
   fila: number; fecha: string; tipo: string; isin: string | null; producto: string;
@@ -104,6 +105,35 @@ const ETF = /ETF|ETC|Physical/i;
       m.precio ? q(es(D(m.precio), 4)) : '', q(es(D(m.importe))), q(es(D(m.comision))), q(es(D(m.retencion))), 'EUR'].join(','));
   }
   writeFileSync(new URL('cuenta-digital.csv', dir), '﻿' + lineas.join('\n') + '\n');
+}
+
+// 5 · Bróker Neo: sin ISIN (solo el nombre del producto), tipos en inglés, importes con signo y punto decimal.
+{
+  const tipo: Record<string, string> = { Ingreso: 'Deposit', Retirada: 'Withdrawal', Compra: 'Buy', Venta: 'Sell', 'Traspaso salida': 'Switch out', 'Traspaso entrada': 'Switch in' };
+  const lineas = ['Date,Type,Instrument,Units,Unit price,Amount,Fees,Tax withheld'];
+  for (const m of movimientos) {
+    const signo = m.tipo === 'Compra' || m.tipo === 'Retirada' ? '-' : '';
+    lineas.push([m.fecha, tipo[m.tipo], `"${m.isin ? m.producto : 'Cash'}"`, m.participaciones ?? '', m.precio ?? '', `${signo}${m.importe}`, m.comision, m.retencion].join(','));
+  }
+  writeFileSync(new URL('broker-neo-sin-isin.csv', dir), lineas.join('\n') + '\n');
+}
+
+// 6 · Banca Privada Íbera: solo la foto de posiciones a 30/10/2026 (sin movimientos), con coste medio y la línea de efectivo.
+{
+  const productos = (JSON.parse(readFileSync(new URL('datos/productos.json', raiz), 'utf8')) as { productos: Record<string, Producto> }).productos;
+  const st = procesarMovimientos(movimientos as unknown as Movimiento[], productos);
+  const v = valorar(st, productos);
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Posición');
+  ws.addRows([['Banca Privada Íbera'], ['Posición global de la cartera'], ['Fecha de valoración: 30/10/2026'], []]);
+  ws.addRow(['Código ISIN', 'Denominación', 'Títulos', 'Precio de mercado', 'Coste medio', 'Valor de mercado', 'Divisa', 'Peso']);
+  for (const p of v.posiciones) {
+    ws.addRow([p.isin, p.nombre, p.unidades.toDecimalPlaces(6).toNumber(), p.precio.toNumber(), p.coste.div(p.unidades).toDecimalPlaces(4).toNumber(),
+      p.valor.toNumber(), 'EUR', p.peso.toDecimalPlaces(4).toNumber()]);
+  }
+  ws.addRow(['', 'Efectivo en cuenta', null, null, null, v.efectivo.toNumber(), 'EUR', null]);
+  ws.addRow(['', 'Total cartera', null, null, null, v.total.toNumber(), 'EUR', 1]);
+  writeFileSync(new URL('ibera-posiciones.xlsx', dir), new Uint8Array(await wb.xlsx.writeBuffer()));
 }
 
 console.log('Corpus generado en datos/corpus/');

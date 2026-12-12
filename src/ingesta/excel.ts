@@ -2,6 +2,7 @@ import Decimal from 'decimal.js';
 import type { Movimiento, TipoMovimiento } from '../motor';
 import { CERO, CON_UNIDADES, D, emparejarTraspasos, r2, RENDIMIENTOS, TIPO_RETENCION } from '../motor';
 import { type Incidencia, isinValido, normalizar } from './comun';
+import { identificar } from './identificar';
 import {
   buscarMapeo, type Campo, type Decimales, detectarDecimales, detectarOrdenFecha, isinEnTexto, leerFecha, leerNumero, type Mapeo,
   type OrdenFecha, textoDe, tipoDe,
@@ -34,6 +35,8 @@ export interface FormatoLeido {
   huella: string;
   fechas: OrdenFecha;
   decimales: Decimales;
+  /** Movimientos con su historia, o una foto de las posiciones a una fecha. */
+  contenido: 'movimientos' | 'posiciones';
   /** Los importes vienen con signo (o en columnas de cargo y abono). */
   conSigno: boolean;
   notas: string[];
@@ -88,16 +91,29 @@ function leerCuenta(hoja: Hoja, filas: FilaBruta[], hasta = Infinity): DatosCuen
 
 const tieneImporte = (m: Mapeo) => ['importe', 'cargo', 'abono', 'importe_eur'].some((c) => m.columnas[c as Campo] !== undefined);
 const valido = (m: Mapeo) => m.columnas.fecha !== undefined && tieneImporte(m) && (m.columnas.producto !== undefined || m.columnas.isin !== undefined);
+/** Una foto de la cartera: producto, participaciones y valor (o precio), sin tipo de movimiento. */
+const esPosiciones = (m: Mapeo) =>
+  m.columnas.tipo === undefined && m.columnas.participaciones !== undefined && (m.columnas.producto !== undefined || m.columnas.isin !== undefined)
+  && (m.columnas.valor !== undefined || (m.columnas.precio !== undefined && !tieneImporte(m)));
+const sirve = (m: Mapeo) => valido(m) || esPosiciones(m);
 
 /** Lee un Excel de movimientos (nombre que se mantiene por compatibilidad). Acepta cualquier formato que entienda `leerExtracto`. */
-export const leerExcel = (contenido: Uint8Array) => leerExtracto(contenido);
+export const leerExcel = (contenido: Uint8Array, op?: OpcionesLectura) => leerExtracto(contenido, op);
 
 /**
  * Lee un extracto de movimientos de cualquier banco (Excel o CSV): guarda cada fila tal cual (bronze) y la convierte
  * en movimientos tipados (silver), comprobando importes, saldo de efectivo, participaciones y traspasos.
  * Todo con reglas: el mismo fichero da siempre el mismo resultado.
  */
-export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huella: string) => Partial<Record<Campo, string>> | undefined): Promise<Extracto> {
+export interface OpcionesLectura {
+  /** Productos que Faro ya conoce (ISIN → nombre): sirven para identificar los que llegan sin ISIN. */
+  catalogo?: Record<string, { nombre: string }>;
+  /** Mapeo de columnas ya validado para un formato (por su huella): manda sobre el diccionario. */
+  mapeoConocido?: (huella: string) => Partial<Record<Campo, string>> | undefined;
+}
+
+export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = {}): Promise<Extracto> {
+  const { mapeoConocido } = op;
   const errores: Incidencia[] = [];
   const avisos: Incidencia[] = [];
   const filas: FilaBruta[] = [];
@@ -123,15 +139,15 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
       const porNombre = new Map([...m.nombres].map(([c, n]) => [n, c]));
       m.columnas = Object.fromEntries(Object.entries(conocido).flatMap(([k, n]) => (porNombre.has(n!) ? [[k, porNombre.get(n!)!]] : [])));
     }
-    if (valido(m) && (!mapeo || !valido(mapeo) || Object.keys(m.columnas).length > Object.keys(mapeo.columnas).length)) {
+    if (sirve(m) && (!mapeo || !sirve(mapeo) || Object.keys(m.columnas).length > Object.keys(mapeo.columnas).length)) {
       hoja = h;
       mapeo = m;
     } else if (!mapeo) mapeo = m;
   }
-  if (!hoja || !mapeo || !valido(mapeo)) {
+  if (!hoja || !mapeo || !sirve(mapeo)) {
     const vistas = mapeo ? [...mapeo.nombres.values()].join(', ') : '';
     errores.push({
-      mensaje: `No encuentro una tabla de movimientos con fecha, importe y producto.${vistas ? ` Columnas vistas: ${vistas}.` : ''}`,
+      mensaje: `No encuentro una tabla de movimientos (fecha, importe y producto) ni de posiciones (producto, participaciones y valor).${vistas ? ` Columnas vistas: ${vistas}.` : ''}`,
     });
     return vacio();
   }
@@ -146,10 +162,101 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
   // Convenciones de todo el fichero, decididas mirando columnas enteras.
   const { orden, seguro } = detectarOrdenFecha(datosDe('fecha'), mapeo.idioma);
   if (!seguro) avisos.push({ hoja: H, mensaje: 'Las fechas pueden ser día/mes o mes/día y ninguna lo aclara: se leen como día/mes.' });
-  const numericos: Campo[] = ['participaciones', 'precio', 'importe', 'cargo', 'abono', 'importe_eur', 'tipo_cambio', 'comision', 'retencion', 'saldo'];
+  const numericos: Campo[] = ['participaciones', 'precio', 'importe', 'cargo', 'abono', 'importe_eur', 'tipo_cambio', 'comision', 'retencion', 'saldo', 'valor', 'coste', 'coste_unitario'];
   const porDefecto: Decimales = detectarDecimales(numericos.flatMap(datosDe)) ?? (mapeo.idioma === 'en' ? '.' : ',');
   const decimales = new Map(numericos.map((c) => [c, detectarDecimales(datosDe(c)) ?? porDefecto]));
   const num = (c: Campo, v: Valor) => leerNumero(v, decimales.get(c) ?? porDefecto);
+  const nombreCol = (c: number | undefined) => (c === undefined ? undefined : mapeo!.nombres.get(c));
+  const formatoLeido = (conSigno: boolean): FormatoLeido => ({
+    tabla: tabla.formato, hoja: H, filaCabecera: mapeo!.fila,
+    columnas: Object.fromEntries(Object.entries(col).map(([k, c]) => [k, nombreCol(c)])) as Partial<Record<Campo, string>>,
+    sinReconocer: mapeo!.sinReconocer, huella: mapeo!.huella, fechas: orden, decimales: porDefecto, conSigno, notas: tabla.notas,
+    ...(esPosiciones(mapeo!) ? { contenido: 'posiciones' as const } : { contenido: 'movimientos' as const }),
+  });
+
+  if (esPosiciones(mapeo)) {
+    // ── Extracto de posiciones: una foto a una fecha. Cada posición entra como "Posición inicial" con su coste. ──
+    const fechas: string[] = [];
+    for (const [f, celdas] of hoja.filas) {
+      if (f >= mapeo.fila) break;
+      for (const c of celdas.values()) {
+        const t = texto(c.valor);
+        const d = leerFecha(c.valor, orden) ?? leerFecha(/(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})/.exec(t)?.[1] ?? '', orden);
+        if (d) fechas.push(d);
+      }
+    }
+    for (const v of datosDe('fecha')) {
+      const d = leerFecha(v, orden);
+      if (d) fechas.push(d);
+    }
+    const fecha = fechas.sort().at(-1);
+    if (!fecha) {
+      errores.push({ hoja: H, mensaje: 'Es un extracto de posiciones pero no encuentro la fecha de valoración (encima de la tabla o en una columna Fecha).' });
+      return { ...vacio(), hojaMovimientos: H, cuenta, formato: formatoLeido(false) };
+    }
+    const movs: Movimiento[] = [];
+    const sinIsin: { indice: number; nombre: string; ticker: string | null; fila: number }[] = [];
+    let sinCoste = 0;
+    for (const [f, celdas] of hoja.filas) {
+      if (f <= mapeo.fila) continue;
+      const datos: FilaBruta['datos'] = {};
+      for (const [c, nombre] of mapeo.nombres) datos[nombre] = celdas.has(c) ? bruto(celdas.get(c)!) : null;
+      filas.push({ hoja: H, fila: f, datos });
+      const celda = (campo: Campo): Celda => celdas.get(col[campo] ?? -1) ?? { valor: null, sinResultado: false };
+      const producto = texto(celda('producto').valor);
+      const isinTexto = texto(celda('isin').valor).toUpperCase().replace(/\s/g, '');
+      const ticker = texto(celda('ticker').valor) || null;
+      const unidades = num('participaciones', celda('participaciones').valor)?.abs() ?? null;
+      let valor = num('importe_eur', celda('importe_eur').valor)?.abs() ?? num('valor', celda('valor').valor)?.abs() ?? null;
+      let precio = num('precio', celda('precio').valor)?.abs() ?? null;
+      const err = (mensaje: string) => errores.push({ hoja: H, fila: f, mensaje });
+      if (/\b(total|suma|subtotal)\b/i.test(normalizar([producto, isinTexto].join(' '))) && !isinTexto) continue;
+      // Efectivo: una línea sin producto identificable ni participaciones.
+      if (!unidades && !isinTexto && /efectivo|liquidez|cash|saldo|cuenta/i.test(normalizar(producto))) {
+        if (valor?.gt(0)) movs.push({ fila: f, fecha, tipo: 'Ingreso', isin: null, producto: `Efectivo según el extracto (${producto})`, participaciones: null, precio: null, importe: r2(valor).toFixed(2), comision: '0.00', retencion: '0.00' });
+        continue;
+      }
+      if (!producto && !isinTexto && !ticker) continue;
+      if (!unidades || unidades.isZero()) {
+        avisos.push({ hoja: H, fila: f, mensaje: `«${producto || isinTexto}» sin participaciones: no se usa` });
+        continue;
+      }
+      const divisa = normalizar(texto(celda('divisa').valor));
+      if (!EUROS.has(divisa) && col.importe_eur === undefined) {
+        err(`posición en ${divisa.toUpperCase()} sin su valor en euros`);
+        continue;
+      }
+      if (!EUROS.has(divisa) && valor) precio = null;
+      if (!precio && valor) precio = valor.div(unidades).toDecimalPlaces(6);
+      if (!valor && precio) valor = r2(unidades.mul(precio));
+      if (!precio || !valor) {
+        err('falta el precio o el valor de la posición');
+        continue;
+      }
+      const calculado = r2(unidades.mul(precio));
+      if (calculado.sub(valor).abs().gt(Decimal.max(1, valor.mul('0.005')))) {
+        avisos.push({ hoja: H, fila: f, mensaje: `participaciones × precio = ${calculado.toFixed(2)} no cuadra con el valor ${valor.toFixed(2)}: se usa el valor` });
+        precio = valor.div(unidades).toDecimalPlaces(6);
+      }
+      const costeTotal = num('coste', celda('coste').valor)?.abs() ?? num('coste_unitario', celda('coste_unitario').valor)?.abs().mul(unidades) ?? null;
+      if (!costeTotal) sinCoste++;
+      let isin: string | null = null;
+      const candidato = isinTexto || isinEnTexto(producto);
+      if (candidato) {
+        if (isinValido(candidato)) isin = candidato;
+        else err(`ISIN no válido: ${candidato}`);
+      } else sinIsin.push({ indice: movs.length, nombre: producto || ticker!, ticker, fila: f });
+      movs.push({
+        fila: f, fecha, tipo: 'Posición inicial', isin, producto: producto || ticker || candidato || '',
+        participaciones: unidades.toString(), precio: precio.toString(), importe: r2(costeTotal ?? valor).toFixed(2), comision: '0.00', retencion: '0.00',
+      });
+    }
+    identificarSinIsin(H, movs, sinIsin, op.catalogo ?? {}, new Map(), avisos);
+    avisos.push({ hoja: H, mensaje: `Extracto de posiciones a ${fecha.split('-').reverse().join('/')}: sin movimientos, Faro valora la cartera pero no puede calcular la TIR ni las ganancias ya realizadas.` });
+    if (sinCoste) avisos.push({ hoja: H, mensaje: `${sinCoste} posiciones sin coste de adquisición: Faro toma su valor actual como coste (supuesto), así que su plusvalía latente sale 0.` });
+    else avisos.push({ hoja: H, mensaje: 'La fecha de compra de cada posición no se conoce: Faro usa la del extracto (supuesto, afecta solo a la regla de recompra).' });
+    return { hojaMovimientos: H, filas, cuenta, movimientos: movs, errores, avisos, formato: formatoLeido(false) };
+  }
   const conSigno = col.cargo !== undefined || col.abono !== undefined || datosDe('importe').some((v) => num('importe', v)?.isNeg());
   const sinTipo = col.tipo === undefined;
   const importeEsNeto = /\b(neto|net)\b/.test(normalizar(mapeo.nombres.get(col.importe ?? -1) ?? ''));
@@ -160,6 +267,9 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
   let sinResultado = 0;
   let netos = 0;
   let convertidos = 0;
+  /** Movimientos de un producto sin ISIN: se identifican al final, cuando ya se conocen todas las filas. */
+  const sinIsin: { indice: number; nombre: string; ticker: string | null; fila: number }[] = [];
+  const tickers = new Map<string, string>();
 
   for (const [f, celdas] of hoja.filas) {
     if (f <= mapeo.fila) continue;
@@ -227,7 +337,11 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
     } else if (candidato) {
       if (!isinValido(candidato)) err(`ISIN no válido: ${candidato}`);
       else isin = candidato;
-    } else if (!ISIN_OPCIONAL.has(tipo)) err(`falta el ISIN ${tipo === 'Desdoblamiento' ? 'del desdoblamiento' : `de${articulo(tipo) === 'una' ? ' la' : 'l'} ${tipo.toLowerCase()}`}`);
+    }
+    const ticker = texto(celda('ticker').valor) || null;
+    const pendienteIsin = !isin && !candidato && !SIN_ISIN.has(tipo) && !ISIN_OPCIONAL.has(tipo);
+    if (pendienteIsin && !concepto && !ticker) err(`falta el ISIN y el nombre del producto`);
+    if (isin && ticker) tickers.set(isin, ticker);
     const nombre = (isinDelNombre ? concepto.replace(new RegExp(`\\s*[([]?${isinDelNombre}[)\\]]?\\s*`), ' ').trim() : concepto) || (isin ? '' : tipoTexto || tipo);
     if (!nombre) err('falta el nombre del producto');
 
@@ -305,8 +419,9 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
     const saldo = num('saldo', celda('saldo').valor);
     if (saldo) saldos.set(f, saldo);
 
+    if (pendienteIsin && (concepto || ticker)) sinIsin.push({ indice: movimientos.length, nombre: concepto || ticker!, ticker, fila: f });
     movimientos.push({
-      fila: f, fecha, tipo, isin, producto: nombre,
+      fila: f, fecha, tipo, isin, producto: nombre || ticker || '',
       participaciones: participaciones?.toString() ?? null,
       precio: precio?.toString() ?? null,
       importe: importe.toFixed(2), comision: comision.toFixed(2), retencion: retencion.toFixed(2),
@@ -317,17 +432,38 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
   }
   if (netos > 0) avisos.push({ hoja: H, mensaje: `${netos} importes vienen netos de comisión o de retención: Faro guarda el bruto.` });
   if (convertidos > 0) avisos.push({ hoja: H, mensaje: `${convertidos} movimientos en otra divisa convertidos a euros con el contravalor o el tipo de cambio del propio fichero.` });
+  identificarSinIsin(H, movimientos, sinIsin, op.catalogo ?? {}, tickers, avisos);
   comprobarSecuencia(H, movimientos, saldos, errores, avisos);
 
-  const nombreCol = (c: number | undefined) => (c === undefined ? undefined : mapeo!.nombres.get(c));
-  return {
-    hojaMovimientos: H, filas, cuenta, movimientos, errores, avisos,
-    formato: {
-      tabla: tabla.formato, hoja: H, filaCabecera: mapeo.fila,
-      columnas: Object.fromEntries(Object.entries(col).map(([k, c]) => [k, nombreCol(c)])) as Partial<Record<Campo, string>>,
-      sinReconocer: mapeo.sinReconocer, huella: mapeo.huella, fechas: orden, decimales: porDefecto, conSigno, notas: tabla.notas,
-    },
-  };
+  return { hojaMovimientos: H, filas, cuenta, movimientos, errores, avisos, formato: formatoLeido(conSigno) };
+}
+
+/** Pone ISIN a los movimientos que no lo traían (ver identificar.ts) y dice cómo se ha identificado cada producto. */
+function identificarSinIsin(
+  H: string, movs: Movimiento[], pendientes: { indice: number; nombre: string; ticker: string | null; fila: number }[],
+  catalogo: Record<string, { nombre: string }>, tickers: Map<string, string>, avisos: Incidencia[],
+) {
+  if (!pendientes.length) return;
+  const delFichero = movs.filter((m) => m.isin).map((m) => ({ isin: m.isin!, nombre: m.producto, ticker: tickers.get(m.isin!) ?? null }));
+  const lista = Object.entries(catalogo).map(([isin, c]) => ({ isin, nombre: c.nombre }));
+  const vistos = new Map<string, { id: ReturnType<typeof identificar>; filas: number[]; nombre: string }>();
+  for (const p of pendientes) {
+    const clave = (p.ticker ?? '') + '|' + normalizar(p.nombre);
+    let v = vistos.get(clave);
+    if (!v) vistos.set(clave, (v = { id: identificar(p.nombre, p.ticker, delFichero, lista), filas: [], nombre: p.nombre }));
+    v.filas.push(p.fila);
+    movs[p.indice]!.isin = v.id.isin;
+  }
+  for (const { id, filas, nombre } of vistos.values()) {
+    const donde = filas.length > 1 ? `${filas.length} filas, de la ${filas[0]} a la ${filas.at(-1)}` : `fila ${filas[0]}`;
+    const exacto = id.nombre !== undefined && normalizar(id.nombre) === normalizar(nombre);
+    const mensaje =
+      id.como === 'fichero' ? `«${nombre}» llega sin ISIN: es ${id.isin}, el mismo producto que otras filas del fichero (${donde}).`
+      : id.como === 'catalogo' ? `«${nombre}» llega sin ISIN: por el nombre es ${id.isin} (${id.nombre}) del catálogo (${donde}).${exacto ? '' : ' Confírmalo.'}`
+      : id.como === 'ambiguo' ? `«${nombre}» llega sin ISIN y encaja con varios productos (${id.candidatos!.join(', ')}): Faro no elige; lo trata como un producto aparte, ${id.isin}, hasta que el gestor lo confirme (${donde}).`
+      : `«${nombre}» llega sin ISIN y no está en el catálogo: Faro le da el identificador ${id.isin} y lo clasifica por el nombre (supuesto, ${donde}).`;
+    avisos.push({ hoja: H, fila: filas[0], mensaje });
+  }
 }
 
 function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, Decimal>, errores: Incidencia[], avisos: Incidencia[]) {

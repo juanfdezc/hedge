@@ -5,3 +5,4 @@ export * from './tabla';
 export * from './pdf';
 export * from './productos';
 export * from './preparar';
+export * from './identificar';

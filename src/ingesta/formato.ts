@@ -12,7 +12,9 @@ import type { Celda, Hoja, Valor } from './tabla';
 
 export type Campo =
   | 'fecha' | 'tipo' | 'isin' | 'ticker' | 'producto' | 'participaciones' | 'precio' | 'divisa'
-  | 'importe' | 'cargo' | 'abono' | 'importe_eur' | 'tipo_cambio' | 'comision' | 'retencion' | 'saldo';
+  | 'importe' | 'cargo' | 'abono' | 'importe_eur' | 'tipo_cambio' | 'comision' | 'retencion' | 'saldo'
+  /** Solo en extractos de posiciones: valor de mercado y coste de adquisición (total o por participación). */
+  | 'valor' | 'coste' | 'coste_unitario';
 
 /**
  * Nombres de columna por campo, ya normalizados (minúsculas, sin tildes ni signos).
@@ -30,8 +32,9 @@ export const COLUMNAS: Record<Campo, string[]> = {
     'denominacion', 'nombre del fondo', 'product', 'security', 'instrument', 'name', 'description', 'asset', 'security name', 'fund', 'product name'],
   participaciones: ['participaciones', 'titulos', 'unidades', 'cantidad', 'n titulos', 'numero de titulos', 'num titulos', 'acciones',
     'n participaciones', 'numero de participaciones', 'quantity', 'units', 'shares', 'qty', 'number of shares'],
-  precio: ['precio', 'valor liquidativo', 'precio unitario', 'cotizacion', 'precio ejecucion', 'precio de ejecucion', 'vl', 'precio medio',
-    'precio neto', 'price', 'unit price', 'nav', 'execution price', 'trade price'],
+  precio: ['precio', 'valor liquidativo', 'precio unitario', 'cotizacion', 'precio ejecucion', 'precio de ejecucion', 'vl',
+    'precio neto', 'price', 'unit price', 'nav', 'execution price', 'trade price', 'precio actual', 'ultimo precio', 'last price',
+    'current price', 'precio de mercado', 'market price', 'cotizacion actual'],
   divisa: ['divisa', 'moneda', 'divisa operacion', 'currency', 'ccy'],
   importe: ['importe', 'importe bruto', 'importe operacion', 'importe neto', 'efectivo', 'efectivo bruto', 'importe total', 'total',
     'amount', 'gross amount', 'net amount', 'value', 'consideration', 'total amount'],
@@ -42,6 +45,12 @@ export const COLUMNAS: Record<Campo, string[]> = {
   tipo_cambio: ['tipo de cambio', 'cambio', 'tc', 'fx', 'fx rate', 'exchange rate', 'cambio divisa'],
   comision: ['comision', 'comisiones', 'gastos', 'corretaje', 'comisiones y gastos', 'fee', 'fees', 'commission', 'commissions', 'charges'],
   retencion: ['retencion irpf', 'retencion', 'retenciones', 'retencion fiscal', 'withholding', 'withholding tax', 'tax withheld'],
+  valor: ['valor de mercado', 'valoracion', 'valor efectivo', 'valor actual', 'importe valorado', 'saldo valorado', 'valor de la posicion',
+    'valor en euros', 'market value', 'current value', 'position value', 'valuation', 'mkt value'],
+  coste: ['coste', 'coste total', 'coste de adquisicion', 'importe invertido', 'inversion', 'coste fiscal', 'cost basis', 'book cost',
+    'book value', 'purchase cost', 'cost', 'total cost', 'invested'],
+  coste_unitario: ['precio medio', 'coste medio', 'precio medio de compra', 'precio de compra', 'cambio medio', 'average cost', 'avg cost',
+    'average price', 'avg price', 'unit cost', 'purchase price'],
   saldo: ['saldo efectivo', 'saldo', 'saldo de efectivo', 'saldo cuenta', 'balance', 'cash balance', 'running balance'],
 };
 

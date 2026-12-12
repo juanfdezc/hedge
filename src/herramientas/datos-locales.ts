@@ -46,7 +46,7 @@ export class DatosLocales implements Datos {
       for (const k of c.carteras) {
         if (!k.movimientos) continue;
         const contenido = new Uint8Array(readFileSync(join(raiz, k.movimientos)));
-        const ex = await leerExcel(contenido);
+        const ex = await leerExcel(contenido, { catalogo });
         // Igual que el importador: lo que no está en el catálogo se clasifica por el nombre y queda marcado.
         const prep = prepararExtracto(contenido, ex, catalogo, { nombreFichero: basename(k.movimientos), servicio: k.servicio });
         if (!prep.payload) throw new Error(`${k.movimientos}: ${prep.errores.map((e) => e.mensaje).join('; ')}`);

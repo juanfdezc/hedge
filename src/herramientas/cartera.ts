@@ -43,7 +43,7 @@ export function cargarCartera(ctx: ContextoResuelto): Promise<CarteraCargada> {
         fichero: m.fichero, movs: m.movimientos, productos, st, val,
         todas: excel(m.fichero, filasDe(() => true)),
         aportaciones: excel(m.fichero, [
-          ...filasDe((x) => x.tipo === 'Ingreso' || x.tipo === 'Retirada'),
+          ...filasDe((x) => x.tipo === 'Ingreso' || x.tipo === 'Retirada' || x.tipo === 'Posición inicial'),
           ...st.traspasosExternos.map((t) => t.fila),
         ].sort((x, y) => x - y)),
         avisoPrecios: `Valorado al precio de la última operación de cada producto (datos hasta el ${fechaEs(st.fechaUltimoMovimiento)}): el extracto no trae cotizaciones de hoy.`,

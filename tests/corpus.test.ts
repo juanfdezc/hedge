@@ -3,7 +3,7 @@ import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import movimientosJson from '../datos/lucia/movimientos.json';
 import productosJson from '../datos/productos.json';
-import { leerExtracto } from '../src/ingesta';
+import { isinValido, leerExtracto } from '../src/ingesta';
 import { type Producto, procesarMovimientos, resumenFiscal, valorar } from '../src/motor';
 
 const productos = productosJson.productos as Record<string, Producto>;
@@ -12,13 +12,13 @@ const productos = productosJson.productos as Record<string, Producto>;
  * Los mismos 77 movimientos de Lucía exportados por cuatro "bancos" con formatos distintos (pnpm corpus).
  * Faro tiene que leer exactamente lo mismo de todos: si no, una cifra cambiaría según el banco.
  */
-const CORPUS = ['banco-atlantico.csv', 'northbridge-securities.xlsx', 'banca-mediterranea.xlsx', 'cuenta-digital.csv'];
+const CORPUS = ['banco-atlantico.csv', 'northbridge-securities.xlsx', 'banca-mediterranea.xlsx', 'cuenta-digital.csv', 'broker-neo-sin-isin.csv'];
 const esperado = movimientosJson.movimientos;
 const igual = (a: string | null, b: string | null) => (a === null || b === null ? a === b : new Decimal(a).eq(b));
 
 describe.each(CORPUS)('Extracto de %s', (fichero) => {
   it('se lee sin errores y da los mismos movimientos que el Excel original', async () => {
-    const ex = await leerExtracto(new Uint8Array(readFileSync(new URL(`../datos/corpus/${fichero}`, import.meta.url))));
+    const ex = await leerExtracto(new Uint8Array(readFileSync(new URL(`../datos/corpus/${fichero}`, import.meta.url))), { catalogo: productos });
     expect(ex.errores).toEqual([]);
     expect(ex.movimientos).toHaveLength(esperado.length);
     ex.movimientos.forEach((m, i) => {
@@ -32,7 +32,7 @@ describe.each(CORPUS)('Extracto de %s', (fichero) => {
   });
 
   it('y por tanto la misma cartera: 28.910,04 € con 927,00 € de efectivo', async () => {
-    const ex = await leerExtracto(new Uint8Array(readFileSync(new URL(`../datos/corpus/${fichero}`, import.meta.url))));
+    const ex = await leerExtracto(new Uint8Array(readFileSync(new URL(`../datos/corpus/${fichero}`, import.meta.url))), { catalogo: productos });
     const v = valorar(procesarMovimientos(ex.movimientos, productos), productos);
     expect(v.total.toFixed(2)).toBe('28910.04');
     expect(v.efectivo.toFixed(2)).toBe('927.00');
@@ -137,5 +137,58 @@ describe('Movimientos que no son compras ni ventas', () => {
     const ex = await csv(['Date,Type,ISIN,Description,Amount', '2026-01-02,Transfer In,,Wire from bank,1000.00', '2026-01-31,Interest,,Debit interest,-3.20'].join('\n'));
     expect(ex.errores).toEqual([]);
     expect(ex.movimientos.map((m) => [m.tipo, m.producto])).toEqual([['Ingreso', 'Wire from bank'], ['Comisión', 'Intereses deudores (Debit interest)']]);
+  });
+});
+
+describe('Productos sin ISIN', () => {
+  const csv = (t: string, catalogo = {}) => leerExtracto(new TextEncoder().encode(t), { catalogo });
+
+  it('por otra fila del fichero, por el ticker o por el catálogo', async () => {
+    const ex = await csv([
+      'Fecha;Tipo;ISIN;Ticker;Producto;Títulos;Precio;Importe',
+      '02/01/2026;Ingreso;;;;;;10000',
+      '05/01/2026;Compra;US0378331005;AAPL;Apple Inc.;10;200;2000',
+      '01/03/2026;Dividendo;;AAPL;Apple;;;100',
+      '05/03/2026;Compra;;;Fidelity MSCI World;10;50;500',
+    ].join('\n'), productos);
+    expect(ex.errores).toEqual([]);
+    expect(ex.movimientos.map((m) => m.isin)).toEqual([null, 'US0378331005', 'US0378331005', 'IE00BYX5NX33']);
+    expect(ex.avisos.map((a) => a.mensaje)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/«Apple» llega sin ISIN: es US0378331005, el mismo producto que otras filas/),
+      expect.stringMatching(/«Fidelity MSCI World» llega sin ISIN: por el nombre es IE00BYX5NX33/),
+    ]));
+  });
+
+  it('si no lo conoce, le da un identificador estable con forma de ISIN; si duda entre dos, no elige', async () => {
+    const catalogo = { IE0032620787: { nombre: 'Vanguard US 500 EUR Acc' }, IE00B1G3DH73: { nombre: 'Vanguard US 500 EUR Dist' } };
+    const t = ['Fecha;Tipo;Producto;Títulos;Precio;Importe', '02/01/2026;Ingreso;;;;5000', '05/01/2026;Compra;Fondo Raro Global;10;50;500', '06/01/2026;Compra;Vanguard US 500;1;100;100'].join('\n');
+    const [a, b] = [await csv(t, catalogo), await csv(t, catalogo)];
+    expect(a.errores).toEqual([]);
+    const [raro, vanguard] = [a.movimientos[1]!.isin!, a.movimientos[2]!.isin!];
+    expect(raro).toMatch(/^QZ[A-Z0-9]{9}\d$/);
+    expect(isinValido(raro)).toBe(true);
+    expect(b.movimientos[1]!.isin).toBe(raro);
+    expect(vanguard).toMatch(/^QZ/);
+    expect(a.avisos.map((x) => x.mensaje).join(' · ')).toMatch(/encaja con varios productos \(IE0032620787, IE00B1G3DH73\): Faro no elige/);
+  });
+});
+
+describe('Extracto que solo trae posiciones', () => {
+  it('una foto a una fecha: misma valoración que la historia completa de Lucía', async () => {
+    const ex = await leerExtracto(new Uint8Array(readFileSync(new URL('../datos/corpus/ibera-posiciones.xlsx', import.meta.url))), { catalogo: productos });
+    expect(ex.errores).toEqual([]);
+    expect(ex.formato).toMatchObject({ contenido: 'posiciones', filaCabecera: 5 });
+    expect(ex.formato!.columnas).toMatchObject({ valor: 'Valor de mercado', coste_unitario: 'Coste medio', precio: 'Precio de mercado' });
+    expect(new Set(ex.movimientos.map((m) => m.tipo))).toEqual(new Set(['Posición inicial', 'Ingreso']));
+    expect(ex.movimientos.every((m) => m.fecha === '2026-10-30')).toBe(true);
+    const st = procesarMovimientos(ex.movimientos, productos);
+    const v = valorar(st, productos);
+    expect(v.total.toFixed(2)).toBe('28910.04');
+    expect(v.efectivo.toFixed(2)).toBe('927.00');
+    // El coste viene del coste medio del banco (redondeado a 4 decimales): la plusvalía latente cuadra al euro.
+    const historia = valorar(procesarMovimientos(esperado as unknown as Parameters<typeof procesarMovimientos>[0], productos), productos);
+    const latente = (x: typeof v) => x.posiciones.reduce((s, p) => s.add(p.latente), new Decimal(0));
+    expect(latente(v).sub(latente(historia)).abs().lt(1)).toBe(true);
+    expect(ex.avisos.map((a) => a.mensaje).join(' · ')).toMatch(/Extracto de posiciones a 30\/10\/2026/);
   });
 });

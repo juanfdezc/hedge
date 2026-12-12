@@ -76,8 +76,15 @@ for (const ruta of ficheros) {
   const contenido = new Uint8Array(readFileSync(ruta));
   console.log(`\n▸ ${nombre} (${Math.round(contenido.byteLength / 1024)} KB)`);
   try {
-    if (ext === '.xlsx') {
-      const ex = await leerExcel(contenido);
+    if (ext === '.xlsx' || ext === '.csv' || ext === '.txt') {
+      const ex = await leerExcel(contenido, { catalogo });
+      if (ex.formato) {
+        const f = ex.formato;
+        console.log(`  · ${f.tabla.toUpperCase()}${f.tabla === 'xlsx' ? `, hoja «${f.hoja}»` : ''}, cabecera en la fila ${f.filaCabecera}; fechas ${f.fechas === 'dmy' ? 'día/mes' : 'mes/día'}, decimales con «${f.decimales}»${f.conSigno ? ', importes con signo' : ''}.`);
+        for (const n of f.notas) console.log(`  · ${n}`);
+        console.log(`  · Columnas: ${Object.entries(f.columnas).map(([k, v]) => `${k} ← «${v}»`).join(', ')}`);
+        if (f.sinReconocer.length) console.log(`  · Sin usar: ${f.sinReconocer.join(', ')}`);
+      }
       const prep = prepararExtracto(contenido, ex, catalogo, {
         nombreFichero: nombre, origen: o.origen, nombre: o.nombre, alias: o.alias, entidad: o.entidad, gestor: o.gestor,
         perfil: o.perfil, cartera: o.cartera, servicio: o.servicio as Servicio | undefined,
@@ -113,7 +120,7 @@ for (const ruta of ficheros) {
       if (sb) console.log(`  → Supabase: ${JSON.stringify(await importarPdf(sb, payload))}`);
     } else {
       conErrores++;
-      console.log('  ✗ Formato no soportado: usa .xlsx o .pdf');
+      console.log('  ✗ Formato no soportado: usa .xlsx, .csv o .pdf');
     }
   } catch (e) {
     conErrores++;

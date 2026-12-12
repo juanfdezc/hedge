@@ -2,15 +2,17 @@ import type Decimal from 'decimal.js';
 
 export type TipoMovimiento =
   | 'Ingreso' | 'Retirada' | 'Compra' | 'Venta' | 'Traspaso salida' | 'Traspaso entrada'
-  | 'Dividendo' | 'Cupón' | 'Interés' | 'Comisión' | 'Desdoblamiento';
+  | 'Dividendo' | 'Cupón' | 'Interés' | 'Comisión' | 'Desdoblamiento'
+  /** Lo que había en cartera al empezar (extractos que solo traen posiciones): participaciones, precio y coste. */
+  | 'Posición inicial';
 
 export const TIPOS_MOVIMIENTO: readonly TipoMovimiento[] = [
-  'Ingreso', 'Retirada', 'Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada', 'Dividendo', 'Cupón', 'Interés', 'Comisión', 'Desdoblamiento',
+  'Ingreso', 'Retirada', 'Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada', 'Dividendo', 'Cupón', 'Interés', 'Comisión', 'Desdoblamiento', 'Posición inicial',
 ];
 /** Rendimientos del capital mobiliario (LIRPF art. 25): tributan en la base del ahorro con retención del 19 %. */
 export const RENDIMIENTOS: ReadonlySet<TipoMovimiento> = new Set(['Dividendo', 'Cupón', 'Interés']);
 /** Movimientos que compran, venden o traspasan participaciones: llevan ISIN, participaciones y precio. */
-export const CON_UNIDADES: ReadonlySet<TipoMovimiento> = new Set(['Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada']);
+export const CON_UNIDADES: ReadonlySet<TipoMovimiento> = new Set(['Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada', 'Posición inicial']);
 
 /** Una fila de movimientos tal como llega del banco (importes como texto para no perder precisión). */
 export interface Movimiento {

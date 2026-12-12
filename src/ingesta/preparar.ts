@@ -1,6 +1,7 @@
 import { D, type Estado, procesarMovimientos, r2, resumenFiscal, TIPO_RETENCION, valorar, VERSION_MOTOR } from '../motor';
 import { aliasDe, type Incidencia, type Perfil, perfilDe, servicioDe, sha256 } from './comun';
 import type { Extracto, FilaBruta } from './excel';
+import { esSintetico } from './identificar';
 import type { PaginaPdf } from './pdf';
 import { type Catalogo, clasificarProducto, type FichaProducto } from './productos';
 
@@ -22,7 +23,7 @@ export interface OpcionesExtracto {
 
 /** Lo que recibe public.faro_importar_extracto. */
 export interface PayloadExtracto {
-  fichero: { nombre: string; tipo: 'xlsx'; sha256: string; bytes: number; origen: string; ruta_storage: string | null };
+  fichero: { nombre: string; tipo: 'xlsx' | 'csv'; sha256: string; bytes: number; origen: string; ruta_storage: string | null };
   cliente: { alias: string; nombre: string; entidad: string; perfil_riesgo: Perfil; gestor: string | null };
   cartera: { nombre: string; servicio: Servicio; servicio_supuesto: boolean };
   productos: (FichaProducto & { isin: string })[];
@@ -104,7 +105,7 @@ export function prepararExtracto(contenido: Uint8Array, ex: Extracto, catalogo: 
     fichas[m.isin] = ficha;
     nuevos.push({ isin: m.isin, ...ficha });
     avisos.push({
-      mensaje: `${m.isin} (${ficha.nombre}) no está en el catálogo: se trata como ${ficha.tipo === 'fondo' ? 'fondo no cotizado' : `${ficha.tipo.toUpperCase()} cotizado`} de ${ficha.clase.replace('_', ' ')}. Es un supuesto: confírmalo, porque decide el plazo de la regla de recompra (2 meses o 1 año).`,
+      mensaje: `${esSintetico(m.isin) ? `${ficha.nombre} (sin ISIN, identificador de Faro ${m.isin})` : `${m.isin} (${ficha.nombre})`} no está en el catálogo: se trata como ${ficha.tipo === 'fondo' ? 'fondo no cotizado' : `${ficha.tipo.toUpperCase()} cotizado`} de ${ficha.clase.replace('_', ' ')}. Es un supuesto: confírmalo, porque decide el plazo de la regla de recompra (2 meses o 1 año).`,
     });
   }
   for (const m of ex.movimientos) {
@@ -138,7 +139,7 @@ export function prepararExtracto(contenido: Uint8Array, ex: Extracto, catalogo: 
   const alias = op.alias ?? aliasDe(nombre);
 
   const payload: PayloadExtracto = {
-    fichero: { nombre: op.nombreFichero, tipo: 'xlsx', sha256: sha256(contenido), bytes: contenido.byteLength, origen: op.origen ?? 'importador', ruta_storage: op.rutaStorage ?? null },
+    fichero: { nombre: op.nombreFichero, tipo: ex.formato?.tabla ?? 'xlsx', sha256: sha256(contenido), bytes: contenido.byteLength, origen: op.origen ?? 'importador', ruta_storage: op.rutaStorage ?? null },
     cliente: { alias, nombre, entidad, perfil_riesgo: perfil, gestor: op.gestor ?? null },
     cartera: { nombre: cartera, servicio, servicio_supuesto: !servicioDado },
     productos: nuevos,

@@ -211,6 +211,13 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
         st.ventas.push(venta);
         break;
       }
+      case 'Posición inicial':
+        // Sin historia: un lote con el coste que da el banco (o el valor, si no lo da) y la fecha del extracto.
+        lotesDe(m.isin!).push({
+          isin: m.isin!, unidades: D(m.participaciones!), coste: importe, fechaAdquisicion: m.fecha, fila: m.fila, filasOrigen: [m.fila], perdidaPendiente: CERO,
+        });
+        st.aportaciones = st.aportaciones.add(importe);
+        break;
       case 'Comisión':
         st.efectivo = st.efectivo.sub(importe);
         st.comisiones = st.comisiones.add(importe);
