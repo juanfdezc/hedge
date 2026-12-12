@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Conversacion, Novedades } from 'faro/agente';
-import { CarpetaEntidad, type Controles, DatosLocales, type Novedad } from 'faro/herramientas';
+import { CarpetaEntidad, type Controles, DatosLocales, type Novedad, porSuCuenta } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { registrarCliente } from './sesion';
 
@@ -106,7 +106,9 @@ export async function novedadesPara(sesion: string, cliente: string): Promise<No
     .filter((n) => n.alias === cliente && !n.nuevo && (!desde || n.cuando > desde))
     .map((n) => ({ fichero: n.fichero, cuando: n.cuando, movimientos: n.movimientos.length, confirmaPropuesta: n.confirmados.length > 0 }));
   let citas: number | null = null;
-  if (c.eventos !== false) {
+  // El calendario es del banco: a quien invierte por su cuenta no se le avisa de él (no tiene «su banco» que opine).
+  const ficha = await (await datos()).cliente(cliente);
+  if (c.eventos !== false && ficha && !porSuCuenta(ficha)) {
     const hoy = new Date().toISOString().slice(0, 10);
     const hasta = new Date(Date.now() + DIAS_APERTURA * 864e5).toISOString().slice(0, 10);
     citas = ((await (await datos()).calendario())?.eventos ?? []).filter((e) => e.fecha >= hoy && e.fecha <= hasta).length;

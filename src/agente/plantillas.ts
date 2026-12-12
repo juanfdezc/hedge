@@ -393,6 +393,8 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
         partes.push(`- En los próximos días, según el calendario del banco (p. ${e.proximos[0].fuente.pagina}): ${e.proximos.slice(0, 3).map((x: Obj) => `${dia(x)}, ${x.evento}`).join('; ')}. Son sus previsiones, no certezas.`);
       }
       for (const d of e?.desvios ?? []) partes.push(`- Tu renta variable pesa un ${pct(d.rentaVariable)}, frente al ${pct(d.modelo)} de la cartera modelo de tu perfil.`);
+      // Si al final no hay nada que contar (por ejemplo, el calendario no está disponible para este cliente), no se finge.
+      if (partes.length === 1) return 'Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?';
       partes.push('¿Quieres que lo miremos con calma?');
       return partes.join('\n');
     },

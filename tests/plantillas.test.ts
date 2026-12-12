@@ -73,6 +73,11 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(conv.evidencias.cifras.some((c) => c.id === 'rentabilidad.tir_anual')).toBe(true);
   });
 
+  it('«Mientras no mirabas» nunca sale vacío: sin calendario del banco (quien invierte por su cuenta) lo dice', async () => {
+    const r = await responderApertura(nuevaConversacion(), { ultimaVisita: null, dias: 7, citas: 3, extractos: [] }, op('diego-s'));
+    expect(r.texto).toBe('Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?');
+  });
+
   it('«Mientras no mirabas» sin modelo: extracto nuevo, valor y calendario, con su página', async () => {
     const conv = nuevaConversacion();
     const r = await responderApertura(conv, {
