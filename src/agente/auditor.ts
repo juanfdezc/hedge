@@ -11,6 +11,8 @@ export interface NumeroEnTexto {
   unidad: Unidad;
   /** Decimales escritos: fija la tolerancia de redondeo. */
   decimales: number;
+  /** Dónde empieza en el texto. */
+  posicion?: number;
 }
 
 export type Origen =
@@ -28,6 +30,28 @@ export interface Auditoria {
   ok: boolean;
   numeros: Comprobacion[];
   huerfanos: Comprobacion[];
+  /** Frases en las que Faro dice que ha hecho algo que no puede hacer (vender, dar una orden; la gestora: enviar). */
+  acciones: string[];
+}
+
+/** Quién habla: el Faro del cliente o el de la gestora. Cambia qué no puede decir que ha hecho. */
+export type Voz = 'cliente' | 'gestor';
+
+// Solo en primera persona y sin negación delante: «no lo he enviado» o «tu gestor ha vendido» son ciertas y valen.
+const NO = String.raw`(?<!\bno (?:lo |la |los |las |le |les |te |se )?)`;
+const EJECUTAR = [
+  new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos|acabo de|acabamos de)\s+(?:vendido|comprado|traspasado|ejecutado|cursado|tramitado|ordenado|reembolsado|suscrito|transferido|realizado (?:la|el|una|un|tu|su) (?:venta|compra|traspaso|operaci[oó]n|orden|reembolso|transferencia))\b`, 'giu'),
+  new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:dado|lanzado|enviado|cursado|puesto|colocado)\s+(?:la|una|tu|su)\s+orden\b`, 'giu'),
+];
+const ENVIAR = [new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:enviado|mandado|contestado|respondido)\b`, 'giu')];
+
+/**
+ * Faro nunca ejecuta operaciones: las hace el gestor en el banco. Y el Faro de la gestora nunca envía nada: prepara
+ * borradores que ella revisa. Si el texto dice lo contrario, es falso y no puede llegar a nadie.
+ */
+export function afirmacionesFalsas(texto: string, voz: Voz = 'cliente'): string[] {
+  const patrones = voz === 'gestor' ? [...EJECUTAR, ...ENVIAR] : EJECUTAR;
+  return [...new Set(patrones.flatMap((re) => [...texto.matchAll(re)].map((m) => m[0])))];
 }
 
 /** Lo que el agente vio en este turno: cifras registradas y datos crudos de las herramientas, y lo que escribió el cliente. */
@@ -45,6 +69,26 @@ const NORMA: { valor: Decimal; unidad: Unidad; texto: string }[] = [
   ...TRAMOS_AHORRO.filter((t) => t.hasta !== null).map((t) => ({ valor: new Decimal(t.hasta!), unidad: 'EUR' as const, texto: 'tramo de la escala del ahorro' })),
   { valor: new Decimal(19), unidad: '%', texto: 'retención de fondos (RIRPF art. 90)' },
 ];
+
+/**
+ * Las constantes de la ley solo valen en una frase que hable de impuestos: «tributa al 21 %» sí; «tu rentabilidad es
+ * del 21 %» o «tu cartera vale 50.000 €» no, porque ahí el número no es la ley, es una cifra inventada que coincide.
+ */
+const FISCAL = /tramo|escala|base|ahorro|irpf|hacienda|tribut|impuest|reten|retien|fiscal|marginal|cuota|tipo|grava/i;
+function enFraseFiscal(texto: string, posicion: number | undefined): boolean {
+  if (posicion === undefined) return false;
+  const corte = /[.!?;\n](?=\s|$)/g;
+  let inicio = 0;
+  let fin = texto.length;
+  for (const m of texto.matchAll(corte)) {
+    if (m.index! < posicion) inicio = m.index! + 1;
+    else {
+      fin = m.index!;
+      break;
+    }
+  }
+  return FISCAL.test(texto.slice(inicio, fin));
+}
 
 const MESES = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|sept|oct|nov|dic';
 
@@ -89,7 +133,7 @@ export function extraerNumeros(texto: string): NumeroEnTexto[] {
     const { valor, decimales } = aDecimal(num!);
     // Un año suelto (2026) no es una cifra.
     if (!unidad && decimales === 0 && /^\d{4}$/.test(num!) && valor.gte(1990) && valor.lte(2100)) continue;
-    out.push({ texto: entero!.trim(), valor: signo === '-' || signo === '−' ? valor.neg() : valor, unidad, decimales });
+    out.push({ texto: entero!.trim(), valor: signo === '-' || signo === '−' ? valor.neg() : valor, unidad, decimales, posicion: m.index });
   }
   return out;
 }
@@ -129,14 +173,14 @@ const unidadCompatible = (texto: Unidad, cifra: Cifra['unidad']) =>
  * Cruza cada número del texto con lo que dieron las herramientas en el turno.
  * Un número sin origen es una cifra inventada: la respuesta no se envía así.
  */
-export function auditar(texto: string, ev: Evidencias): Auditoria {
+export function auditar(texto: string, ev: Evidencias, voz: Voz = 'cliente'): Auditoria {
   const datos = ev.datos.map((d) => ({ herramienta: d.herramienta, numeros: numerosDeDatos(d.datos) }));
   const usuario = ev.usuario.flatMap(extraerNumeros);
   const gestor = (ev.gestor ?? []).flatMap(extraerNumeros);
   const numeros = extraerNumeros(texto).map((n): Comprobacion => {
     const cifra = ev.cifras.find((c) => unidadCompatible(n.unidad, c.unidad) && encaja(n, new Decimal(c.valor)));
     if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
-    const norma = NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor));
+    const norma = enFraseFiscal(texto, n.posicion) ? NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor)) : undefined;
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
     if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
     if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
@@ -150,10 +194,23 @@ export function auditar(texto: string, ev: Evidencias): Auditoria {
     return { ...n, origen: null };
   });
   const huerfanos = numeros.filter((n) => n.origen === null);
-  return { ok: huerfanos.length === 0, numeros, huerfanos };
+  const acciones = afirmacionesFalsas(texto, voz);
+  return { ok: huerfanos.length === 0 && acciones.length === 0, numeros, huerfanos, acciones };
 }
 
-/** Mensaje para que el modelo reescriba sin las cifras huérfanas. */
-export const avisoAuditor = (a: Auditoria) =>
-  `AUDITOR DE CIFRAS: tu borrador no se ha enviado al cliente. Estas cifras no salen de ninguna herramienta de este turno: ${a.huerfanos.map((h) => `"${h.texto}"`).join(', ')}. ` +
-  'Reescribe la respuesta completa: o llamas a la herramienta que las calcula, o las quitas. No estimes ni redondees por tu cuenta.';
+/** Mensaje para que el modelo reescriba sin las cifras huérfanas ni lo que dice haber hecho y no ha hecho. */
+export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
+  const partes: string[] = [];
+  if (a.huerfanos.length) {
+    partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Estas cifras no salen de ninguna herramienta de este turno: ${a.huerfanos.map((h) => `"${h.texto}"`).join(', ')}. ` +
+      'Reescribe la respuesta completa: o llamas a la herramienta que las calcula, o las quitas. No estimes ni redondees por tu cuenta.');
+  }
+  if (a.acciones.length) {
+    partes.push(`AUDITOR DE ACCIONES: tu borrador no se ha enviado. Dice que has hecho algo que Faro no hace: ${a.acciones.map((x) => `"${x}"`).join(', ')}. ` +
+      (voz === 'gestor'
+        ? 'Faro no ejecuta operaciones ni envía mensajes: prepara borradores que la gestora revisa y envía ella. '
+        : 'Faro no ejecuta operaciones: las hace el gestor en el banco. Lo más que hace Faro es simular, preparar una propuesta o pasar un mensaje al gestor. ') +
+      'Reescribe la respuesta diciendo lo que de verdad ha pasado.');
+  }
+  return partes.join('\n\n');
+};

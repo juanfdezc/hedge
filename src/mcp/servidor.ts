@@ -3,7 +3,7 @@ import {
   CallToolRequestSchema, type CallToolResult, GetPromptRequestSchema, ListPromptsRequestSchema, ListToolsRequestSchema, McpError, ErrorCode, type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { auditar, type Evidencias } from '../agente/auditor';
+import { auditar, avisoAuditor, type Evidencias } from '../agente/auditor';
 import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { instruccionesFaro, promptFaro } from './instrucciones';
@@ -110,7 +110,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       ? { ok: true, mensaje: 'Todas las cifras tienen origen. Puedes enviar la respuesta.', cifras: citadas }
       : {
           ok: false,
-          mensaje: `No envíes este borrador. Estas cifras no salen de ninguna herramienta: ${a.huerfanos.map((h) => `"${h.texto}"`).join(', ')}. Reescribe la respuesta: o llamas a la herramienta que las calcula, o las quitas. No estimes ni redondees por tu cuenta.`,
+          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES): tu borrador no se ha enviado\. /g, '')}`,
           sin_origen: a.huerfanos.map((h) => h.texto),
           cifras: citadas,
         };

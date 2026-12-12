@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { auditar, type Evidencias, extraerNumeros } from '../src/agente/auditor';
+import { afirmacionesFalsas, auditar, type Evidencias, extraerNumeros } from '../src/agente/auditor';
 import { DatosLocales, ejecutarHerramienta } from '../src/herramientas';
 
 let ev: Evidencias;
@@ -71,5 +71,38 @@ Si vendieras todo el Vanguard U.S. 500 ganarías 1.016,04 €, te retendrían 19
 
   it('repetir lo que dijo el cliente no es inventar', () => {
     expect(auditar('Si aportas 300 € al mes…', { cifras: [], datos: [], usuario: ['Quiero aportar 300 € al mes'] }).ok).toBe(true);
+  });
+});
+
+describe('Lo que Faro no puede decir que ha hecho', () => {
+  it('ejecutar una operación: solo en primera persona y sin negación', () => {
+    expect(afirmacionesFalsas('Hecho: he vendido todo tu S&P 500.')).toEqual(['he vendido']);
+    expect(afirmacionesFalsas('Ya he dado la orden de traspaso.')).toEqual(['Ya he dado la orden']);
+    expect(afirmacionesFalsas('He realizado el traspaso que pediste.')).toEqual(['He realizado el traspaso']);
+    expect(afirmacionesFalsas('He simulado la venta y he enviado tu propuesta a tu gestor.')).toEqual([]);
+    expect(afirmacionesFalsas('Tu gestor ha vendido el fondo; ya se ve en tu cartera.')).toEqual([]);
+    expect(afirmacionesFalsas('No lo he vendido: solo es una simulación.')).toEqual([]);
+    expect(afirmacionesFalsas('La venta realizada el 12/03 te dio 894,01 €.')).toEqual([]);
+  });
+
+  it('la gestora tampoco envía: Faro prepara borradores', () => {
+    expect(afirmacionesFalsas('He enviado la respuesta a Lucía.', 'gestor')).toEqual(['He enviado']);
+    expect(afirmacionesFalsas('He enviado la respuesta a Lucía.')).toEqual([]);
+    expect(afirmacionesFalsas('He preparado el borrador; no lo he enviado.', 'gestor')).toEqual([]);
+  });
+
+  it('y la auditoría no da por buena la respuesta', () => {
+    const a = auditar('He vendido tu fondo.', { cifras: [], datos: [], usuario: [] });
+    expect(a).toMatchObject({ ok: false, huerfanos: [], acciones: ['He vendido'] });
+  });
+});
+
+describe('Constantes de la ley solo en frases de impuestos', () => {
+  const vacio: Evidencias = { cifras: [], datos: [], usuario: [] };
+  it('«tributa al 21 %» vale; «rentabilidad del 21 %» o «vale 50.000 €» no', () => {
+    expect(auditar('Lo que pase de 6.000 € tributa al 21 % en la base del ahorro.', vacio).ok).toBe(true);
+    expect(auditar('Te retienen el 19 % al vender.', vacio).ok).toBe(true);
+    expect(auditar('Tu rentabilidad anual es del 21 %.', vacio).huerfanos.map((h) => h.texto)).toEqual(['21 %']);
+    expect(auditar('Tu cartera vale 50.000,00 €.', vacio).huerfanos.map((h) => h.texto)).toEqual(['50.000,00 €']);
   });
 });

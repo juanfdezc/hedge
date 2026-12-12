@@ -7,7 +7,7 @@ import {
   type MensajeHilo, type ResultadoHerramienta,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
-import { type Auditoria, auditar, avisoAuditor, type Evidencias } from './auditor';
+import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from './auditor';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 
@@ -153,9 +153,10 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
     },
     textos: {
       rechazo: 'Con eso no puedo ayudarte. Si quieres, se lo paso a tu gestor.',
-      bloqueo: 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. ¿Quieres que se lo pase a tu gestor?',
+      bloqueo: 'No he podido comprobar todo lo que decía la respuesta, así que prefiero no dártela. ¿Quieres que se lo pase a tu gestor?',
       largo: 'Esta pregunta necesita más pasos de los que puedo dar. ¿Quieres que se la pase a tu gestor?',
     },
+    voz: 'cliente',
   });
 }
 
@@ -192,9 +193,10 @@ export async function responderGestor(conv: Conversacion, pregunta: string, op: 
     notas: async () => (primera ? [fichaGestor(op.gestor, fichas, op.hoy)] : []),
     textos: {
       rechazo: 'Con eso no puedo ayudarte.',
-      bloqueo: 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. Prueba a preguntarlo de otra forma.',
+      bloqueo: 'No he podido comprobar todo lo que decía la respuesta, así que prefiero no dártela. Prueba a preguntarlo de otra forma.',
       largo: 'Esta pregunta necesita más pasos de los que puedo dar. Prueba a dividirla.',
     },
+    voz: 'gestor',
   });
 }
 
@@ -211,6 +213,8 @@ interface Puesto {
   /** Notas de sistema de este turno (ficha en la primera, novedades…). */
   notas(): Promise<string[]>;
   textos: { rechazo: string; bloqueo: string; largo: string };
+  /** Quién habla, para el auditor: el Faro de la gestora tampoco puede decir que ha enviado nada. */
+  voz: Voz;
 }
 
 async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void }, p: Puesto): Promise<Respuesta> {
@@ -306,7 +310,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
 
     // Respuesta final: pasa por el auditor antes de guardarse.
     const texto = textoDe(msg);
-    const auditoria = auditar(texto, conv.evidencias);
+    const auditoria = auditar(texto, conv.evidencias, p.voz);
     if (auditoria.ok) {
       conv.mensajes.push({ role: 'assistant', content: msg.content });
       return cerrar(texto, auditoria);
@@ -318,11 +322,11 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       return cerrar(seguro, auditoria);
     }
     traza.reescrituras++;
-    emitir({ tipo: 'reescribiendo', huerfanos: auditoria.huerfanos.map((h) => h.texto) });
+    emitir({ tipo: 'reescribiendo', huerfanos: [...auditoria.huerfanos.map((h) => h.texto), ...auditoria.acciones] });
     // El borrador no entra en la historia. El aviso va como mensaje de sistema detrás del último mensaje del cliente.
     const ultimo = conv.mensajes.at(-1)!;
-    if (ultimo.role === 'system') ultimo.content = `${typeof ultimo.content === 'string' ? ultimo.content : ''}\n\n${avisoAuditor(auditoria)}`;
-    else conv.mensajes.push({ role: 'system', content: avisoAuditor(auditoria) });
+    if (ultimo.role === 'system') ultimo.content = `${typeof ultimo.content === 'string' ? ultimo.content : ''}\n\n${avisoAuditor(auditoria, p.voz)}`;
+    else conv.mensajes.push({ role: 'system', content: avisoAuditor(auditoria, p.voz) });
   }
   traza.bloqueada = true;
   const texto = p.textos.largo;
