@@ -35,8 +35,8 @@ export class FuentesCliente {
         return `Tu extracto del banco: ${t}${t.endsWith('…') ? '' : '.'}`;
       }
       case 'pdf': return this.informesBanco.has(e.fichero) || /^\d{2}_/.test(e.fichero)
-        ? `Informe del banco «${nombreInforme(e.fichero)}», página ${e.pagina}.`
-        : `El informe de tu cartera que manda el banco, página ${e.pagina}.`;
+        ? `Informe del banco «${nombreInforme(e.fichero)}».`
+        : 'El informe de tu cartera que manda el banco.';
       case 'norma': return `Lo que dice la ley: ${e.texto}.`;
       case 'supuesto': return `Estimación de Faro: ${e.texto.replace(/\.$/, '')}.`;
     }

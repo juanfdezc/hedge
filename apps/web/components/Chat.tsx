@@ -1,6 +1,7 @@
 'use client';
 
 import type { Sugerencia } from 'faro/agente';
+import { eur, pct } from 'faro/formato';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { type DefGrafico, Grafico } from './Grafico';
@@ -24,6 +25,10 @@ interface Turno {
   reescrituras: string[][];
   cifras: CifraCitada[];
   traza?: Traza;
+  /** Lo que Faro acaba de ofrecer («¿Quieres ver…?»): un botón con el «sí» ya escrito, que responde sin modelo. */
+  oferta?: { plantilla: string; texto: string } | null;
+  /** El cliente ha dicho «Ahora no»: el botón se va. */
+  sinOferta?: boolean;
   error?: string;
   hecho: boolean;
 }
@@ -64,8 +69,17 @@ function formas(c: CifraCitada): string[] {
   return [...f].filter((x) => x.length >= 2).sort((a, b) => b.length - a.length);
 }
 
+/** La cifra como se lee: «28.910,04 €», «79,0 %». */
+function valorDe(c: CifraCitada): string {
+  if (c.unidad === 'EUR') return eur(c.valor);
+  if (c.unidad === '%') return pct(c.valor);
+  return `${c.valor.replace('.', ',')} ${c.unidad}`;
+}
+
 /** Pinta el texto con negritas, listas y cada cifra citada como botón que abre su fuente. */
 function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[]; alCitar: (c: CifraCitada) => void }) {
+  // La cita del calendario que el cliente ha tocado: el gráfico de puntos enciende lo que puede mover.
+  const [foco, setFoco] = useState<string | null>(null);
   const marcadas = new Set<string>();
   const enlinea = (t: string, k: string) => {
     // Negritas **…** y, dentro, las cifras.
@@ -106,7 +120,7 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
           const def = /^```grafico\n(.*)\n```$/s.exec(b.trim())?.[1];
           if (!def) return [];
           try {
-            return [<Grafico key={i} def={JSON.parse(def) as DefGrafico} cifras={cifras} alCitar={alCitar} />];
+            return [<Grafico key={i} def={JSON.parse(def) as DefGrafico} cifras={cifras} alCitar={alCitar} foco={foco} />];
           } catch {
             return [];
           }
@@ -118,7 +132,24 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
           if (tramos.at(-1)?.tipo === tipo) tramos.at(-1)!.lineas.push(l);
           else tramos.push({ tipo, lineas: [l] });
         }
-        return tramos.map((t, k) => t.tipo === 'tabla' ? (
+        return tramos.map((t, k) => t.tipo === 'lista' && t.lineas.every((l) => CITA.test(l)) ? (
+          // Citas del calendario («**15/12 · Evento.** …»): una línea de tiempo. Al tocar una, el gráfico de puntos la sigue.
+          <ol key={`${i}-${k}`} className="linea-tiempo">
+            {t.lineas.map((l, j) => {
+              const m = CITA.exec(l)!;
+              const activa = foco === l;
+              const tocar = () => setFoco(activa ? null : l);
+              return (
+                <li key={j} role="button" tabIndex={0} aria-pressed={activa} className={activa ? 'activa' : undefined} onClick={tocar}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tocar(); } }}>
+                  <span className="cuando mono">{m[1]}</span>
+                  <b className="que">{enlinea(m[2]!, `${i}-${k}-${j}q`)}</b>
+                  {m[3] && <span className="resto">{enlinea(m[3], `${i}-${k}-${j}r`)}</span>}
+                </li>
+              );
+            })}
+          </ol>
+        ) : t.tipo === 'tabla' ? (
           // Se llama como función, no como componente: las cifras se marcan en esta misma pasada (React pinta dos veces en desarrollo).
           tabla(`${i}-${k}`, t.lineas, (c, clave) => enlinea(c, `${i}-${k}-${clave}`))
         ) : t.tipo === 'lista' ? (
@@ -132,6 +163,9 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
     </>
   );
 }
+
+/** Una cita del calendario en una lista: «- **15/12 (aprox.) · Evento.** lo que espera el banco…». */
+const CITA = /^\s*[-•*]\s\*\*(\d{2}\/\d{2}[^·*]*?) · ([^*]+)\*\*\s*(.*)$/;
 
 /** Una tabla en markdown (cabecera, fila de alineación y filas). Las columnas con «---:» son cifras: a la derecha. */
 function tabla(key: string, lineas: string[], celda: (texto: string, clave: string) => React.ReactNode) {
@@ -252,6 +286,18 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     };
   }, [gestor]);
 
+  // El panel de la cartera puede dejar una pregunta escrita («¿Cómo va…?»): el cliente la lee y la envía él.
+  const entrada = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const escribir = (e: Event) => {
+      setPregunta((e as CustomEvent<string>).detail);
+      entrada.current?.focus({ preventScroll: true });
+      entrada.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    window.addEventListener('faro:escribir', escribir);
+    return () => window.removeEventListener('faro:escribir', escribir);
+  }, []);
+
   useEffect(() => {
     const cerrar = (e: KeyboardEvent) => e.key === 'Escape' && setFuente(null);
     window.addEventListener('keydown', cerrar);
@@ -310,7 +356,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
         else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
         else if (evento === 'fin') {
-          actualizar((t) => ({ ...t, texto: datos.texto, cifras: datos.cifras, traza: datos.traza, hecho: true }));
+          actualizar((t) => ({ ...t, texto: datos.texto, cifras: datos.cifras, traza: datos.traza, oferta: datos.oferta ?? null, hecho: true }));
           // Ha dejado un borrador en un hilo: la consola lo enseña en el cuadro de respuesta.
           if (gestor && (datos.traza?.llamadas as { nombre: string; ok: boolean }[] | undefined)?.some((l) => l.nombre === 'borrador_respuesta' && l.ok)) router.refresh();
         }
@@ -331,15 +377,18 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
   }
 
   const actual = turnos.at(-1);
+  // El cliente ve tres sugerencias, las que aún no ha usado; la gestora, todas en una fila que se desliza.
+  const usadas = new Set(turnos.map((t) => t.pregunta));
+  const visibles = gestor ? sugerencias : sugerencias.filter((s) => !usadas.has(s.texto)).slice(0, 3);
   const estado = ocupado
     ? (actual?.apertura ? 'Mirando qué ha cambiado…' : actual?.pasos.length ? (gestor ? 'Mirando las carteras…' : 'Mirando tu cartera…') : 'Pensando…')
     : gestor ? 'Te ayuda con las carteras de tus clientes, con la fuente de cada cifra' : 'Te responde con cifras de tu cartera, cada una con su fuente';
 
   return (
-    <main className="tarjeta" style={{ flex: '999 1 560px', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(gestor ? { height: '100%', minHeight: 0 } : { minHeight: 'calc(100vh - 120px)' }) }}>
-      <div style={{ minHeight: 84, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '14px 24px', borderBottom: '1px solid var(--linea)' }}>
+    <main className={`tarjeta ${gestor ? '' : 'chat-cliente'}`} style={{ flex: '999 1 560px', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', ...(gestor ? { overflow: 'hidden', height: '100%', minHeight: 0 } : {}) }}>
+      <div className="cabeza-chat" style={{ minHeight: 84, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '14px 24px', borderBottom: '1px solid var(--linea)' }}>
         <Mascota estado={ocupado ? 'piensa' : 'quieto'} />
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 180px', minWidth: 0 }}>
           <b style={{ fontWeight: 700, fontSize: 17 }}>Faro</b>
           <span style={{ fontSize: 13, color: 'var(--gris)' }} aria-live="polite">{estado}</span>
         </div>
@@ -347,27 +396,29 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--gris)', maxWidth: 340, textAlign: 'right' }}>{nota}</span>
       </div>
 
-      <div ref={caja} style={{ position: 'relative', flex: 1, minHeight: 0, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
+      <div ref={caja} className="conversacion" style={{ position: 'relative', flex: 1, minHeight: 0, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
         {fuente && (
-          <div role="dialog" aria-label="De dónde sale la cifra" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 32px))', zIndex: 20, background: 'var(--tinta)', color: '#fff', borderRadius: 24, padding: '18px 22px', boxShadow: '0 24px 48px rgba(14,16,32,.28)' }}>
+          <div role="dialog" aria-label="De dónde sale la cifra" className="recibo">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--cian)' }}>{gestor ? 'FUENTE' : 'DE DÓNDE SALE'}</span>
-              <b style={{ fontWeight: 600, flex: 1 }}>{gestor ? conNombres(fuente.etiqueta, nombres) : fuente.etiqueta}</b>
-              <button onClick={() => setFuente(null)} aria-label="Cerrar" style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'rgba(255,255,255,.08)', color: '#fff', cursor: 'pointer', fontSize: 20 }}>×</button>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--violeta-osc)' }}>{gestor ? 'FUENTE DE LA CIFRA' : 'RECIBO DE LA CIFRA'}</span>
+              <button onClick={() => setFuente(null)} aria-label="Cerrar" className="cerrar">×</button>
             </div>
-            {gestor || !fuente.explicacion?.length ? (
-              <p className="mono" style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6, color: '#D9D8EA' }}>{fuente.fuente}</p>
-            ) : (
-              <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {fuente.explicacion.map((x) => <li key={x} style={{ fontSize: 14, lineHeight: 1.5, color: '#E6E5F2' }}>{x}</li>)}
-              </ul>
+            <div className="valor">{valorDe(fuente)}</div>
+            <b style={{ fontWeight: 600, fontSize: 16, display: 'block', marginTop: 2 }}>{gestor ? conNombres(fuente.etiqueta, nombres) : fuente.etiqueta}</b>
+            <dl>
+              <dt>De dónde sale</dt>
+              {gestor || !fuente.explicacion?.length ? (
+                <dd className="mono" style={{ fontSize: 13 }}>{fuente.fuente}</dd>
+              ) : fuente.explicacion.map((x) => <dd key={x}>{x}</dd>)}
+              {fuente.calculo && <><dt>Cómo se calcula</dt><dd>{fuente.calculo}</dd></>}
+            </dl>
+            {!gestor && (
+              <p className="pie"><span className="punto" />
+                {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Faro solo la cita.' : 'La calcula el motor con tus datos del banco, no la escribe Faro.'}
+              </p>
             )}
-            {fuente.calculo && <p style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: '#A9AECB' }}>{gestor ? 'Cálculo' : 'Cómo se calcula'}: {fuente.calculo}</p>}
-            {!gestor && <p style={{ marginTop: 8, fontSize: 12, color: '#8E93B4' }}>
-              {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Faro solo la cita.' : 'La calcula el motor del banco con tus datos, no la escribe Faro.'}
-            </p>}
             {gestor && (fuente.evidencias ?? []).some((e) => e.tipo === 'excel' || e.tipo === 'pdf') && (
-              <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {(fuente.evidencias ?? []).flatMap((e, i) => (e.tipo === 'excel' || e.tipo === 'pdf' ? [<BotonFuente key={i} compacto fuente={e.tipo === 'excel' ? { tipo: 'excel', fichero: e.fichero, filas: e.filas } : { tipo: 'pdf', fichero: e.fichero, pagina: e.pagina }} titulo={fuente.etiqueta} />] : []))}
               </div>
             )}
@@ -385,7 +436,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         {!gestor && !turnos.length && (
           <div style={{ margin: 'auto 0', maxWidth: 560 }}>
             <p style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.2 }}>
-              Hola, {nombre.split(' ')[0]}. Pregúntame lo que quieras de <em className="gr">tu cartera</em>.
+              Pregúntame lo que quieras de <em className="gr">tu cartera</em>.
             </p>
             <p style={{ marginTop: 10, fontSize: 15, color: 'var(--gris)', lineHeight: 1.5 }}>
               Las cifras las calcula el motor del banco, no yo. Toca cualquier cifra subrayada para ver de dónde sale.
@@ -443,6 +494,13 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               </div>
             )}
 
+            {!gestor && t.hecho && t.oferta && !t.sinOferta && i === turnos.length - 1 && (
+              <div className="entra oferta" role="group" aria-label="Lo que te ofrece Faro">
+                <button className="boton oscuro" disabled={ocupado} onClick={() => preguntar(t.oferta!.texto, t.oferta!.plantilla)}>{t.oferta.texto}</button>
+                <button className="boton" disabled={ocupado} onClick={() => setTurnos((ts) => ts.map((x) => (x === t ? { ...x, sinOferta: true } : x)))}>Ahora no</button>
+              </div>
+            )}
+
             {gestor && t.hecho && t.cifras.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>
                 <span style={{ fontSize: 12, color: 'var(--gris)', marginRight: 4 }}>Fuentes:</span>
@@ -460,16 +518,16 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         <div ref={final} />
       </div>
 
-      <div style={{ padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14, background: '#FBFAFE' }}>
-        <div className={gestor ? 'sugerencias-fila' : undefined} style={{ display: 'flex', flexWrap: gestor ? 'nowrap' : 'wrap', gap: 10 }}>
-          {sugerencias.map((s) => (
+      <div className={gestor ? undefined : 'barra-pregunta'} style={gestor ? { padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14, background: '#FBFAFE' } : undefined}>
+        <div className="sugerencias-fila" style={{ display: 'flex', flexWrap: 'nowrap', gap: 10 }}>
+          {visibles.map((s) => (
             <button key={s.texto} className="sug" disabled={ocupado} onClick={() => preguntar(s.texto, s.plantilla)}>{s.texto}</button>
           ))}
           {turnos.length > 0 && <button className="sug" disabled={ocupado} onClick={nueva} style={{ marginLeft: 'auto', color: 'var(--gris)' }}>Nueva conversación</button>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }} style={{ display: 'flex', gap: 10, alignItems: 'center', borderRadius: 30, padding: '6px 6px 6px 22px', background: '#fff', boxShadow: '0 1px 2px rgba(14,16,32,.06), 0 10px 28px rgba(14,16,32,.08)' }}>
           <label htmlFor="faro-q" className="oculto">Pregunta a Faro</label>
-          <input id="faro-q" value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregúntale a Faro por tus clientes…' : 'Pregúntale a Faro lo que quieras de tu cartera…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
+          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregúntale a Faro por tus clientes…' : 'Pregúntale a Faro lo que quieras de tu cartera…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
           <button className="boton primario" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta" style={{ width: 48, height: 48, padding: 0, borderRadius: 24, background: 'var(--degradado)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>

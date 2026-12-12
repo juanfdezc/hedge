@@ -16,7 +16,7 @@ type Obj = Record<string, any>;
 /** Resultados de las herramientas, por nombre (y por `nombre:cartera` si se pidieron para una cartera). */
 export type Resultados = Map<string, ResultadoHerramienta>;
 
-export const TIPOS_GRAFICO = ['evolucion', 'reparto', 'frente_al_modelo', 'plan', 'productos'] as const;
+export const TIPOS_GRAFICO = ['evolucion', 'reparto', 'frente_al_modelo', 'plan', 'productos', 'puntos'] as const;
 export type TipoGrafico = (typeof TIPOS_GRAFICO)[number];
 
 /** Lo que dice el gráfico, para el modelo: cuándo enseñarlo. */
@@ -26,6 +26,7 @@ export const PARA_QUE: Record<TipoGrafico, string> = {
   frente_al_modelo: 'su reparto frente a la cartera modelo de su perfil («¿me alejo de mi perfil?»; no en no asesoradas)',
   plan: 'su reparto hoy, con el plan para volver al perfil y en el modelo (después de plan_al_modelo)',
   productos: 'cuánto vale cada producto («¿qué tengo?», «¿cómo va cada producto?»)',
+  puntos: 'su cartera en cien puntos por clase de activo, para ver qué parte toca algo (lo que viene en el calendario, un tema)',
 };
 
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -93,6 +94,28 @@ const DEFINICIONES: Record<TipoGrafico, Definicion> = {
           tipo: 'barras', titulo: 'Cómo se reparte tu cartera', unidad: 'EUR',
           etiquetas: conDinero.map((x) => CLASE[x]),
           series: [{ nombre: 'Tu cartera', cifras: conDinero.map((x) => id(rs, 'resumen_cartera', `resumen.${k.id}.importe.${x}`)) }],
+        },
+      };
+    },
+  },
+  puntos: {
+    llamadas: () => [['resumen_cartera', {}]],
+    construir(rs, c) {
+      const r = ok(rs, 'resumen_cartera');
+      if (!r) return { motivo: fallo(rs, 'resumen_cartera') };
+      const k = (r.carteras as Obj[]).find((x) => x.id === c) ?? (r.carteras.length === 1 ? r.carteras[0] : null);
+      if (!k) return { motivo: 'Tiene varias carteras: di de cuál (cartera).' };
+      if (!k.importePorClase) return { motivo: `El informe del banco de la ${k.nombre} agrupa por tipo de producto, no por clase de activo.` };
+      // De más a menos peso: los puntos de la clase que más pesa van primero.
+      const conDinero = CLASES.filter((x) => k.importePorClase[x] !== '0.00').sort((a, b) => Number(k.porClase?.[b] ?? 0) - Number(k.porClase?.[a] ?? 0));
+      if (conDinero.length < 2) return { motivo: 'Todo está en una sola clase: no hay reparto que dibujar.' };
+      return {
+        grafico: {
+          // Sin cifras en el título ni en la nota: las palabras del gráfico también pasan por el auditor.
+          tipo: 'puntos', titulo: 'Tu cartera, punto a punto', unidad: '%',
+          etiquetas: conDinero.map((x) => CLASE[x]),
+          series: [{ nombre: 'Tu cartera', cifras: conDinero.map((x) => id(rs, 'resumen_cartera', `resumen.${k.id}.peso.${x}`)) }],
+          nota: 'Cada punto es una centésima parte de tu cartera.',
         },
       };
     },

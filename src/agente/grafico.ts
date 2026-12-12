@@ -9,15 +9,19 @@ import type { Cifra } from '../herramientas';
  */
 export const esquemaGrafico = z
   .object({
-    /** barras: categorías con una o varias series (tu reparto frente al modelo; hoy y después). linea: en el tiempo. */
-    tipo: z.enum(['barras', 'linea']),
+    /**
+     * barras: categorías con una o varias series (tu reparto frente al modelo; hoy y después). linea: en el tiempo.
+     * puntos: una sola serie de pesos (%) dibujada como cien puntos, para ver qué parte de la cartera toca algo.
+     */
+    tipo: z.enum(['barras', 'linea', 'puntos']),
     titulo: z.string().min(1).max(120),
     unidad: z.enum(['EUR', '%']),
     etiquetas: z.array(z.string().min(1).max(60)).min(1).max(40),
     series: z.array(z.object({ nombre: z.string().min(1).max(40), cifras: z.array(z.string().min(1).max(200).nullable()) })).min(1).max(3),
     nota: z.string().max(240).optional(),
   })
-  .refine((g) => g.series.every((s) => s.cifras.length === g.etiquetas.length), 'Cada serie necesita una cifra (o null) por etiqueta.');
+  .refine((g) => g.series.every((s) => s.cifras.length === g.etiquetas.length), 'Cada serie necesita una cifra (o null) por etiqueta.')
+  .refine((g) => g.tipo !== 'puntos' || (g.unidad === '%' && g.series.length === 1), 'Un gráfico de puntos lleva una sola serie de pesos (%).');
 
 export type Grafico = z.infer<typeof esquemaGrafico>;
 

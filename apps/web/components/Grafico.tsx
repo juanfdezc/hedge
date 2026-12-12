@@ -5,7 +5,7 @@ import { eur, pct } from 'faro/formato';
 /** Lo que el chat sabe de una cifra citada: su valor y, al tocarla, su fuente. */
 export interface CifraDelGrafico { id: string; etiqueta: string; valor: string; unidad: string }
 interface Serie { nombre: string; cifras: (string | null)[] }
-export interface DefGrafico { tipo: 'barras' | 'linea'; titulo: string; unidad: 'EUR' | '%'; etiquetas: string[]; series: Serie[]; nota?: string }
+export interface DefGrafico { tipo: 'barras' | 'linea' | 'puntos'; titulo: string; unidad: 'EUR' | '%'; etiquetas: string[]; series: Serie[]; nota?: string }
 
 const COLORES = ['var(--violeta)', 'var(--cian)', 'var(--gris-claro)'];
 const texto = (v: string, u: string) => (u === 'EUR' ? eur(v) : pct(v));
@@ -16,7 +16,11 @@ const corto = (n: number, u: string) => (u === 'EUR' ? `${eur(Math.round(n).toFi
  * Un gráfico de una respuesta de Faro. No trae números: trae ids de cifras del motor, y aquí se buscan entre las cifras
  * del turno. Cada barra o punto abre la fuente de su cifra. Si falta alguna cifra (la respuesta aún llega), espera.
  */
-export function Grafico<C extends CifraDelGrafico>({ def, cifras, alCitar }: { def: DefGrafico; cifras: C[]; alCitar: (c: C) => void }) {
+export function Grafico<C extends CifraDelGrafico>({ def, cifras, alCitar, foco = null }: {
+  def: DefGrafico; cifras: C[]; alCitar: (c: C) => void;
+  /** Puntos: el texto de la cita que el cliente ha tocado; se encienden las clases que nombra. */
+  foco?: string | null;
+}) {
   const porId = new Map(cifras.map((c) => [c.id, c]));
   const faltan = def.series.some((s) => s.cifras.some((id) => id && !porId.has(id)));
   if (faltan) return <div className="grafico-chat cargando">Preparando el gráfico…</div>;
@@ -25,13 +29,14 @@ export function Grafico<C extends CifraDelGrafico>({ def, cifras, alCitar }: { d
     <figure className="grafico-chat" aria-label={def.titulo}>
       <figcaption>
         <b>{def.titulo}</b>
-        {def.series.length > 1 && (
+        {def.series.length > 1 && def.tipo !== 'puntos' && (
           <span className="leyenda">
             {def.series.map((s, i) => <span key={s.nombre}><i style={{ background: COLORES[i] }} />{s.nombre}</span>)}
           </span>
         )}
       </figcaption>
-      {def.tipo === 'barras' ? <Barras def={def} valor={valor} alCitar={alCitar} /> : <Linea def={def} valor={valor} alCitar={alCitar} />}
+      {def.tipo === 'puntos' ? <Puntos def={def} valor={valor} alCitar={alCitar} foco={foco} />
+        : def.tipo === 'barras' ? <Barras def={def} valor={valor} alCitar={alCitar} /> : <Linea def={def} valor={valor} alCitar={alCitar} />}
       {def.nota && <p className="nota">{def.nota}</p>}
     </figure>
   );
@@ -119,5 +124,53 @@ function Linea<C extends CifraDelGrafico>({ def, valor, alCitar }: { def: DefGra
         );
       })}
     </svg>
+  );
+}
+
+/** El color de cada clase de activo, el mismo en todo Faro. */
+const COLOR_CLASE: Record<string, string> = {
+  'renta variable': 'var(--violeta)', 'renta fija': 'var(--cian)', liquidez: 'var(--gris-claro)', alternativos: '#d33d82', oro: '#d4a017',
+};
+const colorClase = (e: string, i: number) => COLOR_CLASE[e.toLowerCase()] ?? COLORES[i % COLORES.length]!;
+
+/**
+ * Cien puntos, uno por cada centésima parte de la cartera. Se reparten por el mayor resto, para que sumen cien aunque los
+ * pesos vengan redondeados. Con una cita tocada (`foco`), se encienden solo las clases que nombra («Afecta a tu renta fija…»).
+ */
+function Puntos<C extends CifraDelGrafico>({ def, valor, alCitar, foco }: { def: DefGrafico; valor: (id: string | null) => C | null; alCitar: (c: C) => void; foco: string | null }) {
+  const clases = def.etiquetas.map((e, i) => ({ e, i, c: valor(def.series[0]!.cifras[i] ?? null) })).filter((x): x is { e: string; i: number; c: C } => !!x.c);
+  const pesos = clases.map((x) => Math.max(0, Number(x.c.valor)));
+  const total = pesos.reduce((a, b) => a + b, 0) || 1;
+  const exactos = pesos.map((p) => (p / total) * 100);
+  const n = exactos.map(Math.floor);
+  const orden = exactos.map((v, k) => ({ k, resto: v - Math.floor(v) })).sort((a, b) => b.resto - a.resto);
+  for (let f = 100 - n.reduce((a, b) => a + b, 0), j = 0; f > 0; f--, j++) n[orden[j % orden.length]!.k]! += 1;
+  // La cita habla de «tu renta fija y tu renta variable»: se buscan los nombres después de «afecta a tu».
+  const tramo = foco ? foco.toLowerCase().split('afecta a tu').slice(1).join(' ') : '';
+  const encendida = (e: string) => !foco || tramo.includes(e.toLowerCase());
+  const encendidos = clases.reduce((a, x, k) => a + (foco && encendida(x.e) ? n[k]! : 0), 0);
+  const puntos = clases.flatMap((x, k) => Array.from({ length: n[k]! }, () => x));
+  return (
+    <div className="puntos">
+      <div className="rejilla" aria-hidden="true">
+        {puntos.map((x, j) => (
+          <i key={j} style={{ background: colorClase(x.e, x.i), opacity: encendida(x.e) ? 1 : 0.16, animationDelay: `${j * 6}ms` }} />
+        ))}
+      </div>
+      <div className="lado">
+        <p className="lectura" aria-live="polite">
+          {!foco ? 'Toca una cita para ver qué parte de tu cartera puede mover.'
+            : encendidos ? <><b>{encendidos}</b> de cada 100 € de tu cartera están en lo que puede mover esta cita.</>
+            : 'Esta cita no toca directamente nada de tu cartera.'}
+        </p>
+        <div className="clases">
+          {clases.map((x) => (
+            <button key={x.e} onClick={() => alCitar(x.c)} title={x.c.etiqueta} style={{ opacity: encendida(x.e) ? 1 : 0.45 }}>
+              <i style={{ background: colorClase(x.e, x.i) }} />{x.e}<span>{texto(x.c.valor, def.unidad)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

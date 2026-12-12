@@ -33,6 +33,15 @@ interface Paso {
   ev: Evidencia[];
 }
 
+/**
+ * La visión del comité en palabras de cliente, sin «infraponderar» ni páginas: la página va en la evidencia del modelo.
+ * `conActivo`: la primera vez dice «el comité del banco»; la segunda, solo «el comité».
+ */
+function enClaro(v: { vision: string; activo: string }, conActivo = true): string {
+  const que = v.vision === 'sobreponderar' ? 'prefiere tener más de lo normal' : v.vision === 'infraponderar' ? 'prefiere tener menos de lo normal' : 'mantiene el peso normal';
+  return `En «${v.activo}», el comité ${conActivo ? 'del banco ' : ''}${que}`;
+}
+
 export async function planAlModelo(ctx: ContextoResuelto, prefijo: string) {
   const c = await cargarCartera(ctx);
   const modelo = await ctx.datos.carteraModelo(ctx.ficha.perfil);
@@ -72,7 +81,7 @@ export async function planAlModelo(ctx: ContextoResuelto, prefijo: string) {
       pasos.push({
         op: todo ? { tipo: 'traspaso', isin: o.isin, destino: destino.isin, todo: true } : { tipo: 'traspaso', isin: o.isin, destino: destino.isin, importe: imp.toNumber() },
         importe: imp, origen: o.nombre, destino: destino.nombre,
-        porque: `Traspaso entre fondos, sin tributar: sobra ${o.clase?.replace('_', ' ')} y falta ${cl.replace('_', ' ')}.${vo ? ` El comité está en «${vo.vision}» en ${vo.activo} (p. ${vo.pagina}).` : ''}${vd && vd !== vo ? ` En ${vd.activo}, «${vd.vision}» (p. ${vd.pagina}).` : ''}`,
+        porque: `Traspaso entre fondos, sin tributar: sobra ${o.clase?.replace('_', ' ')} y falta ${cl.replace('_', ' ')}.${vo ? ` ${enClaro(vo)}.` : ''}${vd && vd !== vo ? ` ${enClaro(vd, false)}.` : ''}`,
         ev: [...c.evidenciaPosicion(o.isin), ...c.evidenciaPosicion(destino.isin), evModelo, norma(NORMA_TRASPASO)],
       });
       o.libre = o.libre.sub(imp);
@@ -97,7 +106,7 @@ export async function planAlModelo(ctx: ContextoResuelto, prefijo: string) {
       pasos.push({
         op: { tipo: 'venta', isin: v.isin, importe: imp.toNumber() },
         importe: imp, origen: v.nombre,
-        porque: `Venta para la liquidez que pide el modelo, de lo que sobra (${v.clase!.replace('_', ' ')}). ${v.latente.lt(0) ? 'Está en pérdidas: no paga impuestos.' : 'Tiene ganancias: tributa la ganancia de la parte que se vende.'}${vv ? ` El comité está en «${vv.vision}» en ${vv.activo} (p. ${vv.pagina}).` : ''}`,
+        porque: `Venta para la liquidez que pide el modelo, de lo que sobra (${v.clase!.replace('_', ' ')}). ${v.latente.lt(0) ? 'Está en pérdidas: no paga impuestos.' : 'Tiene ganancias: tributa la ganancia de la parte que se vende.'}${vv ? ` ${enClaro(vv)}.` : ''}`,
         ev: [...c.evidenciaPosicion(v.isin), evModelo],
       });
       v.libre = v.libre.sub(imp);

@@ -1,4 +1,4 @@
-import { fichaCliente, GRAFICOS_CHAT, SISTEMA, VERSION_PROMPT } from '../agente/prompt';
+import { fichaCliente, FUENTES_CHAT, GRAFICOS_CHAT, SISTEMA, VERSION_PROMPT } from '../agente/prompt';
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** En el chat el auditor va dentro del bucle. Por MCP no controlamos el bucle: el modelo tiene que pedir la auditoría. */
@@ -13,13 +13,16 @@ const FUENTES = `
 - Las herramientas devuelven los números en formato técnico (28910.04). Escríbelos en formato español (28.910,04 €).`;
 
 /** Por MCP no hay gráficos (el harness no los dibuja); las tablas sí. */
+/** Por MCP no hay cifras que tocar: la fuente va en el texto si el cliente la pide. */
+const FUENTES_MCP = '- Si el cliente pregunta de dónde sale una cifra, díselo con la fuente que trae la herramienta.';
 const TABLAS_MCP = '## Tablas\n- Si comparas varios productos con varias cifras cada uno, usa una tabla en markdown: se lee mejor que una lista.';
 if (!SISTEMA.includes(GRAFICOS_CHAT)) throw new Error('prompt.ts ha cambiado: revisa los gráficos en src/mcp/instrucciones.ts');
+if (!SISTEMA.includes(FUENTES_CHAT)) throw new Error('prompt.ts ha cambiado: revisa las fuentes en src/mcp/instrucciones.ts');
 if (!SISTEMA.includes(AUDITOR_CHAT)) throw new Error('prompt.ts ha cambiado: revisa la frase del auditor en src/mcp/instrucciones.ts');
 
 /** El sistema completo de Faro adaptado a un harness externo, con la ficha del cliente. Es el prompt "faro" del servidor. */
 export function promptFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
-  return `${SISTEMA.replace(AUDITOR_CHAT, AUDITOR_MCP).replace(GRAFICOS_CHAT, TABLAS_MCP)}${FUENTES}\n\n${fichaCliente(f, hoy, controles)}\n\n(prompt ${VERSION_PROMPT}, servidor MCP)`;
+  return `${SISTEMA.replace(AUDITOR_CHAT, AUDITOR_MCP).replace(GRAFICOS_CHAT, TABLAS_MCP).replace(FUENTES_CHAT, FUENTES_MCP)}${FUENTES}\n\n${fichaCliente(f, hoy, controles)}\n\n(prompt ${VERSION_PROMPT}, servidor MCP)`;
 }
 
 /**

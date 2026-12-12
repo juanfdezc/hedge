@@ -213,7 +213,7 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(catalogo(ficha, { proponer: false }).map((h) => h.nombre)).not.toContain('crear_propuesta');
   });
 
-  it('la fuente de cada cifra, dicha al cliente en palabras: movimientos con fecha, informes con página, ley y estimaciones', async () => {
+  it('la fuente de cada cifra, dicha al cliente en palabras: movimientos con fecha, informes sin página, ley y estimaciones', async () => {
     const fl = await FuentesCliente.crear(datos, (await datos.cliente('lucia-m'))!);
     const res = ok(await llamar('lucia-m', 'resumen_cartera'));
     expect(fl.explicar(cifra(res, 'resumen.lucia.valor'))).toEqual(['Tu extracto del banco: 77 movimientos, del 17/11/2025 al 30/10/2026.']);
@@ -224,11 +224,11 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
       expect.stringMatching(/^Lo que dice la ley: .*37/),
     ]);
     const modelo = ok(await llamar('lucia-m', 'comparar_con_modelo')).cifras.find((c) => c.evidencias.some((e) => e.tipo === 'pdf'))!;
-    expect(fl.explicar(modelo)).toContain('Informe del banco «Orvenza Comite Inversiones 18nov2026», página 5.');
+    expect(fl.explicar(modelo)).toContain('Informe del banco «Orvenza Comite Inversiones 18nov2026».');
 
     const fb = await FuentesCliente.crear(datos, (await datos.cliente('cliente-b'))!);
     const b = ok(await llamar('cliente-b', 'resumen_cartera'));
-    expect(fb.explicar(b.cifras[0]!)[0]).toMatch(/^El informe de tu cartera que manda el banco, página \d+\.$/);
+    expect(fb.explicar(b.cifras[0]!)[0]).toBe('El informe de tu cartera que manda el banco.');
   });
 
   it('el visor abre el extracto original en las filas citadas; solo ficheros que Faro conoce, nunca una ruta', async () => {

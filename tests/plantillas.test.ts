@@ -90,7 +90,7 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(r.texto).toBe('Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?');
   });
 
-  it('«Mientras no mirabas» sin modelo: extracto nuevo, valor y calendario, con su página', async () => {
+  it('«Mientras no mirabas» sin modelo: extracto nuevo, valor, calendario sin páginas y la cartera en cien puntos', async () => {
     const conv = nuevaConversacion();
     const r = await responderApertura(conv, {
       ultimaVisita: '2026-12-10T09:00:00.000Z', dias: 7, citas: 3,
@@ -100,7 +100,11 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(r.texto).toMatch(/desde tu última visita, el 10\/12/);
     expect(r.texto).toMatch(/ya trae lo que le propusiste a tu gestor/);
     expect(r.texto).toContain('28.910,04 €');
-    expect(r.texto).toMatch(/calendario del banco \(p\. 2\)/);
+    // Sin páginas: el cliente ve la fuente al tocar cada cifra.
+    expect(r.texto).toContain('según el calendario del banco:');
+    expect(r.texto).not.toMatch(/\(p\. \d/);
+    // Su cartera en cien puntos, con los pesos del motor, junto a las citas.
+    expect(r.texto).toMatch(/```grafico\n\{"tipo":"puntos".*resumen\.lucia\.peso\.renta_variable/);
     expect(r.texto).toContain('79,0 %');
     // Cada cita, en lenguaje claro; si le toca, el peso de la clase una sola vez (la renta variable ya la ha dicho arriba).
     expect(r.texto).toMatch(/\*\*16\/12 · Comité de Inversiones de Orvenza\.\*\* El comité del banco revisará su cartera modelo después de la Reserva Federal\./);
@@ -150,6 +154,9 @@ describe('el carril sin modelo (respuestas fijas)', () => {
 
   it('«¿Cómo volvería a mi perfil?»: el plan del motor, sin modelo y sin enviar nada', async () => {
     const r = await responderPlantilla(nuevaConversacion(), 'volver', op('lucia-m'));
+    // Lo que dice el comité, en palabras de cliente: sin jerga ni páginas (la fuente va en cada cifra).
+    expect(r.texto).toContain('el comité del banco prefiere tener menos de lo normal');
+    expect(r.texto).not.toMatch(/ponderar|\(p\. \d/);
     expect(r.texto).toMatch(/1\. Traspasar todo de Vanguard U\.S\. 500/);
     expect(r.texto).toMatch(/del 54,0 % al 7,0 %/);
     expect(r.texto).toMatch(/subiría 65,10 €/);

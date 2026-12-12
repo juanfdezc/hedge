@@ -2,7 +2,7 @@ import { sugerenciasCliente } from 'faro/agente';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
-import { Panel } from '@/components/Panel';
+import { Hero, Panel } from '@/components/Panel';
 import { datos, inicioVisita } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
 import { SERVICIO } from '@/lib/formato';
@@ -29,9 +29,13 @@ export default async function Cliente() {
           </span>
         ))}
       </Cabecera>
-      <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-        <Panel cliente={s.usuario} />
-        <Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Faro te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />
+      {/* El chat es la pantalla: arriba el saldo, debajo la conversación; la cartera, al lado (debajo, en el móvil). */}
+      <div className="rejilla-cliente">
+        <div className="principal-cliente">
+          <Hero cliente={s.usuario} nombre={u.nombre} />
+          <Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Faro te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />
+        </div>
+        <Panel cliente={s.usuario} gestora={u.gestor ? (usuario(u.gestor)?.nombre ?? null) : null} porSuCuenta={ficha.canal === 'por_su_cuenta'} />
       </div>
     </div>
   );

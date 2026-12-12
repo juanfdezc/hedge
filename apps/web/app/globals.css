@@ -157,3 +157,108 @@ button { font-family: inherit; }
 .sugerencias-fila { overflow-x: auto; scrollbar-width: none; margin: 0 -24px; padding: 2px 24px; }
 .sugerencias-fila::-webkit-scrollbar { display: none; }
 .sugerencias-fila .sug { flex: none; white-space: nowrap; }
+
+/* ——— El cliente (decisión 43): la conversación es la pantalla. ——— */
+.rejilla-cliente { max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.principal-cliente { flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.tu-cartera { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
+@media (max-width: 1000px) { .tu-cartera { position: static; } }
+
+.hero { border-radius: 32px; padding: clamp(22px, 3vw, 32px) clamp(20px, 3vw, 36px); }
+.chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--suave); color: var(--tinta); font-size: 14px; font-weight: 600; }
+.linea-hero { width: 100%; height: 110px; display: block; overflow: visible; }
+.trazo-hero { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dibujar 1200ms cubic-bezier(0.4, 0, 0.2, 1) 200ms forwards; }
+
+.chat-cliente { flex: none !important; overflow: clip; min-height: min(760px, calc(100vh - 120px)); }
+/* La conversación crece con la página (sin barra de desplazamiento propia): la barra de la pregunta flota abajo. */
+.chat-cliente .conversacion { flex: 1 0 auto !important; overflow: visible !important; }
+/* La barra de la pregunta flota sobre la página mientras se lee la conversación. */
+.barra-pregunta { position: sticky; bottom: 0; z-index: 6; padding: 22px 24px 20px; display: flex; flex-direction: column; gap: 12px; background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff 30%); border-radius: 0 0 32px 32px; }
+.barra-pregunta form { box-shadow: 0 0 0 1px var(--linea), 0 12px 32px rgba(14, 16, 32, 0.1) !important; }
+
+/* Lo que Faro ofrece: el «sí» ya escrito. */
+.oferta { display: flex; flex-wrap: wrap; gap: 8px; }
+.oferta .boton { min-height: 42px; font-size: 14px; }
+
+/* El recibo de una cifra: qué es, de dónde sale y cómo se calcula. En el móvil, una hoja desde abajo. */
+.recibo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(480px, calc(100vw - 32px)); z-index: 30; background: #fff; border-radius: 28px; padding: 18px 22px 18px; box-shadow: 0 0 0 1px var(--linea), 0 30px 60px rgba(14, 16, 32, 0.22); animation: recibo 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.recibo .cerrar { margin-left: auto; width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--suave); color: var(--tinta); cursor: pointer; font-size: 20px; }
+.recibo .valor { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.recibo dl { margin: 14px 0 0; padding-top: 10px; border-top: 1px dashed #dcdbe8; }
+.recibo dt { font: 500 11px var(--fuente-mono), monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gris); margin-top: 8px; }
+.recibo dd { margin: 3px 0 0; font-size: 14px; line-height: 1.5; }
+.recibo .pie { margin-top: 14px; display: flex; gap: 8px; align-items: center; font-size: 13px; line-height: 1.4; color: var(--cian-osc); background: var(--cian-claro); padding: 9px 12px; border-radius: 14px; }
+@keyframes recibo { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes hoja { from { transform: translateY(100%); } }
+@media (max-width: 640px) {
+  .recibo { left: 0; right: 0; bottom: 0; width: auto; transform: none; border-radius: 28px 28px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); animation: hoja 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+
+/* Lo que viene en el calendario: una línea de tiempo. Al tocar una cita, los puntos de la cartera la siguen. */
+.linea-tiempo { list-style: none; margin: 0 0 0 6px; padding: 0 0 0 20px; border-left: 2px solid var(--linea); display: flex; flex-direction: column; gap: 10px; }
+.linea-tiempo li { position: relative; padding: 12px 16px; border-radius: 18px; background: var(--suave); cursor: pointer; font-size: 14px; line-height: 1.55; transition: background 0.2s, box-shadow 0.2s; outline: none; }
+.linea-tiempo li::before { content: ''; position: absolute; left: -28px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--gris-claro); box-shadow: 0 0 0 4px #fff; transition: background 0.2s; }
+.linea-tiempo li:hover, .linea-tiempo li:focus-visible { background: #ecebf6; }
+.linea-tiempo li.activa { background: var(--violeta-claro); box-shadow: inset 0 0 0 1.5px var(--violeta); }
+.linea-tiempo li.activa::before { background: var(--violeta); }
+.linea-tiempo .cuando { display: block; font-size: 11px; letter-spacing: 0.04em; color: var(--gris); }
+.linea-tiempo .que { display: block; font-size: 15px; font-weight: 600; margin: 1px 0 2px; }
+.linea-tiempo .resto { color: #3a3e5c; }
+
+/* Cien puntos: cada uno, una centésima parte de la cartera. */
+.grafico-chat .puntos { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; }
+.grafico-chat .rejilla { display: grid; grid-template-columns: repeat(10, 14px); gap: 6px; flex: none; }
+.grafico-chat .rejilla i { width: 14px; height: 14px; border-radius: 50%; display: block; transition: opacity 0.35s; animation: aparecer 300ms both; }
+.grafico-chat .lado { flex: 1 1 200px; display: flex; flex-direction: column; gap: 12px; }
+.grafico-chat .lectura { font-size: 15px; line-height: 1.5; }
+.grafico-chat .lectura b { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
+.grafico-chat .clases { display: flex; flex-direction: column; gap: 2px; }
+.grafico-chat .clases button { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 4px 0; min-height: 30px; font-size: 13px; color: var(--tinta); cursor: pointer; text-align: left; transition: opacity 0.2s; }
+.grafico-chat .clases i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.grafico-chat .clases span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--gris); }
+
+/* «Tu cartera». */
+.conmutador { display: inline-flex; padding: 3px; border-radius: 20px; background: var(--suave); }
+.conmutador button { border: 0; background: none; min-height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 500; color: var(--gris); cursor: pointer; }
+.conmutador button[aria-selected='true'] { background: var(--tinta); color: #fff; }
+.capsulas { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; margin-top: 14px; }
+.capsulas > div { border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.capsulas span { font-size: 12px; color: var(--gris); display: inline-flex; align-items: center; gap: 6px; }
+.capsulas span i { width: 8px; height: 8px; border-radius: 50%; }
+.capsulas b { white-space: nowrap; font-size: 14px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.capsulas small { font-size: 12px; color: var(--gris); }
+.fila-producto { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: 16px; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background 0.15s; }
+.fila-producto:hover { background: var(--suave); }
+.fila-producto + .fila-producto { border-top: 1px solid var(--linea); border-radius: 0; }
+.fila-producto .nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fila-producto .nombre b { font-size: 14px; font-weight: 500; line-height: 1.35; }
+.fila-producto .nombre small { font-size: 12px; color: var(--gris); }
+.fila-producto .peso { height: 4px; border-radius: 2px; background: var(--linea); margin-top: 5px; overflow: hidden; }
+.fila-producto .peso i { display: block; height: 4px; border-radius: 2px; }
+.fila-producto .cifras { text-align: right; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.fila-producto .cifras b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fila-producto .cifras small { font-size: 12px; font-weight: 500; }
+.gestora { display: flex; align-items: center; gap: 12px 14px; padding: 18px 20px; flex-wrap: wrap; }
+.gestora > div { flex: 1 1 200px; }
+.gestora .boton { min-height: 40px; font-size: 14px; flex: 1 0 100%; }
+
+@media (max-width: 640px) {
+  .pagina { padding: 0 12px 32px; }
+  .chat-cliente { border-radius: 26px !important; }
+  .barra-pregunta { padding: 18px 14px 14px; border-radius: 0 0 26px 26px; }
+  .barra-pregunta .sugerencias-fila { margin: 0 -14px; padding: 2px 14px; }
+  .barra-pregunta .sug { min-height: 40px; font-size: 13px; padding: 0 14px; }
+}
+@media (max-width: 640px) {
+  .chat-cliente .cabeza-chat { padding: 12px 16px !important; min-height: 72px !important; }
+  .chat-cliente .cabeza-chat > span:last-child { margin-left: 0 !important; text-align: left !important; max-width: none !important; }
+  .chat-cliente .conversacion { padding: 20px 16px !important; }
+}
+.pie-hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-top: 8px; font-size: 11px; color: var(--gris); }
+.leyenda-hero { display: inline-flex; gap: 14px; }
+.leyenda-hero i { display: inline-block; vertical-align: 3px; margin-right: 6px; }
+@media (max-width: 640px) {
+  .linea-hero { height: 90px; }
+  /* Las fechas a los lados y la leyenda debajo, en su propia línea. */
+  .leyenda-hero { order: 3; flex-basis: 100%; }
+}

@@ -1,9 +1,15 @@
 import { datosPanel } from '@/lib/faro';
-import { CLASE, eur, eurPartes, fecha, pct, perfil as perfilTexto, SERVICIO } from '@/lib/formato';
-import type { Comparacion, Posicion, Resumen } from '@/lib/tipos';
+import { eur, eurPartes, fecha, pct, SERVICIO } from '@/lib/formato';
+import type { Posicion, Resumen } from '@/lib/tipos';
+import { type Capsula, type Mov, type Producto, TuCartera } from './TuCartera';
 
-function Euros({ v, tam, signo = false }: { v: string; tam: number; signo?: boolean }) {
-  const p = eurPartes(v, signo);
+type Obj = Record<string, any>;
+const CLASES = ['renta_variable', 'renta_fija', 'liquidez', 'alternativos', 'oro'];
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const mes = (iso: string) => `${MES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+function Euros({ v, tam }: { v: string; tam: number | string }) {
+  const p = eurPartes(v);
   return (
     <span className="cifra-grande" style={{ fontSize: tam }}>
       {p.entero}
@@ -12,141 +18,90 @@ function Euros({ v, tam, signo = false }: { v: string; tam: number; signo?: bool
   );
 }
 
-const SIGLAS: Record<string, string> = { renta_variable: 'RV', renta_fija: 'RF', liquidez: 'LQ', alternativos: 'AL', oro: 'AU' };
-
-/**
- * Panel izquierdo del cliente: saldo, perfil frente al modelo y posiciones. Cada cifra sale de las mismas
- * herramientas que usa Faro (el motor), no de la página: si el motor cambia, el panel cambia con él.
- */
-const VISION: Record<string, { texto: string; fondo: string; color: string }> = {
-  sobreponderar: { texto: 'Comité: sobreponderar', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
-  neutral: { texto: 'Comité: neutral', fondo: 'var(--fondo)', color: 'var(--gris)' },
-  infraponderar: { texto: 'Comité: infraponderar', fondo: 'var(--naranja-claro)', color: '#7A2E0A' },
-};
-
-/** La visión del comité sobre la línea de la matriz en la que, por su nombre, cae el producto (supuesto), con su página. */
-function Vision({ v }: { v: { linea: string | null; vision?: string; antes?: string; pagina?: number } }) {
-  const e = VISION[v.vision ?? 'neutral']!;
-  const cambio = v.antes && v.antes !== v.vision ? ` (antes ${v.antes})` : '';
+/** La evolución del valor frente a lo aportado, a fin de cada mes (herramienta `evolucion`). Sin ejes: es un vistazo. */
+function Linea({ puntos }: { puntos: { fecha: string; valor: string; aportado: string }[] }) {
+  const W = 600, H = 120, M = 6;
+  const todos = puntos.flatMap((p) => [Number(p.valor), Number(p.aportado)]);
+  const min = Math.min(...todos), max = Math.max(...todos);
+  const x = (j: number) => M + (j * (W - 2 * M)) / (puntos.length - 1);
+  const y = (v: number) => M + (1 - (v - min) / (max - min || 1)) * (H - 2 * M);
+  const camino = (k: 'valor' | 'aportado') => puntos.map((p, j) => `${j ? 'L' : 'M'}${x(j).toFixed(1)},${y(Number(p[k])).toFixed(1)}`).join(' ');
+  const valor = camino('valor');
   return (
-    <span title={`${v.linea}: así lo encuadra Faro por el nombre del producto (supuesto). Comité de inversiones, p. ${v.pagina}.`}
-      className="mono" style={{ display: 'inline-block', marginTop: 4, fontSize: 11, padding: '2px 8px', borderRadius: 8, background: e.fondo, color: e.color, fontWeight: 400 }}>
-      {e.texto}{cambio} · p. {v.pagina}
-    </span>
+    <figure style={{ margin: '18px 0 0' }} aria-label="Cómo ha ido tu cartera, mes a mes">
+      <svg viewBox={`0 0 ${W} ${H}`} className="linea-hero" preserveAspectRatio="none" role="img">
+        <path d={`${valor} L${x(puntos.length - 1)},${H} L${x(0)},${H} Z`} fill="var(--violeta)" opacity="0.08" />
+        <path d={camino('aportado')} fill="none" stroke="var(--gris-claro)" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+        <path className="trazo-hero" d={valor} fill="none" stroke="var(--violeta)" strokeWidth="3" vectorEffect="non-scaling-stroke" pathLength={1} />
+      </svg>
+      <figcaption className="mono pie-hero">
+        <span>{mes(puntos[0]!.fecha)}</span>
+        <span className="leyenda-hero">
+          <span><i style={{ width: 12, height: 3, borderRadius: 2, background: 'var(--violeta)' }} />Valor</span>
+          <span><i style={{ width: 12, height: 0, borderTop: '2px dashed var(--gris-claro)' }} />Lo que has aportado</span>
+        </span>
+        <span>{mes(puntos.at(-1)!.fecha)}</span>
+      </figcaption>
+    </figure>
   );
 }
 
-export async function Panel({ cliente }: { cliente: string }) {
+/**
+ * Arriba del chat: cuánto vale su cartera, cuánto lleva ganado y cómo ha ido. Como en Tuyo, el saldo grande y los céntimos
+ * en gris. Todo sale de las herramientas (el motor), no de la página.
+ */
+export async function Hero({ cliente, nombre }: { cliente: string; nombre: string }) {
   const resumen = await datosPanel<Resumen>(cliente, 'resumen_cartera');
-  if (!resumen) return <section className="tarjeta">No hay datos de este cliente.</section>;
+  if (!resumen) return null;
   const varias = resumen.carteras.length > 1;
-  const principal = resumen.carteras[0]!;
-  const comparacion = varias ? null : await datosPanel<Comparacion>(cliente, 'comparar_con_modelo');
-  const posiciones = varias ? null : await datosPanel<{ posiciones: Posicion[] }>(cliente, 'posiciones');
-  // Lo que dice el comité de cada producto (solo asesoradas y discrecionales: la herramienta no cruza las no asesoradas).
-  const comite = varias ? null : await datosPanel<{ tusProductos: { productos: { producto: string; linea: string | null; vision?: string; antes?: string; pagina?: number }[] }[] }>(cliente, 'vision_comite');
-  const vision = new Map((comite?.tusProductos[0]?.productos ?? []).filter((p) => p.linea).map((p) => [p.producto, p]));
-  const perfil = `${perfilTexto(resumen.perfil).toUpperCase()}${resumen.perfilEscala ? ` · ${resumen.perfilEscala}` : ''}`;
-
+  const k = resumen.carteras[0]!;
+  const rent = varias ? null : await datosPanel<Obj>(cliente, 'rentabilidad');
+  const evo = varias ? null : await datosPanel<{ puntos: { fecha: string; valor: string; aportado: string }[] }>(cliente, 'evolucion');
+  const anual = rent && Number(rent.dias) >= 365;
   return (
-    <aside style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <section className="tarjeta" style={{ borderRadius: 32, padding: '32px 28px 24px', textAlign: 'center' }}>
-        <div style={{ fontSize: 15, color: 'var(--gris)' }}>{varias ? 'Tus carteras' : 'Tu cartera'}</div>
-        <div style={{ marginTop: 6 }}>
-          <Euros v={varias ? resumen.valorTotal! : principal.valor} tam={50} />
-        </div>
-        {principal.resultado && !varias && (
-          <div style={{ display: 'inline-flex', marginTop: 12, padding: '6px 12px', borderRadius: 14, background: 'var(--cian-claro)', color: 'var(--cian-osc)', fontSize: 13, fontWeight: 600 }}>
-            {eur(principal.resultado, true)} sobre lo aportado
-          </div>
+    <section className="tarjeta hero">
+      {/* «Cliente B» es un alias, no un nombre: entonces, solo «Hola». */}
+      <p style={{ fontSize: 15, color: 'var(--gris)' }}>Hola{/^cliente\b/i.test(nombre) ? '' : `, ${nombre.split(' ')[0]}`}. {varias ? 'Tus carteras valen' : 'Tu cartera vale'}</p>
+      <div style={{ marginTop: 4 }}><Euros v={varias ? resumen.valorTotal! : k.valor} tam="clamp(40px, 7vw, 64px)" /></div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+        {!varias && k.resultado && (
+          <span className="chip" style={{ background: k.resultado.startsWith('-') ? 'var(--naranja-claro)' : 'var(--cian-claro)', color: k.resultado.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
+            {eur(k.resultado, true)} desde que empezaste
+          </span>
         )}
-        {!varias && principal.efectivo && principal.invertido && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 22, textAlign: 'left' }}>
-            <div style={{ background: 'var(--suave)', borderRadius: 22, padding: 16 }}>
-              <div style={{ fontSize: 13, color: 'var(--gris)' }}>Liquidez</div>
-              <div style={{ marginTop: 4 }}><Euros v={principal.efectivo} tam={22} /></div>
-            </div>
-            <div style={{ background: 'var(--tinta)', color: '#fff', borderRadius: 22, padding: 16 }}>
-              <div style={{ fontSize: 13, color: '#B9B7D6' }}>Invertido</div>
-              <div style={{ marginTop: 4 }}><Euros v={principal.invertido} tam={22} /></div>
-            </div>
-          </div>
-        )}
-        {varias && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, textAlign: 'left' }}>
-            {resumen.carteras.map((k) => (
-              <div key={k.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--suave)', borderRadius: 18, padding: '12px 14px' }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>
-                  <b style={{ fontWeight: 600 }}>{k.nombre}</b>
-                  <br />
-                  <span style={{ fontSize: 12, color: 'var(--gris)' }}>{SERVICIO[k.servicio]}{k.rentabilidadAnioPct ? ` · ${pct(k.rentabilidadAnioPct)} en el año` : ''}</span>
-                </span>
-                <b style={{ fontSize: 15, fontWeight: 600 }}>{eur(k.valor)}</b>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="mono" style={{ marginTop: 14, fontSize: 11, color: 'var(--gris)' }}>
-          {principal.fuente} · datos a {fecha(principal.fechaDatos)}
-        </p>
-      </section>
+        {rent?.tirAnual && <span className="chip">{anual ? `${pct(rent.tirAnual)} al año` : `${pct(rent.tirPeriodo)} en ${rent.dias} días`}</span>}
+        {varias && resumen.carteras.map((c) => <span key={c.id} className="chip">{SERVICIO[c.servicio]} · {eur(c.valor)}</span>)}
+      </div>
+      {evo && evo.puntos.length >= 4 && <Linea puntos={evo.puntos} />}
+      <p className="mono" style={{ marginTop: 12, fontSize: 11, color: 'var(--gris)' }}>Datos a {fecha(k.fechaDatos)} · {k.fuente}</p>
+    </section>
+  );
+}
 
-      {comparacion && (
-        <section className="tarjeta">
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>Tú frente a tu perfil</h2>
-            <span className="mono etiqueta">{perfil}</span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 18 }}>
-            {comparacion.clases.filter((c) => Number(c.cartera) > 0 || Number(c.modelo) > 0).map((c) => (
-              <div key={c.clase}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                  <span>{CLASE[c.clase as keyof typeof CLASE] ?? c.clase}</span>
-                  <span><b>{pct(c.cartera)}</b> <span style={{ color: 'var(--gris)' }}>· modelo {pct(c.modelo)}</span></span>
-                </div>
-                <div className="barra">
-                  <div style={{ width: `${Math.min(100, Number(c.cartera))}%` }} />
-                  <span style={{ left: `${Math.min(99, Number(c.modelo))}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: 16, marginTop: 16, fontSize: 12, color: 'var(--gris)' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i style={{ width: 14, height: 8, borderRadius: 4, background: 'var(--violeta)', display: 'inline-block' }} />Tú</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><i style={{ width: 4, height: 12, borderRadius: 2, background: 'var(--cian)', display: 'inline-block' }} />Cartera modelo del comité del {fecha(comparacion.comite)}</span>
-          </div>
-        </section>
-      )}
+/** «Tu cartera»: clases, productos y movimientos, y quién es su gestora. */
+export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string; gestora: string | null; porSuCuenta: boolean }) {
+  const resumen = await datosPanel<Resumen & { carteras: (Resumen['carteras'][number] & Obj)[] }>(cliente, 'resumen_cartera');
+  if (!resumen) return <aside className="tu-cartera"><section className="tarjeta">No hay datos de este cliente.</section></aside>;
+  const varias = resumen.carteras.length > 1;
+  const k = resumen.carteras[0]!;
+  const posiciones = varias ? null : await datosPanel<{ posiciones: Posicion[] }>(cliente, 'posiciones');
+  // Los últimos movimientos: los de los cuatro meses antes de la fecha de los datos.
+  const desde = new Date(new Date(k.fechaDatos).getTime() - 120 * 864e5).toISOString().slice(0, 10);
+  const movs = varias ? null : await datosPanel<{ movimientos: Obj[] }>(cliente, 'movimientos', { desde });
 
-      {posiciones && posiciones.posiciones.length > 0 && (
-        <section className="tarjeta" style={{ padding: '22px 24px' }}>
-          <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>Posiciones</h2>
-          <p style={{ margin: '2px 0 6px', fontSize: 12, color: 'var(--gris)' }}>Valor hoy · lo que ganas o pierdes y su rentabilidad sobre lo que invertiste</p>
-          {[...posiciones.posiciones].sort((a, b) => Number(b.valor) - Number(a.valor)).map((p) => {
-            const rv = p.clase === 'renta_variable';
-            return (
-              <div key={p.isin} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0' }}>
-                <span style={{ width: 40, height: 40, borderRadius: 14, background: rv ? 'var(--violeta-claro)' : 'var(--cian-claro)', color: rv ? 'var(--violeta)' : 'var(--cian-osc)', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 12, flex: 'none' }}>
-                  {SIGLAS[p.clase] ?? '··'}
-                </span>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500 }}>
-                  {p.nombre}
-                  <br />
-                  <span style={{ fontSize: 12, color: 'var(--gris)', fontWeight: 400 }}>{p.tipo === 'etf' ? 'ETF' : 'Fondo'} · {CLASE[p.clase as keyof typeof CLASE] ?? p.clase} · {pct(p.peso)}</span>
-                  {vision.get(p.nombre) && <Vision v={vision.get(p.nombre)!} />}
-                </span>
-                <span style={{ textAlign: 'right', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  {eur(p.valor)}
-                  <br />
-                  <span title="Plusvalía latente y rentabilidad sobre lo invertido (coste FIFO)" style={{ fontSize: 12, fontWeight: 500, color: p.latente.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
-                    {eur(p.latente, true)}{p.rentabilidad != null && <> · {p.rentabilidad.startsWith('-') ? '' : '+'}{pct(p.rentabilidad)}</>}
-                  </span>
-                </span>
-              </div>
-            );
-          })}
-        </section>
-      )}
-    </aside>
+  const capsulas: Capsula[] = !varias && k.importePorClase
+    ? CLASES.filter((c) => k.importePorClase[c] && k.importePorClase[c] !== '0.00').map((c) => ({ clase: c, importe: k.importePorClase[c], peso: k.porClase?.[c] ?? '0' }))
+    : [];
+  const productos: Producto[] = [...(posiciones?.posiciones ?? [])]
+    .sort((a, b) => Number(b.valor) - Number(a.valor))
+    .map((p) => ({ isin: p.isin, nombre: p.nombre, tipo: p.tipo, clase: p.clase, valor: p.valor, peso: p.peso, latente: p.latente, rentabilidad: p.rentabilidad ?? null }));
+  const movimientos: Mov[] = (movs?.movimientos ?? []).slice(-8).reverse()
+    .map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, producto: m.producto, importe: m.importe }));
+  return (
+    <TuCartera
+      capsulas={capsulas} productos={productos} movimientos={movimientos} gestora={gestora} porSuCuenta={porSuCuenta}
+      carteras={resumen.carteras.map((c) => ({ id: c.id, nombre: c.nombre, servicio: SERVICIO[c.servicio], valor: c.valor, ...(c.rentabilidadAnioPct ? { rentabilidadAnioPct: c.rentabilidadAnioPct } : {}) }))}
+      fuente={`${k.fuente} · datos a ${fecha(k.fechaDatos)}`}
+    />
   );
 }

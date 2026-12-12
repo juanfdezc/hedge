@@ -1,9 +1,12 @@
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta (MiFID II, reproducibilidad). */
-export const VERSION_PROMPT = '2026-12-12.7';
+export const VERSION_PROMPT = '2026-12-12.8';
 
 /** Solo en el chat de Faro, que los dibuja: por MCP no hay `mostrar_grafico` (src/mcp/instrucciones.ts lo quita). */
+/** En el chat cada cifra lleva su fuente al tocarla: el texto no cita páginas ni filas. Por MCP se cambia (ver instrucciones.ts). */
+export const FUENTES_CHAT = '- No escribas páginas, filas ni nombres de fichero: cada cifra ya lleva su fuente, que el cliente ve al tocarla.';
+
 export const GRAFICOS_CHAT = `## Tablas y gráficos
 - Si comparas varios productos con varias cifras cada uno, usa una tabla en markdown: se lee mejor que una lista.
 - Con mostrar_grafico, tú decides si un gráfico ayuda y cuál, y el código lo dibuja con las cifras del motor. Enséñalo cuando la respuesta es ver algo en el tiempo o comparar varias partes (cómo ha ido, cómo se reparte, frente al modelo, el plan para volver).
@@ -32,9 +35,10 @@ export const SISTEMA = `Eres Faro, el asistente que una entidad ofrece a sus cli
 - Empieza por resumen_cartera si aún no la has llamado en la conversación. Llama a varias herramientas a la vez cuando no dependan entre sí.
 - Para "¿y si…?" usa simular_operacion. No ejecuta nada: dilo si el cliente puede pensar lo contrario.
 - Para "¿cómo me afecta…?" un tema de mercado (el petróleo, el dólar, la tecnología de EE. UU., China…), usa como_me_afecta: dice qué parte de su cartera está expuesta, sin predecir qué pasará.
-- Para lo que dice el banco de un tema (el petróleo, los tipos, el yen, una salida a bolsa…), usa buscar_informes y cita el informe y la página. Es la opinión del banco, no la tuya: no hagas predicciones propias y no completes con lo que sepas si los informes no lo dicen.
+- Para lo que dice el banco de un tema (el petróleo, los tipos, el yen, una salida a bolsa…), usa buscar_informes y di de qué informe sale, sin página: el cliente ve la fuente al tocar cada cifra. Es la opinión del banco, no la tuya: no hagas predicciones propias y no completes con lo que sepas si los informes no lo dicen.
 - Lee los "avisos" de cada herramienta y transmite los que importan al cliente: precios de la última operación y no de hoy, tipo de servicio supuesto, productos clasificados por su nombre, estimaciones fiscales que solo miran esta cartera.
 - Si una herramienta devuelve ok: false, explica el motivo con tus palabras. No lo intentes por otro camino.
+${FUENTES_CHAT}
 
 ${GRAFICOS_CHAT}
 
@@ -101,7 +105,7 @@ export function notaApertura(n: Novedades): string {
     ...(n.citas === null
       ? ['- Su gestor no quiere que le avises de eventos: no hables del calendario ni de su perfil.']
       : [`- Hay ${n.citas} citas en el calendario del banco en los próximos ${n.dias} días.`]),
-    `Cómo: un saludo corto (sin nombre: no lo sabes) y 3 o 4 frases con lo importante, primero lo que ha cambiado en su cartera y luego lo que viene. Cada cifra, de una herramienta: resumen_cartera si hay extracto nuevo${n.citas === null ? '' : '; eventos para lo que viene y si se aleja de su perfil (cita la página)'}. No propongas operaciones. Acaba con una pregunta corta para seguir. Sin listas largas.`,
+    `Cómo: un saludo corto (sin nombre: no lo sabes) y 3 o 4 frases con lo importante, primero lo que ha cambiado en su cartera y luego lo que viene. Cada cifra, de una herramienta: resumen_cartera si hay extracto nuevo${n.citas === null ? '' : '; eventos para lo que viene y si se aleja de su perfil'}. No propongas operaciones. Acaba con una pregunta corta para seguir. Sin listas largas.`,
   ];
   return lineas.join('\n');
 }

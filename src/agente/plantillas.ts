@@ -152,7 +152,7 @@ const QUE_VIENE: Plantilla = {
     const partes: string[] = [];
     if (!e.proximos.length) partes.push('El calendario del banco no tiene citas en las próximas semanas.');
     else {
-      partes.push(`Según el calendario del banco (p. ${e.proximos[0].fuente.pagina}), lo próximo es:`);
+      partes.push('Según el calendario del banco, lo próximo es:');
       partes.push(((d) => e.proximos.slice(0, 4).map((x: Obj) => cita(x, pesosDe(ok(rs, 'resumen_cartera')), d)))(new Set<string>()).join('\n'));
       partes.push('Son previsiones del comité del banco, no certezas.');
     }
@@ -193,10 +193,10 @@ const COMITE: Plantilla = {
   redactar(rs) {
     const d = ok(rs, 'vision_comite');
     if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'vision_comite')}`;
-    const partes = [`El comité del banco del ${fecha(d.comite)} resume así su visión (p. ${d.resumen.pagina}): «${d.resumen.texto}»`];
+    const partes = [`El comité del banco del ${fecha(d.comite)} resume así su visión: «${d.resumen.texto}»`];
     const lineas: string[] = [];
     for (const k of d.tusProductos ?? []) {
-      for (const p of k.productos) if (p.linea && p.vision !== 'neutral') lineas.push(`- ${p.producto} (${pct(p.peso)} de tu cartera): por su nombre, cae en «${p.linea}», que el comité ${p.vision === 'sobreponderar' ? 'sobrepondera' : 'infrapondera'} (p. ${p.pagina}).`);
+      for (const p of k.productos) if (p.linea && p.vision !== 'neutral') lineas.push(`- ${p.producto} (${pct(p.peso)} de tu cartera): por su nombre, cae en «${p.linea}», donde el comité ${p.vision === 'sobreponderar' ? 'prefiere tener más de lo normal' : 'prefiere tener menos de lo normal'}.`);
     }
     if (lineas.length) partes.push(`De lo que tienes:\n${lineas.join('\n')}`);
     else if (!(d.tusProductos ?? []).length) partes.push('En una cartera no asesorada te cuento la visión general del comité, pero no la cruzo con tus productos.');
@@ -269,10 +269,16 @@ const QUE_PUEDO: Plantilla = {
   ].join('\n\n'),
 };
 
-/** Lo que opina el comité de un tema, en una frase por línea de su matriz, con la página. */
-function opinionBanco(b: Obj | null | undefined): string | null {
+/** La visión del comité dicha al cliente, sin jerga. */
+const VISION_CLARA: Record<string, string> = { sobreponderar: 'prefiere tener más de lo normal', infraponderar: 'prefiere tener menos de lo normal', neutral: 'mantiene el peso normal' };
+
+/** Lo que opina el comité de un tema, en una frase por línea de su matriz. La página, solo para la gestora (el cliente la ve en la fuente). */
+function opinionBanco(b: Obj | null | undefined, conPagina = false): string | null {
   if (!b?.lineas?.length) return null;
-  const l = b.lineas.map((x: Obj) => `${x.antes ? `pasa «${x.activo}» de ${x.antes} a ${x.vision}` : `deja «${x.activo}» en ${x.vision}`} (p. ${x.pagina}): ${minus(x.motivo)}`);
+  // La gestora lee la jerga del comité y su página; el cliente, lo mismo en palabras.
+  const l = b.lineas.map((x: Obj) => conPagina
+    ? `${x.antes ? `pasa «${x.activo}» de ${x.antes} a ${x.vision}` : `deja «${x.activo}» en ${x.vision}`} (p. ${x.pagina}): ${minus(x.motivo)}`
+    : `${x.antes && x.antes !== x.vision ? 'ahora ' : ''}${VISION_CLARA[x.vision] ?? x.vision} en «${x.activo}»: ${minus(x.motivo)}`);
   return `El comité del banco del ${fecha(b.fecha)} ${l.join('; ')}. Es su opinión, no una previsión.`;
 }
 
@@ -495,6 +501,10 @@ export interface OpcionesPlantilla extends Contexto, OpcionesFijas {
 }
 
 /** ¿Vale la plantilla para estas carteras y este tipo de cliente? */
+/** Lo que dice en el chat el botón de una oferta: el «sí» ya escrito. */
+const BOTON_OFERTA: Record<string, string> = { cada_producto: 'Sí, producto a producto', volver: 'Sí, calcúlalo', perfil: 'Sí, compáralo con mi perfil' };
+export const textoOferta = (id: string): string => BOTON_OFERTA[id] ?? 'Sí, por favor';
+
 export function plantillaValida(id: string, ficha: FichaCliente): boolean {
   const p = plantillaDeCliente(id);
   return !!p && sirve(p, ficha);
@@ -556,7 +566,10 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
       if (conCitas) {
         // Si ya ha dicho cuánto pesa la renta variable, no lo repite en cada cita.
         const dichos = new Set<string>(e?.desvios?.length ? ['renta_variable'] : []);
-        texto.push(`**Lo que viene**, según el calendario del banco (p. ${e!.proximos[0].fuente.pagina}):\n${e!.proximos.slice(0, 3).map((x: Obj) => cita(x, pesosDe(r), dichos)).join('\n')}`);
+        texto.push(`**Lo que viene**, según el calendario del banco:\n${e!.proximos.slice(0, 3).map((x: Obj) => cita(x, pesosDe(r), dichos)).join('\n')}`);
+        // Su cartera en cien puntos: en el chat, al tocar una cita se encienden los que puede mover.
+        const cien = bloqueDe('puntos', rs);
+        if (cien && e!.proximos.slice(0, 3).some((x: Obj) => (x.clases ?? []).some((cl: string) => Number(pesosDe(r)?.[cl] ?? 0) > 0))) texto.push(cien);
         texto.push('Son previsiones del banco, no certezas.');
       }
       if (ofreceVolver(rs)) texto.push('¿Quieres ver cómo volvería tu cartera a tu perfil?');
@@ -661,7 +674,7 @@ const BRENT: PlantillaGestora = {
         }).join('\n')}`);
       }
       if (t.sinExposicionDirecta.length) partes.push(`Sin exposición directa: ${t.sinExposicionDirecta.join(', ')}. ${t.indirecta}`);
-      const b = opinionBanco(t.banco);
+      const b = opinionBanco(t.banco, true);
       if (b) partes.push(b);
       return partes.join('\n\n');
     }).join('\n\n');
