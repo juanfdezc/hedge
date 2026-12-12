@@ -17,6 +17,7 @@ export type Origen =
   | { tipo: 'cifra'; id: string }
   | { tipo: 'dato'; herramienta: string }
   | { tipo: 'usuario' }
+  | { tipo: 'gestor' }
   | { tipo: 'norma'; texto: string };
 
 export interface Comprobacion extends NumeroEnTexto {
@@ -34,6 +35,8 @@ export interface Evidencias {
   cifras: Cifra[];
   datos: { herramienta: string; datos: unknown }[];
   usuario: string[];
+  /** Lo que ha escrito su gestor (Faro puede repetirlo diciendo que lo dice el gestor). */
+  gestor?: string[];
 }
 
 /** Constantes de la ley que el agente puede citar sin herramienta: tipos y tramos del ahorro, retención. */
@@ -104,7 +107,11 @@ function numerosDeDatos(datos: unknown, acc: Decimal[] = []): Decimal[] {
   else {
     const n = numeroDe(datos);
     if (n) acc.push(n);
-    else if (typeof datos === 'string') for (const m of datos.matchAll(/\d+(?:[.,]\d+)?/g)) acc.push(new Decimal(m[0].replace(',', '.')));
+    else if (typeof datos === 'string') {
+      for (const m of datos.matchAll(/\d+(?:[.,]\d+)?/g)) acc.push(new Decimal(m[0].replace(',', '.')));
+      // Y en formato español (2.500, 1.016,04), por si es un texto escrito por una persona.
+      for (const m of extraerNumeros(datos)) acc.push(m.valor.abs());
+    }
   }
   return acc;
 }
@@ -125,12 +132,14 @@ const unidadCompatible = (texto: Unidad, cifra: Cifra['unidad']) =>
 export function auditar(texto: string, ev: Evidencias): Auditoria {
   const datos = ev.datos.map((d) => ({ herramienta: d.herramienta, numeros: numerosDeDatos(d.datos) }));
   const usuario = ev.usuario.flatMap(extraerNumeros);
+  const gestor = (ev.gestor ?? []).flatMap(extraerNumeros);
   const numeros = extraerNumeros(texto).map((n): Comprobacion => {
     const cifra = ev.cifras.find((c) => unidadCompatible(n.unidad, c.unidad) && encaja(n, new Decimal(c.valor)));
     if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     const norma = NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor));
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
     if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
+    if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
     // Los datos crudos (filas del extracto, nombres de producto) solo valen para números sin unidad o en euros.
     if (n.unidad !== '%' && n.unidad !== 'pp') {
       const d = datos.find((x) => x.numeros.some((v) => encaja(n, v)));

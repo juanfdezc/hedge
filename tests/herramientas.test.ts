@@ -137,7 +137,7 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(await llamar('pablo-r', 'comparar_con_modelo')).toMatchObject({ ok: false, motivo: 'no_permitida', mensaje: expect.stringMatching(/recomendación personalizada/) });
     const p = await llamar('pablo-r', 'crear_propuesta', { motivo: 'Quiero reducir renta variable', operaciones: [{ tipo: 'retirada', importe: 100 }] });
     expect(p).toMatchObject({ ok: false, motivo: 'no_permitida' });
-    expect(await datos.propuestas()).toHaveLength(0);
+    expect(await datos.hilos({ cliente: 'pablo-r' })).toHaveLength(0);
     // Sin la distancia al modelo en la simulación tampoco.
     const s = ok(await llamar('pablo-r', 'simular_operacion', { operaciones: [{ tipo: 'retirada', importe: 100 }] }));
     expect((s.datos.total as Record<string, unknown>).distanciaModelo).toBeUndefined();
@@ -188,23 +188,49 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(catalogo(ficha, { proponer: false }).map((h) => h.nombre)).not.toContain('crear_propuesta');
   });
 
-  it('crear_propuesta en una asesorada: queda pendiente del gestor con las cifras del motor', async () => {
+  it('crear_propuesta en una asesorada: llega al gestor con las cifras del motor, sin aprobar nada', async () => {
     const r = ok(await llamar('lucia-m', 'crear_propuesta', {
       motivo: 'Acercar la cartera al perfil moderado sin pagar impuestos',
+      mensaje: 'Quiero pasar el fondo del S&P 500 al de deuda pública europea. ¿Lo ves bien?',
       operaciones: [{ tipo: 'traspaso', isin: 'IE0032620787', destino: 'IE0007472115', todo: true }],
     }));
-    expect(r.datos).toMatchObject({ estado: 'pendiente_gestor' });
+    expect(r.datos).toMatchObject({ estado: 'enviada_al_gestor' });
+    expect(r.avisos.join(' ')).toMatch(/lo tramita él en el banco/);
     expect(valor(r, 'propuesta.op1.impuestos')).toBe('0.00');
-    const guardada = (await datos.propuestas())[0]!;
-    expect(guardada).toMatchObject({ cliente: 'lucia-m', cartera: 'lucia', estado: 'pendiente_gestor' });
-    expect(guardada.cifras).toEqual(r.cifras);
-    expect(guardada.datos).toMatchObject({ operaciones: [{ tipo: 'traspaso', impuestos: '0.00' }] });
+    const hilo = (await datos.hilos({ cliente: 'lucia-m' }))[0]!;
+    expect(hilo).toMatchObject({ cliente: 'lucia-m', cartera: 'lucia', tipo: 'propuesta', estado: 'nuevo' });
+    expect(hilo.propuesta!.cifras).toEqual(r.cifras);
+    expect(hilo.propuesta!.datos).toMatchObject({ operaciones: [{ tipo: 'traspaso', impuestos: '0.00' }] });
+    expect(hilo.mensajes[0]).toMatchObject({ de: 'cliente', texto: expect.stringMatching(/deuda pública europea/) });
 
-    // El gestor la decide una vez y queda en el historial; no se puede decidir dos veces.
-    const decidida = await datos.decidirPropuesta(guardada.id, { estado: 'aprobada', quien: 'marta-r', nota: 'Adelante' });
-    expect(decidida?.estado).toBe('aprobada');
-    expect(decidida?.historial.map((h) => [h.estado, h.quien])).toEqual([['pendiente_gestor', 'faro (para lucia-m)'], ['aprobada', 'marta-r']]);
-    expect(await datos.decidirPropuesta(guardada.id, { estado: 'rechazada', quien: 'marta-r' })).toBeNull();
+    // El gestor lo ve, contesta y lo tramita en el banco. Cada paso queda en el historial.
+    await datos.verHilo(hilo.id, 'marta-r');
+    await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Me parece bien. Lo preparo mañana.' });
+    const cerrado = await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Hecho: traspaso cursado.', tramitado: true });
+    expect(cerrado?.historial.map((h) => [h.estado, h.quien])).toEqual([
+      ['nuevo', 'faro (por lucia-m)'], ['visto', 'marta-r'], ['respondido', 'marta-r'], ['tramitado', 'marta-r'],
+    ]);
+    // Un hilo tramitado ya no admite respuestas.
+    expect(await datos.responderHilo(hilo.id, { quien: 'marta-r', texto: 'Otra cosa' })).toBeNull();
+
+    // Las respuestas llegan una vez al chat del cliente, y Faro las puede consultar.
+    const avisos = await datos.avisosCliente('lucia-m');
+    expect(avisos.map((m) => m.texto)).toEqual(['Me parece bien. Lo preparo mañana.', 'Hecho: traspaso cursado.']);
+    // Hasta que el chat no confirma que los ha enseñado, siguen pendientes; otro cliente no puede marcarlos.
+    await datos.marcarEntregados('pablo-r', avisos.map((m) => m.id));
+    expect(await datos.avisosCliente('lucia-m')).toHaveLength(2);
+    await datos.marcarEntregados('lucia-m', avisos.map((m) => m.id));
+    expect(await datos.avisosCliente('lucia-m')).toEqual([]);
+    const m = ok(await llamar('lucia-m', 'mensajes_gestor'));
+    expect(m.datos).toMatchObject({ hilos: [{ hilo: hilo.id, estado: 'tramitado por el gestor en el banco', mensajes: [{ de: 'cliente' }, { de: 'gestor' }, { de: 'gestor', tramitado: true }] }] });
+    // Otro cliente no ve los hilos de Lucía.
+    expect(ok(await llamar('pablo-r', 'mensajes_gestor')).datos).toEqual({ hilos: [] });
+  });
+
+  it('derivar_a_gestor abre un hilo de consulta, en cualquier tipo de servicio', async () => {
+    const r = ok(await llamar('pablo-r', 'derivar_a_gestor', { motivo: 'recomendacion', resumen: 'Pablo pregunta si debería vender sus acciones europeas.' }));
+    expect(r.datos).toMatchObject({ estado: 'enviada_al_gestor' });
+    expect((await datos.hilos({ cliente: 'pablo-r' }))[0]).toMatchObject({ tipo: 'consulta', motivo: 'recomendacion', estado: 'nuevo' });
   });
 
   it('el catálogo sale en JSON Schema para Claude y para MCP', async () => {

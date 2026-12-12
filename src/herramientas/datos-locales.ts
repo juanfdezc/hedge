@@ -7,7 +7,7 @@ import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import type { CarteraModelo, Consulta, ConsultaGestor, Datos, FichaCliente, Propuesta, PropuestaNueva, ValoracionInforme } from './tipos';
+import type { CarteraModelo, Datos, EstadoHilo, FichaCliente, Hilo, HiloNuevo, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -67,11 +67,10 @@ function informe(ruta: string) {
 
 /**
  * Datos desde los ficheros del repo (datos/): los mismos que hay en Supabase.
- * Sirve para los tests y para probar el agente sin red. Las propuestas se guardan en memoria.
+ * Sirve para los tests y para probar el agente sin red. Los hilos con el gestor se guardan en memoria.
  */
 export class DatosLocales implements Datos {
-  private readonly bandeja: Propuesta[] = [];
-  private readonly avisos: Consulta[] = [];
+  private readonly bandeja: Hilo[] = [];
 
   private constructor(
     private clientes: ClienteJson[],
@@ -132,7 +131,7 @@ export class DatosLocales implements Datos {
   }
 
   /**
-   * Alta en caliente de un cliente importado desde la web del gestor (en memoria, como las propuestas).
+   * Alta en caliente de un cliente importado desde la web del gestor (en memoria, como los hilos con el gestor).
    * Las carteras traen sus movimientos ya leídos y validados, o la valoración de un informe que cuadra.
    */
   agregarCliente(c: AltaCliente, productos: Catalogo = {}) {
@@ -151,31 +150,54 @@ export class DatosLocales implements Datos {
     return pesos ? { comite: this.modelo.comite, fichero: this.modelo.fichero, pagina: this.modelo.pagina, pesos } : null;
   }
 
-  async guardarPropuesta(p: PropuestaNueva) {
-    const id = `prop-${this.bandeja.length + 1}`;
-    this.bandeja.push({ ...p, id, estado: 'pendiente_gestor', historial: [{ estado: 'pendiente_gestor', quien: `faro (para ${p.cliente})`, cuando: new Date().toISOString() }] });
+  async abrirHilo(h: HiloNuevo) {
+    const id = `hilo-${this.bandeja.length + 1}`;
+    const cuando = new Date().toISOString();
+    const { texto, ...resto } = h;
+    this.bandeja.push({
+      ...resto, id, estado: 'nuevo', creado: cuando, actualizado: cuando,
+      mensajes: [{ id: `${id}.1`, de: 'cliente', quien: h.cliente, texto, cuando }],
+      historial: [{ estado: 'nuevo', quien: `faro (por ${h.cliente})`, cuando }],
+    });
     return { id };
   }
 
-  async guardarConsulta(c: ConsultaGestor) {
-    const id = `cons-${this.avisos.length + 1}`;
-    this.avisos.push({ ...c, id, cuando: new Date().toISOString() });
-    return { id };
+  async hilos(filtro: { cliente?: string } = {}) {
+    return this.bandeja.filter((h) => !filtro.cliente || h.cliente === filtro.cliente).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
   }
 
-  async propuestas() {
-    return [...this.bandeja].reverse();
+  private paso(h: Hilo, estado: EstadoHilo, quien: string) {
+    const cuando = new Date().toISOString();
+    h.estado = estado;
+    h.actualizado = cuando;
+    h.historial.push({ estado, quien, cuando });
   }
 
-  async consultas() {
-    return [...this.avisos].reverse();
+  async verHilo(id: string, quien: string) {
+    const h = this.bandeja.find((x) => x.id === id);
+    if (!h) return null;
+    if (h.estado === 'nuevo') this.paso(h, 'visto', quien);
+    return h;
   }
 
-  async decidirPropuesta(id: string, d: { estado: 'aprobada' | 'rechazada'; quien: string; nota?: string }) {
-    const p = this.bandeja.find((x) => x.id === id);
-    if (!p || p.estado !== 'pendiente_gestor') return null;
-    p.estado = d.estado;
-    p.historial.push({ estado: d.estado, quien: d.quien, cuando: new Date().toISOString(), ...(d.nota ? { nota: d.nota } : {}) });
-    return p;
+  async responderHilo(id: string, m: { quien: string; texto: string; tramitado?: boolean }) {
+    const h = this.bandeja.find((x) => x.id === id);
+    const texto = m.texto.trim();
+    if (!h || h.estado === 'tramitado' || !texto) return null;
+    h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'gestor', quien: m.quien, texto, cuando: new Date().toISOString(), ...(m.tramitado ? { tramitado: true } : {}) });
+    if (h.estado === 'nuevo') this.paso(h, 'visto', m.quien);
+    this.paso(h, m.tramitado ? 'tramitado' : 'respondido', m.quien);
+    return h;
   }
+
+  async avisosCliente(cliente: string) {
+    return this.bandeja.filter((h) => h.cliente === cliente)
+      .flatMap((h) => h.mensajes.filter((x) => x.de === 'gestor' && !x.entregado).map((x) => ({ ...x, hilo: h.id })))
+      .sort((a, b) => a.cuando.localeCompare(b.cuando));
+  }
+
+  async marcarEntregados(cliente: string, ids: string[]) {
+    for (const h of this.bandeja.filter((x) => x.cliente === cliente)) for (const m of h.mensajes) if (m.de === 'gestor' && ids.includes(m.id)) m.entregado = true;
+  }
+
 }

@@ -85,42 +85,58 @@ export interface Operacion {
   todo?: boolean;
 }
 
-export interface PropuestaNueva {
-  cliente: string;
-  cartera: string;
-  motivo: string;
+/** Lo que Faro prepara cuando el cliente quiere proponer cambios (solo en carteras asesoradas). */
+export interface PropuestaHilo {
   operaciones: unknown[];
   /** Lo que calculó el motor al prepararla: operaciones con nombres, impuestos y pesos antes y después. */
   datos: Record<string, unknown>;
   cifras: Cifra[];
 }
 
-export type EstadoPropuesta = 'pendiente_gestor' | 'aprobada' | 'rechazada';
+/**
+ * Hilo entre el cliente y su gestor. Faro lo abre cuando el cliente quiere comunicar algo (una propuesta o una consulta);
+ * el gestor lo ve, contesta y, si hay que hacer algo, lo tramita él en el banco. Faro nunca ejecuta.
+ * nuevo → visto → respondido → tramitado. Cada paso queda en `historial` (MiFID II, decisión 10).
+ */
+export type EstadoHilo = 'nuevo' | 'visto' | 'respondido' | 'tramitado';
 
-/** Cada paso de una propuesta: quién, cuándo y por qué (registro para MiFID II, decisión 10). */
-export interface PasoPropuesta {
-  estado: EstadoPropuesta;
+export interface MensajeHilo {
+  id: string;
+  de: 'cliente' | 'gestor';
+  /** Quién lo escribe: el alias del cliente (por boca de Faro) o el usuario del gestor. */
+  quien: string;
+  texto: string;
+  cuando: string;
+  /** El gestor marca con él que lo ha tramitado en el banco. */
+  tramitado?: boolean;
+  /** Ya se le ha enseñado al cliente en su chat (solo mensajes del gestor). */
+  entregado?: boolean;
+}
+
+export interface PasoHilo {
+  estado: EstadoHilo;
   quien: string;
   cuando: string;
-  nota?: string;
 }
 
-export interface Propuesta extends PropuestaNueva {
-  id: string;
-  estado: EstadoPropuesta;
-  historial: PasoPropuesta[];
-}
-
-export interface ConsultaGestor {
+export interface HiloNuevo {
   cliente: string;
   cartera: string | null;
+  tipo: 'propuesta' | 'consulta';
+  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro. */
   motivo: string;
-  resumen: string;
+  /** Lo que el cliente quiere decir a su gestor, redactado por Faro. */
+  texto: string;
+  propuesta?: PropuestaHilo;
 }
 
-export interface Consulta extends ConsultaGestor {
+export interface Hilo extends Omit<HiloNuevo, 'texto'> {
   id: string;
-  cuando: string;
+  estado: EstadoHilo;
+  mensajes: MensajeHilo[];
+  historial: PasoHilo[];
+  creado: string;
+  actualizado: string;
 }
 
 /** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
@@ -130,13 +146,18 @@ export interface Datos {
   productos(): Promise<Catalogo>;
   valoraciones(cartera: string): Promise<ValoracionInforme[]>;
   carteraModelo(perfil: Perfil): Promise<CarteraModelo | null>;
-  guardarPropuesta(p: PropuestaNueva): Promise<{ id: string }>;
-  guardarConsulta(c: ConsultaGestor): Promise<{ id: string }>;
-  /** Bandeja del gestor, de la más reciente a la más antigua. */
-  propuestas(): Promise<Propuesta[]>;
-  consultas(): Promise<Consulta[]>;
-  /** El gestor aprueba o rechaza una propuesta pendiente. Devuelve null si no existe o ya estaba decidida. */
-  decidirPropuesta(id: string, decision: { estado: Exclude<EstadoPropuesta, 'pendiente_gestor'>; quien: string; nota?: string }): Promise<Propuesta | null>;
+  /** Abre un hilo con el gestor (estado nuevo). */
+  abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
+  /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */
+  hilos(filtro?: { cliente?: string }): Promise<Hilo[]>;
+  /** El gestor lo ha visto (solo pasa de nuevo a visto). */
+  verHilo(id: string, quien: string): Promise<Hilo | null>;
+  /** El gestor contesta. Con `tramitado`, dice que ya lo ha hecho en el banco y el hilo se cierra. */
+  responderHilo(id: string, m: { quien: string; texto: string; tramitado?: boolean }): Promise<Hilo | null>;
+  /** Mensajes del gestor que el cliente aún no ha visto en su chat, del más antiguo al más reciente. No cambia nada. */
+  avisosCliente(cliente: string): Promise<(MensajeHilo & { hilo: string })[]>;
+  /** El chat del cliente confirma que ya los ha enseñado. Solo marca mensajes del gestor de ese cliente. */
+  marcarEntregados(cliente: string, ids: string[]): Promise<void>;
 }
 
 /** Interruptores del gestor (decisión 16). */

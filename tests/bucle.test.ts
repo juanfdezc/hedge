@@ -100,7 +100,7 @@ describe('bucle del agente', () => {
     const resultado = (g.peticiones[1]!.messages.at(-1)!.content as { is_error?: boolean; content: string }[])[0]!;
     expect(resultado.is_error).toBe(true);
     expect(resultado.content).toMatch(/no propone cambios/);
-    expect(await datos.propuestas()).toHaveLength(0);
+    expect(await datos.hilos({ cliente: 'pablo-r' })).toHaveLength(0);
     // Y ni siquiera se le ofrece: no está en su catálogo.
     expect(g.peticiones[0]!.tools!.map((t) => ('name' in t ? t.name : ''))).not.toContain('crear_propuesta');
   });
@@ -112,6 +112,26 @@ describe('bucle del agente', () => {
     const r = await responder(conv, 'Repítemelo', op(g.llamar));
     expect(r.auditoria.ok).toBe(true);
     expect(g.peticiones[0]!.messages.filter((m) => m.role === 'system')).toHaveLength(1);
+  });
+
+  it('respuesta del gestor: Faro la recibe una sola vez, como mensaje de sistema, y puede repetir su cifra', async () => {
+    const conv = nuevaConversacion();
+    await responder(conv, 'Hola', op(guion({ texto: 'Hola, Lucía.' }).llamar));
+    const { id } = await datos.abrirHilo({ cliente: 'lucia-m', cartera: 'lucia', tipo: 'consulta', motivo: 'pide_gestor', texto: '¿Puedo aportar más este mes?' });
+    await datos.responderHilo(id, { quien: 'marta-r', texto: 'Sí, puedes aportar 2.500 € cuando quieras.' });
+
+    const g = guion({ texto: 'Tu gestora dice que puedes aportar 2.500 € cuando quieras.' });
+    const r = await responder(conv, '¿Qué me ha dicho Marta?', op(g.llamar));
+    const sistema = g.peticiones[0]!.messages.filter((m) => m.role === 'system').map((m) => String(m.content));
+    expect(sistema).toHaveLength(2);
+    expect(sistema[1]).toMatch(/MENSAJES DE SU GESTOR[\s\S]*2\.500 €/);
+    expect(r.auditoria.ok).toBe(true);
+    expect(r.auditoria.numeros[0]!.origen).toEqual({ tipo: 'gestor' });
+
+    // La siguiente pregunta no lo repite.
+    const g2 = guion({ texto: 'De nada.' });
+    await responder(conv, 'Gracias', op(g2.llamar));
+    expect(g2.peticiones[0]!.messages.filter((m) => m.role === 'system')).toHaveLength(2);
   });
 
   it('una herramienta repetida en la conversación no duplica las cifras citadas', async () => {

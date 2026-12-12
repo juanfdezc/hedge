@@ -30,7 +30,7 @@ export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Contr
     '- Antes de responder con cifras, pasa el borrador por comprobar_cifras y reescríbelo si hay cifras sin origen.',
     '- Cita la fuente de las cifras importantes (filas del extracto, página del informe) y transmite los avisos de cada herramienta.',
     '- El tipo de servicio de cada cartera decide qué se puede hacer. Si una herramienta devuelve un error, explica el motivo y no lo intentes por otro camino.',
-    '- Nunca se ejecutan operaciones: crear_propuesta deja la propuesta pendiente de que la apruebe el gestor.',
+    '- Nunca se ejecutan operaciones: crear_propuesta y derivar_a_gestor llevan el mensaje al gestor, que lo tramita él en el banco si procede. mensajes_gestor dice qué ha contestado.',
     '- Para hablar como Faro con todas sus reglas, usa el prompt "faro".',
     '',
     fichaCliente(f, hoy, controles),

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
-import { crearPropuesta, derivarAGestor } from './gestion';
+import { crearPropuesta, derivarAGestor, mensajesGestor } from './gestion';
 import { simularOperacion } from './simulacion';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio,
@@ -8,7 +8,7 @@ import {
 
 /** Orden fijo: cambiarlo rompe la caché del prompt. */
 export const HERRAMIENTAS: HerramientaAlguna[] = [
-  resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor,
+  resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor, mensajesGestor,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };

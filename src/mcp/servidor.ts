@@ -102,7 +102,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
           const c = evidencias.cifras.find((x) => x.id === o.id)!;
           return `${c.etiqueta} (${fuente(c)})`;
         }
-        return o.tipo === 'norma' ? o.texto : o.tipo === 'usuario' ? 'lo dijo el cliente' : `datos de ${o.herramienta}`;
+        return o.tipo === 'norma' ? o.texto : o.tipo === 'usuario' ? 'lo dijo el cliente' : o.tipo === 'gestor' ? 'lo dijo su gestor' : `datos de ${o.herramienta}`;
       })();
       return { texto: n.texto, origen: de };
     });
