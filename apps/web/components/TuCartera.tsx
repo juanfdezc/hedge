@@ -25,9 +25,11 @@ const verFicha = (p: Producto) => window.dispatchEvent(new CustomEvent('faro:pre
  * «Tu cartera», a la derecha del chat (debajo, en el móvil). Las cifras llegan ya calculadas por las herramientas del motor;
  * aquí solo se ordenan y se pintan. Sin etiquetas del comité: si importa, lo dice Faro en el chat.
  */
-export function TuCartera({ capsulas, productos, movimientos, carteras, gestora, porSuCuenta, fuente }: {
+export function TuCartera({ capsulas, productos, movimientos, carteras, gestora, porSuCuenta, fuente, informe }: {
   capsulas: Capsula[]; productos: Producto[]; movimientos: Mov[]; carteras: CarteraResumen[];
   gestora: string | null; porSuCuenta: boolean; fuente: string;
+  /** El informe en PDF que se puede descargar: qué periodo cubre. */
+  informe: { titulo: string; detalle: string } | null;
 }) {
   const [vista, setVista] = useState<'productos' | 'movimientos'>('productos');
   const varias = carteras.length > 1;
@@ -109,6 +111,22 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
         )}
         <p className="mono" style={{ margin: '12px 0 0', fontSize: 11, color: 'var(--gris)' }}>{fuente}</p>
       </section>
+
+      {informe && (
+        <section className="tarjeta informe-pdf">
+          <span className="icono-informe" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 2.8h8.2L19 7.6v13.6H6z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><path d="M14 3v5h5M9 12.5h7M9 15.5h7M9 18.5h4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ display: 'block', fontSize: 15 }}>{informe.titulo}</b>
+            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>{informe.detalle}</span>
+          </div>
+          <div className="botones-gestora">
+            <a className="boton oscuro" href="/api/informe" download>Descargar PDF</a>
+            <a className="boton" href="/api/informe?ver=1" target="_blank" rel="noopener">Abrir</a>
+          </div>
+        </section>
+      )}
 
       {gestora ? (
         <section className="tarjeta gestora">

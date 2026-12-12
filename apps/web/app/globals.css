@@ -397,4 +397,17 @@ button { font-family: inherit; }
 .oferta.opciones .boton { font-variant-numeric: tabular-nums; }
 .gestora > .botones-gestora { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .botones-gestora .boton { flex: 1 1 0; min-width: 120px; }
+/* El informe en PDF: la misma tarjeta que la de la gestora, con su icono. */
+.informe-pdf { display: flex; align-items: center; gap: 12px 14px; padding: 18px 20px; flex-wrap: wrap; }
+.informe-pdf > div { flex: 1 1 200px; }
+.informe-pdf > .botones-gestora { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.informe-pdf .boton { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; text-decoration: none; justify-content: center; }
+.icono-informe { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: var(--violeta); background: var(--violeta-claro); }
+.descarga-informe { display: inline-flex; align-items: center; min-height: 40px; text-decoration: none; margin-top: 2px; }
 a.boton { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+
+/* La gestora: el informe del cliente, en su ficha. */
+.informe-gestora { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--linea); }
+.informe-gestora > span { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.informe-gestora small { color: var(--gris); font-size: 12.5px; line-height: 1.4; }
+.informe-gestora .boton { display: inline-flex; align-items: center; min-height: 38px; font-size: 14px; text-decoration: none; }

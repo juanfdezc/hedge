@@ -195,6 +195,16 @@ function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string;
             {resumen.carteras.map((k) => `${k.nombre} (${SERVICIO[k.servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${eur(k.valor)}`).join(' · ')}
           </p>
         )}
+        {resumen && (
+          <div className="informe-gestora">
+            <span>
+              <b>Su informe en PDF</b>
+              <small>El mismo que descarga {cu.nombre}, y en cada nota el fichero y las filas de donde sale la cifra.</small>
+            </span>
+            <a className="boton" href={`/api/informe?cliente=${encodeURIComponent(alias)}&ver=1`} target="_blank" rel="noopener">Abrir</a>
+            <a className="boton oscuro" href={`/api/informe?cliente=${encodeURIComponent(alias)}`} download>Descargar</a>
+          </div>
+        )}
       </div>
     </details>
   );

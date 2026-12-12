@@ -1,0 +1,37 @@
+import { informePdf, prepararInforme } from 'faro/informe';
+import { controlesDe, datos } from '@/lib/servidor';
+import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * El informe del trimestre en PDF, sin modelo: ?trimestre=2026-T3 (por defecto, el de los últimos datos).
+ * El cliente descarga el suyo. La gestora, el de uno de sus clientes (&cliente=alias), con el fichero y las filas de cada
+ * cifra en las notas. Lo arman las mismas herramientas que el chat, con los mismos interruptores.
+ */
+export async function GET(req: Request) {
+  const s = await leerSesion();
+  if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
+  const u = new URL(req.url);
+  const cliente = s.rol === 'cliente' ? s.usuario : (u.searchParams.get('cliente') ?? '');
+  if (s.rol === 'gestor' && !clientesDe(s.usuario).includes(cliente)) return Response.json({ error: 'No es cliente tuyo.' }, { status: 404 });
+  const trimestre = u.searchParams.get('trimestre') ?? undefined;
+  if (trimestre && !/^\d{4}-T[1-4]$/.test(trimestre)) return Response.json({ error: 'El trimestre va como 2026-T3.' }, { status: 400 });
+  try {
+    const inf = await prepararInforme(
+      { datos: await datos(), cliente, controles: controlesDe(cliente) },
+      { trimestre, para: s.rol === 'gestor' ? 'gestora' : 'cliente', nombre: usuario(cliente)?.nombre ?? cliente },
+    );
+    const nombre = `Faro - ${inf.cliente.nombre} - ${inf.trimestre ?? inf.fechaDatos}.pdf`;
+    return new Response(new Blob([(await informePdf(inf)) as BlobPart]), {
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': `${u.searchParams.get('ver') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(nombre)}`,
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  } catch (e) {
+    return Response.json({ error: e instanceof Error ? e.message : 'No se ha podido preparar el informe.' }, { status: 422 });
+  }
+}

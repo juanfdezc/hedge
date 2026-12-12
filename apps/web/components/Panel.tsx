@@ -1,5 +1,6 @@
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, SERVICIO } from '@/lib/formato';
+import { nombreTrimestre, trimestreDe } from 'faro/herramientas';
 import type { Posicion, Resumen } from '@/lib/tipos';
 import { type Capsula, type Mov, type Producto, TuCartera } from './TuCartera';
 
@@ -109,6 +110,9 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
       capsulas={capsulas} productos={productos} movimientos={movimientos} gestora={gestora} porSuCuenta={porSuCuenta}
       carteras={resumen.carteras.map((c) => ({ id: c.id, nombre: c.nombre, servicio: SERVICIO[c.servicio], valor: c.valor, ...(c.rentabilidadAnioPct ? { rentabilidadAnioPct: c.rentabilidadAnioPct } : {}) }))}
       fuente={`${k.fuente} · datos a ${fecha(k.fechaDatos)}`}
+      informe={k.fechaDatos ? (!varias && k.aportadoNeto
+        ? { titulo: `Informe del ${nombreTrimestre(trimestreDe(k.fechaDatos))}`, detalle: 'En PDF: el trimestre, tu reparto, tus productos y lo que te cuestan, con cada cifra y de dónde sale.' }
+        : { titulo: varias ? 'Informe de tus carteras' : 'Informe de tu cartera', detalle: `En PDF: la foto a ${fecha(k.fechaDatos)}, con cada cifra y de dónde sale.` }) : null}
     />
   );
 }
