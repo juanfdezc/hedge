@@ -29,3 +29,17 @@ Formato: fecha · decisión · por qué.
     - Cada acción de Faro deja un "recibo" visible para el gestor (qué hizo, cuándo, con qué cifras), que es la misma traza que exige MiFID II.
     - Al aprobar o rechazar, Faro redacta el mensaje al cliente y el gestor lo edita y lo envía.
     - El cliente puede encargarle vigilancias (umbral de renta variable, resumen semanal, comité) que se paran con un toque.
+17. **Motor de cálculo determinista** (`src/motor`, TypeScript + decimal.js, sin modelo de lenguaje). Tests en `tests/`, que se lanzan con `pnpm test`.
+    - **Qué hace:** lotes FIFO (LIRPF art. 37.2), traspasos con coste y antigüedad heredados (art. 94), ventas con resultado fiscal, regla de recompra, escala del ahorro 19-30 % (arts. 66 y 76), simulación de venta y de traspaso, y valoración por clase de activo.
+    - **Fuente de cada cifra:** cada una lleva las filas del extracto y el artículo que la explican.
+    - **Regla de recompra según si el valor cotiza** (DGT V1885-17):
+      - Fondos no cotizados: un año (art. 33.5.g). Por eso la pérdida de −8,07 € del 31/03 no computa entera.
+      - ETF y ETC: dos meses (art. 33.5.f).
+      - Si se recompra menos de lo vendido, solo se aplaza la parte proporcional. La pérdida aplazada se libera al vender las participaciones recompradas.
+    - **Correcciones al prototipo** (la caché del propio Excel confirma la primera):
+      - Efectivo final: 927,00 € (no 927,01). La fila 7 vale 2.419,87 € porque Excel redondea el medio céntimo hacia arriba.
+      - Total: 28.910,04 €, sumando las posiciones redondeadas. Ganancia sobre lo aportado: 4.710,04 €.
+      - Traspaso de 4.000 € del S&P 500: la ganancia que se aplaza es de 656,92 €, porque salen las participaciones más antiguas (FIFO), no ≈565 €.
+      - Venta de todo el ETF de semiconductores: +1.301,77 € (se descuentan los 2 € de comisión de venta) y 247,34 € más de impuesto.
+    - **Resumen fiscal 2026:** base del ahorro 850,59 € (894,01 − 43,42), cuota 161,61 €, sin retenciones.
+    - **Simplificaciones pendientes:** no se comprueba si la venta que libera una pérdida aplazada es definitiva (sin nueva recompra), ni la compensación con años anteriores.

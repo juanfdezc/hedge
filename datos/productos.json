@@ -1,0 +1,12 @@
+{
+  "fuente": "Hoja Cuenta del Excel de Lucía y fichas de producto. 'cotiza' decide el plazo de la regla de recompra (LIRPF art. 33.5 f y g).",
+  "productos": {
+    "IE0032620787": { "nombre": "Vanguard U.S. 500 Stock Index Fund Investor EUR Acc", "tipo": "fondo", "cotiza": false, "clase": "renta_variable" },
+    "IE00BYX5NX33": { "nombre": "Fidelity MSCI World Index Fund P-ACC-EUR", "tipo": "fondo", "cotiza": false, "clase": "renta_variable" },
+    "IE0007987708": { "nombre": "Vanguard European Stock Index Fund EUR Acc", "tipo": "fondo", "cotiza": false, "clase": "renta_variable" },
+    "FR0010149120": { "nombre": "Carmignac Sécurité AW EUR Acc", "tipo": "fondo", "cotiza": false, "clase": "renta_fija" },
+    "IE0007472115": { "nombre": "Vanguard Euro Government Bond Index Fund Investor EUR Acc", "tipo": "fondo", "cotiza": false, "clase": "renta_fija" },
+    "IE00BMC38736": { "nombre": "VanEck Semiconductor UCITS ETF", "tipo": "etf", "cotiza": true, "clase": "renta_variable" },
+    "DE000A0S9GB0": { "nombre": "Xetra-Gold ETC", "tipo": "etc", "cotiza": true, "clase": "oro" }
+  }
+}

@@ -1,9 +1,10 @@
-node_modules/
-.next/
+!.env.example
+*.log
+.DS_Store
 .env
 .env.*
-!.env.example
-.DS_Store
-*.log
-coverage/
+.next/
 .vercel/
+coverage/
+node_modules
+node_modules/
