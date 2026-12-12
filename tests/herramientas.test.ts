@@ -455,3 +455,32 @@ describe('como_me_afecta: exposición a un tema de mercado, sin previsiones', ()
     expect(r.ok === false && r.mensaje).toMatch(/petróleo y energía/);
   });
 });
+
+describe('plan_al_modelo: volver al perfil con traspasos primero, calculado por el motor', () => {
+  it('Lucía: traspasa el S&P 500 (el comité lo infrapondera) y parte del MSCI World a Euro Gov, vende para la liquidez y es idóneo', async () => {
+    const r = ok(await llamar('lucia-m', 'plan_al_modelo', {}));
+    const d = r.datos as { operaciones: { tipo: string; isin: string; destino?: string; todo?: boolean; importe_estimado: string }[]; paraProponer: unknown[]; simulacion: { impuestoAdicional: string; distanciaModelo: { antes: string; despues: string } }; idoneidad: { idonea: boolean }; sinCubrir: { clase: string }[] };
+    expect(d.operaciones.slice(0, 2)).toMatchObject([
+      { tipo: 'traspaso', isin: 'IE0032620787', destino: 'IE0007472115', todo: true },
+      { tipo: 'traspaso', isin: 'IE00BYX5NX33', destino: 'IE0007472115', importe_estimado: '5568.00' },
+    ]);
+    expect(d.operaciones[2]).toMatchObject({ tipo: 'venta', isin: 'IE00BMC38736', importe_estimado: '808.00' });
+    expect(d.simulacion.distanciaModelo).toMatchObject({ antes: '54.0', despues: '7.0' });
+    expect(d.simulacion.impuestoAdicional).toBe('65.10');
+    expect(d.idoneidad.idonea).toBe(true);
+    expect(d.sinCubrir.map((x) => x.clase)).toEqual(['alternativos', 'oro']);
+    expect(d.paraProponer).toHaveLength(3);
+  });
+
+  it('lo que calcula se puede enviar tal cual como propuesta', async () => {
+    const datos = await DatosLocales.crear();
+    const plan = ok(await ejecutarHerramienta('plan_al_modelo', {}, { datos, cliente: 'lucia-m', hoy: '2026-12-12' }));
+    const p = await ejecutarHerramienta('crear_propuesta', { motivo: 'Volver a mi perfil con el plan de Faro', operaciones: plan.datos.paraProponer }, { datos, cliente: 'lucia-m', hoy: '2026-12-12' });
+    expect(p.ok && (p.datos as { estado: string }).estado).not.toBe('no_enviada');
+  });
+
+  it('no en una no asesorada ni para quien invierte por su cuenta', async () => {
+    expect((await llamar('pablo-r', 'plan_al_modelo', {})).ok).toBe(false);
+    expect((await llamar('diego-s', 'plan_al_modelo', {})).ok).toBe(false);
+  });
+});

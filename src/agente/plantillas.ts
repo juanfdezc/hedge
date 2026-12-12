@@ -262,14 +262,37 @@ const AFECTA_PETROLEO: Plantilla = {
   },
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO];
+/** «¿Cómo volvería a mi perfil?» en una asesorada: el plan que calcula el motor, simulado, con su idoneidad. No envía nada. */
+const VOLVER: Plantilla = {
+  id: 'volver',
+  pregunta: '¿Cómo volvería a mi perfil?',
+  para: (s) => s.size === 1 && s.has('asesorada'),
+  canal: 'banca_privada',
+  llamadas: () => [['plan_al_modelo', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'plan_al_modelo');
+    if (!d) return `Ahora no puedo calcularlo: ${fallo(rs, 'plan_al_modelo')}`;
+    if (!d.operaciones.length) return d.nota;
+    const partes = [`Así se acercaría tu cartera al modelo ${perfilTexto(d.perfil).toLowerCase()} del banco, con lo que ya tienes:`];
+    partes.push(d.operaciones.map((o: Obj, i: number) => `${i + 1}. ${o.tipo === 'traspaso' ? `Traspasar ${o.todo ? 'todo' : eur(o.importe_estimado)} de ${o.origen} a ${o.destino_nombre}${o.todo ? ` (unos ${eur(o.importe_estimado)})` : ''}` : `Vender ${eur(o.importe_estimado)} de ${o.origen}`}. ${o.porque}`).join('\n'));
+    const t = d.simulacion;
+    const imp = Number(t.impuestoAdicional);
+    partes.push(`${imp > 0 ? `En impuestos, tu IRPF de este año subiría ${eur(t.impuestoAdicional)}.` : 'No pagarías impuestos por esto.'}${t.distanciaModelo ? ` La parte de tu cartera fuera del modelo pasaría del ${pct(t.distanciaModelo.antes)} al ${pct(t.distanciaModelo.despues)}.` : ''}`);
+    for (const x of d.sinCubrir) partes.push(`Aún faltarían ${eur(x.falta)} en ${CLASE[x.clase as keyof typeof CLASE].toLowerCase()}: ${minus(x.porque)}`);
+    const avisos = (d.idoneidad?.comprobaciones ?? []).filter((c: Obj) => c.resultado !== 'cumple').map((c: Obj) => c.texto);
+    if (d.idoneidad?.idonea === false) partes.push(`Como propuesta no encajaría con tu perfil: ${avisos.join(' ')} Si quieres, se lo comento a tu gestor.`);
+    else partes.push(`${avisos.length ? `A tener en cuenta: ${minus(avisos.join(' '))} ` : ''}Es un cálculo, no una orden. Si quieres, se lo envío a tu gestor como propuesta: él lo revisa y, si lo ve bien, lo hace en el banco.`);
+    return partes.join('\n\n');
+  },
+};
 
-/** Los botones del chat del cliente, según el servicio de sus carteras. «Prepárame una propuesta…» va al modelo: hay que decidir qué proponer. */
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER];
+
+/** Los botones del chat del cliente, según el servicio y el tipo de cliente. Enviar una propuesta va al modelo: hay que confirmar qué quiere decir. */
 export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
   const s = servicios(ficha);
   const fijas = PLANTILLAS_CLIENTE.filter((p) => sirve(p, ficha)).map((p) => ({ texto: p.pregunta, plantilla: p.id }));
   const libres: Sugerencia[] = [];
-  if (s.has('asesorada') && s.size === 1) libres.push({ texto: 'Prepárame una propuesta para acercarme a mi perfil' });
   if (s.has('discrecional') && s.size > 1) libres.push({ texto: '¿Puedo meter dinero en la discrecional?' });
   return [...fijas, ...libres];
 }

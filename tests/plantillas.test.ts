@@ -124,6 +124,15 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(x.texto).toMatch(/No llevas a ningún cliente «diego-s»/);
   });
 
+  it('«¿Cómo volvería a mi perfil?»: el plan del motor, sin modelo y sin enviar nada', async () => {
+    const r = await responderPlantilla(nuevaConversacion(), 'volver', op('lucia-m'));
+    expect(r.texto).toMatch(/1\. Traspasar todo de Vanguard U\.S\. 500/);
+    expect(r.texto).toMatch(/del 54,0 % al 7,0 %/);
+    expect(r.texto).toMatch(/subiría 65,10 €/);
+    expect(r.auditoria.huerfanos).toEqual([]);
+    expect(sugerenciasCliente((await datos.cliente('pablo-r'))!).map((x) => x.plantilla)).not.toContain('volver');
+  });
+
   it('quien invierte por su cuenta: «¿Cómo me afecta que suba el petróleo?», sin opinión de ningún banco', async () => {
     const r = await responderPlantilla(nuevaConversacion(), 'afecta_petroleo', op('diego-s'));
     expect(r.texto).toMatch(/iShares S&P 500 Energy Sector UCITS ETF: 1\.662,00 €, el 10,7 %/);

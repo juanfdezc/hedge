@@ -1,5 +1,4 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import Decimal from 'decimal.js';
 import type { Llamar } from 'faro/agente';
 import { CLASE, eur, fecha, pct, perfil } from './formato';
 
@@ -23,11 +22,8 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     return usar(h.length ? h : [['resumen_cartera', {}]]);
   }
   const quierePropuesta = /prop[oó]n|propuesta|prep[aá]rame/.test(pregunta);
-  if (!resultados && quierePropuesta) {
-    return usar([['posiciones', {}], ['comparar_con_modelo', {}]]);
-  }
-  // Segunda vuelta de una propuesta: traspasa del fondo de renta variable más grande al de renta fija más grande,
-  // lo que falta para llegar al modelo en renta fija (sin pasarse del fondo). Las cifras de la propuesta las calcula el motor.
+  if (!resultados && quierePropuesta) return usar([['plan_al_modelo', {}]]);
+  // Segunda vuelta de una propuesta: envía al gestor las operaciones del plan que calculó el motor.
   const propuesta = quierePropuesta && resultados ? entradaPropuesta(resultados) : null;
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
   // «¿Cómo me afecta…?» un tema de mercado: cuánto tiene expuesto.
@@ -147,18 +143,9 @@ function usar(llamadas: [string, unknown][]): BetaMessage {
 }
 
 function entradaPropuesta(rs: Resultado[]) {
-  const pos = rs.find((r) => r.ok && Array.isArray(r.datos?.posiciones))?.datos?.posiciones as { isin: string; clase: string; tipo: string; valor: string }[] | undefined;
-  const rf = (rs.find((r) => r.ok && Array.isArray(r.datos?.clases))?.datos?.clases as { clase: string; importeHastaModelo: string }[] | undefined)?.find((c) => c.clase === 'renta_fija');
-  if (!pos || !rf || new Decimal(rf.importeHastaModelo).lte(0)) return null;
-  const mayor = (clase: string) => pos.filter((p) => p.clase === clase && p.tipo === 'fondo').sort((a, b) => new Decimal(b.valor).cmp(a.valor))[0];
-  const origen = mayor('renta_variable');
-  const destino = mayor('renta_fija');
-  if (!origen || !destino) return null;
-  const importe = Decimal.min(rf.importeHastaModelo, origen.valor).toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber();
-  return {
-    motivo: 'Acercar la cartera a su perfil pasando renta variable a renta fija con un traspaso, sin tributar',
-    operaciones: [{ tipo: 'traspaso', isin: origen.isin, destino: destino.isin, importe }],
-  };
+  const plan = rs.find((r) => r.ok && Array.isArray(r.datos?.paraProponer))?.datos;
+  if (!plan?.paraProponer.length || plan.idoneidad?.idonea === false) return null;
+  return { motivo: 'Acercar la cartera a su perfil con el plan que calcula Faro: traspasos entre fondos primero, sin tributar', operaciones: plan.paraProponer };
 }
 
 function mensaje(content: unknown[], stop: string): BetaMessage {
@@ -194,7 +181,9 @@ function redactar(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
-    if (Array.isArray(d.temas)) {
+    if (Array.isArray(d.paraProponer)) {
+      partes.push(`Para acercarte a tu perfil: ${d.operaciones.map((o: any) => `${o.tipo === 'traspaso' ? 'traspasar' : 'vender'} ${eur(o.importe_estimado)} de ${o.origen}${o.destino_nombre ? ` a ${o.destino_nombre}` : ''}`).join('; ')}. Pagarías ${eur(d.simulacion.impuestoAdicional)} más de IRPF.${d.idoneidad?.idonea === false ? ' No encaja con tu perfil: no se lo envío a tu gestor como propuesta.' : ''}`);
+    } else if (Array.isArray(d.temas)) {
       for (const t of d.temas) {
         partes.push(!t.expuesto ? `No tienes productos ligados directamente a ${t.nombre.toLowerCase()}. ${t.indirecta}` : `${t.porque} Tienes: ${t.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)} (${pct(p.peso)})`)).join('; ')}. No hago previsiones.`);
       }
@@ -221,7 +210,7 @@ function redactar(rs: Resultado[]): string {
       for (const x of d.desvios) partes.push(`Además, en ${x.nombre} la renta variable pesa un ${pct(x.rentaVariable)} frente al ${pct(x.modelo)} de la cartera modelo de tu perfil.`);
     } else if (Array.isArray(d.hilos)) {
       const ultimo = d.hilos[0]?.mensajes.filter((m: any) => m.de === 'gestor').at(-1);
-      partes.push(!d.hilos.length ? 'No le has enviado nada a tu gestor a través de Faro.' : ultimo ? `Tu gestión te contestó el ${fecha(ultimo.fecha)}: «${ultimo.texto}». Estado: ${d.hilos[0].estado}.` : `Tu mensaje está ${d.hilos[0].estado}. Cuando te conteste, lo verás aquí.`);
+      partes.push(!d.hilos.length ? 'No le has enviado nada a tu gestor a través de Faro.' : ultimo ? `Tu gestor te contestó el ${fecha(ultimo.fecha)}: «${ultimo.texto}». Estado: ${d.hilos[0].estado}.` : `Tu mensaje está ${d.hilos[0].estado}. Cuando te conteste, lo verás aquí.`);
     } else if (d.estado === 'enviada_al_gestor' && !d.operaciones) {
       partes.push('Se lo he pasado a tu gestor. Si hay que hacer algo, lo hace él en el banco. Cuando te conteste, su respuesta aparecerá aquí.');
     } else if (d.estado === 'no_enviada' && d.idoneidad) {

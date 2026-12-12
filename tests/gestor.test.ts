@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-3)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-4)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo']);
   });
 });
 
@@ -134,18 +134,30 @@ describe('preparar_reunion: la hoja para ver a un cliente', () => {
     const d = r.datos as { carteras: Record<string, any>[]; temas: string[]; comite: { cambiosEnSusProductos: { linea: string }[] } };
     expect(d.carteras[0]).toMatchObject({ valor: '28910.04', rentabilidad: { tirAnual: '22.0' }, rentaVariable: { cartera: '79.0', modelo: '25' }, fiscalidad: { cuota: '161.61', perdidasPendientes: '8.07' } });
     expect(d.comite.cambiosEnSusProductos.map((c) => c.linea)).toContain('Renta variable EE. UU.');
-    expect(d.temas.join(' ')).toMatch(/fuera de perfil.*simulación/);
+    expect(d.temas.join(' ')).toMatch(/fuera de perfil.*plan para volver al modelo/);
     expect(r.cifras.every((c) => c.id.startsWith('lucia-m.'))).toBe(true);
   });
 
   it('en una no asesorada, los temas dicen informar y no recomendar', async () => {
     const r = ok(await ejecutarHerramientaGestor('preparar_reunion', { cliente: 'pablo-r' }, ctx()));
     expect((r.datos.temas as string[]).join(' ')).toMatch(/no recomendarle/);
-    expect((r.datos.temas as string[]).join(' ')).not.toMatch(/simulación/);
+    expect((r.datos.temas as string[]).join(' ')).not.toMatch(/plan para volver/);
   });
 
   it('un cliente que no es suyo no se prepara', async () => {
     const r = await ejecutarHerramientaGestor('preparar_reunion', { cliente: 'diego-s' }, ctx());
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('plan_al_modelo para la gestora', () => {
+  it('en una asesorada da el plan; en una no asesorada se niega y dice qué sí puede hacer', async () => {
+    const r = ok(await ejecutarHerramientaGestor('plan_al_modelo', { cliente: 'lucia-m' }, ctx()));
+    expect((r.datos.operaciones as unknown[]).length).toBe(3);
+    expect(r.cifras.every((c) => c.id.startsWith('lucia-m.'))).toBe(true);
+    const n = await ejecutarHerramientaGestor('plan_al_modelo', { cliente: 'pablo-r' }, ctx());
+    expect(n.ok === false && n.mensaje).toMatch(/no asesorada.*ofrecerle el servicio/);
+    const b = await ejecutarHerramientaGestor('plan_al_modelo', { cliente: 'cliente-b', cartera: 'b-asesorada' }, ctx());
+    expect(b.ok === false && b.mensaje).toMatch(/solo tiene informe de posiciones/);
   });
 });

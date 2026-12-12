@@ -9,6 +9,7 @@ import { eventos } from './eventos';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
+import { planAlModelo } from './plan';
 import { AVISO_TEMA, ENTRADA_TEMA, exposicion, temasPedidos, vistaDelBanco } from './temas';
 import {
   type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio,
@@ -414,7 +415,7 @@ const prepararReunion = herramienta({
               ? `${k.nombre}: se separa del modelo de su perfil en renta variable. Es no asesorada: puedes informarle, no recomendarle; si quiere consejo, ofrécele el servicio.`
               : k.servicio === 'discrecional'
                 ? `${k.nombre}: se separa del modelo de su perfil en renta variable. Explícale cómo lo gestiona el mandato.`
-                : `${k.nombre}: fuera de perfil en renta variable. Lleva una simulación para acercarla al modelo (traspasos primero, sin impuestos).`);
+                : `${k.nombre}: fuera de perfil en renta variable. Lleva el plan para volver al modelo (traspasos primero, sin impuestos): pídeme «el plan al modelo de ${alias}».`);
           }
         }
         const fis = await usar(fiscalidad, { cartera: k.id });
@@ -451,8 +452,26 @@ const prepararReunion = herramienta({
   },
 });
 
+/** El plan para volver al modelo, para la gestora: en asesoradas (lo propone ella) y discrecionales (lo decide ella). */
+const planAlModeloGestora = herramienta({
+  nombre: 'plan_al_modelo',
+  descripcion:
+    'Plan calculado con el motor para acercar una cartera a la cartera modelo de su perfil: primero traspasos entre fondos (sin impuestos), después ventas solo para la liquidez, lo que no se puede cubrir y la simulación entera (impuestos, pesos, distancia al modelo e idoneidad en las asesoradas). Solo carteras asesoradas y discrecionales. Indica el cliente y, si tiene varias, la cartera.',
+  entrada: z.object({ cliente, cartera: z.string().optional().describe('Id de la cartera') }),
+  async ejecutar(e, ctx) {
+    const ficha = await fichaDe(ctx, e.cliente);
+    const cartera = resolverCartera(ficha, e.cartera, 'obligatoria');
+    if (cartera!.servicio === 'no_asesorada') {
+      throw new ErrorHerramienta('no_permitida', `${cartera!.nombre} es no asesorada: un plan para acercarla al modelo sería una recomendación. Puedes informarle del desvío y, si quiere consejo, ofrecerle el servicio.`);
+    }
+    if (!(await ctx.datos.movimientos(cartera!.id))) throw new ErrorHerramienta('no_encontrada', `${cartera!.nombre} solo tiene informe de posiciones: sin movimientos el motor no puede simular.`);
+    const r = await planAlModelo({ datos: ctx.datos, cliente: e.cliente, ficha, cartera: cartera!, ...(ctx.hoy ? { hoy: ctx.hoy } : {}) }, 'plan');
+    return { ...r, cifras: conAlias(e.cliente, r.cifras) };
+  },
+});
+
 /** Orden fijo: cambiarlo rompe la caché del prompt. Lo nuevo, al final. */
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));
