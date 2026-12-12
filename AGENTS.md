@@ -36,6 +36,7 @@ pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KE
 pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness). Ver docs/mcp.md
 pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS)
 pnpm web                             # la web en el primer puerto libre; FARO_CLAUDE=simulado pnpm web para probarla sin API
+pnpm evals                           # evals sin modelo: extractos de bancos inventados y barreras. --agente --real gasta (evals/README.md)
 ```
 
 Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, explica por qué en `docs/decisiones.md`.
@@ -52,6 +53,7 @@ src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instruccio
 apps/web/         Next.js 16: app/cliente y app/gestor, app/api/chat (SSE) y app/api/mcp; lib/servidor.ts (estado en memoria),
                   lib/sesion.ts (cookie HMAC), lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx
 scripts/          importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
+evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos), barreras (modelo de guion) y preguntas al agente
 tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
 datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS

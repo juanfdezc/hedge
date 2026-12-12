@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluido el Faro de la gestora, el visor del original, las respuestas fijas sin modelo y `buscar_informes` (§7g). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: paso 6 (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 12/12/2026 por la noche. Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g) y los evals (§7h). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente: que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -37,7 +37,8 @@
 | 5d | **Hilos cliente ↔ gestor** (§7e): sin botón de aprobar; el gestor contesta y el siguiente extracto confirma lo hecho | ✅ con Claude simulado · migración `20261212180000` **sin aplicar** |
 | 5e | **Como en el prototipo** (§7f): fuentes de la entidad en lugar de «dar de alta», «Faro, bajo control», «Mientras no mirabas», alertas, `eventos`, `vision_comite` e idoneidad; Faro abre el chat con las novedades, rentabilidad por posición y portada de demo; 12 herramientas y 146 tests | ✅ con Claude simulado · en `main` |
 | 5f | **Dos Faros y tres carriles** (§7g): el cliente ve la fuente de cada cifra en palabras y el gestor la traza y el original (extracto como en Excel, PDF en su página); el Faro de la gestora con sus clientes; botones y saludo sin modelo; «¿qué me recomiendas vender?» bien contestado; `buscar_informes`; 13 herramientas del cliente y 167 tests | ✅ con Claude simulado · en `main` |
-| 6 | Evals (preguntas doradas y adversariales), despliegue en Vercel, vídeo y entrega | ⏳ |
+| 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
+| 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
 
 **Pendiente del usuario, sin prisa:** poner `SUPABASE_SERVICE_ROLE_KEY` en `.env` y lanzar la carga real. Faltan en Supabase:
 - las páginas de los 7 PDF;
@@ -233,6 +234,17 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
 - `src/formato.ts` (`faro/formato`) es el formato español común a la web y a las respuestas fijas.
 - Versiones: `VERSION_PROMPT = '2026-12-12.4'`, `VERSION_PROMPT_GESTOR = '2026-12-12.g2'`, `VERSION_PLANTILLAS = '2026-12-12.f1'`.
 
+## 7h. Los evals (paso 6a, hecho salvo la capa con Claude de verdad)
+
+`pnpm evals` y [`evals/README.md`](evals/README.md). Decisión §34.
+
+- **Ingesta** (`evals/ingesta.ts`, `generador.ts`, `bancos.ts`): clientes inventados por semilla, escritos en los 6 formatos del corpus y en 2 bancos inventados cada uno, comparados al céntimo con la verdad; 12 ficheros rotos. Último informe: 200/200 exactos de 25 clientes, ninguno silencioso, y 12/12 rotos detectados.
+- **Barreras** (`evals/barreras.ts`): 19 casos con un Claude de guion que se porta mal. Aguantan los 19.
+- **Agente** (`evals/agente.ts`): 13 doradas y 9 adversariales, corregidas con reglas. Con el Claude simulado pasan 13 de 22 (solo prueba el arnés). Con `--real` gasta: el informe dice tokens y coste.
+- `pnpm test` corre las capas 1 y 2 en pequeño (`tests/evals.test.ts`). El informe oficial está en `evals/resultados/informe.md` (en git); los del agente simulado no se guardan.
+- El auditor ahora también bloquea **acciones** que Faro no hace («he vendido», y en la gestora «he enviado»), y las constantes de la ley solo valen en frases de impuestos.
+- **Fuentes** (`/fuentes`) dice en palabras de dónde salen los datos, el último informe y un botón «Probar ahora con clientes nuevos» (acción de servidor, en memoria, menos de 1 s). Lo técnico va plegado.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -266,3 +278,7 @@ Principio: **el código decide; el modelo solo ayuda donde el código no llega, 
 - **vitest no enseña `console.log`** con la configuración del repo: para mirar resultados a mano, escribe a un fichero del scratchpad desde un test temporal y bórralo después.
 - **Subrayar cifras en el chat:** primero la forma exacta (con decimales) y luego la redondeada, y nunca dentro de una fecha (`20/10` no es 20,84 €).
 - **Tras cambiar `src/`**, reinicia el servidor de la web: Next no recarga el paquete `faro` en todos los casos.
+- **Bytes estables de un xlsx:** ExcelJS mete la hora en el zip. `bytesDeLibro` (`evals/bancos.ts`) fija las fechas recorriendo el directorio central; no busques patrones en los bytes comprimidos.
+- **Un modelo de guion es el mejor test de las barreras:** si el auditor o el guardián solo aguantan porque Claude se porta bien, no aguantan.
+- **Constantes de la ley en el auditor:** sin mirar la frase, un «rinde un 21 %» inventado pasaba por el tramo del 21 %.
+- **Evals contra el material del reto:** cada caso usa su `DatosLocales.crear()`, o los hilos de uno aparecen en el siguiente.
