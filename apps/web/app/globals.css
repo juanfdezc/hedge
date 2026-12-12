@@ -75,6 +75,10 @@ button { font-family: inherit; }
 .barra > div { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #8e5bea, #6a4ff0); }
 .barra > span { position: absolute; top: -4px; width: 4px; height: 20px; border-radius: 2px; background: var(--cian); box-shadow: 0 0 0 2px #fff; }
 
+/* Una cifra citada dentro del texto: subrayada, abre su fuente. */
+.cifra-citada { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--violeta); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.cifra-citada:hover { color: var(--violeta-osc); }
+
 /* Mascota (decisión 12): flota, parpadea y barre con su luz mientras piensa. */
 @keyframes flo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes parpadeo { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }

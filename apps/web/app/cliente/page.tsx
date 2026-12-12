@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
-import { Mascota } from '@/components/Mascota';
+import { Chat } from '@/components/Chat';
 import { Panel } from '@/components/Panel';
 import { datos } from '@/lib/servidor';
 import { leerSesion, USUARIOS } from '@/lib/sesion';
@@ -14,6 +14,7 @@ export default async function Cliente() {
   const u = USUARIOS[s.usuario];
   const ficha = await (await datos()).cliente(s.usuario);
   if (!ficha) redirect('/entrar');
+  const servicios = new Set(ficha.carteras.map((k) => k.servicio));
 
   return (
     <div className="pagina">
@@ -27,11 +28,26 @@ export default async function Cliente() {
       </Cabecera>
       <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <Panel cliente={s.usuario} />
-        <main className="tarjeta" style={{ flex: '999 1 560px', minWidth: 0, minHeight: 640, borderRadius: 32, display: 'flex', alignItems: 'center', gap: 14 }}>
-          <Mascota />
-          <p style={{ color: 'var(--gris)' }}>Aquí irá el chat con Faro.</p>
-        </main>
+        <Chat nombre={u.nombre} nota={nota(servicios)} sugerencias={sugerencias(servicios)} simulado={process.env.FARO_CLAUDE === 'simulado'} />
       </div>
     </div>
   );
+}
+
+type Servicio = 'asesorada' | 'no_asesorada' | 'discrecional';
+
+/** Lo que Faro puede hacer, dicho al cliente (lo aplica el guardián, esto solo lo explica). */
+function nota(s: Set<Servicio>): string {
+  if (s.size > 1) return 'Cada cartera tiene su servicio: en la asesorada Faro puede preparar propuestas; en las demás, informa.';
+  if (s.has('asesorada')) return 'Cartera asesorada: Faro informa, simula y puede preparar propuestas que revisa tu gestor.';
+  if (s.has('no_asesorada')) return 'Cartera no asesorada: Faro te informa y calcula lo que tú elijas, pero no te dice qué hacer.';
+  return 'Gestión discrecional: decide tu gestor dentro del mandato; Faro te explica qué hace y por qué.';
+}
+
+function sugerencias(s: Set<Servicio>): string[] {
+  const base = ['¿Cómo voy?', '¿Cuánto pagaría a Hacienda este año?'];
+  if (s.size > 1) return ['¿Cuánto vale cada una de mis carteras?', '¿Qué puedo hacer en cada cartera?', '¿Puedo meter dinero en la discrecional?'];
+  if (s.has('asesorada')) return [...base, '¿Me alejo mucho de mi perfil?'];
+  if (s.has('no_asesorada')) return [...base, '¿Qué me recomiendas vender?'];
+  return base;
 }

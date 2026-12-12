@@ -1,0 +1,276 @@
+'use client';
+
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Mascota } from './Mascota';
+
+interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; calculo?: string }
+interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
+interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string }
+interface Turno {
+  pregunta: string;
+  texto: string;
+  pasos: Paso[];
+  reescrituras: string[][];
+  cifras: CifraCitada[];
+  traza?: Traza;
+  error?: string;
+  hecho: boolean;
+}
+
+const NOMBRES: Record<string, string> = {
+  resumen_cartera: 'Resumen de la cartera',
+  posiciones: 'Posiciones y lotes',
+  movimientos: 'Movimientos',
+  rentabilidad: 'Rentabilidad',
+  fiscalidad: 'Fiscalidad del año',
+  comparar_con_modelo: 'Comparación con la cartera modelo',
+  simular_operacion: 'Simulación con el motor',
+  crear_propuesta: 'Propuesta para tu gestor',
+  derivar_a_gestor: 'Aviso a tu gestor',
+};
+
+/** Las formas en que una cifra del motor ("28910.04") puede aparecer en el texto: "28.910,04", "28.910". */
+function formas(c: CifraCitada): string[] {
+  const neg = c.valor.startsWith('-');
+  const [ent = '', dec = ''] = (neg ? c.valor.slice(1) : c.valor).split('.');
+  const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const f = new Set<string>();
+  if (dec) f.add(`${miles},${dec}`);
+  f.add(miles);
+  return [...f].filter((x) => x.length >= 2).sort((a, b) => b.length - a.length);
+}
+
+/** Pinta el texto con negritas, listas y cada cifra citada como botón que abre su fuente. */
+function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[]; alCitar: (c: CifraCitada) => void }) {
+  const marcadas = new Set<string>();
+  const enlinea = (t: string, k: string) => {
+    // Negritas **…** y, dentro, las cifras.
+    return t.split(/(\*\*[^*]+\*\*)/g).map((trozo, i) => {
+      const negrita = trozo.startsWith('**') && trozo.endsWith('**');
+      const limpio = negrita ? trozo.slice(2, -2) : trozo;
+      const nodos = cifrar(limpio, `${k}-${i}`);
+      return negrita ? <b key={`${k}-${i}`}>{nodos}</b> : <Fragment key={`${k}-${i}`}>{nodos}</Fragment>;
+    });
+  };
+  const cifrar = (t: string, k: string): React.ReactNode[] => {
+    for (const c of cifras) {
+      if (marcadas.has(c.id)) continue;
+      for (const f of formas(c)) {
+        const re = new RegExp(`(?<![\\d.,])${f.replace(/[.]/g, '\\.')}(?![\\d]|,\\d)(\\s?(?:€|%|pp))?`);
+        const m = re.exec(t);
+        if (!m) continue;
+        marcadas.add(c.id);
+        return [
+          ...cifrar(t.slice(0, m.index), `${k}a`),
+          <button key={`${k}-${c.id}`} className="cifra-citada" onClick={() => alCitar(c)} title={`${c.etiqueta} · ${c.fuente}`}>
+            {m[0]}
+          </button>,
+          ...cifrar(t.slice(m.index + m[0].length), `${k}b`),
+        ];
+      }
+    }
+    return [t];
+  };
+  const bloques = texto.split(/\n{2,}/);
+  return (
+    <>
+      {bloques.map((b, i) => {
+        const lineas = b.split('\n');
+        if (lineas.every((l) => /^\s*[-•*]\s/.test(l))) {
+          return (
+            <ul key={i} style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 15 }}>
+              {lineas.map((l, j) => <li key={j}>{enlinea(l.replace(/^\s*[-•*]\s/, ''), `${i}-${j}`)}</li>)}
+            </ul>
+          );
+        }
+        return <p key={i} style={{ fontSize: 15, lineHeight: 1.7 }}>{lineas.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{enlinea(l, `${i}-${j}`)}</Fragment>)}</p>;
+      })}
+    </>
+  );
+}
+
+async function* leerSse(r: Response): AsyncGenerator<{ evento: string; datos: any }> {
+  const lector = r.body!.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const bloque = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const evento = /^event: (.+)$/m.exec(bloque)?.[1];
+      const datos = /^data: (.+)$/m.exec(bloque)?.[1];
+      if (evento && datos) yield { evento, datos: JSON.parse(datos) };
+    }
+  }
+}
+
+export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; nota: string; sugerencias: string[]; simulado: boolean }) {
+  const [turnos, setTurnos] = useState<Turno[]>([]);
+  const [pregunta, setPregunta] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [fuente, setFuente] = useState<CifraCitada | null>(null);
+  const final = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const cerrar = (e: KeyboardEvent) => e.key === 'Escape' && setFuente(null);
+    window.addEventListener('keydown', cerrar);
+    return () => window.removeEventListener('keydown', cerrar);
+  }, []);
+
+  useEffect(() => {
+    final.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [turnos]);
+
+  const actualizar = (f: (t: Turno) => Turno) => setTurnos((ts) => [...ts.slice(0, -1), f(ts.at(-1)!)]);
+
+  async function preguntar(q: string) {
+    q = q.trim();
+    if (!q || ocupado) return;
+    setPregunta('');
+    setOcupado(true);
+    setTurnos((ts) => [...ts, { pregunta: q, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false }]);
+    try {
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta: q }) });
+      if (!r.ok || !r.body) {
+        const e = (await r.json().catch(() => ({}))) as { error?: string };
+        actualizar((t) => ({ ...t, error: e.error ?? `Error ${r.status}`, hecho: true }));
+        return;
+      }
+      for await (const { evento, datos } of leerSse(r)) {
+        if (evento === 'texto') actualizar((t) => ({ ...t, texto: t.texto + datos.delta }));
+        else if (evento === 'herramienta') actualizar((t) => ({ ...t, texto: '', pasos: [...t.pasos, { id: datos.id, nombre: datos.nombre }] }));
+        else if (evento === 'resultado') actualizar((t) => ({ ...t, pasos: t.pasos.map((p) => (p.id === datos.id ? { ...p, ok: datos.ok, mensaje: datos.mensaje } : p)) }));
+        // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
+        else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
+        else if (evento === 'fin') actualizar((t) => ({ ...t, texto: datos.texto, cifras: datos.cifras, traza: datos.traza, hecho: true }));
+        else if (evento === 'error') actualizar((t) => ({ ...t, error: datos.mensaje, hecho: true }));
+      }
+    } catch (err) {
+      actualizar((t) => ({ ...t, error: `Se ha cortado la conexión: ${err instanceof Error ? err.message : String(err)}`, hecho: true }));
+    } finally {
+      actualizar((t) => ({ ...t, hecho: true }));
+      setOcupado(false);
+    }
+  }
+
+  async function nueva() {
+    await fetch('/api/chat', { method: 'DELETE' });
+    setTurnos([]);
+    setFuente(null);
+  }
+
+  const actual = turnos.at(-1);
+  const estado = ocupado ? (actual?.pasos.length ? 'Mirando tu cartera…' : 'Pensando…') : 'Te responde con cifras de tu cartera, cada una con su fuente';
+
+  return (
+    <main className="tarjeta" style={{ flex: '999 1 560px', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 'calc(100vh - 120px)' }}>
+      <div style={{ minHeight: 84, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '14px 24px', borderBottom: '1px solid var(--linea)' }}>
+        <Mascota estado={ocupado ? 'piensa' : 'quieto'} />
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <b style={{ fontWeight: 700, fontSize: 17 }}>Faro</b>
+          <span style={{ fontSize: 13, color: 'var(--gris)' }} aria-live="polite">{estado}</span>
+        </div>
+        {simulado && <span className="mono" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 10, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>CLAUDE SIMULADO · SIN API</span>}
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--gris)', maxWidth: 340, textAlign: 'right' }}>{nota}</span>
+      </div>
+
+      <div style={{ position: 'relative', flex: 1, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
+        {fuente && (
+          <div role="dialog" aria-label="Fuente de la cifra" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 32px))', zIndex: 20, background: 'var(--tinta)', color: '#fff', borderRadius: 24, padding: '18px 22px', boxShadow: '0 24px 48px rgba(14,16,32,.28)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--cian)' }}>FUENTE</span>
+              <b style={{ fontWeight: 600, flex: 1 }}>{fuente.etiqueta}</b>
+              <button onClick={() => setFuente(null)} aria-label="Cerrar la fuente" style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'rgba(255,255,255,.08)', color: '#fff', cursor: 'pointer', fontSize: 20 }}>×</button>
+            </div>
+            <p className="mono" style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6, color: '#D9D8EA' }}>{fuente.fuente}</p>
+            {fuente.calculo && <p style={{ marginTop: 6, fontSize: 13, lineHeight: 1.5, color: '#A9AECB' }}>Cálculo: {fuente.calculo}</p>}
+          </div>
+        )}
+
+        {!turnos.length && (
+          <div style={{ margin: 'auto 0', maxWidth: 560 }}>
+            <p style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.2 }}>
+              Hola, {nombre.split(' ')[0]}. Pregúntame lo que quieras de <em className="gr">tu cartera</em>.
+            </p>
+            <p style={{ marginTop: 10, fontSize: 15, color: 'var(--gris)', lineHeight: 1.5 }}>
+              Las cifras las calcula el motor del banco, no yo. Toca cualquier cifra subrayada para ver de dónde sale.
+            </p>
+          </div>
+        )}
+
+        {turnos.map((t, i) => (
+          <Fragment key={i}>
+            <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
+
+            {(t.pasos.length > 0 || (!t.hecho && !t.texto)) && !t.traza && (
+              <div className="entra" style={{ alignSelf: 'flex-start', background: 'var(--suave)', borderRadius: 22, padding: '16px 18px', minWidth: 280, display: 'flex', flexDirection: 'column', gap: 9 }}>
+                {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>Faro está mirando tu cartera<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
+                {t.pasos.map((p) => (
+                  <div key={p.id} className="mono entra" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
+                    <span style={{ width: 18, height: 18, borderRadius: '50%', flex: 'none', boxSizing: 'border-box', ...(p.ok === undefined ? { border: '2px solid var(--violeta)' } : { background: p.ok ? 'var(--cian)' : 'var(--naranja)' }) }} />
+                    <span>{NOMBRES[p.nombre] ?? p.nombre}{p.ok === false ? ' · no disponible' : ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {t.reescrituras.map((h, j) => (
+              <div key={j} className="entra mono" style={{ alignSelf: 'flex-start', fontSize: 12, padding: '8px 12px', borderRadius: 12, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>
+                El auditor ha parado {h.join(', ')}: no salen de ninguna herramienta. Faro lo reescribe.
+              </div>
+            ))}
+
+            {t.traza && (
+              <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, color: t.traza.bloqueada ? 'var(--naranja)' : 'var(--cian-osc)', background: t.traza.bloqueada ? 'var(--naranja-claro)' : 'var(--cian-claro)', padding: '7px 12px', borderRadius: 12 }}>
+                <span className="punto" style={t.traza.bloqueada ? { background: 'var(--naranja)' } : undefined} />
+                {t.traza.llamadas.length} {t.traza.llamadas.length === 1 ? 'consulta' : 'consultas'} al motor · {t.cifras.length} {t.cifras.length === 1 ? 'cifra citada' : 'cifras citadas'}, todas con fuente
+                {t.traza.reescrituras > 0 && ` · ${t.traza.reescrituras} ${t.traza.reescrituras === 1 ? 'reescritura' : 'reescrituras'}`}
+                {t.traza.bloqueada && ' · respuesta bloqueada por el auditor'} · {(t.traza.ms / 1000).toFixed(1).replace('.', ',')} s
+              </div>
+            )}
+
+            {t.texto && (
+              <div className="entra" style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 720 }} aria-live={t.hecho ? undefined : 'polite'}>
+                <Texto texto={t.texto} cifras={t.hecho ? t.cifras : []} alCitar={setFuente} />
+              </div>
+            )}
+
+            {t.hecho && t.cifras.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>
+                <span style={{ fontSize: 12, color: 'var(--gris)', marginRight: 4 }}>Fuentes:</span>
+                {t.cifras.map((c) => (
+                  <button key={c.id} className="cita" onClick={() => setFuente(c)}><i />{c.etiqueta}</button>
+                ))}
+              </div>
+            )}
+
+            {t.error && (
+              <div className="entra" style={{ alignSelf: 'flex-start', maxWidth: 620, fontSize: 14, lineHeight: 1.5, padding: '12px 16px', borderRadius: 18, background: 'var(--naranja-claro)', color: '#7A2E0A' }}>{t.error}</div>
+            )}
+          </Fragment>
+        ))}
+        <div ref={final} />
+      </div>
+
+      <div style={{ padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 14, background: '#FBFAFE' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          {sugerencias.map((s) => (
+            <button key={s} className="sug" disabled={ocupado} onClick={() => preguntar(s)}>{s}</button>
+          ))}
+          {turnos.length > 0 && <button className="sug" disabled={ocupado} onClick={nueva} style={{ marginLeft: 'auto', color: 'var(--gris)' }}>Nueva conversación</button>}
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }} style={{ display: 'flex', gap: 10, alignItems: 'center', borderRadius: 30, padding: '6px 6px 6px 22px', background: '#fff', boxShadow: '0 1px 2px rgba(14,16,32,.06), 0 10px 28px rgba(14,16,32,.08)' }}>
+          <label htmlFor="faro-q" className="oculto">Pregunta a Faro</label>
+          <input id="faro-q" value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder="Pregúntale a Faro lo que quieras de tu cartera…" style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
+          <button className="boton primario" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta" style={{ width: 48, height: 48, padding: 0, borderRadius: 24, background: 'var(--degradado)' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+}
