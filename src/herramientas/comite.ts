@@ -7,7 +7,7 @@ import { type Cifra, type Clase, type ContextoResuelto, definir, ErrorHerramient
 const ORDEN: Record<Vision, number> = { infraponderar: 0, neutral: 1, sobreponderar: 2 };
 
 /** La clase de una posición del informe del banco, por el nombre de su grupo («Renta variable», «Bonos»…). */
-function claseDeGrupo(grupo: string | null | undefined): Clase | null {
+export function claseDeGrupo(grupo: string | null | undefined): Clase | null {
   const g = (grupo ?? '').toLowerCase();
   if (/variable|acciones|equity/.test(g)) return 'renta_variable';
   if (/fija|bonos|bond|deuda/.test(g)) return 'renta_fija';

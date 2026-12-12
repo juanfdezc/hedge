@@ -9,8 +9,9 @@ import { eventos } from './eventos';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
+import { AVISO_TEMA, ENTRADA_TEMA, exposicion, temasPedidos, vistaDelBanco } from './temas';
 import {
-  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta,
+  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio,
 } from './tipos';
 
 /**
@@ -326,8 +327,51 @@ const buscarInformesGestora = herramienta({
   ejecutar: (e, ctx) => buscarEnInformes(ctx.datos, e.consulta, e.max),
 });
 
+/** Qué hacer con cada cliente según el servicio de la cartera expuesta: textos fijos, sin cifras. */
+const QUE_HACER: Record<Servicio, string> = {
+  asesorada: 'Llámale: repasad cómo le afecta y, si conviene cambiar algo, Faro prepara la simulación con sus impuestos.',
+  discrecional: 'Cuéntale cómo lo está llevando la gestión de su mandato: las decisiones son tuyas.',
+  no_asesorada: 'Puedes avisarle de su exposición, sin recomendarle nada: en esta cartera no hay asesoramiento. Si quiere consejo, ofrécele el servicio.',
+};
+
+/**
+ * «El Brent sube un 3 %. ¿A quién llamo?»: los clientes de la gestora con exposición directa al tema, de más a menos,
+ * con sus productos, su peso, qué hacer según el servicio y lo que opina el comité. No predice nada: ordena llamadas.
+ */
+const aQuienLlamar = herramienta({
+  nombre: 'a_quien_llamar',
+  descripcion:
+    'Ante un tema o una noticia de mercado («el Brent sube un 3 %», «bajan los tipos», «China»), qué clientes tienen exposición directa, de más a menos, con sus productos en euros y en porcentaje, qué hacer con cada uno según el tipo de servicio y lo que opina el comité del banco con su página. No predice nada.',
+  entrada: ENTRADA_TEMA,
+  async ejecutar(e, ctx) {
+    const r = new Registro('a_quien_llamar');
+    const temas = await temasPedidos(ctx.datos, e.tema);
+    const salida = [];
+    for (const t of temas) {
+      const con = [];
+      const sin: string[] = [];
+      for (const alias of ctx.clientes) {
+        const ficha = await fichaDe(ctx, alias);
+        const x = await exposicion(ctx.datos, ficha, t, r, `${alias}.`);
+        if (!x.carteras.length) {
+          sin.push(alias);
+          continue;
+        }
+        const servicios = [...new Set(x.carteras.map((k) => k.servicio))];
+        con.push({ orden: x.totalDecimal, cliente: alias, carteras: x.carteras, ...(x.total ? { total: x.total, peso: x.peso } : {}), queHacer: servicios.map((s) => QUE_HACER[s]) });
+      }
+      con.sort((a, b) => b.orden.cmp(a.orden));
+      salida.push({
+        id: t.id, nombre: t.nombre, porque: t.porque, indirecta: t.indirecta,
+        clientes: con.map(({ orden: _, ...c }) => c), sinExposicionDirecta: sin, banco: await vistaDelBanco(ctx.datos, t),
+      });
+    }
+    return { datos: { temas: salida }, cifras: r.cifras, avisos: [AVISO_TEMA, 'Ordenados por lo que tienen expuesto, en euros. Cada cartera, con los datos de su último extracto o informe.'] };
+  },
+});
+
 /** Orden fijo: cambiarlo rompe la caché del prompt. Lo nuevo, al final. */
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

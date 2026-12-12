@@ -9,7 +9,7 @@ import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
 import { leerInformeBanco, quitarComunes } from './informes';
-import type { Calendario, Canal, CarteraModelo, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import type { Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 interface CarteraJson {
   id: string;
@@ -207,6 +207,11 @@ export class DatosLocales implements Datos {
 
   async calendario() {
     return this.agenda;
+  }
+
+  async temas() {
+    const f = join(this.raiz, 'datos/ref/temas.json');
+    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { temas: Tema[] }).temas : [];
   }
 
   async comite() {

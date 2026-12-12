@@ -98,6 +98,32 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().at(-1)!.nombre).toBe('buscar_informes');
+    expect(catalogoGestor().map((h) => h.nombre).slice(-2)).toEqual(['buscar_informes', 'a_quien_llamar']);
+  });
+});
+
+describe('a_quien_llamar: ante una noticia, qué clientes tienen exposición directa', () => {
+  it('«El Brent sube un 3 %»: Cliente B por Repsol, qué hacer según su servicio y la opinión del comité', async () => {
+    const r = await ejecutarHerramientaGestor('a_quien_llamar', { tema: 'El Brent sube un 3 %' }, ctx());
+    if (!r.ok) throw new Error(r.mensaje);
+    const t = (r.datos.temas as { clientes: { cliente: string; carteras: { total: string }[]; queHacer: string[] }[]; sinExposicionDirecta: string[]; banco: unknown }[])[0]!;
+    expect(t.clientes.map((c) => c.cliente)).toEqual(['cliente-b']);
+    expect(t.clientes[0]!.carteras[0]!.total).toBe('18141.76');
+    expect(t.clientes[0]!.queHacer.join(' ')).toMatch(/sin recomendarle/);
+    expect(t.sinExposicionDirecta).toEqual(['lucia-m', 'pablo-r']);
+    expect(r.cifras.every((c) => c.id.startsWith('a_quien_llamar.cliente-b.'))).toBe(true);
+  });
+
+  it('«bajan los tipos»: de más a menos expuesto, también los bonos del informe PDF', async () => {
+    const r = await ejecutarHerramientaGestor('a_quien_llamar', { tema: 'bajan los tipos' }, ctx());
+    if (!r.ok) throw new Error(r.mensaje);
+    const t = (r.datos.temas as { clientes: { cliente: string }[] }[])[0]!;
+    expect(t.clientes.map((c) => c.cliente)).toEqual(['cliente-b', 'pablo-r', 'lucia-m']);
+  });
+
+  it('solo sus clientes: quien invierte por su cuenta no le sale', async () => {
+    const r = await ejecutarHerramientaGestor('a_quien_llamar', { tema: 'el petróleo' }, ctx({ clientes: ['lucia-m'] }));
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(JSON.stringify(r.datos)).not.toMatch(/diego|cliente-b/);
   });
 });

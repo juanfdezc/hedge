@@ -124,6 +124,22 @@ export interface Comite {
   ideas: { entra: boolean; idea: string; perfilMinimo?: Perfil; motivo?: string; pagina: number }[];
 }
 
+/**
+ * Un tema de mercado. `pregunta` (regex) lo reconoce en lo que escribe el cliente o la gestora; `productos` (regex sobre el
+ * nombre) y `clases` dicen qué posiciones tienen exposición directa (supuesto: por el nombre). `vistas` son las líneas del
+ * comité que hablan de él. `porque` e `indirecta` son explicaciones generales, sin cifras ni previsiones.
+ */
+export interface Tema {
+  id: string;
+  nombre: string;
+  pregunta: string[];
+  productos: string[];
+  clases?: Clase[];
+  vistas: string[];
+  porque: string;
+  indirecta: string;
+}
+
 export interface CarteraModelo {
   comite: string;
   fichero: string;
@@ -230,6 +246,8 @@ export interface Datos {
   calendario(): Promise<Calendario | null>;
   /** Decisiones del último comité de inversiones (matriz de preferencias, mensaje e ideas). */
   comite(): Promise<Comite | null>;
+  /** Temas de mercado («el petróleo», «los tipos»…) y qué productos tocan, para como_me_afecta y a_quien_llamar. */
+  temas?(): Promise<Tema[]>;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
   /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */

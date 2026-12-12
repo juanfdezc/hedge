@@ -1,0 +1,267 @@
+{
+  "fuente": "Temas de mercado para «¿cómo me afecta…?» y «¿a quién llamo?». Qué productos toca cada tema se decide por el nombre del producto o su clase (supuesto: Faro no tiene la composición de los fondos). La visión del banco sale de las líneas del comité (comite.json) con su página. Los textos «porque» e «indirecta» son explicaciones generales, sin cifras ni previsiones.",
+  "temas": [
+    {
+      "id": "petroleo",
+      "nombre": "Petróleo y energía",
+      "pregunta": [
+        "\\bbrent\\b",
+        "\\bwti\\b",
+        "petr[oó]le",
+        "\\bcrudo",
+        "\\bopep\\b",
+        "\\bopec\\b",
+        "gasolina",
+        "energ[eé]tic",
+        "\\benerg[ií]a\\b",
+        "gas natural"
+      ],
+      "productos": [
+        "energ",
+        "\\boil\\b",
+        "petr[oó]le",
+        "repsol",
+        "\\bbp\\b",
+        "shell",
+        "totalenergies",
+        "\\beni\\b",
+        "galp",
+        "exxon",
+        "chevron",
+        "conocophillips"
+      ],
+      "vistas": [
+        "energia"
+      ],
+      "porque": "Las petroleras y los fondos de energía dependen directamente del precio del crudo.",
+      "indirecta": "Los fondos de índices amplios (bolsa mundial, S&P 500, emergentes) llevan algo de energía dentro, pero Faro no sabe cuánto: no tiene su composición."
+    },
+    {
+      "id": "tecnologia",
+      "nombre": "Tecnología y semiconductores",
+      "pregunta": [
+        "tecnol[oó]g",
+        "semiconductor",
+        "\\bchips?\\b",
+        "nvidia",
+        "\\bia\\b",
+        "inteligencia artificial",
+        "nasdaq",
+        "\\btech\\b"
+      ],
+      "productos": [
+        "semiconductor",
+        "\\bchips?\\b",
+        "\\bsoxx?\\b",
+        "tecnolog",
+        "technology",
+        "\\btech\\b",
+        "nasdaq"
+      ],
+      "vistas": [
+        "semiconductores"
+      ],
+      "porque": "Los fondos de tecnología y de semiconductores dependen de cómo vaya ese sector.",
+      "indirecta": "El S&P 500 y los fondos de bolsa mundial tienen mucha tecnología dentro, pero Faro no sabe cuánta exactamente."
+    },
+    {
+      "id": "eeuu",
+      "nombre": "Bolsa de EE. UU.",
+      "pregunta": [
+        "ee\\.? ?uu",
+        "estados unidos",
+        "wall street",
+        "s&p",
+        "\\bdow\\b",
+        "\\bfed\\b",
+        "reserva federal",
+        "\\bd[oó]lar"
+      ],
+      "productos": [
+        "\\bu\\.?s\\.?\\b",
+        "s&p",
+        "\\busa?\\b",
+        "estados unidos",
+        "nasdaq",
+        "america",
+        "dow jones"
+      ],
+      "vistas": [
+        "eeuu"
+      ],
+      "porque": "Los fondos de bolsa de EE. UU. dependen de esa bolsa y, si no cubren la divisa, también del dólar frente al euro.",
+      "indirecta": "Los fondos de bolsa mundial tienen una parte grande en EE. UU., pero Faro no sabe cuánta exactamente."
+    },
+    {
+      "id": "china",
+      "nombre": "China",
+      "pregunta": [
+        "\\bchina\\b",
+        "\\bchin[oa]s?\\b",
+        "\\byuan\\b",
+        "hong kong"
+      ],
+      "productos": [
+        "china",
+        "chinese",
+        "hong kong"
+      ],
+      "vistas": [
+        "china"
+      ],
+      "porque": "Los fondos de China dependen de esa bolsa y de su economía.",
+      "indirecta": "Los fondos de emergentes y de bolsa mundial llevan una parte en China, pero Faro no sabe cuánta."
+    },
+    {
+      "id": "emergentes",
+      "nombre": "Mercados emergentes",
+      "pregunta": [
+        "emergente",
+        "\\bindia\\b",
+        "brasil",
+        "latinoam[eé]rica"
+      ],
+      "productos": [
+        "emerg",
+        "\\bem\\b",
+        "\\bem imi\\b"
+      ],
+      "vistas": [
+        "emergentes",
+        "china"
+      ],
+      "porque": "Los fondos de emergentes dependen de esas bolsas y de sus divisas.",
+      "indirecta": "Los fondos de bolsa mundial suelen llevar algo de emergentes, pero Faro no sabe cuánto."
+    },
+    {
+      "id": "europa",
+      "nombre": "Bolsa europea",
+      "pregunta": [
+        "\\beuropa\\b",
+        "europe",
+        "eurozona",
+        "euro stoxx",
+        "\\bbce\\b"
+      ],
+      "productos": [
+        "europe",
+        "europa",
+        "stoxx",
+        "eurozone",
+        "eurozona",
+        "\\bdax\\b",
+        "cac ?40"
+      ],
+      "vistas": [
+        "europa"
+      ],
+      "porque": "Los fondos de bolsa europea dependen de cómo vayan las empresas europeas.",
+      "indirecta": "Los fondos de bolsa mundial llevan una parte en Europa, pero Faro no sabe cuánta."
+    },
+    {
+      "id": "espana",
+      "nombre": "Bolsa española",
+      "pregunta": [
+        "\\bibex",
+        "espa[nñ]a",
+        "bolsa espa"
+      ],
+      "productos": [
+        "spain",
+        "espa[nñ]",
+        "\\bibex",
+        "repsol",
+        "santander",
+        "bbva",
+        "iberdrola",
+        "inditex",
+        "telef[oó]nica",
+        "caixabank"
+      ],
+      "vistas": [
+        "espana"
+      ],
+      "porque": "Las acciones españolas y los fondos del Ibex dependen de la bolsa española.",
+      "indirecta": "Los fondos de bolsa europea llevan algo de España, pero Faro no sabe cuánto."
+    },
+    {
+      "id": "bancos",
+      "nombre": "Bancos",
+      "pregunta": [
+        "\\bbancos\\b",
+        "sector financiero",
+        "financier"
+      ],
+      "productos": [
+        "\\bbank",
+        "\\bbanc[oa]s?\\b",
+        "financial",
+        "financier",
+        "santander",
+        "bbva",
+        "caixabank",
+        "sabadell",
+        "bankinter"
+      ],
+      "vistas": [
+        "bancos"
+      ],
+      "porque": "Las acciones de bancos dependen sobre todo de los tipos de interés y de la economía.",
+      "indirecta": "Los fondos de bolsa amplios llevan bancos dentro, pero Faro no sabe cuántos."
+    },
+    {
+      "id": "oro",
+      "nombre": "Oro",
+      "pregunta": [
+        "\\boro\\b",
+        "\\bgold\\b"
+      ],
+      "productos": [
+        "\\bgold\\b",
+        "\\boro\\b"
+      ],
+      "clases": [
+        "oro"
+      ],
+      "vistas": [
+        "oro"
+      ],
+      "porque": "Lo invertido en oro depende de su precio, que se fija en dólares.",
+      "indirecta": "Ningún fondo de bolsa o de bonos lleva oro dentro."
+    },
+    {
+      "id": "tipos",
+      "nombre": "Tipos de interés y bonos",
+      "pregunta": [
+        "tipos de inter[eé]s",
+        "(suben|bajan|subida|bajada|recorte|alza)\\w* (de )?(los )?tipos",
+        "\\bbonos?\\b",
+        "\\bdeuda\\b",
+        "eur[ií]bor",
+        "\\bbce\\b",
+        "renta fija"
+      ],
+      "productos": [
+        "deuda p[uú]blica",
+        "\\bbonds?\\b",
+        "\\bbonos?\\b",
+        "renta fija",
+        "government",
+        "fixed income",
+        "obligaciones"
+      ],
+      "clases": [
+        "renta_fija"
+      ],
+      "vistas": [
+        "renta_fija",
+        "credito",
+        "high_yield",
+        "tips",
+        "francia"
+      ],
+      "porque": "El precio de los bonos se mueve en sentido contrario a los tipos: si suben, los bonos que ya tienes valen menos, y al revés.",
+      "indirecta": "La liquidez y los depósitos también dependen de los tipos, pero por lo que pagan, no por su valor."
+    }
+  ]
+}

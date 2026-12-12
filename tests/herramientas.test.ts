@@ -431,3 +431,27 @@ describe('cliente por su cuenta (sin gestor ni asesoramiento)', () => {
     expect(nombres).toEqual(expect.arrayContaining(['derivar_a_gestor', 'mensajes_gestor', 'vision_comite']));
   });
 });
+
+describe('como_me_afecta: exposición a un tema de mercado, sin previsiones', () => {
+  it('Diego (por su cuenta) tiene el ETF de energía, y no le llega la visión de ningún banco', async () => {
+    const r = ok(await llamar('diego-s', 'como_me_afecta', { tema: 'Sube el Brent un 3 %' }));
+    const t = (r.datos.temas as { id: string; carteras: { total: string; peso: string }[]; banco?: unknown }[])[0]!;
+    expect(t.id).toBe('petroleo');
+    expect(t.carteras[0]).toMatchObject({ total: '1662.00', peso: '10.7' });
+    expect(t.banco).toBeUndefined();
+    expect(r.avisos.join(' ')).toMatch(/no hace previsiones/);
+  });
+
+  it('Cliente B: Repsol en la no asesorada, y la opinión del comité con su página', async () => {
+    const r = ok(await llamar('cliente-b', 'como_me_afecta', { tema: 'el petróleo' }));
+    const t = (r.datos.temas as { carteras: { cartera: string; total: string; peso: string }[]; total: string; banco: { lineas: { activo: string; pagina: number }[] } }[])[0]!;
+    expect(t.carteras).toEqual([expect.objectContaining({ cartera: 'b-no-asesorada', total: '18141.76', peso: '42.0' })]);
+    expect(t.total).toBe('18141.76');
+    expect(t.banco.lineas[0]).toMatchObject({ activo: 'Energía', pagina: 4 });
+  });
+
+  it('un tema que no conoce lo dice, con la lista de los que sí', async () => {
+    const r = await llamar('lucia-m', 'como_me_afecta', { tema: 'el cambio climático' });
+    expect(r.ok === false && r.mensaje).toMatch(/petróleo y energía/);
+  });
+});

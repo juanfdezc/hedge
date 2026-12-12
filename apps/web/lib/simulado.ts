@@ -30,6 +30,8 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   // lo que falta para llegar al modelo en renta fija (sin pasarse del fondo). Las cifras de la propuesta las calcula el motor.
   const propuesta = quierePropuesta && resultados ? entradaPropuesta(resultados) : null;
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
+  // «¿Cómo me afecta…?» un tema de mercado: cuánto tiene expuesto.
+  if (!resultados && /(c[oó]mo )?me afecta|mi exposici[oó]n|estoy expuest/.test(pregunta)) return usar([['como_me_afecta', { tema: ultimaPregunta(params.messages).slice(0, 300) }]]);
   // Lo que dice el banco de un tema concreto: búsqueda en sus informes, con la página.
   if (!resultados && /informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(params.messages).slice(0, 200) }]]);
   if (!resultados && /comit[eé]|qu[eé] (piensa|opina|dice) (el|mi) banco|visi[oó]n del banco|matriz/.test(pregunta)) return usar([['vision_comite', {}]]);
@@ -72,6 +74,7 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
   if (!resultados) {
     if (borrador) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
     if (/compens|p[eé]rdida|oportunidad|fiscal|hacienda|fin de a[nñ]o|impuesto/.test(pregunta)) return usar([['oportunidades_fiscales', alias ? { cliente: alias } : {}]]);
+    if (/a qui[eé]n (llamo|llamar|aviso|le afecta)|qui[eé]n est[aá] expuest|afecta a mis clientes/.test(pregunta)) return usar([['a_quien_llamar', { tema: ultimaPregunta(mensajes).slice(0, 300) }]]);
     if (/informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(mensajes).slice(0, 200) }]]);
     if (/ee\.? ?uu|estados unidos|eeuu|am[eé]rica/.test(pregunta)) return usar([['quien_tiene', { busca: 'EE.UU.' }], ['vision_comite', { cliente: alias ?? 'lucia-m' }]]);
     const tiene = pregunta.match(/qui[eé]n(?:es)? tienen? (?:el |la |los |las |algo de |fondos? de )?(.+?)\??$/)?.[1];
@@ -101,7 +104,11 @@ function redactarGestora(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
-    if (Array.isArray(d.clientes)) {
+    if (Array.isArray(d.temas)) {
+      for (const t of d.temas) {
+        partes.push(!t.clientes.length ? `Nadie tiene productos ligados directamente a ${t.nombre.toLowerCase()}.` : `Con exposición directa a ${t.nombre.toLowerCase()}: ${t.clientes.map((c: any) => `${c.cliente} (${c.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)}`)).join('; ')})`).join('; ')}.`);
+      }
+    } else if (Array.isArray(d.clientes)) {
       partes.push(`Llevas ${eur(d.patrimonio)} entre ${d.clientes.length} clientes.`);
       const fuera = d.clientes.flatMap((c: any) => c.carteras.filter((k: any) => k.fueraDePerfil).map((k: any) => `${c.cliente}, con un ${pct(k.rentaVariable.cartera)} de renta variable frente al ${pct(k.rentaVariable.modelo)} del modelo ${perfil(c.perfil).toLowerCase()}`));
       partes.push(fuera.length ? `Fuera de perfil: ${fuera.join('; ')}.` : 'Nadie está fuera de perfil.');
@@ -183,7 +190,11 @@ function redactar(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
-    if (Array.isArray(d.carteras)) {
+    if (Array.isArray(d.temas)) {
+      for (const t of d.temas) {
+        partes.push(!t.expuesto ? `No tienes productos ligados directamente a ${t.nombre.toLowerCase()}. ${t.indirecta}` : `${t.porque} Tienes: ${t.carteras.flatMap((k: any) => k.posiciones.map((p: any) => `${p.producto}, ${eur(p.valor)} (${pct(p.peso)})`)).join('; ')}. No hago previsiones.`);
+      }
+    } else if (Array.isArray(d.carteras)) {
       for (const k of d.carteras) {
         let t = `${k.nombre} vale ${eur(k.valor)} con datos a ${fecha(k.fechaDatos)}`;
         if (k.resultado) t += `: has aportado ${eur(k.aportadoNeto)} y el resultado es de ${eur(k.resultado, true)}`;

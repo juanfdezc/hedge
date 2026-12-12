@@ -1,7 +1,7 @@
 import { CLASE, eur, fecha, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
-  porSuCuenta, type ResultadoHerramienta, type Servicio,
+  type Canal, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar } from './auditor';
@@ -44,14 +44,14 @@ interface Plantilla {
   pregunta: string;
   /** Para qué carteras tiene sentido el botón (el guardián manda igualmente). */
   para(servicios: Set<Servicio>): boolean;
-  /** Solo para clientes de banca privada (calendario y comité del banco). */
-  bancaPrivada?: boolean;
+  /** Solo para un tipo de cliente: banca_privada (calendario y comité del banco) o por_su_cuenta. */
+  canal?: Canal;
   llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
   redactar(rs: Resultados, ficha: FichaCliente): string;
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
-const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && !(p.bancaPrivada && porSuCuenta(f));
+const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada'));
 const solo = (s: Servicio) => (x: Set<Servicio>) => x.size === 1 && x.has(s);
 const varias = (x: Set<Servicio>) => x.size > 1;
 
@@ -109,7 +109,7 @@ const QUE_VIENE: Plantilla = {
   id: 'que_viene',
   pregunta: '¿Qué viene estas semanas?',
   para: () => true,
-  bancaPrivada: true,
+  canal: 'banca_privada',
   llamadas: () => [['eventos', {}]],
   redactar(rs) {
     const e = ok(rs, 'eventos');
@@ -152,7 +152,7 @@ const COMITE: Plantilla = {
   id: 'comite',
   pregunta: '¿Qué dice el comité de mis fondos?',
   para: (s) => s.size === 1,
-  bancaPrivada: true,
+  canal: 'banca_privada',
   llamadas: () => [['vision_comite', {}]],
   redactar(rs) {
     const d = ok(rs, 'vision_comite');
@@ -230,7 +230,39 @@ const QUE_PUEDO: Plantilla = {
   ].join('\n\n'),
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER];
+/** Lo que opina el comité de un tema, en una frase por línea de su matriz, con la página. */
+function opinionBanco(b: Obj | null | undefined): string | null {
+  if (!b?.lineas?.length) return null;
+  const l = b.lineas.map((x: Obj) => `${x.antes ? `pasa «${x.activo}» de ${x.antes} a ${x.vision}` : `deja «${x.activo}» en ${x.vision}`} (p. ${x.pagina}): ${minus(x.motivo)}`);
+  return `El comité del banco del ${fecha(b.fecha)} ${l.join('; ')}. Es su opinión, no una previsión.`;
+}
+
+/** «¿Cómo me afecta que suba el petróleo?»: cuánto tiene expuesto, sin predecir nada. Para quien invierte por su cuenta. */
+const AFECTA_PETROLEO: Plantilla = {
+  id: 'afecta_petroleo',
+  pregunta: '¿Cómo me afecta que suba el petróleo?',
+  para: () => true,
+  canal: 'por_su_cuenta',
+  llamadas: () => [['como_me_afecta', { tema: 'el petróleo' }]],
+  redactar(rs) {
+    const d = ok(rs, 'como_me_afecta');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'como_me_afecta')}`;
+    return d.temas.map((t: Obj) => {
+      const partes = [`${t.porque}`];
+      if (!t.expuesto) partes.push(`No tienes ningún producto ligado directamente a ${minus(t.nombre)}.`);
+      else {
+        partes.push(`En tu cartera:\n${t.carteras.flatMap((k: Obj) => k.posiciones.map((p: Obj) => `- ${p.producto}: ${eur(p.valor)}, el ${pct(p.peso)} de ${t.carteras.length > 1 ? k.nombre : 'tu cartera'} (datos a ${fecha(k.fechaDatos)}).`)).join('\n')}`);
+      }
+      partes.push(t.indirecta);
+      const b = opinionBanco(t.banco);
+      if (b) partes.push(b);
+      partes.push('Esto es lo que tienes expuesto, no lo que va a pasar: no hago previsiones.');
+      return partes.join('\n\n');
+    }).join('\n\n');
+  },
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO];
 
 /** Los botones del chat del cliente, según el servicio de sus carteras. «Prepárame una propuesta…» va al modelo: hay que decidir qué proponer. */
 export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
@@ -421,7 +453,32 @@ const COMPENSAR: PlantillaGestora = {
   },
 };
 
-const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, EEUU, COMPENSAR];
+/** «El Brent sube un 3 %. ¿A quién llamo?»: los clientes con exposición directa, de más a menos, y qué hacer con cada uno. */
+const BRENT: PlantillaGestora = {
+  id: 'brent',
+  pregunta: 'El Brent sube un 3 %. ¿A quién llamo?',
+  llamadas: () => [['a_quien_llamar', { tema: 'el Brent' }]],
+  redactar(rs) {
+    const d = ok(rs, 'a_quien_llamar');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'a_quien_llamar')}`;
+    return d.temas.map((t: Obj) => {
+      const partes = [t.porque];
+      if (!t.clientes.length) partes.push(`Ninguno de tus clientes tiene productos ligados directamente a ${minus(t.nombre)}.`);
+      else {
+        partes.push(`Por orden, a quién llamar:\n${t.clientes.map((c: Obj) => {
+          const que = c.carteras.flatMap((k: Obj) => k.posiciones.map((p: Obj) => `${p.producto}, ${eur(p.valor)} (${pct(p.peso)} de su ${k.nombre})`)).join('; ');
+          return `- ${c.cliente}: ${que}. ${c.queHacer.join(' ')}`;
+        }).join('\n')}`);
+      }
+      if (t.sinExposicionDirecta.length) partes.push(`Sin exposición directa: ${t.sinExposicionDirecta.join(', ')}. ${t.indirecta}`);
+      const b = opinionBanco(t.banco);
+      if (b) partes.push(b);
+      return partes.join('\n\n');
+    }).join('\n\n');
+  },
+};
+
+const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, EEUU, COMPENSAR];
 
 /**
  * Los botones del Faro de la gestora. «Prepárame la respuesta…» va al modelo, porque hay que escribirla: sale si algún cliente
