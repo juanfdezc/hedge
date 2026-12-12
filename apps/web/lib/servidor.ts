@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Conversacion } from 'faro/agente';
 import { type Controles, DatosLocales } from 'faro/herramientas';
@@ -15,6 +16,8 @@ interface Estado {
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
 const RAIZ = process.env.FARO_RAIZ ?? resolve(process.cwd(), '../..');
+// Las claves (ANTHROPIC_API_KEY…) están en el .env de la raíz, como para pnpm chat. No pisa lo que ya venga del entorno.
+if (existsSync(resolve(RAIZ, '.env'))) process.loadEnvFile(resolve(RAIZ, '.env'));
 
 // En desarrollo Next recarga los módulos: el estado vive en globalThis para no perderlo en cada cambio.
 const g = globalThis as typeof globalThis & { __faro?: Estado };
