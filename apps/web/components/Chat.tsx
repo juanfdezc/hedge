@@ -6,7 +6,10 @@ import { Mascota } from './Mascota';
 interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string }
+/** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
+interface AvisoGestor { id: string; hilo: string; quien: string; texto: string; cuando: string; tramitado: boolean; sobre: string; original: string }
 interface Turno {
+  aviso?: AvisoGestor;
   pregunta: string;
   texto: string;
   pasos: Paso[];
@@ -26,7 +29,8 @@ const NOMBRES: Record<string, string> = {
   comparar_con_modelo: 'Comparación con la cartera modelo',
   simular_operacion: 'Simulación con el motor',
   crear_propuesta: 'Propuesta para tu gestor',
-  derivar_a_gestor: 'Aviso a tu gestor',
+  derivar_a_gestor: 'Mensaje para tu gestor',
+  mensajes_gestor: 'Mensajes con tu gestor',
 };
 
 /** Las formas en que una cifra del motor ("28910.04") puede aparecer en el texto: "28.910,04", "28.910". */
@@ -89,6 +93,24 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
   );
 }
 
+function Aviso({ a }: { a: AvisoGestor }) {
+  const hora = new Date(a.cuando).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 24, background: 'var(--violeta-claro)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span className="punto" style={{ background: 'var(--violeta)' }} />
+        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--violeta-osc)' }}>{a.quien} te ha contestado sobre {a.sobre}</b>
+        <span className="mono" style={{ fontSize: 10, padding: '2px 8px', borderRadius: 8, background: '#fff', color: 'var(--violeta-osc)' }}>GESTIÓN</span>
+        <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--violeta-osc)' }}>{hora}</span>
+      </div>
+      {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--violeta)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
+      <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
+      {a.tramitado && <p className="mono" style={{ fontSize: 12, color: 'var(--cian-osc)' }}>Lo ha tramitado en el banco. Lo verás en tu próximo extracto.</p>}
+      <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual. Puedes preguntarme lo que quieras sobre ello.</p>
+    </div>
+  );
+}
+
 async function* leerSse(r: Response): AsyncGenerator<{ evento: string; datos: any }> {
   const lector = r.body!.getReader();
   const dec = new TextDecoder();
@@ -114,6 +136,35 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
   const [ocupado, setOcupado] = useState(false);
   const [fuente, setFuente] = useState<CifraCitada | null>(null);
   const final = useRef<HTMLDivElement>(null);
+  const ocupadoRef = useRef(false);
+  const vistos = useRef(new Set<string>());
+  ocupadoRef.current = ocupado;
+
+  // Faro proactivo: cada pocos segundos (y al volver a la pestaña) mira si el gestor ha contestado.
+  // Mientras Faro responde no se pregunta, para no partir el turno en curso.
+  useEffect(() => {
+    let vivo = true;
+    const mirar = async () => {
+      if (ocupadoRef.current || document.hidden) return;
+      const r = await fetch('/api/avisos').catch(() => null);
+      if (!vivo || !r?.ok) return;
+      const { avisos } = (await r.json()) as { avisos: AvisoGestor[] };
+      const nuevos = avisos.filter((a) => !vistos.current.has(a.id));
+      if (!nuevos.length) return;
+      for (const a of nuevos) vistos.current.add(a.id);
+      setTurnos((ts) => [...ts, ...nuevos.map((a) => ({ aviso: a, pregunta: '', texto: '', pasos: [], reescrituras: [], cifras: [], hecho: true }))]);
+      // Solo después de enseñarlas se marcan como entregadas: si la página se recarga antes, vuelven a salir.
+      void fetch('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: nuevos.map((a) => a.id) }) });
+    };
+    void mirar();
+    const t = setInterval(mirar, 5000);
+    window.addEventListener('focus', mirar);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+      window.removeEventListener('focus', mirar);
+    };
+  }, []);
 
   useEffect(() => {
     const cerrar = (e: KeyboardEvent) => e.key === 'Escape' && setFuente(null);
@@ -202,7 +253,7 @@ export function Chat({ nombre, nota, sugerencias, simulado }: { nombre: string; 
           </div>
         )}
 
-        {turnos.map((t, i) => (
+        {turnos.map((t, i) => t.aviso ? <Aviso key={i} a={t.aviso} /> : (
           <Fragment key={i}>
             <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
 

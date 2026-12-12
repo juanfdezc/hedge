@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import type { Propuesta } from 'faro/herramientas';
+import type { Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Importador } from '@/components/Importador';
@@ -9,7 +9,7 @@ import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import { controlesDe, datos } from '@/lib/servidor';
 import { clientes as listaClientes, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
-import { cambiarControl, decidir } from './acciones';
+import { cambiarControl, marcarVisto, responder } from './acciones';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,9 +44,10 @@ export default async function Gestor() {
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
   const fueraDePerfil = clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).length;
-  const propuestas = await d.propuestas();
-  const pendientes = propuestas.filter((p) => p.estado === 'pendiente_gestor');
-  const consultas = await d.consultas();
+  const hilos = await d.hilos();
+  const sinLeer = hilos.filter((h) => h.estado === 'nuevo').length;
+  const abiertos = hilos.filter((h) => h.estado !== 'tramitado');
+  const cerrados = hilos.filter((h) => h.estado === 'tramitado');
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
 
@@ -62,14 +63,14 @@ export default async function Gestor() {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
-              <div style={{ fontSize: 13, color: '#E4DDFF' }}>Por revisar</div>
-              <div style={{ fontSize: 30, fontWeight: 700 }}>{pendientes.length}</div>
-              <div style={{ fontSize: 12, color: '#E4DDFF' }}>propuestas de clientes</div>
+              <div style={{ fontSize: 13, color: '#E4DDFF' }}>Sin leer</div>
+              <div style={{ fontSize: 30, fontWeight: 700 }}>{sinLeer}</div>
+              <div style={{ fontSize: 12, color: '#E4DDFF' }}>mensajes de clientes</div>
             </div>
             <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--naranja-claro)' }}>
-              <div style={{ fontSize: 13, color: '#7A2E0A' }}>Consultas</div>
-              <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--naranja)' }}>{consultas.length}</div>
-              <div style={{ fontSize: 12, color: '#7A2E0A' }}>que Faro te ha pasado</div>
+              <div style={{ fontSize: 13, color: '#7A2E0A' }}>Abiertos</div>
+              <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--naranja)' }}>{abiertos.length}</div>
+              <div style={{ fontSize: 12, color: '#7A2E0A' }}>sin tramitar todavía</div>
             </div>
             <div style={{ flex: '1 1 150px', borderRadius: 22, padding: '16px 18px', background: 'var(--tinta)', color: '#fff' }}>
               <div style={{ fontSize: 13, color: '#A9AECB' }}>Fuera de perfil</div>
@@ -80,29 +81,26 @@ export default async function Gestor() {
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2 style={{ margin: '8px 4px 0', fontSize: 20, fontWeight: 700 }}>Bandeja de propuestas</h2>
-          {!propuestas.length && (
+          <div style={{ margin: '8px 4px 0' }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700 }}>Lo que tus clientes te dicen a través de Faro</h2>
+            <p style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>Faro no ejecuta nada. Tú contestas y, si hay que hacer algo, lo tramitas en el banco. Tu respuesta le aparece al cliente en su chat.</p>
+          </div>
+          {!hilos.length && (
             <div className="tarjeta" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <Mascota estado="dormido" />
-              <p style={{ color: 'var(--gris)', fontSize: 14 }}>No hay propuestas. Cuando un cliente de una cartera asesorada pida a Faro que prepare una, aparecerá aquí para que la apruebes o la rechaces.</p>
+              <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Faro te lo traerá aquí con las cifras ya calculadas.</p>
             </div>
           )}
-          {propuestas.map((p) => <TarjetaPropuesta key={p.id} p={p} cartera={nombres.get(p.cartera) ?? p.cartera} />)}
-        </section>
-
-        {consultas.length > 0 && (
-          <section className="tarjeta">
-            <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700 }}>Consultas que Faro te ha pasado</h2>
-            {consultas.map((c) => (
-              <div key={c.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', padding: '12px 0', borderTop: '1px solid var(--linea)', fontSize: 14 }}>
-                <b style={{ fontWeight: 600, minWidth: 110 }}>{usuario(c.cliente)?.nombre ?? c.cliente}</b>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--violeta)', background: 'var(--violeta-claro)', padding: '3px 8px', borderRadius: 8, alignSelf: 'center' }}>{c.motivo.replace('_', ' ').toUpperCase()}</span>
-                <span style={{ flex: '1 1 300px', color: 'var(--gris)' }}>{c.resumen}</span>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>{hora(c.cuando)}</span>
+          {abiertos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
+          {cerrados.length > 0 && (
+            <details className="tarjeta">
+              <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 15 }}>Tramitados ({cerrados.length})</summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>
+                {cerrados.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
               </div>
-            ))}
-          </section>
-        )}
+            </details>
+          )}
+        </section>
 
         <Importador />
 
@@ -185,69 +183,92 @@ interface DatosPropuesta {
 }
 
 const ESTADO = {
-  pendiente_gestor: { texto: 'PENDIENTE', fondo: 'var(--violeta-claro)', color: 'var(--violeta-osc)' },
-  aprobada: { texto: 'APROBADA', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
-  rechazada: { texto: 'RECHAZADA', fondo: '#FDECEE', color: 'var(--rojo)' },
+  nuevo: { texto: 'SIN LEER', fondo: 'var(--violeta)', color: '#fff' },
+  visto: { texto: 'LEÍDO', fondo: 'var(--violeta-claro)', color: 'var(--violeta-osc)' },
+  respondido: { texto: 'CONTESTADO', fondo: 'var(--naranja-claro)', color: 'var(--naranja)' },
+  tramitado: { texto: 'TRAMITADO', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
 } as const;
 
-function TarjetaPropuesta({ p, cartera }: { p: Propuesta; cartera: string }) {
-  const cu = usuario(p.cliente);
-  const d = p.datos as DatosPropuesta;
-  const rv = d.total?.pesos?.find((x) => x.clase === 'renta_variable');
-  const rf = d.total?.pesos?.find((x) => x.clase === 'renta_fija');
-  const e = ESTADO[p.estado];
-  const pendiente = p.estado === 'pendiente_gestor';
+const MOTIVO: Record<string, string> = { pide_gestor: 'quiere hablar contigo', recomendacion: 'pide una recomendación', faltan_datos: 'faltan datos', queja: 'queja', otro: 'consulta' };
+
+function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
+  const cu = usuario(h.cliente);
+  const e = ESTADO[h.estado];
+  const abierto = h.estado !== 'tramitado';
   return (
-    <article className="tarjeta" style={{ padding: 0, overflow: 'hidden', boxShadow: pendiente ? '0 0 0 2px var(--violeta), 0 24px 60px rgba(106,79,240,.16)' : undefined }}>
+    <article className="tarjeta" style={{ padding: 0, overflow: 'hidden', boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--violeta), 0 24px 60px rgba(106,79,240,.16)' : undefined }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '18px 24px', borderBottom: '1px solid var(--linea)' }}>
         <span className="avatar" style={{ width: 40, height: 40, boxShadow: 'none', cursor: 'default' }}>{cu?.iniciales ?? '?'}</span>
         <span style={{ display: 'flex', flexDirection: 'column' }}>
-          <b style={{ fontWeight: 600, fontSize: 16 }}>{cu?.nombre ?? p.cliente} · propuesta {p.id}</b>
-          <span style={{ fontSize: 13, color: 'var(--gris)' }}>{cartera} · {p.motivo}</span>
+          <b style={{ fontWeight: 600, fontSize: 16 }}>{cu?.nombre ?? h.cliente} · {h.tipo === 'propuesta' ? 'propone un cambio' : MOTIVO[h.motivo] ?? 'consulta'}</b>
+          <span style={{ fontSize: 13, color: 'var(--gris)' }}>{cartera ?? 'Todas sus carteras'}{h.tipo === 'propuesta' ? ` · ${h.motivo}` : ''}</span>
         </span>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, padding: '6px 12px', borderRadius: 12, background: e.fondo, color: e.color }}>{e.texto}</span>
       </div>
       <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {d.operaciones?.map((o, i) => (
-          <div key={i} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: '16px 18px', borderRadius: 24, background: 'var(--fondo)' }}>
-            <div style={{ flex: '1 1 180px' }}>
-              <span style={{ fontSize: 12, color: 'var(--gris)' }}>{o.tipo[0]!.toUpperCase() + o.tipo.slice(1)}</span>
-              {o.importe && <div className="cifra-grande" style={{ fontSize: 32 }}>{eurPartes(o.importe).entero}<span className="cent">{eurPartes(o.importe).resto}</span></div>}
-            </div>
-            {(o.origen || o.destino) && (
-              <div style={{ flex: '2 1 300px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
-                {o.origen && <span style={{ flex: 1, padding: '10px 12px', borderRadius: 16, background: '#fff' }}><span style={{ fontSize: 12, color: 'var(--gris)' }}>Desde</span><br /><b style={{ fontWeight: 600 }}>{o.origen}</b></span>}
-                {o.destino && <span style={{ flex: 1, padding: '10px 12px', borderRadius: 16, background: '#fff' }}><span style={{ fontSize: 12, color: 'var(--gris)' }}>Hacia</span><br /><b style={{ fontWeight: 600 }}>{o.destino}</b></span>}
-              </div>
-            )}
+        {h.mensajes.map((m) => (
+          <div key={m.id} style={{ alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start', maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--gris)', alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start' }}>
+              {m.de === 'gestor' ? `${usuario(m.quien)?.nombre ?? m.quien}${m.tramitado ? ' · tramitado' : ''}` : `${cu?.nombre ?? h.cliente}, por boca de Faro`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
+            </span>
+            <div style={{ fontSize: 15, lineHeight: 1.5, padding: '12px 16px', borderRadius: m.de === 'gestor' ? '20px 20px 6px 20px' : '20px 20px 20px 6px', background: m.de === 'gestor' ? 'var(--tinta)' : 'var(--fondo)', color: m.de === 'gestor' ? '#fff' : undefined }}>{m.texto}</div>
           </div>
         ))}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          {rv && <Dato titulo="Renta variable" valor={`${pct(rv.antes)} → ${pct(rv.despues)}`} />}
-          {rf && <Dato titulo="Renta fija" valor={`${pct(rf.antes)} → ${pct(rf.despues)}`} />}
-          {d.total?.impuestoAdicional && <Dato titulo="Impuestos que añade" valor={eur(d.total.impuestoAdicional)} />}
-          {d.operaciones?.some((o) => o.gananciaAplazada) && <Dato titulo="Ganancia aplazada" valor={eur(d.operaciones.find((o) => o.gananciaAplazada)!.gananciaAplazada!)} />}
-          {d.total?.distanciaModelo && <Dato titulo="Fuera del modelo" valor={`${pct(d.total.distanciaModelo.antes)} → ${pct(d.total.distanciaModelo.despues)}`} />}
-        </div>
-        <p className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>Calculado por el motor al prepararla · {p.cifras.length} cifras con fuente · Faro no ejecuta: si la apruebas, la tramitas tú en el banco.</p>
 
-        {pendiente ? (
-          <form action={decidir} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <input type="hidden" name="id" value={p.id} />
-            <label htmlFor={`nota-${p.id}`} className="oculto">Nota para el cliente</label>
-            <input id={`nota-${p.id}`} name="nota" maxLength={600} placeholder="Nota para el cliente (opcional)" style={{ flex: '1 1 260px', minHeight: 44, borderRadius: 22, border: '1px solid var(--linea)', padding: '0 16px', fontFamily: 'inherit', fontSize: 14 }} />
-            <button className="boton primario" name="estado" value="aprobada">Aprobar</button>
-            <button className="boton" name="estado" value="rechazada" style={{ color: 'var(--rojo)' }}>Rechazar</button>
+        {h.propuesta && <DetallePropuesta d={h.propuesta.datos as DatosPropuesta} cifras={h.propuesta.cifras.length} />}
+
+        {abierto && (
+          <form action={responder} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <input type="hidden" name="id" value={h.id} />
+            <label htmlFor={`resp-${h.id}`} className="oculto">Tu respuesta a {cu?.nombre ?? h.cliente}</label>
+            <textarea id={`resp-${h.id}`} name="texto" maxLength={1200} rows={2} placeholder={`Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <button className="boton primario">Responder</button>
+              <button className="boton" name="tramitado" value="1">Responder y marcar tramitado</button>
+              {h.estado === 'nuevo' && <button className="boton" formAction={marcarVisto} style={{ color: 'var(--gris)' }}>Marcar como leído</button>}
+              <span style={{ fontSize: 12, color: 'var(--gris)' }}>«Tramitado» quiere decir que ya lo has hecho tú en el banco.</span>
+            </div>
           </form>
-        ) : null}
+        )}
 
         <ol className="mono" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--gris)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {p.historial.map((h, i) => (
-            <li key={i}>{hora(h.cuando)} · {ESTADO[h.estado].texto.toLowerCase()} · {h.quien}{h.nota ? ` · «${h.nota}»` : ''}</li>
+          {h.historial.map((p, i) => (
+            <li key={i}>{hora(p.cuando)} · {ESTADO[p.estado].texto.toLowerCase()} · {p.quien}</li>
           ))}
         </ol>
       </div>
     </article>
+  );
+}
+
+function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: number }) {
+  const rv = d.total?.pesos?.find((x) => x.clase === 'renta_variable');
+  const rf = d.total?.pesos?.find((x) => x.clase === 'renta_fija');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 24, boxShadow: '0 0 0 1px var(--linea)' }}>
+      {d.operaciones?.map((o, i) => (
+        <div key={i} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 20, background: 'var(--fondo)' }}>
+          <div style={{ flex: '1 1 160px' }}>
+            <span style={{ fontSize: 12, color: 'var(--gris)' }}>{o.tipo[0]!.toUpperCase() + o.tipo.slice(1)}</span>
+            {o.importe && <div className="cifra-grande" style={{ fontSize: 28 }}>{eurPartes(o.importe).entero}<span className="cent">{eurPartes(o.importe).resto}</span></div>}
+          </div>
+          {(o.origen || o.destino) && (
+            <div style={{ flex: '2 1 300px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
+              {o.origen && <span style={{ flex: 1, padding: '10px 12px', borderRadius: 16, background: '#fff' }}><span style={{ fontSize: 12, color: 'var(--gris)' }}>Desde</span><br /><b style={{ fontWeight: 600 }}>{o.origen}</b></span>}
+              {o.destino && <span style={{ flex: 1, padding: '10px 12px', borderRadius: 16, background: '#fff' }}><span style={{ fontSize: 12, color: 'var(--gris)' }}>Hacia</span><br /><b style={{ fontWeight: 600 }}>{o.destino}</b></span>}
+            </div>
+          )}
+        </div>
+      ))}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {rv && <Dato titulo="Renta variable" valor={`${pct(rv.antes)} → ${pct(rv.despues)}`} />}
+        {rf && <Dato titulo="Renta fija" valor={`${pct(rf.antes)} → ${pct(rf.despues)}`} />}
+        {d.total?.impuestoAdicional && <Dato titulo="Impuestos que añade" valor={eur(d.total.impuestoAdicional)} />}
+        {d.operaciones?.some((o) => o.gananciaAplazada) && <Dato titulo="Ganancia aplazada" valor={eur(d.operaciones.find((o) => o.gananciaAplazada)!.gananciaAplazada!)} />}
+        {d.total?.distanciaModelo && <Dato titulo="Fuera del modelo" valor={`${pct(d.total.distanciaModelo.antes)} → ${pct(d.total.distanciaModelo.despues)}`} />}
+      </div>
+      <p className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>Calculado por el motor al enviarla · {cifras} cifras con fuente</p>
+    </div>
   );
 }
 

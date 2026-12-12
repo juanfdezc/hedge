@@ -1,0 +1,36 @@
+import { datos } from '@/lib/servidor';
+import { leerSesion, usuario } from '@/lib/sesion';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Respuestas del gestor que el cliente aún no ha visto. El chat las pide cada pocos segundos y las enseña solas:
+ * no pasan por el modelo (son palabras del gestor, tal cual). Cuando las ha enseñado, lo confirma con POST.
+ */
+export async function GET() {
+  const s = await leerSesion();
+  if (!s || s.rol !== 'cliente') return Response.json({ error: 'Entra como cliente.' }, { status: 401 });
+  const d = await datos();
+  const nuevos = await d.avisosCliente(s.usuario);
+  if (!nuevos.length) return Response.json({ avisos: [] });
+  const hilos = new Map((await d.hilos({ cliente: s.usuario })).map((h) => [h.id, h]));
+  return Response.json({
+    avisos: nuevos.map((m) => {
+      const h = hilos.get(m.hilo);
+      return {
+        id: m.id, hilo: m.hilo, quien: usuario(m.quien)?.nombre ?? m.quien, texto: m.texto, cuando: m.cuando,
+        tramitado: !!m.tramitado, sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '',
+      };
+    }),
+  });
+}
+
+/** El chat confirma qué respuestas del gestor ha enseñado: { ids: string[] }. */
+export async function POST(req: Request) {
+  const s = await leerSesion();
+  if (!s || s.rol !== 'cliente') return Response.json({ error: 'Entra como cliente.' }, { status: 401 });
+  const { ids } = (await req.json().catch(() => ({}))) as { ids?: unknown };
+  if (!Array.isArray(ids) || ids.length > 100 || !ids.every((x) => typeof x === 'string')) return Response.json({ error: 'ids no válidos' }, { status: 400 });
+  await (await datos()).marcarEntregados(s.usuario, ids);
+  return new Response(null, { status: 204 });
+}

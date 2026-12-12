@@ -38,8 +38,8 @@ type Servicio = 'asesorada' | 'no_asesorada' | 'discrecional';
 
 /** Lo que Faro puede hacer, dicho al cliente (lo aplica el guardián, esto solo lo explica). */
 function nota(s: Set<Servicio>): string {
-  if (s.size > 1) return 'Cada cartera tiene su servicio: en la asesorada Faro puede preparar propuestas; en las demás, informa.';
-  if (s.has('asesorada')) return 'Cartera asesorada: Faro informa, simula y puede preparar propuestas que revisa tu gestor.';
+  if (s.size > 1) return 'Cada cartera tiene su servicio: en la asesorada Faro puede llevar tus propuestas a tu gestor; en las demás, informa.';
+  if (s.has('asesorada')) return 'Cartera asesorada: Faro informa, simula y lleva tus propuestas a tu gestor, que te contesta aquí.';
   if (s.has('no_asesorada')) return 'Cartera no asesorada: Faro te informa y calcula lo que tú elijas, pero no te dice qué hacer.';
   return 'Gestión discrecional: decide tu gestor dentro del mandato; Faro te explica qué hace y por qué.';
 }
