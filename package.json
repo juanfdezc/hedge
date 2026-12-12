@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit",
     "importar": "tsx scripts/importar.ts",
     "ejemplo": "tsx scripts/ejemplo.ts",
-    "herramienta": "tsx scripts/probar-herramientas.ts"
+    "herramienta": "tsx scripts/probar-herramientas.ts",
+    "chat": "tsx scripts/chat.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
