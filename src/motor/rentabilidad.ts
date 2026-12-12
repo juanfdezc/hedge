@@ -42,13 +42,16 @@ export function tirAnual(flujos: Flujo[]): Decimal | null {
   return bajo.add(alto).div(2);
 }
 
-/** Flujos del cliente: ingresos (−), retiradas (+) y el valor final (+) en la fecha de los datos. */
+/** Flujos del cliente: ingresos (−), retiradas (+), traspasos con otra entidad y el valor final (+) en la fecha de los datos. */
 export function flujosCliente(movs: Movimiento[], st: Estado, valorFinal: Decimal): Flujo[] {
   const flujos: Flujo[] = [];
   for (const m of movs) {
     if (m.tipo === 'Ingreso') flujos.push({ fecha: m.fecha, importe: D(m.importe).neg() });
     if (m.tipo === 'Retirada') flujos.push({ fecha: m.fecha, importe: D(m.importe) });
   }
+  // Traspasos con otra entidad: patrimonio que entra (como un ingreso) o sale (como una retirada).
+  for (const t of st.traspasosExternos) flujos.push({ fecha: t.fecha, importe: t.sentido === 'entrada' ? t.valor.neg() : t.valor });
+  flujos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
   flujos.push({ fecha: st.fechaUltimoMovimiento, importe: valorFinal });
   return flujos;
 }

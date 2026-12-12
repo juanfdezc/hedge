@@ -1,6 +1,16 @@
 import type Decimal from 'decimal.js';
 
-export type TipoMovimiento = 'Ingreso' | 'Retirada' | 'Compra' | 'Venta' | 'Traspaso salida' | 'Traspaso entrada';
+export type TipoMovimiento =
+  | 'Ingreso' | 'Retirada' | 'Compra' | 'Venta' | 'Traspaso salida' | 'Traspaso entrada'
+  | 'Dividendo' | 'Cupón' | 'Interés' | 'Comisión' | 'Desdoblamiento';
+
+export const TIPOS_MOVIMIENTO: readonly TipoMovimiento[] = [
+  'Ingreso', 'Retirada', 'Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada', 'Dividendo', 'Cupón', 'Interés', 'Comisión', 'Desdoblamiento',
+];
+/** Rendimientos del capital mobiliario (LIRPF art. 25): tributan en la base del ahorro con retención del 19 %. */
+export const RENDIMIENTOS: ReadonlySet<TipoMovimiento> = new Set(['Dividendo', 'Cupón', 'Interés']);
+/** Movimientos que compran, venden o traspasan participaciones: llevan ISIN, participaciones y precio. */
+export const CON_UNIDADES: ReadonlySet<TipoMovimiento> = new Set(['Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada']);
 
 /** Una fila de movimientos tal como llega del banco (importes como texto para no perder precisión). */
 export interface Movimiento {
@@ -82,11 +92,43 @@ export interface Traspaso {
   gananciaAplazada: Decimal;
 }
 
+/** Dividendo, cupón o interés cobrado. */
+export interface Rendimiento {
+  fila: number;
+  fecha: string;
+  tipo: TipoMovimiento;
+  isin: string | null;
+  bruto: Decimal;
+  retencion: Decimal;
+}
+
+/** Comisión cobrada aparte (custodia, administración, gestión…). */
+export interface Gasto {
+  fila: number;
+  fecha: string;
+  importe: Decimal;
+  concepto: string;
+  /** Gasto de administración y depósito de valores: se resta de los rendimientos (LIRPF art. 26.1.a). */
+  deducible: boolean;
+}
+
+/** Traspaso o transferencia de valores desde o hacia otra entidad: no tributa, pero sí entra o sale patrimonio. */
+export interface TraspasoExterno {
+  fila: number;
+  fecha: string;
+  isin: string;
+  sentido: 'entrada' | 'salida';
+  valor: Decimal;
+}
+
 export interface Estado {
   efectivo: Decimal;
   lotes: Map<string, Lote[]>;
   ventas: VentaRealizada[];
   traspasos: Traspaso[];
+  traspasosExternos: TraspasoExterno[];
+  rendimientos: Rendimiento[];
+  gastos: Gasto[];
   aportaciones: Decimal;
   retiradas: Decimal;
   comisiones: Decimal;

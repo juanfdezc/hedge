@@ -211,3 +211,29 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(cat.map((h) => h.nombre)).toContain('crear_propuesta');
   });
 });
+
+describe('fiscalidad con dividendos y comisiones (LIRPF arts. 25, 26.1.a y 49)', () => {
+  it('suma los rendimientos netos de custodia a la base y cita su fila y su artículo', async () => {
+    const base = (await datos.movimientos('lucia'))!;
+    const fila = (n: number, tipo: 'Dividendo' | 'Comisión', o: Record<string, string | null>) => ({
+      fila: n, fecha: '2026-10-30', tipo, isin: null, producto: tipo, participaciones: null, precio: null, importe: '0', comision: '0', retencion: '0', ...o,
+    });
+    const conRendimientos = Object.assign(Object.create(datos), {
+      movimientos: async () => ({
+        ...base,
+        movimientos: [
+          ...base.movimientos,
+          fila(79, 'Dividendo', { isin: 'IE00BYX5NX33', producto: 'Fidelity MSCI World', importe: '100.00', retencion: '19.00' }),
+          fila(80, 'Comisión', { producto: 'Comisión de custodia', importe: '12.10' }),
+        ],
+      }),
+    });
+    const r = await ejecutarHerramienta('fiscalidad', {}, { datos: conRendimientos, cliente: 'lucia-m' });
+    expect(valor(r, 'fiscalidad.saldo')).toBe('850.59');
+    expect(valor(r, 'fiscalidad.rendimiento_neto')).toBe('87.90');
+    expect(valor(r, 'fiscalidad.base')).toBe('938.49');
+    expect(valor(r, 'fiscalidad.cuota')).toBe('178.31');
+    const ev = cifra(r, 'fiscalidad.rendimiento_neto').evidencias;
+    expect(ev).toEqual(expect.arrayContaining([expect.objectContaining({ tipo: 'excel', filas: [79, 80] }), expect.objectContaining({ tipo: 'norma' })]));
+  });
+});

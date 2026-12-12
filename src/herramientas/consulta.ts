@@ -1,6 +1,9 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
-import { CERO, D, diasEntre, flujosCliente, NORMA_FIFO, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra, resumenFiscal, TIPO_RETENCION, tasaDelPeriodo, tirAnual } from '../motor';
+import {
+  CERO, D, diasEntre, flujosCliente, NORMA_COMPENSACION, NORMA_FIFO, NORMA_GASTOS, NORMA_RENDIMIENTOS, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra,
+  r2, resumenFiscal, TIPO_RETENCION, TIPOS_MOVIMIENTO, tasaDelPeriodo, tirAnual,
+} from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
 import { excel, norma, pdf, Registro } from './cifras';
 import { CLASES, type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
@@ -122,7 +125,7 @@ export const movimientos = definir({
     cartera: cartera.optional(),
     desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD, incluida'),
     hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD, incluida'),
-    tipo: z.enum(['Ingreso', 'Retirada', 'Compra', 'Venta', 'Traspaso salida', 'Traspaso entrada']).optional(),
+    tipo: z.enum(TIPOS_MOVIMIENTO as [string, ...string[]]).optional(),
     isin: z.string().optional(),
   }),
   servicios: [...TODOS],
@@ -204,7 +207,7 @@ export const rentabilidad = definir({
 export const fiscalidad = definir({
   nombre: 'fiscalidad',
   descripcion:
-    'Ganancias y pérdidas realizadas de un año: ventas con sus lotes FIFO, regla de recompra, traspasos (no tributan), retenciones reales frente a las esperadas y cuota estimada del ahorro de esta cartera.',
+    'Ganancias y pérdidas realizadas de un año: ventas con sus lotes FIFO, regla de recompra, traspasos (no tributan), dividendos, cupones e intereses, comisiones deducibles, retenciones reales frente a las esperadas y cuota estimada del ahorro de esta cartera.',
   entrada: z.object({ cartera: cartera.optional(), anio: z.number().int().min(2000).max(2100).optional().describe('Por defecto, el año de los últimos datos') }),
   servicios: [...TODOS],
   porCartera: 'obligatoria',
@@ -242,11 +245,33 @@ export const fiscalidad = definir({
       valor: r.eur(`traspaso.${t.filaSalida}.valor`, 'Importe traspasado', t.valor, [excel(c.fichero, [t.filaSalida, t.filaEntrada])]),
       gananciaAplazada: r.eur(`traspaso.${t.filaSalida}.aplazada`, 'Ganancia o pérdida aplazada (no tributa)', t.gananciaAplazada, [excel(c.fichero, [t.filaSalida, t.filaEntrada]), norma(NORMA_TRASPASO)]),
     }));
-    const todas = excel(c.fichero, rf.ventas.flatMap((v) => v.fuente.filas));
+    const rendimientos = rf.rendimientos.map((x) => {
+      const nombre = x.isin ? (c.productos[x.isin]?.nombre ?? x.isin) : (c.movs.find((m) => m.fila === x.fila)?.producto ?? x.tipo);
+      const ev = [excel(c.fichero, [x.fila]), norma(NORMA_RENDIMIENTOS)];
+      const id = `rendimiento.${x.fila}`;
+      const esperada = r2(x.bruto.mul(TIPO_RETENCION));
+      if (!r2eq(esperada, x.retencion)) avisos.push(`La retención del ${x.tipo.toLowerCase()} del ${fechaEs(x.fecha)} (fila ${x.fila}) no es el 19 %: si es extranjero, parte puede recuperarse como deducción por doble imposición.`);
+      return {
+        fila: x.fila, fecha: x.fecha, tipo: x.tipo, producto: nombre,
+        bruto: r.eur(`${id}.bruto`, `${x.tipo} de ${nombre} (${fechaEs(x.fecha)}), en bruto`, x.bruto, ev),
+        retencion: r.eur(`${id}.retencion`, `Retención del ${x.tipo.toLowerCase()}`, x.retencion, ev),
+      };
+    });
+    const evRend = [excel(c.fichero, rf.filasRendimientos), norma(NORMA_RENDIMIENTOS)];
+    const todas = excel(c.fichero, [...rf.ventas.flatMap((v) => v.fuente.filas), ...rf.filasRendimientos]);
     const tramos = norma(NORMA_TRAMOS);
+    const hayRendimientos = rendimientos.length > 0 || !rf.gastosDeducibles.isZero();
     const datos = {
       anio, ventas, traspasos,
-      saldo: r.eur('saldo', `Saldo de ganancias y pérdidas de ${anio}`, rf.saldo, [todas]),
+      saldo: r.eur('saldo', `Saldo de ganancias y pérdidas de ${anio}`, rf.saldo, [excel(c.fichero, rf.ventas.flatMap((v) => v.fuente.filas))]),
+      ...(hayRendimientos ? {
+        rendimientos,
+        ...(rf.gastosDeducibles.isZero() ? {} : { gastosDeducibles: r.eur('gastos_deducibles', 'Comisiones de custodia y administración que se restan', rf.gastosDeducibles.neg(), [...evRend, norma(NORMA_GASTOS)]) }),
+        rendimientoNeto: r.eur('rendimiento_neto', `Rendimientos del capital mobiliario de ${anio}, netos de gastos`, rf.rendimientoNeto, evRend, 'dividendos + cupones + intereses − comisiones de custodia'),
+      } : {}),
+      ...(rf.gastosNoDeducibles.isZero() ? {} : { gastosNoDeducibles: r.eur('gastos_no_deducibles', 'Comisiones que no se pueden restar', rf.gastosNoDeducibles, [excel(c.fichero, c.st.gastos.filter((g) => !g.deducible && g.fecha.startsWith(`${anio}-`)).map((g) => g.fila)), norma(NORMA_GASTOS)]) }),
+      ...(rf.compensado.isZero() ? {} : { compensado: r.eur('compensado', 'Saldo negativo compensado con el otro bloque (máximo 25 %)', rf.compensado, [todas, norma(NORMA_COMPENSACION)]) }),
+      ...(rf.negativoPendiente.isZero() ? {} : { negativoPendiente: r.eur('negativo_pendiente', 'Saldo negativo que se puede compensar en los cuatro años siguientes', rf.negativoPendiente.neg(), [todas, norma(NORMA_COMPENSACION)]) }),
       base: r.eur('base', 'Base del ahorro de esta cartera', rf.base, [todas]),
       cuota: r.eur('cuota', 'Cuota estimada del ahorro', rf.cuota, [todas, tramos], 'escala del ahorro 19-30 % sobre la base'),
       retenciones: r.eur('retenciones', 'Retenciones ya practicadas', rf.retenciones, [todas]),
@@ -254,6 +279,7 @@ export const fiscalidad = definir({
       ...(rf.perdidasPendientes.isZero() ? {} : { perdidasPendientes: r.eur('pendientes', 'Pérdidas diferidas que esperan a futuras ventas', rf.perdidasPendientes.neg(), [todas]) }),
     };
     if (!ventas.length) avisos.push(`No hay ventas en ${anio}: no hay ganancias ni pérdidas realizadas en esta cartera.`);
+    if (!rf.gastosNoDeducibles.isZero()) avisos.push(`Hay comisiones (gestión, asesoramiento o intereses deudores) que la ley no deja restar de los rendimientos (${NORMA_GASTOS}): ver gastosNoDeducibles.`);
     avisos.push('Estimación solo con esta cartera: la cuota real depende de las demás rentas del ahorro del cliente y de pérdidas de años anteriores.');
     return { datos, cifras: r.cifras, avisos: [...new Set([...avisos, ...avisoServicio(ctx)])] };
   },

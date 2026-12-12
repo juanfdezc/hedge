@@ -39,8 +39,22 @@ export const resultadoComputable = (v: VentaRealizada) => v.resultado.sub(v.perd
 export interface ResumenFiscal {
   anio: number;
   ventas: { fila: number; fecha: string; isin: string; resultado: Decimal; computable: Decimal; noComputable: Decimal; retencion: Decimal; fuente: Fuente }[];
-  /** Saldo de ganancias y pérdidas patrimoniales del año (LIRPF art. 49.1.b). Si es negativo no hay base. */
+  /** Saldo de ganancias y pérdidas patrimoniales del año (LIRPF art. 49.1.b). */
   saldo: Decimal;
+  /** Dividendos, cupones e intereses del año, en bruto. */
+  rendimientos: { fila: number; fecha: string; tipo: string; isin: string | null; bruto: Decimal; retencion: Decimal }[];
+  /** Comisiones de administración y depósito que se restan de los rendimientos (LIRPF art. 26.1.a). */
+  gastosDeducibles: Decimal;
+  /** Comisiones cobradas aparte que la ley no deja restar (gestión, asesoramiento…). */
+  gastosNoDeducibles: Decimal;
+  /** Rendimiento neto del capital mobiliario (LIRPF art. 49.1.a): rendimientos − gastos deducibles. */
+  rendimientoNeto: Decimal;
+  /** Lo que un saldo negativo compensa del otro, como mucho el 25 % (LIRPF art. 49.1). */
+  compensado: Decimal;
+  /** Saldo negativo que queda para los cuatro años siguientes. */
+  negativoPendiente: Decimal;
+  /** Filas de los rendimientos y gastos que entran en la base. */
+  filasRendimientos: number[];
   base: Decimal;
   cuota: Decimal;
   retenciones: Decimal;
@@ -51,19 +65,53 @@ export interface ResumenFiscal {
   norma: string;
 }
 
+export const NORMA_COMPENSACION = 'LIRPF art. 49 (integración y compensación de la base del ahorro, límite del 25 %)';
+
+/**
+ * Integra y compensa la base del ahorro (LIRPF art. 49): por un lado ganancias y pérdidas patrimoniales, por otro
+ * los rendimientos del capital mobiliario. Si un saldo es negativo, compensa el positivo del otro hasta su 25 %.
+ */
+export function integrarAhorro(saldoPatrimonial: Decimal, rendimientoNeto: Decimal) {
+  let gp = saldoPatrimonial;
+  let rcm = rendimientoNeto;
+  let compensado = CERO;
+  if (gp.lt(0) && rcm.gt(0)) {
+    compensado = Decimal.min(gp.neg(), rcm.mul('0.25'));
+    gp = gp.add(compensado);
+    rcm = rcm.sub(compensado);
+  } else if (rcm.lt(0) && gp.gt(0)) {
+    compensado = Decimal.min(rcm.neg(), gp.mul('0.25'));
+    rcm = rcm.add(compensado);
+    gp = gp.sub(compensado);
+  }
+  const base = Decimal.max(gp, 0).add(Decimal.max(rcm, 0));
+  const negativoPendiente = Decimal.min(gp, 0).add(Decimal.min(rcm, 0)).neg();
+  return { base, compensado, negativoPendiente };
+}
+
 export function resumenFiscal(st: Estado, anio: number): ResumenFiscal {
-  const delAnio = st.ventas.filter((v) => v.fecha.startsWith(`${anio}-`));
-  const ventas = delAnio.map((v) => ({
+  const delAnio = <T extends { fecha: string }>(xs: T[]) => xs.filter((x) => x.fecha.startsWith(`${anio}-`));
+  const ventas = delAnio(st.ventas).map((v) => ({
     fila: v.fila, fecha: v.fecha, isin: v.isin, resultado: v.resultado, computable: resultadoComputable(v),
     noComputable: v.perdidaNoComputable, retencion: v.retencion, fuente: v.fuente,
   }));
-  const saldo = ventas.reduce((s, v) => s.add(v.computable), CERO);
-  const base = Decimal.max(saldo, 0);
+  const rendimientos = delAnio(st.rendimientos).map((x) => ({ fila: x.fila, fecha: x.fecha, tipo: x.tipo, isin: x.isin, bruto: x.bruto, retencion: x.retencion }));
+  const gastos = delAnio(st.gastos);
+  const suma = <T>(xs: T[], f: (x: T) => Decimal) => xs.reduce((s, x) => s.add(f(x)), CERO);
+  const gastosDeducibles = suma(gastos.filter((g) => g.deducible), (g) => g.importe);
+  const gastosNoDeducibles = suma(gastos.filter((g) => !g.deducible), (g) => g.importe);
+  const rendimientoNeto = suma(rendimientos, (x) => x.bruto).sub(gastosDeducibles);
+  const saldo = suma(ventas, (v) => v.computable);
+  const { base, compensado, negativoPendiente } = integrarAhorro(saldo, rendimientoNeto);
   const cuota = cuotaAhorro(base);
-  const retenciones = ventas.reduce((s, v) => s.add(v.retencion), CERO);
+  const retenciones = suma(ventas, (v) => v.retencion).add(suma(rendimientos, (x) => x.retencion));
   let perdidasPendientes = CERO;
   for (const ls of st.lotes.values()) for (const l of ls) perdidasPendientes = perdidasPendientes.add(l.perdidaPendiente);
-  return { anio, ventas, saldo, base, cuota, retenciones, diferencial: cuota.sub(retenciones), perdidasPendientes, norma: NORMA_TRAMOS };
+  const filasRendimientos = [...rendimientos.map((x) => x.fila), ...gastos.filter((g) => g.deducible).map((g) => g.fila)];
+  return {
+    anio, ventas, saldo, rendimientos, gastosDeducibles, gastosNoDeducibles, rendimientoNeto, compensado, negativoPendiente, filasRendimientos,
+    base, cuota, retenciones, diferencial: cuota.sub(retenciones), perdidasPendientes, norma: NORMA_TRAMOS,
+  };
 }
 
 export interface SimulacionVenta {

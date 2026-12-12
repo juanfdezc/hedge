@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type { Movimiento, TipoMovimiento } from '../motor';
-import { CERO, D, r2 } from '../motor';
+import { CERO, CON_UNIDADES, D, emparejarTraspasos, r2, RENDIMIENTOS, TIPO_RETENCION } from '../motor';
 import { type Incidencia, isinValido, normalizar } from './comun';
 import {
   buscarMapeo, type Campo, type Decimales, detectarDecimales, detectarOrdenFecha, isinEnTexto, leerFecha, leerNumero, type Mapeo,
@@ -51,7 +51,14 @@ export interface Extracto {
 
 /** Una diferencia de hasta un céntimo se trata como redondeo y solo genera aviso. */
 const TOLERANCIA = D('0.01');
-const DE_EFECTIVO = new Set<TipoMovimiento>(['Ingreso', 'Retirada']);
+/** Movimientos de efectivo: nunca llevan ISIN. */
+const SIN_ISIN = new Set<TipoMovimiento>(['Ingreso', 'Retirada']);
+/** Pueden ser de la cuenta (intereses del efectivo, custodia) o de un producto concreto. */
+const ISIN_OPCIONAL = new Set<TipoMovimiento>(['Interés', 'Comisión']);
+/** Signo que tiene que traer el importe si el fichero usa signos. Los traspasos se quedan fuera: cada banco los firma a su manera. */
+const ENTRA = new Set<TipoMovimiento>(['Venta', 'Ingreso', 'Dividendo', 'Cupón', 'Interés']);
+const SALE = new Set<TipoMovimiento>(['Compra', 'Retirada', 'Comisión']);
+const articulo = (t: TipoMovimiento) => (['Venta', 'Compra', 'Retirada', 'Comisión'].includes(t) ? 'una' : 'un');
 const EUROS = new Set(['eur', 'euro', 'euros', '€', '']);
 
 const isoDe = (d: Date) => d.toISOString().slice(0, 10);
@@ -145,6 +152,7 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
   const num = (c: Campo, v: Valor) => leerNumero(v, decimales.get(c) ?? porDefecto);
   const conSigno = col.cargo !== undefined || col.abono !== undefined || datosDe('importe').some((v) => num('importe', v)?.isNeg());
   const sinTipo = col.tipo === undefined;
+  const importeEsNeto = /\b(neto|net)\b/.test(normalizar(mapeo.nombres.get(col.importe ?? -1) ?? ''));
   if (sinTipo) avisos.push({ hoja: H, mensaje: 'El fichero no dice el tipo de cada movimiento: se deduce del signo del importe y de si hay producto.' });
 
   const movimientos: Movimiento[] = [];
@@ -195,32 +203,41 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
     }
     if (!tipo) err(sinTipo ? 'no se puede deducir el tipo: falta el importe' : `tipo de movimiento desconocido: "${tipoTexto}"`);
     if (!fecha || !tipo) continue;
+    // "Transfer in/out" sin producto es dinero, no valores.
+    if (tipo.startsWith('Traspaso') && !conProducto) tipo = tipo === 'Traspaso entrada' ? 'Ingreso' : 'Retirada';
+    let concepto = producto;
+    // Intereses en negativo: intereses deudores, un gasto que la ley no deja restar.
+    if (tipo === 'Interés' && importeLeido?.isNeg()) {
+      tipo = 'Comisión';
+      concepto = `Intereses deudores${producto ? ` (${producto})` : ''}`;
+    }
 
     // Con signo: comprueba que el signo cuadra con el tipo y se queda con el valor absoluto.
     if (conSigno && importeLeido && !importeLeido.isZero()) {
       const sale = importeLeido.isNeg();
-      if ((tipo === 'Compra' || tipo === 'Retirada') && !sale) err(`una ${tipo.toLowerCase()} con importe positivo: el signo no cuadra con el tipo`);
-      if ((tipo === 'Venta' || tipo === 'Ingreso') && sale) err(`un${tipo === 'Venta' ? 'a' : ''} ${tipo.toLowerCase()} con importe negativo: el signo no cuadra con el tipo`);
+      if (SALE.has(tipo) && !sale) err(`${articulo(tipo)} ${tipo.toLowerCase()} con importe positivo: el signo no cuadra con el tipo`);
+      if (ENTRA.has(tipo) && sale) err(`${articulo(tipo)} ${tipo.toLowerCase()} con importe negativo: el signo no cuadra con el tipo`);
     } else if (importeLeido?.isNeg()) err('el importe es negativo: el tipo de movimiento ya dice el signo');
     let importe: Decimal | null = importeLeido ? r2(importeLeido.abs()) : null;
 
-    const efectivo = DE_EFECTIVO.has(tipo);
     let isin: string | null = null;
-    if (efectivo) {
-      if (isinTexto) aviso(`un ${tipo.toLowerCase()} no lleva ISIN; se ignora "${isinTexto}"`);
-    } else {
-      const candidato = isinTexto || isinDelNombre;
-      if (!candidato) err(`falta el ISIN de la ${tipo.toLowerCase()}`);
-      else if (!isinValido(candidato)) err(`ISIN no válido: ${candidato}`);
+    const candidato = isinTexto || isinDelNombre;
+    if (SIN_ISIN.has(tipo)) {
+      if (isinTexto) aviso(`${articulo(tipo)} ${tipo.toLowerCase()} no lleva ISIN; se ignora "${isinTexto}"`);
+    } else if (candidato) {
+      if (!isinValido(candidato)) err(`ISIN no válido: ${candidato}`);
       else isin = candidato;
-    }
-    const nombre = (isinDelNombre ? producto.replace(new RegExp(`\\s*[([]?${isinDelNombre}[)\\]]?\\s*`), ' ').trim() : producto) || (efectivo ? tipo : '');
+    } else if (!ISIN_OPCIONAL.has(tipo)) err(`falta el ISIN ${tipo === 'Desdoblamiento' ? 'del desdoblamiento' : `de${articulo(tipo) === 'una' ? ' la' : 'l'} ${tipo.toLowerCase()}`}`);
+    const nombre = (isinDelNombre ? concepto.replace(new RegExp(`\\s*[([]?${isinDelNombre}[)\\]]?\\s*`), ' ').trim() : concepto) || (isin ? '' : tipoTexto || tipo);
     if (!nombre) err('falta el nombre del producto');
 
     let participaciones = num('participaciones', celda('participaciones').valor)?.abs() ?? null;
     let precio = num('precio', celda('precio').valor)?.abs() ?? null;
     let comision = r2(num('comision', celda('comision').valor)?.abs() ?? CERO);
     let retencion = r2(num('retencion', celda('retencion').valor)?.abs() ?? CERO);
+    // Una comisión puede venir solo en la columna de comisiones.
+    if (tipo === 'Comisión' && !importe && comision.gt(0)) [importe, comision] = [comision, CERO];
+    if (tipo === 'Desdoblamiento') importe ??= CERO;
 
     // Divisa: Faro calcula en euros. Con el contravalor en euros o el tipo de cambio, se convierte; sin ellos, no se puede.
     const divisa = normalizar(texto(celda('divisa').valor));
@@ -243,13 +260,14 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
       convertidos++;
     }
 
-    if (!efectivo) {
-      if (!participaciones || participaciones.lte(0)) err('faltan las participaciones o no son positivas');
-      if (!precio || precio.lte(0)) err('falta el precio o no es positivo');
+    const conUnidades = CON_UNIDADES.has(tipo);
+    if (conUnidades || tipo === 'Desdoblamiento') {
+      if (!participaciones || participaciones.lte(0)) err(`faltan las participaciones${tipo === 'Desdoblamiento' ? ' nuevas' : ''} o no son positivas`);
     }
+    if (conUnidades && (!precio || precio.lte(0))) err('falta el precio o no es positivo');
 
     const cImporte = col.importe !== undefined ? celda('importe') : col.importe_eur !== undefined ? celda('importe_eur') : { valor: null, sinResultado: false };
-    if (!efectivo && participaciones?.gt(0) && precio?.gt(0) && EUROS.has(divisa)) {
+    if (conUnidades && participaciones?.gt(0) && precio?.gt(0) && EUROS.has(divisa)) {
       const calculado = r2(participaciones.mul(precio));
       if (!importe) {
         importe = calculado;
@@ -271,8 +289,19 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
       err('falta el importe');
       continue;
     }
+    // Dividendos, cupones e intereses: Faro guarda el bruto. Si el fichero da el neto (lo dice la columna, o la
+    // retención es el 19 % del neto más la retención), se suma lo descontado.
+    if (RENDIMIENTOS.has(tipo) && retencion.add(comision).gt(0)) {
+      const bruto = importe.add(retencion).add(comision);
+      const pareceNeto = !r2(importe.mul(TIPO_RETENCION)).sub(retencion).abs().lte(TOLERANCIA)
+        && r2(bruto.mul(TIPO_RETENCION)).sub(retencion).abs().lte(TOLERANCIA);
+      if (importeEsNeto || pareceNeto) {
+        importe = bruto;
+        netos++;
+      }
+    }
 
-    if (retencion.gt(0) && tipo !== 'Venta') aviso(`retención en un movimiento de tipo ${tipo}`);
+    if (retencion.gt(0) && tipo !== 'Venta' && !RENDIMIENTOS.has(tipo)) aviso(`retención en un movimiento de tipo ${tipo}`);
     const saldo = num('saldo', celda('saldo').valor);
     if (saldo) saldos.set(f, saldo);
 
@@ -286,7 +315,7 @@ export async function leerExtracto(contenido: Uint8Array, mapeoConocido?: (huell
   if (sinResultado > 0) {
     avisos.push({ hoja: H, mensaje: `${sinResultado} importes son fórmulas sin valor guardado: Faro los calcula como REDONDEAR(participaciones × precio; 2).` });
   }
-  if (netos > 0) avisos.push({ hoja: H, mensaje: `${netos} importes vienen netos de comisión: Faro usa participaciones × precio como importe bruto.` });
+  if (netos > 0) avisos.push({ hoja: H, mensaje: `${netos} importes vienen netos de comisión o de retención: Faro guarda el bruto.` });
   if (convertidos > 0) avisos.push({ hoja: H, mensaje: `${convertidos} movimientos en otra divisa convertidos a euros con el contravalor o el tipo de cambio del propio fichero.` });
   comprobarSecuencia(H, movimientos, saldos, errores, avisos);
 
@@ -309,7 +338,10 @@ function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, D
   let saldoRoto = false;
   let negativo = false;
   const unidades = new Map<string, Decimal>();
-  let salida: Movimiento | null = null;
+  // Mismo emparejamiento que el motor: una salida o entrada sin pareja va o viene de otra entidad.
+  const pares = emparejarTraspasos(ordenados);
+  const salidaDe = new Map([...pares].map(([s, e]) => [e, ordenados.find((m) => m.fila === s)!]));
+  const externos: number[] = [];
   for (const m of ordenados) {
     const imp = D(m.importe);
     const com = D(m.comision);
@@ -327,20 +359,31 @@ function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, D
         }
         unidades.set(m.isin!, tengo.sub(q));
         if (m.tipo === 'Venta') efectivo = efectivo.add(imp.sub(com).sub(ret));
-        else {
-          if (salida) errores.push({ hoja: H, fila: salida.fila, mensaje: 'traspaso de salida sin su entrada' });
-          salida = m;
-        }
+        else if (!pares.has(m.fila)) externos.push(m.fila);
         break;
-      case 'Traspaso entrada':
-        if (!salida) errores.push({ hoja: H, fila: m.fila, mensaje: 'traspaso de entrada sin su salida previa' });
+      case 'Traspaso entrada': {
+        const salida = salidaDe.get(m.fila);
+        if (!salida) externos.push(m.fila);
         else {
           const dif = D(salida.importe).sub(imp).abs();
           if (dif.gt(TOLERANCIA)) errores.push({ hoja: H, fila: m.fila, mensaje: `la entrada (${m.importe}) no cuadra con la salida de la fila ${salida.fila} (${salida.importe})` });
           if (salida.isin === m.isin) avisos.push({ hoja: H, fila: m.fila, mensaje: 'traspaso al mismo fondo' });
         }
-        salida = null;
         unidades.set(m.isin!, tengo.add(q));
+        break;
+      }
+      case 'Dividendo':
+      case 'Cupón':
+      case 'Interés':
+        efectivo = efectivo.add(imp.sub(ret).sub(com));
+        if (m.isin && m.tipo !== 'Interés' && tengo.lte(0)) avisos.push({ hoja: H, fila: m.fila, mensaje: `${m.tipo.toLowerCase()} de ${m.isin} sin participaciones en cartera en esa fecha` });
+        break;
+      case 'Comisión':
+        efectivo = efectivo.sub(imp);
+        break;
+      case 'Desdoblamiento':
+        if (tengo.lte(0)) errores.push({ hoja: H, fila: m.fila, mensaje: `desdoblamiento de ${m.isin} sin participaciones en cartera` });
+        else unidades.set(m.isin!, tengo.add(q));
         break;
     }
     if (efectivo.lt(0) && !negativo) {
@@ -358,5 +401,13 @@ function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, D
       }
     }
   }
-  if (salida) errores.push({ hoja: H, fila: salida.fila, mensaje: 'traspaso de salida sin su entrada' });
+  for (const f of externos) {
+    const m = ordenados.find((x) => x.fila === f)!;
+    avisos.push({
+      hoja: H, fila: f,
+      mensaje: m.tipo === 'Traspaso entrada'
+        ? 'traspaso desde otra entidad: no tributa, pero el fichero no trae su coste fiscal de origen; Faro usa el valor traspasado como coste (supuesto, confírmalo con el gestor)'
+        : 'traspaso hacia otra entidad: no tributa y sale de esta cartera',
+    });
+  }
 }

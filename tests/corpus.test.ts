@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import movimientosJson from '../datos/lucia/movimientos.json';
 import productosJson from '../datos/productos.json';
 import { leerExtracto } from '../src/ingesta';
-import { type Producto, procesarMovimientos, valorar } from '../src/motor';
+import { type Producto, procesarMovimientos, resumenFiscal, valorar } from '../src/motor';
 
 const productos = productosJson.productos as Record<string, Producto>;
 
@@ -98,5 +98,44 @@ describe('Casos sueltos de otros bancos', () => {
     expect(xls.errores[0]!.mensaje).toMatch(/guárdalo como \.xlsx o como CSV/);
     const pdf = await leerExtracto(new TextEncoder().encode('%PDF-1.7 ...'));
     expect(pdf.errores[0]!.mensaje).toMatch(/Es un PDF/);
+  });
+});
+
+describe('Movimientos que no son compras ni ventas', () => {
+  const csv = (t: string) => leerExtracto(new TextEncoder().encode(t));
+  const extracto = [
+    'Fecha;Concepto;ISIN;Valor;Títulos;Precio;Importe neto;Retención;Comisión',
+    '02/01/2026;TRANSFERENCIA RECIBIDA;;;;;10.000,00;;',
+    '05/01/2026;COMPRA RV CONTADO;US0378331005;Apple Inc.;10;200,00;-2.000,00;;',
+    '10/01/2026;TRASPASO ENTRADA FONDOS;IE00BYX5NX33;Fidelity MSCI World;100;50,00;5.000,00;;',
+    '01/03/2026;DIVIDENDO;US0378331005;Apple Inc.;;;81,00;19,00;',
+    '15/03/2026;DESDOBLAMIENTO;US0378331005;Apple Inc.;30;;;;',
+    '30/06/2026;COMISION CUSTODIA SEMESTRAL;;;;;-12,10;;',
+    '30/06/2026;LIQUIDACION DE INTERESES;;Cuenta;;;40,50;9,50;',
+  ].join('\n');
+
+  it('dividendos netos, desdoblamientos, custodia, intereses y un traspaso desde otro banco', async () => {
+    const ex = await csv(extracto);
+    expect(ex.errores).toEqual([]);
+    expect(ex.movimientos.map((m) => [m.tipo, m.importe])).toEqual([
+      ['Ingreso', '10000.00'], ['Compra', '2000.00'], ['Traspaso entrada', '5000.00'], ['Dividendo', '100.00'],
+      ['Desdoblamiento', '0.00'], ['Comisión', '12.10'], ['Interés', '50.00'],
+    ]);
+    expect(ex.avisos.map((a) => a.mensaje).join(' · ')).toMatch(/traspaso desde otra entidad.*coste fiscal/);
+  });
+
+  it('y el motor saca la base del ahorro con ellos', async () => {
+    const ex = await csv(extracto);
+    const st = procesarMovimientos(ex.movimientos, { ...productos, US0378331005: { nombre: 'Apple', tipo: 'etf', cotiza: true, clase: 'renta_variable' } });
+    const rf = resumenFiscal(st, 2026);
+    expect(rf.rendimientoNeto.toFixed(2)).toBe('137.90'); // 100 + 50 − 12,10 de custodia
+    expect(rf.retenciones.toFixed(2)).toBe('28.50');
+    expect(st.lotes.get('US0378331005')![0]!.unidades.toFixed(0)).toBe('40');
+  });
+
+  it('"Transfer in" sin valores es dinero, e intereses en negativo son un gasto', async () => {
+    const ex = await csv(['Date,Type,ISIN,Description,Amount', '2026-01-02,Transfer In,,Wire from bank,1000.00', '2026-01-31,Interest,,Debit interest,-3.20'].join('\n'));
+    expect(ex.errores).toEqual([]);
+    expect(ex.movimientos.map((m) => [m.tipo, m.producto])).toEqual([['Ingreso', 'Wire from bank'], ['Comisión', 'Intereses deudores (Debit interest)']]);
   });
 });

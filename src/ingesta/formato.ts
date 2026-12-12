@@ -249,6 +249,21 @@ const TIPOS: Record<string, TipoMovimiento> = {
   'reembolso por traspaso': 'Traspaso salida', 'switch out': 'Traspaso salida', 'fund switch out': 'Traspaso salida',
   'traspaso entrada': 'Traspaso entrada', 'traspaso de entrada': 'Traspaso entrada', 'traspaso destino': 'Traspaso entrada',
   'suscripcion por traspaso': 'Traspaso entrada', 'switch in': 'Traspaso entrada', 'fund switch in': 'Traspaso entrada',
+  // Valores que llegan o se van a otra entidad: fiscalmente como un traspaso (no hay venta).
+  'transferencia de valores entrada': 'Traspaso entrada', 'entrada de valores': 'Traspaso entrada', 'recepcion de valores': 'Traspaso entrada',
+  'transfer in': 'Traspaso entrada', 'securities transfer in': 'Traspaso entrada', 'traspaso externo entrada': 'Traspaso entrada',
+  'transferencia de valores salida': 'Traspaso salida', 'salida de valores': 'Traspaso salida', 'entrega de valores': 'Traspaso salida',
+  'transfer out': 'Traspaso salida', 'securities transfer out': 'Traspaso salida', 'traspaso externo salida': 'Traspaso salida',
+  'dividendo': 'Dividendo', 'dividendos': 'Dividendo', 'pago de dividendo': 'Dividendo', 'cobro de dividendo': 'Dividendo', 'abono dividendo': 'Dividendo',
+  'dividend': 'Dividendo', 'dividends': 'Dividendo', 'cash dividend': 'Dividendo', 'dividend payment': 'Dividendo', 'distribution': 'Dividendo',
+  'cupon': 'Cupón', 'pago de cupon': 'Cupón', 'cobro de cupon': 'Cupón', 'coupon': 'Cupón', 'coupon payment': 'Cupón', 'bond interest': 'Cupón',
+  'interes': 'Interés', 'intereses': 'Interés', 'liquidacion de intereses': 'Interés', 'abono de intereses': 'Interés', 'intereses cuenta': 'Interés',
+  'interest': 'Interés', 'credit interest': 'Interés', 'interest payment': 'Interés',
+  'comision': 'Comisión', 'comisiones': 'Comisión', 'comision de custodia': 'Comisión', 'comision custodia': 'Comisión', 'comision de administracion': 'Comisión',
+  'comision de mantenimiento': 'Comisión', 'comision de gestion': 'Comisión', 'comision de asesoramiento': 'Comisión', 'gastos de custodia': 'Comisión',
+  'fee': 'Comisión', 'fees': 'Comisión', 'custody fee': 'Comisión', 'safekeeping fee': 'Comisión', 'management fee': 'Comisión', 'advisory fee': 'Comisión',
+  'desdoblamiento': 'Desdoblamiento', 'split': 'Desdoblamiento', 'stock split': 'Desdoblamiento', 'ampliacion liberada': 'Desdoblamiento',
+  'ampliacion de capital liberada': 'Desdoblamiento', 'bonus shares': 'Desdoblamiento', 'bonus issue': 'Desdoblamiento',
 };
 
 /** El tipo de un texto libre: primero exacto; si no, por palabras clave ("Suscripción fondo X" → Compra). */
@@ -256,11 +271,17 @@ export function tipoDe(t: string): TipoMovimiento | null {
   const n = normalizarCabecera(t);
   if (TIPOS[n]) return TIPOS[n];
   const tiene = (re: RegExp) => re.test(n);
-  if (tiene(/\b(traspaso|switch)\b/)) {
-    if (tiene(/\b(salida|origen|out|reembolso)\b/)) return 'Traspaso salida';
-    if (tiene(/\b(entrada|destino|in|suscripcion)\b/)) return 'Traspaso entrada';
+  if (tiene(/\b(traspaso|switch|transferencia de valores|securities transfer)\b/)) {
+    if (tiene(/\b(salida|origen|out|reembolso|saliente|emitido)\b/)) return 'Traspaso salida';
+    if (tiene(/\b(entrada|destino|in|suscripcion|entrante|recibido)\b/)) return 'Traspaso entrada';
     return null;
   }
+  if (tiene(/\b(desdoblamiento|split|liberada|bonus)\b/)) return 'Desdoblamiento';
+  if (tiene(/\b(dividendo|dividendos|dividend|dividends)\b/)) return 'Dividendo';
+  if (tiene(/\b(cupon|coupon)\b/)) return 'Cupón';
+  if (tiene(/\b(interes|intereses|interest)\b/)) return 'Interés';
+  // Antes que compra o venta: "Comisión de compra" es una comisión, no una compra.
+  if (tiene(/\b(comision|comisiones|custodia|fee|fees)\b/)) return 'Comisión';
   if (tiene(/\b(compra|suscripcion|buy|purchase|subscription)\b/)) return 'Compra';
   if (tiene(/\b(venta|reembolso|sell|sale|redemption)\b/)) return 'Venta';
   if (tiene(/\b(ingreso|aportacion|deposito|deposit|contribution)\b/)) return 'Ingreso';
