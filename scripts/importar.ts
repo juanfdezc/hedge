@@ -9,7 +9,7 @@ import { basename, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import catalogoLocal from '../datos/productos.json' with { type: 'json' };
 import {
-  type Catalogo, type CategoriaPdf, type Incidencia, leerExcel, leerPdf, prepararExtracto, prepararPdf, type Servicio,
+  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, leerConAyuda, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
 } from '../src/ingesta';
 import { clienteSupabase, importarExtracto, importarPdf, leerCatalogo, subirOriginal } from '../src/ingesta/supabase';
 
@@ -18,6 +18,11 @@ const AYUDA = `Uso: pnpm importar <ficheros...> [opciones]
   --prueba                 lee y valida sin escribir nada (no necesita claves)
   --payload <carpeta>      guarda también la carga en JSON para revisarla
   --origen <texto>         quién trae el fichero (por defecto "importador")
+  --sin-modelo             no consulta a ningún modelo si el formato es desconocido
+
+Formatos: el diccionario entiende extractos en español e inglés (Excel o CSV). Si no entiende uno, y hay
+credenciales de Claude, un modelo propone cómo leerlo; el código lo comprueba y lo guarda en datos/formatos/
+para leerlo sin modelo la próxima vez. Cada formato nuevo cuesta una o dos llamadas.
 
 Excel de movimientos (si la hoja Cuenta no lo dice):
   --nombre <titular>  --alias <alias>  --entidad <banco>  --gestor <nombre>
@@ -32,7 +37,7 @@ PDF:
 const { values: o, positionals: ficheros } = parseArgs({
   allowPositionals: true,
   options: {
-    prueba: { type: 'boolean' }, payload: { type: 'string' }, origen: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' },
+    prueba: { type: 'boolean' }, 'sin-modelo': { type: 'boolean' }, payload: { type: 'string' }, origen: { type: 'string' }, ayuda: { type: 'boolean', short: 'h' },
     nombre: { type: 'string' }, alias: { type: 'string' }, entidad: { type: 'string' }, gestor: { type: 'string' },
     perfil: { type: 'string' }, servicio: { type: 'string' }, cartera: { type: 'string' }, categoria: { type: 'string' },
   },
@@ -77,7 +82,12 @@ for (const ruta of ficheros) {
   console.log(`\n▸ ${nombre} (${Math.round(contenido.byteLength / 1024)} KB)`);
   try {
     if (ext === '.xlsx' || ext === '.csv' || ext === '.txt') {
-      const ex = await leerExcel(contenido, { catalogo });
+      const lectura = await leerConAyuda(contenido, {
+        catalogo, formatos: new FormatosLocales(new URL('../datos/formatos/', import.meta.url).pathname),
+        ...(o['sin-modelo'] ? {} : { proponer: proponerConClaude() }),
+      });
+      const ex = lectura.extracto;
+      if (lectura.via !== 'diccionario') console.log(`  · Leído con ${lectura.via === 'modelo' ? 'un mapeo propuesto por un modelo y comprobado' : 'un formato ya guardado'}.`);
       if (ex.formato) {
         const f = ex.formato;
         console.log(`  · ${f.tabla.toUpperCase()}${f.tabla === 'xlsx' ? `, hoja «${f.hoja}»` : ''}, cabecera en la fila ${f.filaCabecera}; fechas ${f.fechas === 'dmy' ? 'día/mes' : 'mes/día'}, decimales con «${f.decimales}»${f.conSigno ? ', importes con signo' : ''}.`);

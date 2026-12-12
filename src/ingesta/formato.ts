@@ -91,6 +91,32 @@ function encaje(n: string): [Campo, number][] {
 
 const INGLES = new Set(['date', 'type', 'quantity', 'price', 'amount', 'currency', 'fees', 'balance', 'units', 'shares', 'description', 'name', 'security', 'product', 'trade date', 'transaction type']);
 
+/** Huella de una fila de cabecera: sus textos normalizados. Identifica el formato de un banco. */
+export const huellaDeFila = (celdas: Map<number, Celda>) =>
+  [...celdas.entries()].sort((a, b) => a[0] - b[0]).filter(([, c]) => typeof c.valor === 'string').map(([, c]) => normalizarCabecera(String(c.valor))).join('|');
+
+/**
+ * Mapeo dado desde fuera (un formato guardado o propuesto por un modelo): la fila de la cabecera y, por campo,
+ * el nombre de la columna tal cual. Las columnas que no existan en el fichero se ignoran.
+ */
+export function mapeoDeFila(hoja: Hoja, fila: number, columnas: Partial<Record<Campo, string>>): Mapeo | null {
+  const celdas = hoja.filas.get(fila);
+  if (!celdas) return null;
+  const nombres = new Map<number, string>();
+  for (const [col, c] of celdas) if (typeof c.valor === 'string') nombres.set(col, texto(c.valor));
+  const porNombre = new Map([...nombres].map(([c, n]) => [normalizarCabecera(n), c]));
+  const cols: Partial<Record<Campo, number>> = {};
+  for (const [campo, nombre] of Object.entries(columnas) as [Campo, string | undefined][]) {
+    const c = nombre ? porNombre.get(normalizarCabecera(nombre)) : undefined;
+    if (c !== undefined) cols[campo] = c;
+  }
+  const usadas = new Set(Object.values(cols));
+  return {
+    fila, columnas: cols, nombres, huella: huellaDeFila(celdas), idioma: 'es',
+    sinReconocer: [...nombres].filter(([c]) => !usadas.has(c)).map(([, n]) => n),
+  };
+}
+
 /** Busca la cabecera en las primeras 40 filas: la que reconoce más campos (mínimo tres). */
 export function buscarMapeo(hoja: Hoja): Mapeo | null {
   let mejor: { fila: number; puntos: number; columnas: Partial<Record<Campo, number>>; nombres: Map<number, string> } | null = null;
@@ -120,12 +146,13 @@ export function buscarMapeo(hoja: Hoja): Mapeo | null {
   if (!mejor) return null;
   const usadas = new Set(Object.values(mejor.columnas));
   const normalizados = [...mejor.nombres.values()].map(normalizarCabecera);
+  const huella = huellaDeFila(hoja.filas.get(mejor.fila)!);
   return {
     fila: mejor.fila,
     columnas: mejor.columnas,
     nombres: mejor.nombres,
     sinReconocer: [...mejor.nombres].filter(([c, n]) => !usadas.has(c) && !IGNORADAS.includes(normalizarCabecera(n))).map(([, n]) => n),
-    huella: normalizados.join('|'),
+    huella,
     idioma: normalizados.filter((n) => INGLES.has(n)).length >= 2 ? 'en' : 'es',
   };
 }

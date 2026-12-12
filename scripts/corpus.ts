@@ -19,6 +19,13 @@ const dir = new URL('datos/corpus/', raiz);
 mkdirSync(dir, { recursive: true });
 
 const D = (s: string | null) => new Decimal(s ?? 0);
+/** Libro con fechas fijas: el mismo corpus da siempre los mismos bytes. */
+function libro() {
+  const wb = new ExcelJS.Workbook();
+  wb.created = wb.modified = new Date(Date.UTC(2026, 11, 12));
+  wb.creator = wb.lastModifiedBy = 'Faro';
+  return wb;
+}
 /** Lo que mueve en efectivo cada movimiento (con signo), como la columna "Movimiento efectivo" del banco. */
 function efectivo(m: Mov): Decimal {
   switch (m.tipo) {
@@ -64,7 +71,7 @@ const ETF = /ETF|ETC|Physical/i;
 
 // 2 · NorthBridge Securities: Excel en inglés, fechas como texto mes/día, importe bruto y neto, tipos en inglés.
 {
-  const wb = new ExcelJS.Workbook();
+  const wb = libro();
   const ws = wb.addWorksheet('Transactions');
   ws.addRow(['Trade Date', 'Transaction Type', 'Security Name', 'ISIN', 'Quantity', 'Price', 'Currency', 'Gross Amount', 'Commission', 'Withholding Tax', 'Net Amount']);
   const tipo: Record<string, string> = { Ingreso: 'Deposit', Retirada: 'Withdrawal', Compra: 'Buy', Venta: 'Sell', 'Traspaso salida': 'Switch Out', 'Traspaso entrada': 'Switch In' };
@@ -78,7 +85,7 @@ const ETF = /ETF|ETC|Physical/i;
 // 3 · Banca Mediterránea: Excel con hoja de datos del cliente y hoja de operaciones con título encima, el ISIN dentro
 //     del nombre, columnas de cargo y abono, y fechas escritas como "18-nov-2025".
 {
-  const wb = new ExcelJS.Workbook();
+  const wb = libro();
   const r = wb.addWorksheet('Resumen');
   r.addRows([['Titular', 'Lucía M. (cliente ficticia)'], ['Entidad', 'Banca Mediterránea'], ['Perfil de riesgo', 'Moderado'], ['Servicio', 'Asesoramiento']]);
   const ws = wb.addWorksheet('Operaciones');
@@ -123,7 +130,7 @@ const ETF = /ETF|ETC|Physical/i;
   const productos = (JSON.parse(readFileSync(new URL('datos/productos.json', raiz), 'utf8')) as { productos: Record<string, Producto> }).productos;
   const st = procesarMovimientos(movimientos as unknown as Movimiento[], productos);
   const v = valorar(st, productos);
-  const wb = new ExcelJS.Workbook();
+  const wb = libro();
   const ws = wb.addWorksheet('Posición');
   ws.addRows([['Banca Privada Íbera'], ['Posición global de la cartera'], ['Fecha de valoración: 30/10/2026'], []]);
   ws.addRow(['Código ISIN', 'Denominación', 'Títulos', 'Precio de mercado', 'Coste medio', 'Valor de mercado', 'Divisa', 'Peso']);
@@ -134,6 +141,18 @@ const ETF = /ETF|ETC|Physical/i;
   ws.addRow(['', 'Efectivo en cuenta', null, null, null, v.efectivo.toNumber(), 'EUR', null]);
   ws.addRow(['', 'Total cartera', null, null, null, v.total.toNumber(), 'EUR', 1]);
   writeFileSync(new URL('ibera-posiciones.xlsx', dir), new Uint8Array(await wb.xlsx.writeBuffer()));
+}
+
+// 7 · Banque Lumière: en francés, que el diccionario no entiende. Es el caso del mapeo asistido por modelo.
+{
+  const op: Record<string, string> = { Ingreso: 'Versement', Retirada: 'Retrait', Compra: 'Achat', Venta: 'Vente', 'Traspaso salida': 'Transfert sortant OPC', 'Traspaso entrada': 'Transfert entrant OPC' };
+  const fr = (n: Decimal, dec = 2) => n.toFixed(dec).replace('.', ',');
+  const lineas = ['Banque Lumière - Relevé des opérations', '', "Date d'opération;Libellé opération;Code ISIN;Désignation;Quantité;Cours;Montant;Frais;Impôt retenu"];
+  for (const m of movimientos) {
+    lineas.push([`${d(m)}/${mes(m)}/${a(m)}`, op[m.tipo], m.isin ?? '', m.isin ? m.producto : 'Espèces', m.participaciones ? fr(D(m.participaciones), 6) : '',
+      m.precio ? fr(D(m.precio), 4) : '', fr(D(m.importe)), fr(D(m.comision)), fr(D(m.retencion))].join(';'));
+  }
+  writeFileSync(new URL('banque-lumiere-fr.csv', dir), lineas.join('\n') + '\n');
 }
 
 console.log('Corpus generado en datos/corpus/');

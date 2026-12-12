@@ -4,7 +4,7 @@ import { CERO, CON_UNIDADES, D, emparejarTraspasos, r2, RENDIMIENTOS, TIPO_RETEN
 import { type Incidencia, isinValido, normalizar } from './comun';
 import { identificar } from './identificar';
 import {
-  buscarMapeo, type Campo, type Decimales, detectarDecimales, detectarOrdenFecha, isinEnTexto, leerFecha, leerNumero, type Mapeo,
+  buscarMapeo, type Campo, mapeoDeFila, normalizarCabecera, type Decimales, detectarDecimales, detectarOrdenFecha, isinEnTexto, leerFecha, leerNumero, type Mapeo,
   type OrdenFecha, textoDe, tipoDe,
 } from './formato';
 import { type Celda, ErrorLectura, type Hoja, leerTabla, type FormatoTabla, type Valor } from './tabla';
@@ -108,12 +108,22 @@ export const leerExcel = (contenido: Uint8Array, op?: OpcionesLectura) => leerEx
 export interface OpcionesLectura {
   /** Productos que Faro ya conoce (ISIN → nombre): sirven para identificar los que llegan sin ISIN. */
   catalogo?: Record<string, { nombre: string }>;
-  /** Mapeo de columnas ya validado para un formato (por su huella): manda sobre el diccionario. */
-  mapeoConocido?: (huella: string) => Partial<Record<Campo, string>> | undefined;
+  /** Cómo leer el fichero cuando el diccionario no basta: un formato guardado o propuesto por un modelo (ver mapeo-asistido.ts). */
+  forzado?: FormatoForzado;
+}
+
+export interface FormatoForzado {
+  hoja: string;
+  filaCabecera: number;
+  /** campo → nombre de la columna tal cual en el fichero. */
+  columnas: Partial<Record<Campo, string>>;
+  /** Texto del tipo de movimiento (normalizado) → tipo de Faro, o "Ignorar" para filas informativas. */
+  tipos?: Record<string, TipoMovimiento | 'Ignorar'>;
+  fechas?: OrdenFecha;
 }
 
 export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = {}): Promise<Extracto> {
-  const { mapeoConocido } = op;
+  const { forzado } = op;
   const errores: Incidencia[] = [];
   const avisos: Incidencia[] = [];
   const filas: FilaBruta[] = [];
@@ -130,15 +140,15 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
   // La hoja de movimientos: la que tiene la cabecera más reconocible con fecha, importe y producto.
   let hoja: Hoja | undefined;
   let mapeo: Mapeo | null = null;
-  for (const h of tabla.hojas) {
-    const m = buscarMapeo(h);
+  // Un formato dado (guardado o propuesto por un modelo) manda sobre el diccionario.
+  const hojaForzada = forzado ? tabla.hojas.find((h) => h.nombre === forzado.hoja) ?? (tabla.hojas.length === 1 ? tabla.hojas[0] : undefined) : undefined;
+  if (forzado && !hojaForzada) {
+    errores.push({ mensaje: `El formato indica la hoja «${forzado.hoja}», que no está en el fichero.` });
+    return vacio();
+  }
+  for (const h of hojaForzada ? [hojaForzada] : tabla.hojas) {
+    const m = forzado ? mapeoDeFila(h, forzado.filaCabecera, forzado.columnas) : buscarMapeo(h);
     if (!m) continue;
-    // Un formato ya conocido (validado antes) manda sobre el diccionario.
-    const conocido = mapeoConocido?.(m.huella);
-    if (conocido) {
-      const porNombre = new Map([...m.nombres].map(([c, n]) => [n, c]));
-      m.columnas = Object.fromEntries(Object.entries(conocido).flatMap(([k, n]) => (porNombre.has(n!) ? [[k, porNombre.get(n!)!]] : [])));
-    }
     if (sirve(m) && (!mapeo || !sirve(mapeo) || Object.keys(m.columnas).length > Object.keys(mapeo.columnas).length)) {
       hoja = h;
       mapeo = m;
@@ -160,7 +170,10 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
   const datosDe = (campo: Campo) => [...hoja.filas].filter(([f]) => f > mapeo!.fila).map(([, c]) => c.get(col[campo] ?? -1)?.valor ?? null);
 
   // Convenciones de todo el fichero, decididas mirando columnas enteras.
-  const { orden, seguro } = detectarOrdenFecha(datosDe('fecha'), mapeo.idioma);
+  const detectado = detectarOrdenFecha(datosDe('fecha'), mapeo.idioma);
+  const orden = forzado?.fechas ?? detectado.orden;
+  const seguro = forzado?.fechas !== undefined || detectado.seguro;
+  const tiposForzados = new Map(Object.entries(forzado?.tipos ?? {}).map(([k, v]) => [normalizarCabecera(k), v]));
   if (!seguro) avisos.push({ hoja: H, mensaje: 'Las fechas pueden ser día/mes o mes/día y ninguna lo aclara: se leen como día/mes.' });
   const numericos: Campo[] = ['participaciones', 'precio', 'importe', 'cargo', 'abono', 'importe_eur', 'tipo_cambio', 'comision', 'retencion', 'saldo', 'valor', 'coste', 'coste_unitario'];
   const porDefecto: Decimales = detectarDecimales(numericos.flatMap(datosDe)) ?? (mapeo.idioma === 'en' ? '.' : ',');
@@ -307,7 +320,12 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
     const isinDelNombre = !isinTexto ? isinEnTexto(producto) : null;
     const conProducto = !!(isinTexto || isinDelNombre || (producto && num('participaciones', celda('participaciones').valor)));
 
-    let tipo: TipoMovimiento | null = sinTipo ? null : tipoDe(tipoTexto);
+    const tipoForzado = tiposForzados.get(normalizarCabecera(tipoTexto));
+    if (tipoForzado === 'Ignorar') {
+      aviso(`«${tipoTexto}» es una fila informativa: no se usa`);
+      continue;
+    }
+    let tipo: TipoMovimiento | null = sinTipo ? null : (tipoForzado ?? tipoDe(tipoTexto));
     if (sinTipo && importeLeido) {
       tipo = conProducto ? (importeLeido.isNeg() ? 'Compra' : 'Venta') : importeLeido.isNeg() ? 'Retirada' : 'Ingreso';
     }
@@ -433,9 +451,35 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
   if (netos > 0) avisos.push({ hoja: H, mensaje: `${netos} importes vienen netos de comisión o de retención: Faro guarda el bruto.` });
   if (convertidos > 0) avisos.push({ hoja: H, mensaje: `${convertidos} movimientos en otra divisa convertidos a euros con el contravalor o el tipo de cambio del propio fichero.` });
   identificarSinIsin(H, movimientos, sinIsin, op.catalogo ?? {}, tickers, avisos);
+  if (precioYUnidadesCambiados(movimientos)) {
+    // Mismo importe (el producto conmuta), pero cartera y fiscalidad saldrían mal: con un formato dado, se rechaza.
+    const mensaje = 'el precio de cada producto varía más que sus participaciones: parece que las columnas de precio y participaciones están cambiadas';
+    (forzado ? errores : avisos).push({ hoja: H, mensaje });
+  }
   comprobarSecuencia(H, movimientos, saldos, errores, avisos);
 
   return { hojaMovimientos: H, filas, cuenta, movimientos, errores, avisos, formato: formatoLeido(conSigno) };
+}
+
+/**
+ * En un mismo producto el precio se mueve poco en un año y las participaciones de cada operación mucho.
+ * Si en la mayoría de productos pasa al revés, las dos columnas están cambiadas.
+ */
+function precioYUnidadesCambiados(movs: Movimiento[]): boolean {
+  const porIsin = new Map<string, Movimiento[]>();
+  for (const m of movs) if (m.isin && m.precio && m.participaciones && CON_UNIDADES.has(m.tipo)) (porIsin.get(m.isin) ?? porIsin.set(m.isin, []).get(m.isin)!).push(m);
+  const rango = (xs: Decimal[]) => Decimal.max(...xs).div(Decimal.min(...xs));
+  let evaluados = 0;
+  let alReves = 0;
+  for (const ms of porIsin.values()) {
+    if (ms.length < 3) continue;
+    const precios = ms.map((m) => D(m.precio!)).filter((x) => x.gt(0));
+    const unidades = ms.map((m) => D(m.participaciones!)).filter((x) => x.gt(0));
+    if (precios.length < 3 || unidades.length < 3) continue;
+    evaluados++;
+    if (rango(precios).gt(rango(unidades))) alReves++;
+  }
+  return evaluados >= 2 && alReves * 2 > evaluados;
 }
 
 /** Pone ISIN a los movimientos que no lo traían (ver identificar.ts) y dice cómo se ha identificado cada producto. */
