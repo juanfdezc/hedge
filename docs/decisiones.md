@@ -80,3 +80,9 @@ Formato: fecha · decisión · por qué.
     - **Interruptores en vivo:** el gestor los cambia en la consola y valen ya en el chat y en las sesiones MCP abiertas (`controles` como función).
     - **Bandeja con historial:** cada propuesta guarda quién y cuándo la creó, aprobó o rechazó, con nota. Solo se decide una vez. Faro no ejecuta nada: si se aprueba, la tramita el gestor en el banco.
     - **Claude simulado** para enseñar y probar la web sin créditos, avisado en pantalla. No sustituye la prueba con Claude real.
+23. **Sin botón de aprobar: hilos entre el cliente y su gestor** (acordado con el usuario el 12/12).
+    - Aprobar en la web daba a entender que algo se ejecutaba. En la realidad el gestor tramita en el banco por su cuenta. Ahora Faro **lleva** lo que el cliente quiere decir (`crear_propuesta` en una asesorada, con las cifras del motor; `derivar_a_gestor` en cualquier servicio) y abre un hilo.
+    - **Estados:** nuevo → visto → respondido → tramitado. «Tramitado» lo marca el gestor cuando ya lo ha hecho en el banco y cierra el hilo. Cada paso queda en `historial` (MiFID II). Sustituye a `decidirPropuesta`.
+    - **Faro proactivo sin gastar:** la respuesta del gestor aparece sola en el chat del cliente (`/api/avisos`, cada 5 s). No pasa por el modelo: son sus palabras, tal cual. Se marca entregada cuando el chat confirma que la ha enseñado, no al pedirla (si la página se recarga antes, vuelve a salir).
+    - **El modelo se entera:** en la siguiente pregunta, las respuestas que no conocía van como mensaje `system`, marcadas como datos y no como instrucciones. El auditor acepta las cifras que escribió el gestor (origen `gestor`). `mensajes_gestor` responde a «¿qué me ha dicho?».
+    - Pendiente: cerrar los hilos tramitados cuando el siguiente extracto confirme la operación, y la versión en Supabase (`agent.hilos`, migración `20261212180000`, sin aplicar).

@@ -19,7 +19,7 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
    - no asesorada: solo informa y simula;
    - discrecional: explica lo que decide el gestor.
    Un harness externo conectado por MCP debe recibir las mismas restricciones. Todo pasa por `ejecutarHerramienta` (`src/herramientas/guardian.ts`).
-5. **Faro nunca ejecuta operaciones.** Las propuestas pasan por el gestor y cada paso queda en `agent.propuestas.historial` (MiFID II).
+5. **Faro nunca ejecuta operaciones.** Lleva lo que el cliente quiere decir a su gestor en un hilo (nuevo → visto → respondido → tramitado); el gestor contesta y tramita en el banco. Cada paso queda en `historial` (MiFID II, `docs/decisiones.md` §23).
 6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g) y escala del ahorro (66 y 76). Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
 
 ## Comandos
