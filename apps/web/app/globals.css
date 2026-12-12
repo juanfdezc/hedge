@@ -112,3 +112,10 @@ button { font-family: inherit; }
 .hoja-excel tr.citada th { background: var(--violeta); color: #fff; }
 .hoja-excel tr.citada.foco td { background: #e2dcff; box-shadow: inset 0 2px 0 var(--violeta), inset 0 -2px 0 var(--violeta); }
 @media (prefers-reduced-motion: reduce) { .visor-entra { animation: none; } }
+
+/* El Faro de la gestora, a la derecha de su consola; en pantallas estrechas va arriba. */
+.chat-gestora { flex: 1 1 420px; max-width: 620px; position: sticky; top: 16px; height: calc(100vh - 32px); display: flex; }
+@media (max-width: 1100px) { .chat-gestora { order: -1; max-width: none; position: static; height: 80vh; } }
+.sugerencias-fila { overflow-x: auto; scrollbar-width: none; margin: 0 -24px; padding: 2px 24px; }
+.sugerencias-fila::-webkit-scrollbar { display: none; }
+.sugerencias-fila .sug { flex: none; white-space: nowrap; }

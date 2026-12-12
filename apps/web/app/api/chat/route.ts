@@ -1,7 +1,7 @@
-import { APERTURA, llamarConSdk, notaApertura, nuevaConversacion, type Respuesta, responder } from 'faro/agente';
+import { APERTURA, llamarConSdk, notaApertura, nuevaConversacion, type Respuesta, responder, responderGestor } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
-import { leerSesion } from '@/lib/sesion';
+import { clientes, leerSesion } from '@/lib/sesion';
 import { llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
@@ -16,15 +16,18 @@ const abiertas = new Set<string>();
  * (texto, herramienta, resultado, reescribiendo, fin) y `error`. El cliente sale de la sesión, nunca del cuerpo.
  * Con `{apertura: true}` Faro abre la conversación con lo que ha pasado desde la última visita («Mientras no mirabas»);
  * si no hay nada que contar, o la conversación ya ha empezado, responde 204 y no se llama al modelo.
+ * Con sesión de gestora, la pregunta va a su Faro (todos sus clientes); su resumen de entrada no pasa por el modelo.
  */
 export async function POST(req: Request) {
   const s = await leerSesion();
-  if (!s || s.rol !== 'cliente') return Response.json({ error: 'Entra como cliente.' }, { status: 401 });
+  if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
+  const gestora = s.rol === 'gestor';
   const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown };
   const apertura = cuerpo.apertura === true;
   if (ocupadas.has(s.id)) return Response.json({ error: 'Faro aún está respondiendo a la pregunta anterior.' }, { status: 409 });
   let nota: string | undefined;
   if (apertura) {
+    if (gestora) return new Response(null, { status: 204 });
     if (abiertas.has(s.id) || conversaciones.get(s.id)?.mensajes.length) return new Response(null, { status: 204 });
     abiertas.add(s.id);
     const n = await novedadesPara(s.id, s.usuario);
@@ -54,19 +57,20 @@ export async function POST(req: Request) {
       try {
         let fin: Respuesta | null = null;
         const d = await datos();
-        const ficha = await d.cliente(s.usuario);
-        await responder(conv, pregunta, {
-          datos: d, cliente: s.usuario, controles: controlesDe(s.usuario), hoy: new Date().toISOString().slice(0, 10),
+        const ficha = gestora ? null : await d.cliente(s.usuario);
+        const comun = {
+          hoy: new Date().toISOString().slice(0, 10),
           llamar: simulado() ? llamarSimulado : llamarConSdk(),
-          ...(nota ? { apertura: nota } : {}),
-          alEvento(e) {
+          alEvento(e: Parameters<NonNullable<Parameters<typeof responder>[2]['alEvento']>>[0]) {
             if (e.tipo === 'texto') enviar('texto', { delta: e.delta });
             else if (e.tipo === 'herramienta') enviar('herramienta', { id: e.id, nombre: e.nombre, entrada: e.entrada });
             else if (e.tipo === 'resultado') enviar('resultado', { id: e.id, nombre: e.nombre, ok: e.ok, mensaje: e.mensaje, cifras: e.cifras.length });
             else if (e.tipo === 'reescribiendo') enviar('reescribiendo', { huerfanos: e.huerfanos });
             else fin = e.respuesta;
           },
-        });
+        };
+        if (gestora) await responderGestor(conv, pregunta, { ...comun, datos: d, gestor: s.usuario, clientes: clientes() });
+        else await responder(conv, pregunta, { ...comun, datos: d, cliente: s.usuario, controles: controlesDe(s.usuario), ...(nota ? { apertura: nota } : {}) });
         if (fin) {
           const r: Respuesta = fin;
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).

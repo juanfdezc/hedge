@@ -1,0 +1,95 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { type Cifra, type ContextoGestor, DatosLocales, ejecutarHerramienta, ejecutarHerramientaGestor, type ResultadoHerramienta } from '../src/herramientas';
+
+let datos: DatosLocales;
+const CLIENTES = ['lucia-m', 'pablo-r', 'cliente-b'];
+const ctx = (extra: Partial<ContextoGestor> = {}): ContextoGestor => ({ datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12', ...extra });
+const ok = (r: ResultadoHerramienta) => {
+  if (!r.ok) throw new Error(`${r.herramienta}: ${r.mensaje}`);
+  return r;
+};
+const cifra = (r: Extract<ResultadoHerramienta, { ok: true }>, id: string): Cifra => {
+  const c = r.cifras.find((x) => x.id === id);
+  if (!c) throw new Error(`No está la cifra ${id}: ${r.cifras.map((x) => x.id).join(', ')}`);
+  return c;
+};
+
+beforeAll(async () => {
+  datos = await DatosLocales.crear();
+});
+
+describe('el Faro de la gestora', () => {
+  it('mis_clientes: patrimonio de todos, servicio de cada cartera y quién está fuera de perfil', async () => {
+    const r = ok(await ejecutarHerramientaGestor('mis_clientes', {}, ctx()));
+    // Lucía 28.910,04 + Pablo 14.996,42 + Cliente B 2.060.258,93.
+    expect(cifra(r, 'gestor.patrimonio').valor).toBe('2104165.39');
+    const lucia = (r.datos.clientes as any[]).find((c) => c.cliente === 'lucia-m');
+    expect(lucia.carteras[0]).toMatchObject({ servicio: 'asesorada', servicioSupuesto: true, fueraDePerfil: true, rentaVariable: { cartera: '79.0', modelo: '25' } });
+    const b = (r.datos.clientes as any[]).find((c) => c.cliente === 'cliente-b');
+    expect(b.carteras.map((k: any) => k.servicio)).toEqual(['asesorada', 'discrecional', 'no_asesorada']);
+    expect(b.carteras[0].rentaVariable).toBeNull();
+    // Pablo es no asesorada: su desvío se enseña, pero no cuenta como fuera de perfil.
+    const pablo = (r.datos.clientes as any[]).find((c) => c.cliente === 'pablo-r');
+    expect(pablo.carteras[0]).toMatchObject({ servicio: 'no_asesorada', fueraDePerfil: false, rentaVariable: { modelo: '60' } });
+    // Las cifras de cada cliente llevan su alias: no se pisan entre clientes.
+    expect(r.cifras.some((c) => c.id === 'lucia-m.resumen.lucia.valor')).toBe(true);
+  });
+
+  it('solo ve a sus clientes: uno ajeno responde igual que uno que no existe', async () => {
+    const r = await ejecutarHerramientaGestor('resumen_cartera', { cliente: 'pablo-r' }, ctx({ clientes: ['lucia-m'] }));
+    expect(r).toMatchObject({ ok: false, motivo: 'no_encontrada' });
+    expect(r.ok ? '' : r.mensaje).not.toContain('Pablo');
+  });
+
+  it('usa las herramientas del cliente con el mismo motor: mismas cifras que ve el cliente', async () => {
+    const g = ok(await ejecutarHerramientaGestor('fiscalidad', { cliente: 'lucia-m', anio: 2026 }, ctx()));
+    const c = ok(await ejecutarHerramienta('fiscalidad', { anio: 2026 }, { datos, cliente: 'lucia-m' }));
+    expect(cifra(g, 'lucia-m.fiscalidad.cuota').valor).toBe(cifra(c, 'fiscalidad.cuota').valor);
+    expect(cifra(g, 'lucia-m.fiscalidad.cuota').valor).toBe('161.61');
+  });
+
+  it('puede simular en la discrecional, donde decide ella (el cliente no)', async () => {
+    const cli = await ejecutarHerramienta('simular_operacion', { cartera: 'b-discrecional', operaciones: [{ tipo: 'aportacion', importe: 1000 }] }, { datos, cliente: 'cliente-b' });
+    expect(cli).toMatchObject({ ok: false, motivo: 'no_permitida' });
+    const ges = await ejecutarHerramientaGestor('simular_operacion', { cliente: 'cliente-b', cartera: 'b-discrecional', operaciones: [{ tipo: 'aportacion', importe: 1000 }] }, ctx());
+    // Sin movimientos no hay simulación posible, pero no es por permisos.
+    expect(ges.ok || ges.motivo !== 'no_permitida').toBe(true);
+  });
+
+  it('quien_tiene: quién tiene EE. UU., con su valor y peso, diciendo cómo se ha buscado', async () => {
+    const r = ok(await ejecutarHerramientaGestor('quien_tiene', { busca: 'EE.UU.' }, ctx()));
+    const pos = r.datos.posiciones as any[];
+    expect(pos.find((p) => p.cliente === 'lucia-m')).toMatchObject({ isin: 'IE0032620787', peso: expect.any(String) });
+    expect(r.avisos.join(' ')).toMatch(/supuesto/);
+    const nada = ok(await ejecutarHerramientaGestor('quien_tiene', { busca: 'bitcoin' }, ctx()));
+    expect(nada.datos.posiciones).toEqual([]);
+    expect(nada.avisos[0]).toMatch(/Ningún cliente/);
+  });
+
+  it('oportunidades_fiscales: Lucía tiene 850,59 € ganados en 2026 y pérdidas latentes con las que compensarlos', async () => {
+    const r = ok(await ejecutarHerramientaGestor('oportunidades_fiscales', { anio: 2026 }, ctx()));
+    const l = (r.datos.carteras as any[]).find((x) => x.cliente === 'lucia-m');
+    expect(l.saldoRealizado).toBe('850.59');
+    expect(l.conPerdidas.map((p: any) => p.isin)).toContain('IE0007472115');
+    expect(Number(l.compensable)).toBeGreaterThan(0);
+    expect(Number(l.compensable)).toBeLessThanOrEqual(850.59);
+    expect(l.conPerdidas[0].comoRealizarla).toMatch(/reembolso/);
+    expect(r.avisos.join(' ')).toMatch(/33\.5/);
+    expect(r.avisos.join(' ')).toMatch(/cliente-b|Cliente B|sin movimientos/i);
+  });
+
+  it('borrador_respuesta: lo deja preparado sin enviarlo, y no acepta cifras sin origen', async () => {
+    const d = await DatosLocales.crear();
+    const { id } = await d.abrirHilo({ cliente: 'lucia-m', cartera: 'lucia', tipo: 'consulta', motivo: 'pide_gestor', texto: 'Quiero hablar de mi cartera.' });
+    const mal = await ejecutarHerramientaGestor('borrador_respuesta', { hilo: id, texto: 'Tu cartera vale 99.999,99 €.' }, { ...ctx(), datos: d, comprobar: () => ['99.999,99 €'] });
+    expect(mal).toMatchObject({ ok: false, motivo: 'entrada_invalida' });
+    const bien = ok(await ejecutarHerramientaGestor('borrador_respuesta', { hilo: id, texto: 'Hola, Lucía. Te llamo mañana.' }, { ...ctx(), datos: d, comprobar: () => [] }));
+    expect(bien.datos).toMatchObject({ preparado: true, enviado: false });
+    const h = (await d.hilos()).find((x) => x.id === id)!;
+    expect(h.borrador?.texto).toBe('Hola, Lucía. Te llamo mañana.');
+    expect(h.estado).toBe('nuevo');
+    expect(await d.avisosCliente('lucia-m')).toEqual([]);
+    await d.responderHilo(id, { quien: 'marta-r', texto: 'Hola, Lucía. Te llamo mañana.' });
+    expect((await d.hilos()).find((x) => x.id === id)!.borrador).toBeUndefined();
+  });
+});

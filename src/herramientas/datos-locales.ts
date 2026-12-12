@@ -214,11 +214,19 @@ export class DatosLocales implements Datos {
     return h;
   }
 
+  async guardarBorrador(id: string, texto: string) {
+    const h = this.bandeja.find((x) => x.id === id);
+    if (!h) return null;
+    h.borrador = { texto, cuando: new Date().toISOString() };
+    return h;
+  }
+
   async responderHilo(id: string, m: { quien: string; texto: string }) {
     const h = this.bandeja.find((x) => x.id === id);
     const texto = m.texto.trim();
     if (!h || !texto) return null;
     h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'gestor', quien: m.quien, texto, cuando: new Date().toISOString() });
+    delete h.borrador;
     if (h.estado === 'nuevo') this.paso(h, 'visto', m.quien);
     // Contestar a un hilo ya confirmado no lo reabre.
     if (h.estado !== 'confirmado') this.paso(h, 'respondido', m.quien);

@@ -2,6 +2,7 @@ import Decimal from 'decimal.js';
 import type { Cifra, Evidencia, Hilo } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
+import { Chat } from '@/components/Chat';
 import { Mascota } from '@/components/Mascota';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
@@ -108,11 +109,13 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
   const abiertos = hilos.filter((h) => h.estado !== 'respondido' && h.estado !== 'confirmado');
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
+  const bienvenida = await resumenDeEntrada({ sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias) });
 
   return (
     <div className="pagina">
       <Cabecera titulo="Consola del gestor" nombre={u.nombre} iniciales={u.iniciales} gestor />
-      <div style={{ maxWidth: 1360, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ maxWidth: 1560, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
+      <div style={{ flex: '999 1 640px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
         <section className="tarjeta" style={{ borderRadius: 32, padding: '30px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div>
             <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Faro</div>
@@ -224,8 +227,34 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
           </div>
         </section>
       </div>
+      <aside aria-label="Faro de la gestora" className="chat-gestora">
+        <Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
+          nombres={Object.fromEntries(clientes.map((c) => [c.alias, usuario(c.alias)?.nombre ?? c.alias]))}
+          nota="Analiza y prepara. No envía ni ejecuta nada."
+          sugerencias={['¿Quién necesita mi atención?', '¿Qué me han pedido mis clientes?', '¿Quién tiene EE. UU. y qué dice el comité?', '¿Quién puede compensar ganancias antes de fin de año?', 'Prepárame la respuesta a Lucía']} />
+      </aside>
+      </div>
     </div>
   );
+}
+
+/**
+ * Lo que Faro le cuenta a la gestora al entrar. Son recuentos y fechas de sus datos: se calcula aquí, sin modelo,
+ * así que sale al momento, no cuesta nada y siempre dice lo mismo con los mismos datos.
+ */
+async function resumenDeEntrada(n: { sinLeer: number; porContestar: number; fuera: string[] }): Promise<string[]> {
+  const nombre = (a: string) => usuario(a)?.nombre ?? a;
+  const lineas: string[] = [];
+  if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
+  const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const extractos = novedades().filter((x) => x.cuando >= semana && !x.nuevo && x.movimientos.length);
+  if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${[...new Set(extractos.map((x) => nombre(x.alias)))].join(', ')}.`);
+  if (n.fuera.length) lineas.push(`${n.fuera.map(nombre).join(', ')} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
+  const cal = await (await datos()).calendario();
+  const hoy = new Date().toISOString().slice(0, 10);
+  const prox = cal?.eventos.find((e) => e.fecha >= hoy);
+  if (prox) lineas.push(`Lo próximo del calendario del banco: ${prox.aproximada ? 'hacia el' : 'el'} ${fecha(prox.fecha).slice(0, 5)}, ${prox.evento}.`);
+  return lineas.length ? lineas : ['Todo está al día: no hay mensajes, extractos ni alertas nuevas.'];
 }
 
 /**
@@ -322,7 +351,12 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
           <form action={responder} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <input type="hidden" name="id" value={h.id} />
             <label htmlFor={`resp-${h.id}`} className="oculto">Tu respuesta a {cu?.nombre ?? h.cliente}</label>
-            <textarea id={`resp-${h.id}`} name="texto" maxLength={1200} rows={2} placeholder={`Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
+            {h.borrador && (
+              <span className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--violeta-osc)' }}>
+                <span className="punto" style={{ background: 'var(--violeta)' }} />BORRADOR DE FARO · {hora(h.borrador.cuando)} · REVÍSALO Y ENVÍALO TÚ
+              </span>
+            )}
+            <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={`Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               <button className="boton primario">Responder</button>
               {h.estado === 'nuevo' && <button className="boton" formAction={marcarVisto} style={{ color: 'var(--gris)' }}>Marcar como leído</button>}

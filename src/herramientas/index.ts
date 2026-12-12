@@ -10,3 +10,4 @@ export { UMBRAL_DESVIO } from './eventos';
 export { vistaDe } from './comite';
 export { FuentesCliente } from './fuente-cliente';
 export { type HojaVisor, hojasParaVisor } from './visor';
+export { catalogoGestor, type ContextoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR, UMBRAL_FUERA_DE_PERFIL } from './gestor';

@@ -1,0 +1,342 @@
+import Decimal from 'decimal.js';
+import { z } from 'zod';
+import { CERO, D, NORMA_COMPENSACION, NORMA_TRASPASO, normaRecompra, resumenFiscal } from '../motor';
+import { cargarCartera } from './cartera';
+import { excel, norma, pdf, Registro } from './cifras';
+import { visionComite } from './comite';
+import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, resumenCartera } from './consulta';
+import { eventos } from './eventos';
+import { resolverCartera } from './guardian';
+import { simularOperacion } from './simulacion';
+import {
+  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta,
+} from './tipos';
+
+/**
+ * El Faro de la gestora: las mismas reglas (cifras del motor, con su fuente; nunca ejecuta ni envía nada), sobre todos sus clientes.
+ * Es una puerta aparte de la del cliente: la gestora es la profesional y puede analizar cualquier cartera de las suyas, también
+ * simular en la discrecional, donde decide ella. Los interruptores que pone a Faro con sus clientes no la limitan a ella.
+ */
+export interface ContextoGestor {
+  datos: Datos;
+  /** Alias de la gestora. */
+  gestor: string;
+  /** Sus clientes: solo puede ver estos. */
+  clientes: string[];
+  hoy?: string;
+  /** Comprueba que un texto solo cita cifras con origen (el auditor del bucle): devuelve las que no lo tienen. */
+  comprobar?: (texto: string) => string[];
+}
+
+interface HerramientaGestor<E extends z.ZodObject = z.ZodObject> {
+  nombre: string;
+  descripcion: string;
+  entrada: E;
+  ejecutar(e: z.infer<E>, ctx: ContextoGestor): Promise<{ datos: Record<string, unknown>; cifras: Cifra[]; avisos: string[] }>;
+}
+const herramienta = <E extends z.ZodObject>(h: HerramientaGestor<E>) => h as unknown as HerramientaGestor;
+
+/** Umbral de desvío en renta variable frente al modelo para marcar una cartera fuera de perfil (el mismo que las alertas). */
+export const UMBRAL_FUERA_DE_PERFIL = 10;
+
+const cliente = z.string().describe('Alias del cliente (ver mis_clientes)');
+
+/** Las cifras de un cliente llevan su alias delante: así no se confunden las de dos clientes con el mismo id. */
+const conAlias = (alias: string, cifras: Cifra[]) => cifras.map((c) => ({ ...c, id: `${alias}.${c.id}` }));
+
+async function fichaDe(ctx: ContextoGestor, alias: string): Promise<FichaCliente> {
+  // Un cliente de otro gestor responde igual que uno que no existe.
+  const ficha = ctx.clientes.includes(alias) ? await ctx.datos.cliente(alias) : null;
+  if (!ficha) throw new ErrorHerramienta('no_encontrada', `No llevas a ningún cliente «${alias}». Tus clientes son: ${ctx.clientes.join(', ')}.`);
+  return ficha;
+}
+
+/** Ejecuta una herramienta del cliente para la gestora, con la cartera resuelta igual que en el chat del cliente. */
+async function enCliente(ctx: ContextoGestor, alias: string, h: HerramientaAlguna, entrada: Record<string, unknown>) {
+  const ficha = await fichaDe(ctx, alias);
+  const e = h.entrada.parse(entrada) as { cartera?: string };
+  const cartera = resolverCartera(ficha, e.cartera, h.porCartera);
+  const r = await h.ejecutar(e, { datos: ctx.datos, cliente: alias, ficha, ...(cartera ? { cartera } : {}), ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
+  return { ...r, cifras: conAlias(alias, r.cifras) };
+}
+
+/** Las herramientas del cliente, con el cliente como un campo más. */
+const DEL_CLIENTE = [resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, eventos, visionComite];
+const envueltas = DEL_CLIENTE.map((h) => herramienta({
+  nombre: h.nombre,
+  descripcion: `${h.descripcion} Indica el cliente.`,
+  entrada: (h.entrada as unknown as z.ZodObject).extend({ cliente }),
+  async ejecutar(e, ctx) {
+    const { cliente: alias, ...resto } = e as { cliente: string } & Record<string, unknown>;
+    return enCliente(ctx, alias, h, resto);
+  },
+}));
+
+const misClientes = herramienta({
+  nombre: 'mis_clientes',
+  descripcion:
+    'Todos tus clientes de un vistazo: perfil, cada cartera con su tipo de servicio y valor, la renta variable frente a la cartera modelo de su perfil (fuera de perfil si se separa 10 puntos o más en una asesorada o discrecional; en una no asesorada solo se informa) y los mensajes que tienes sin leer o por contestar. Úsala primero para preguntas sobre varios clientes.',
+  entrada: z.object({}),
+  async ejecutar(_e, ctx) {
+    const r = new Registro('gestor');
+    const cifras: Cifra[] = [];
+    const avisos: string[] = [];
+    const hilos = await ctx.datos.hilos();
+    let total = CERO;
+    const evTotal: Evidencia[] = [];
+    const lista = [];
+    for (const alias of ctx.clientes) {
+      const ficha = await fichaDe(ctx, alias);
+      const res = await enCliente(ctx, alias, resumenCartera, {});
+      cifras.push(...res.cifras);
+      avisos.push(...res.avisos.map((a) => `${alias}: ${a}`));
+      const filas = (res.datos as { carteras: { id: string; valor?: string; fechaDatos?: string; sinDatos?: boolean }[] }).carteras;
+      const carteras = [];
+      for (const k of ficha.carteras) {
+        const f = filas.find((x) => x.id === k.id);
+        let rv: { cartera: string; modelo: string; desvio: string } | null = null;
+        if (await ctx.datos.movimientos(k.id)) {
+          const comp = await enCliente(ctx, alias, compararConModelo, { cartera: k.id });
+          cifras.push(...comp.cifras);
+          rv = (comp.datos as { clases: { clase: string; cartera: string; modelo: string; desvio: string }[] }).clases.find((c) => c.clase === 'renta_variable') ?? null;
+        }
+        if (f?.valor) {
+          total = total.add(D(f.valor));
+          evTotal.push(...res.cifras.filter((c) => c.id === `${alias}.resumen.${k.id}.valor`).flatMap((c) => c.evidencias));
+        }
+        carteras.push({
+          id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, valor: f?.valor ?? null, fechaDatos: f?.fechaDatos ?? null,
+          ...(rv
+            ? {
+              rentaVariable: { cartera: rv.cartera, modelo: rv.modelo, desvio: rv.desvio },
+              // En una no asesorada el banco no le recomienda nada: el desvío se enseña, pero no se marca como fuera de perfil.
+              fueraDePerfil: k.servicio !== 'no_asesorada' && Math.abs(Number(rv.desvio)) >= UMBRAL_FUERA_DE_PERFIL,
+              ...(k.servicio === 'no_asesorada' ? { nota: 'No asesorada: el desvío es informativo; el banco no le recomienda acercarse al modelo.' } : {}),
+            }
+            : { rentaVariable: null, nota: 'Sin movimientos: no se compara con el modelo.' }),
+        });
+      }
+      const suyos = hilos.filter((h) => h.cliente === alias);
+      lista.push({
+        cliente: alias, perfil: ficha.perfil, carteras,
+        mensajes: { sinLeer: suyos.filter((h) => h.estado === 'nuevo').length, porContestar: suyos.filter((h) => h.estado === 'nuevo' || h.estado === 'visto').length },
+      });
+    }
+    return {
+      datos: {
+        clientes: lista,
+        patrimonio: r.eur('patrimonio', 'Patrimonio de todos tus clientes con Faro', total, evTotal, 'suma de las carteras, cada una a la fecha de sus datos'),
+        umbralFueraDePerfilPp: UMBRAL_FUERA_DE_PERFIL,
+      },
+      cifras: [...cifras, ...r.cifras],
+      avisos: [...new Set(avisos)],
+    };
+  },
+});
+
+const ESTADOS_PENDIENTES = new Set(['nuevo', 'visto']);
+
+const mensajesClientes = herramienta({
+  nombre: 'mensajes_clientes',
+  descripcion:
+    'Lo que tus clientes te han dicho a través de Faro: propuestas (con lo que calculó el motor y su idoneidad) y consultas, con su estado (nuevo, visto, respondido, confirmado por el extracto) y la conversación. Por defecto, las pendientes de contestar.',
+  entrada: z.object({ todos: z.boolean().optional().describe('También las ya respondidas y confirmadas'), cliente: cliente.optional() }),
+  async ejecutar(e, ctx) {
+    if (e.cliente) await fichaDe(ctx, e.cliente);
+    const hilos = (await ctx.datos.hilos(e.cliente ? { cliente: e.cliente } : {}))
+      .filter((h) => ctx.clientes.includes(h.cliente) && (e.todos || ESTADOS_PENDIENTES.has(h.estado)));
+    const cifras: Cifra[] = [];
+    const datos = hilos.map((h) => {
+      if (h.propuesta) cifras.push(...conAlias(h.cliente, h.propuesta.cifras));
+      const p = h.propuesta?.datos as { operaciones?: unknown; idoneidad?: { idonea: boolean; comprobaciones: { resultado: string; texto: string }[] } } | undefined;
+      return {
+        hilo: h.id, cliente: h.cliente, cartera: h.cartera, tipo: h.tipo, motivo: h.motivo, estado: h.estado, creado: h.creado,
+        mensajes: h.mensajes.slice(-6).map((m) => ({ de: m.de, texto: m.texto, cuando: m.cuando })),
+        ...(p ? { propuesta: { operaciones: p.operaciones, idoneidad: p.idoneidad } } : {}),
+        ...(h.borrador ? { borradorPreparado: true } : {}),
+      };
+    });
+    return {
+      datos: { hilos: datos },
+      cifras,
+      avisos: hilos.length ? [] : [e.todos ? 'No hay mensajes de tus clientes.' : 'No tienes mensajes pendientes de contestar.'],
+    };
+  },
+});
+
+const borradorRespuesta = herramienta({
+  nombre: 'borrador_respuesta',
+  descripcion:
+    'Deja preparada en un hilo una respuesta para que la gestora la revise y la envíe ella. No se envía al cliente. El texto va dirigido al cliente, en segunda persona, sin jerga; solo puede citar cifras que hayan devuelto las herramientas en esta conversación.',
+  entrada: z.object({ hilo: z.string().describe('Id del hilo (ver mensajes_clientes)'), texto: z.string().min(1).max(1200) }),
+  async ejecutar(e, ctx) {
+    const h = (await ctx.datos.hilos()).find((x) => x.id === e.hilo && ctx.clientes.includes(x.cliente));
+    if (!h) throw new ErrorHerramienta('no_encontrada', `No hay ningún hilo «${e.hilo}» de tus clientes.`);
+    const huerfanos = ctx.comprobar?.(e.texto) ?? [];
+    if (huerfanos.length) {
+      throw new ErrorHerramienta('entrada_invalida', `Estas cifras del borrador no salen de ninguna herramienta: ${huerfanos.join(', ')}. Calcúlalas antes con una herramienta o quítalas.`);
+    }
+    await ctx.datos.guardarBorrador(h.id, e.texto.trim());
+    return { datos: { hilo: h.id, cliente: h.cliente, preparado: true, enviado: false }, cifras: [], avisos: ['Preparado, no enviado: la gestora lo verá en el hilo para revisarlo y enviarlo.'] };
+  },
+});
+
+/** Minúsculas, sin tildes y sin signos: «S&P 500» y «s p 500» casan. */
+const normal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Zonas que los fondos no escriben como las dice la gente. */
+const SINONIMOS: [RegExp, string[]][] = [
+  [/^(ee ?uu|estados unidos|usa|eeuu|america|norteamerica)$/, ['u s', 's p 500', 'usa', 'america', 'nasdaq']],
+  [/^(europa|europe|eurozona)$/, ['europe', 'european', 'euro stoxx', 'eurozone', 'europa']],
+  [/^(japon|japan)$/, ['japan', 'japon', 'topix', 'nikkei']],
+  [/^(emergentes|mercados emergentes|emerging)$/, ['emerging', 'emergentes']],
+];
+
+const quienTiene = herramienta({
+  nombre: 'quien_tiene',
+  descripcion:
+    'Qué clientes tienen un producto o una clase de activo, con su valor y su peso en cada cartera. Busca por ISIN, por palabras del nombre (por ejemplo «S&P 500», «MSCI World», «oro») o por clase (renta_variable, renta_fija, liquidez, alternativos, oro). Para cruzar con un cambio del comité, llama antes a vision_comite.',
+  entrada: z.object({ busca: z.string().min(2).describe('ISIN, palabras del nombre o clase de activo') }),
+  async ejecutar(e, ctx) {
+    const r = new Registro('quien_tiene');
+    const avisos: string[] = [];
+    const q = normal(e.busca);
+    // «EE. UU.» no sale así en los nombres de los fondos: se buscan también sus formas habituales, y se dice.
+    const alternativas = SINONIMOS.find(([re]) => re.test(q))?.[1] ?? [q];
+    if (alternativas[0] !== q) avisos.push(`«${e.busca}» se ha buscado como: ${alternativas.join(', ')} (supuesto: por el nombre del producto).`);
+    const palabraEn = (p: string, n: string) => n.split(' ').includes(p) || (p.length >= 3 && n.includes(p));
+    const casa = (nombre: string, isin?: string, clase?: string) => {
+      const n = normal(nombre);
+      return (isin && isin.toLowerCase() === q.replace(/ /g, '')) || (clase && normal(clase) === q)
+        || alternativas.some((alt) => alt.split(' ').every((p) => palabraEn(p, n)));
+    };
+    const hay = [];
+    const evTotal: Evidencia[] = [];
+    let total = CERO;
+    for (const alias of ctx.clientes) {
+      const ficha = await fichaDe(ctx, alias);
+      for (const k of ficha.carteras) {
+        const sub = { datos: ctx.datos, cliente: alias, ficha, cartera: k };
+        if (await ctx.datos.movimientos(k.id)) {
+          const c = await cargarCartera(sub);
+          for (const p of c.val.posiciones.filter((x) => casa(x.nombre, x.isin, x.clase))) {
+            const ev = c.evidenciaPosicion(p.isin);
+            const id = `${alias}.${k.id}.${p.isin}`;
+            hay.push({
+              cliente: alias, cartera: k.id, servicio: k.servicio, producto: p.nombre, isin: p.isin, clase: p.clase, fechaDatos: c.st.fechaUltimoMovimiento,
+              valor: r.eur(`${id}.valor`, `Valor de ${p.nombre} (${alias})`, p.valor, ev),
+              peso: r.pct(`${id}.peso`, `Peso de ${p.nombre} en la cartera de ${alias}`, p.peso, [c.todas]),
+              latente: r.eur(`${id}.latente`, `Plusvalía latente de ${p.nombre} (${alias})`, p.latente, ev, 'valor − coste FIFO'),
+            });
+            total = total.add(p.valor);
+            evTotal.push(...ev);
+          }
+        } else {
+          const u = (await ctx.datos.valoraciones(k.id)).at(-1);
+          (u?.posiciones ?? []).forEach((p, i) => {
+            if (!casa(p.producto, undefined, p.grupo ?? undefined)) return;
+            const ev = [pdf(u!.fichero, p.pagina)];
+            const id = `${alias}.${k.id}.${i}`;
+            hay.push({
+              cliente: alias, cartera: k.id, servicio: k.servicio, producto: p.producto, grupo: p.grupo, fechaDatos: p.fecha,
+              valor: r.eur(`${id}.valor`, `Valor de ${p.producto} (${alias})`, p.valor, ev),
+              peso: r.pctDirecto(`${id}.peso`, `Peso de ${p.producto} en la ${k.nombre}`, p.pesoPct, ev),
+            });
+            total = total.add(D(p.valor));
+            evTotal.push(...ev);
+          });
+          if (u?.posiciones?.length) avisos.push(`${k.nombre} (${alias}): el informe del banco no trae ISIN; se busca por el nombre y el grupo del informe.`);
+        }
+      }
+    }
+    if (!hay.length) avisos.unshift(`Ningún cliente tiene nada que case con «${e.busca}». Prueba con otras palabras del nombre o con el ISIN.`);
+    return {
+      datos: { busca: e.busca, posiciones: hay, ...(hay.length ? { total: r.eur('total', `Valor total de lo que casa con «${e.busca}»`, total, evTotal, 'suma de las posiciones') } : {}) },
+      cifras: r.cifras,
+      avisos: [...new Set(avisos)],
+    };
+  },
+});
+
+const oportunidadesFiscales = herramienta({
+  nombre: 'oportunidades_fiscales',
+  descripcion:
+    'Clientes con ganancias realizadas en el año que podrían compensar con pérdidas latentes (o con saldo negativo que podrían aprovechar realizando ganancias), cartera a cartera, con los plazos de la regla de recompra. Es información para la gestora, no una orden.',
+  entrada: z.object({ anio: z.number().int().min(2000).max(2100).optional().describe('Por defecto, el año de hoy'), cliente: cliente.optional() }),
+  async ejecutar(e, ctx) {
+    const anio = e.anio ?? Number((ctx.hoy ?? new Date().toISOString()).slice(0, 4));
+    const r = new Registro(`oportunidades.${anio}`);
+    const avisos: string[] = [];
+    const lista = [];
+    for (const alias of e.cliente ? [e.cliente] : ctx.clientes) {
+      const ficha = await fichaDe(ctx, alias);
+      for (const k of ficha.carteras) {
+        if (!(await ctx.datos.movimientos(k.id))) {
+          avisos.push(`${k.nombre} (${alias}): sin movimientos no se conocen las ganancias realizadas ni el coste; no se puede calcular.`);
+          continue;
+        }
+        const c = await cargarCartera({ datos: ctx.datos, cliente: alias, ficha, cartera: k });
+        const rf = resumenFiscal(c.st, anio);
+        const id = `${alias}.${k.id}`;
+        const evVentas = excel(c.fichero, rf.ventas.flatMap((v) => v.fuente.filas));
+        const perdidas = c.val.posiciones.filter((p) => p.latente.lt(0));
+        const ganancias = c.val.posiciones.filter((p) => p.latente.gt(0));
+        const sumaPerdidas = perdidas.reduce((t, p) => t.add(p.latente), CERO).neg();
+        const sumaGanancias = ganancias.reduce((t, p) => t.add(p.latente), CERO);
+        const fila: Record<string, unknown> = {
+          cliente: alias, cartera: k.id, servicio: k.servicio, fechaDatos: c.st.fechaUltimoMovimiento,
+          saldoRealizado: r.eur(`${id}.saldo`, `Ganancias menos pérdidas realizadas en ${anio} (${alias})`, rf.saldo, [evVentas, norma(NORMA_COMPENSACION)]),
+        };
+        const posicion = (p: (typeof perdidas)[number]) => {
+          const ficha = c.productos[p.isin]!;
+          return {
+            producto: p.nombre, isin: p.isin, tipo: ficha.tipo,
+            latente: r.eur(`${id}.${p.isin}.latente`, `Plusvalía latente de ${p.nombre} (${alias})`, p.latente, [...c.evidenciaPosicion(p.isin)], 'valor − coste FIFO'),
+            reglaRecompra: normaRecompra(ficha.cotiza),
+            ...(ficha.tipo === 'fondo' ? { comoRealizarla: 'reembolso, no traspaso: el traspaso aplaza la ganancia o la pérdida' } : {}),
+          };
+        };
+        if (rf.saldo.gt(0) && perdidas.length) {
+          fila.compensable = r.eur(`${id}.compensable`, `Ganancia de ${anio} que podría compensar con pérdidas latentes (${alias})`, Decimal.min(rf.saldo, sumaPerdidas), [evVentas, ...perdidas.flatMap((p) => c.evidenciaPosicion(p.isin)), norma(NORMA_COMPENSACION)], 'el menor entre el saldo realizado y las pérdidas latentes');
+          fila.conPerdidas = perdidas.map(posicion);
+          lista.push(fila);
+        } else if (rf.saldo.lt(0) && ganancias.length) {
+          fila.aprovechable = r.eur(`${id}.aprovechable`, `Ganancia que podría realizar en ${anio} sin pagar impuestos (${alias})`, Decimal.min(rf.saldo.neg(), sumaGanancias), [evVentas, ...ganancias.flatMap((p) => c.evidenciaPosicion(p.isin)), norma(NORMA_COMPENSACION)], 'el menor entre el saldo negativo y las ganancias latentes');
+          fila.conGanancias = ganancias.map(posicion);
+          lista.push(fila);
+        }
+      }
+    }
+    if (!lista.length) avisos.push(`En ${anio} no hay ninguna cartera con ganancias realizadas y pérdidas latentes a la vez, ni al revés.`);
+    avisos.push(
+      `Regla de recompra: si vende con pérdidas y vuelve a comprar el mismo producto dentro del plazo (2 meses si cotiza, 1 año si no; LIRPF art. 33.5.f y g), la pérdida no cuenta hasta que venda lo recomprado.`,
+      `En fondos, un traspaso no realiza la ganancia ni la pérdida (${NORMA_TRASPASO}): para usarla hace falta un reembolso.`,
+      'Estimación por cartera: la cuota real depende de las demás rentas del cliente y de pérdidas de años anteriores. Los datos de cada cartera llegan hasta su último extracto.',
+    );
+    return { datos: { anio, carteras: lista }, cifras: r.cifras, avisos };
+  },
+});
+
+/** Orden fijo: cambiarlo rompe la caché del prompt. */
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas];
+
+export function catalogoGestor() {
+  return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));
+}
+
+/** La puerta de la gestora. Como la del cliente, nunca lanza: devuelve ok = false con un mensaje que el modelo puede explicar. */
+export async function ejecutarHerramientaGestor(nombre: string, entrada: unknown, ctx: ContextoGestor): Promise<ResultadoHerramienta> {
+  const fallo = (motivo: Extract<ResultadoHerramienta, { ok: false }>['motivo'], mensaje: string): ResultadoHerramienta => ({ ok: false, herramienta: nombre, motivo, mensaje });
+  const h = HERRAMIENTAS_GESTOR.find((x) => x.nombre === nombre);
+  if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
+  const e = h.entrada.safeParse(entrada ?? {});
+  if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
+  try {
+    return { ok: true, herramienta: nombre, ...(await h.ejecutar(e.data, ctx)) };
+  } catch (err) {
+    if (err instanceof ErrorHerramienta) return fallo(err.motivo, err.message);
+    if (err instanceof z.ZodError) return fallo('entrada_invalida', err.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
+    return fallo('error', `Error interno al calcular: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+

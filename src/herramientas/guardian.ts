@@ -42,7 +42,7 @@ export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] =
     .filter((x) => x !== null);
 }
 
-function resolverCartera(ficha: FichaCliente, id: string | undefined, modo: HerramientaAlguna['porCartera']): CarteraInfo | undefined {
+export function resolverCartera(ficha: FichaCliente, id: string | undefined, modo: HerramientaAlguna['porCartera']): CarteraInfo | undefined {
   if (id) {
     const k = ficha.carteras.find((x) => x.id === id);
     // Una cartera de otro cliente responde igual que una que no existe.

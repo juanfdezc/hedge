@@ -182,9 +182,10 @@ export interface Hilo extends Omit<HiloNuevo, 'texto'> {
   historial: PasoHilo[];
   creado: string;
   actualizado: string;
+  /** Respuesta que Faro ha preparado para el gestor. No se envía: el gestor la revisa, la cambia si quiere y la manda él. */
+  borrador?: { texto: string; cuando: string };
 }
 
-/** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
 /** Un fichero original que pasó la entidad (extracto, informe o informe de estrategia), para enseñarlo tal cual. */
 export interface Documento {
   fichero: string;
@@ -192,6 +193,7 @@ export interface Documento {
   bytes: Uint8Array;
 }
 
+/** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
 export interface Datos {
   cliente(alias: string): Promise<FichaCliente | null>;
   /** El fichero original por su nombre, tal como lo citan las evidencias. Solo los que Faro conoce: nunca una ruta. */
@@ -210,6 +212,8 @@ export interface Datos {
   hilos(filtro?: { cliente?: string }): Promise<Hilo[]>;
   /** El gestor lo ha visto (solo pasa de nuevo a visto). */
   verHilo(id: string, quien: string): Promise<Hilo | null>;
+  /** Faro deja preparada una respuesta para el gestor. No cambia el estado ni la ve el cliente. */
+  guardarBorrador(id: string, texto: string): Promise<Hilo | null>;
   /** El gestor contesta. */
   responderHilo(id: string, m: { quien: string; texto: string }): Promise<Hilo | null>;
   /** Un extracto de la entidad trae la operación propuesta: el hilo queda confirmado, con sus filas. */

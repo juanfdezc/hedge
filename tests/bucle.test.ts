@@ -1,6 +1,6 @@
 import type { BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { APERTURA, type Evento, esquemaEstricto, type Llamar, MODELO, notaApertura, nuevaConversacion, responder } from '../src/agente';
+import { APERTURA, type Evento, esquemaEstricto, type Llamar, MODELO, notaApertura, nuevaConversacion, responder, responderGestor, SISTEMA_GESTOR } from '../src/agente';
 import { catalogo, DatosLocales } from '../src/herramientas';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden y guarda lo que se le pidió. */
@@ -190,5 +190,42 @@ describe('esquemaEstricto', () => {
       Object.values(o).forEach(visitar);
     };
     for (const h of cat) visitar(esquemaEstricto(h.esquema));
+  });
+});
+
+describe('el Faro de la gestora en el bucle', () => {
+  const opG = (llamar: Llamar) => ({ datos, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'], llamar, hoy: '2026-12-12' });
+
+  it('responde sobre todos sus clientes con cifras del motor, con su prompt y sus herramientas', async () => {
+    const g = guion(
+      { herramientas: [{ nombre: 'mis_clientes', entrada: {} }] },
+      { texto: 'Llevas 2.104.165,39 € entre tres clientes. lucia-m está fuera de perfil: 79,0 % de renta variable frente al 25 % del modelo.' },
+    );
+    const conv = nuevaConversacion();
+    const r = await responderGestor(conv, '¿Quién necesita atención?', opG(g.llamar));
+    expect(r.auditoria.ok).toBe(true);
+    expect(r.cifrasCitadas.map((c) => c.id)).toContain('gestor.patrimonio');
+    expect(r.traza.versionPrompt).toMatch(/\.g\d+$/);
+    const p = g.peticiones[0]!;
+    expect((p.system as { text: string }[])[0]!.text).toBe(SISTEMA_GESTOR);
+    expect(p.tools!.map((t) => (t as { name: string }).name).slice(0, 5)).toEqual(['mis_clientes', 'mensajes_clientes', 'borrador_respuesta', 'quien_tiene', 'oportunidades_fiscales']);
+    // La ficha de la gestora lista sus clientes por alias, sin nombres.
+    expect(JSON.stringify(conv.mensajes[1])).toMatch(/lucia-m: perfil moderado/);
+    expect(JSON.stringify(conv.mensajes[1])).not.toMatch(/Lucía|Pablo/);
+  });
+
+  it('un borrador con una cifra inventada no se guarda: el auditor lo para dentro de la herramienta', async () => {
+    const { id } = await datos.abrirHilo({ cliente: 'lucia-m', cartera: 'lucia', tipo: 'consulta', motivo: 'pide_gestor', texto: 'Quiero hablar de mi cartera.' });
+    const g = guion(
+      { herramientas: [{ nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }] },
+      { herramientas: [{ nombre: 'borrador_respuesta', entrada: { hilo: id, texto: 'Tu cartera vale 30.000 €.' } }] },
+      { herramientas: [{ nombre: 'borrador_respuesta', entrada: { hilo: id, texto: 'Hola, Lucía. Tu cartera vale 28.910,04 €. Te llamo mañana.' } }] },
+      { texto: 'Te he dejado la respuesta preparada en el hilo de lucia-m. Revísala y envíala tú.' },
+    );
+    const r = await responderGestor(nuevaConversacion(), 'Prepárame la respuesta para lucia-m', opG(g.llamar));
+    expect(r.traza.llamadas.map((l) => [l.nombre, l.ok])).toEqual([['resumen_cartera', true], ['borrador_respuesta', false], ['borrador_respuesta', true]]);
+    const h = (await datos.hilos()).find((x) => x.id === id)!;
+    expect(h.borrador?.texto).toMatch(/28\.910,04/);
+    expect(h.mensajes).toHaveLength(1);
   });
 });

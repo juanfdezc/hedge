@@ -1,7 +1,7 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import Decimal from 'decimal.js';
 import type { Llamar } from 'faro/agente';
-import { CLASE, eur, fecha, pct } from './formato';
+import { CLASE, eur, fecha, pct, perfil } from './formato';
 
 /**
  * Claude simulado (FARO_CLAUDE=simulado): para ver la web funcionando sin API.
@@ -9,6 +9,7 @@ import { CLASE, eur, fecha, pct } from './formato';
  * Pasa por el mismo bucle, guardián y auditor que el Claude de verdad, y la interfaz lo dice en pantalla.
  */
 export const llamarSimulado: Llamar = async (params, alTexto) => {
+  if ((params.system as { text: string }[] | undefined)?.[0]?.text.startsWith('Eres Faro, el asistente de una gestora')) return gestora(params.messages, alTexto);
   const ultimo = params.messages.at(-1)!;
   const resultados = resultadosDe(ultimo);
   const pregunta = ultimaPregunta(params.messages).toLowerCase();
@@ -43,13 +44,89 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     return usar(herramientas.map((h) => [h, {}]));
   }
   const texto = apertura ? redactar(resultados).replace('sin API.)', 'sin API.) Hola. Mientras no mirabas:') + ' ¿Quieres que lo miremos con calma?' : redactar(resultados);
-  // Como el de verdad: el texto llega a trozos.
+  return escribir(texto, alTexto);
+};
+
+/** Como el de verdad: el texto llega a trozos. */
+async function escribir(texto: string, alTexto: (d: string) => void): Promise<BetaMessage> {
   for (const trozo of texto.match(/.{1,24}(\s|$)/gs) ?? [texto]) {
     alTexto(trozo);
     await new Promise((r) => setTimeout(r, 25));
   }
   return mensaje([{ type: 'text', text: texto, citations: null }], 'end_turn');
-};
+}
+
+const PRUEBA = '(Respuesta de prueba: Claude simulado, sin API.)';
+
+/**
+ * La gestora, simulada igual: herramientas por palabras clave y un texto con lo que devuelven.
+ * Para «prepárame la respuesta…», primero lee los mensajes y después deja el borrador en el primer hilo pendiente.
+ */
+async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => void): Promise<BetaMessage> {
+  const resultados = resultadosDe(mensajes.at(-1)!);
+  const pregunta = ultimaPregunta(mensajes).toLowerCase();
+  const alias = pregunta.match(/\b(lucia-m|pablo-r|cliente-b)\b/)?.[1] ?? (/luc[ií]a/.test(pregunta) ? 'lucia-m' : /pablo/.test(pregunta) ? 'pablo-r' : /cliente b\b/.test(pregunta) ? 'cliente-b' : null);
+  const borrador = /prepar|borrador|contest|respond|respuesta/.test(pregunta);
+  if (!resultados) {
+    if (borrador) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
+    if (/compens|p[eé]rdida|oportunidad|fiscal|hacienda|fin de a[nñ]o|impuesto/.test(pregunta)) return usar([['oportunidades_fiscales', alias ? { cliente: alias } : {}]]);
+    if (/ee\.? ?uu|estados unidos|eeuu|am[eé]rica/.test(pregunta)) return usar([['quien_tiene', { busca: 'EE.UU.' }], ['vision_comite', { cliente: alias ?? 'lucia-m' }]]);
+    const tiene = pregunta.match(/qui[eé]n(?:es)? tienen? (?:el |la |los |las |algo de |fondos? de )?(.+?)\??$/)?.[1];
+    if (tiene) return usar([['quien_tiene', { busca: tiene }]]);
+    if (/mensaje|pendiente|bandeja|me han (pedido|escrito)|propuesta/.test(pregunta)) return usar([['mensajes_clientes', alias ? { cliente: alias } : {}]]);
+    if (alias) return usar([['resumen_cartera', { cliente: alias }], ['eventos', { cliente: alias }]]);
+    return usar([['mis_clientes', {}]]);
+  }
+  // Segunda vuelta de un borrador: lo deja en el primer hilo pendiente, con las cifras que calculó el motor.
+  const hilos = resultados.find((r) => r.ok && Array.isArray(r.datos?.hilos))?.datos?.hilos as any[] | undefined;
+  if (borrador && hilos?.length && !resultados.some((r) => r.datos?.preparado)) {
+    const h = hilos[0];
+    const op = h.propuesta?.operaciones?.[0];
+    const texto = op
+      ? `Hola. He visto tu propuesta de traspasar ${eur(op.importe)} de ${op.origen} a ${op.destino}. ${h.propuesta.idoneidad?.idonea === false ? 'Tal como está no encaja con tu perfil, así que prefiero que lo hablemos antes.' : 'Encaja con tu perfil y no tendría impuestos al ser un traspaso.'} La reviso y, si seguimos adelante, la hago yo en el banco. Te aviso aquí.`
+      : 'Hola. He recibido tu mensaje. Te llamo esta semana y lo vemos con calma.';
+    return usar([['borrador_respuesta', { hilo: h.hilo, texto }]]);
+  }
+  return escribir(redactarGestora(resultados), alTexto);
+}
+
+function redactarGestora(rs: Resultado[]): string {
+  const partes = [PRUEBA];
+  for (const r of rs) {
+    if (!r.ok) {
+      partes.push(`Una consulta no se ha podido hacer: ${r.mensaje}`);
+      continue;
+    }
+    const d = r.datos!;
+    if (Array.isArray(d.clientes)) {
+      partes.push(`Llevas ${eur(d.patrimonio)} entre ${d.clientes.length} clientes.`);
+      const fuera = d.clientes.flatMap((c: any) => c.carteras.filter((k: any) => k.fueraDePerfil).map((k: any) => `${c.cliente}, con un ${pct(k.rentaVariable.cartera)} de renta variable frente al ${pct(k.rentaVariable.modelo)} del modelo ${perfil(c.perfil).toLowerCase()}`));
+      partes.push(fuera.length ? `Fuera de perfil: ${fuera.join('; ')}.` : 'Nadie está fuera de perfil.');
+      const msgs = d.clientes.filter((c: any) => c.mensajes.porContestar);
+      partes.push(msgs.length ? `Te esperan: ${msgs.map((c: any) => `${c.cliente} (${c.mensajes.porContestar} por contestar)`).join(', ')}.` : 'No tienes mensajes por contestar.');
+    } else if (Array.isArray(d.hilos)) {
+      partes.push(!d.hilos.length ? 'No tienes mensajes pendientes de tus clientes.' : `Tienes ${d.hilos.length} pendientes: ${d.hilos.map((h: any) => {
+        const op = h.propuesta?.operaciones?.[0];
+        return `${h.cliente} ${op ? `propone traspasar ${eur(op.importe)} de ${op.origen} a ${op.destino}` : 'quiere hablar contigo'} (${h.estado})`;
+      }).join('; ')}.`);
+    } else if (d.preparado) {
+      partes.push(`Te he dejado la respuesta preparada en el hilo de ${d.cliente}. No le he enviado nada: revísala en la consola y envíala tú.`);
+    } else if (Array.isArray(d.posiciones) && d.busca) {
+      partes.push(!d.posiciones.length ? `Ningún cliente tiene nada que case con «${d.busca}».` : `Tienen ${d.busca}: ${d.posiciones.map((p: any) => `${p.cliente}, ${p.producto}, ${eur(p.valor)} (${pct(p.peso)} de su cartera)`).join('; ')}.`);
+    } else if (Array.isArray(d.vistas)) {
+      const eeuu = d.vistas.find((v: any) => /EE\. ?UU|Estados Unidos/i.test(`${v.activo} ${v.motivo}`));
+      partes.push(eeuu ? `El comité del ${fecha(d.comite)} pasa «${eeuu.activo}» a ${eeuu.vision} (p. ${eeuu.pagina}): ${eeuu.motivo}.` : `El comité del ${fecha(d.comite)} dice (p. ${d.resumen.pagina}): «${d.resumen.texto}»`);
+    } else if (Array.isArray(d.carteras) && d.anio) {
+      partes.push(!d.carteras.length ? `En ${d.anio} nadie tiene ganancias realizadas y pérdidas latentes a la vez.` : d.carteras.map((k: any) => k.compensable
+        ? `${k.cliente} ha realizado ${eur(k.saldoRealizado)} en ${d.anio} y tiene pérdidas latentes en ${k.conPerdidas.map((p: any) => `${p.producto} (${eur(p.latente)})`).join(', ')}: podría compensar ${eur(k.compensable)}.`
+        : `${k.cliente} tiene un saldo de ${eur(k.saldoRealizado)} en ${d.anio} y podría realizar ${eur(k.aprovechable)} de ganancias sin pagar impuestos.`).join(' '));
+      partes.push('En fondos, para realizar una pérdida hace falta un reembolso, no un traspaso, y ojo a la regla de recompra de dos meses o un año.');
+    } else {
+      partes.push(redactar([r]).replace(`${PRUEBA} `, ''));
+    }
+  }
+  return partes.join(' ');
+}
 
 function usar(llamadas: [string, unknown][]): BetaMessage {
   return mensaje(llamadas.map(([name, input], i) => ({ type: 'tool_use', id: `sim_${Date.now()}_${i}`, name, input })), 'tool_use');

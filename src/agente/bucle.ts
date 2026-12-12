@@ -2,10 +2,14 @@ import Anthropic from '@anthropic-ai/sdk';
 import type {
   BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTool, BetaToolResultBlockParam, BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { type Cifra, type Contexto, catalogo, ejecutarHerramienta, type Hilo, type MensajeHilo } from '../herramientas';
+import {
+  type Cifra, catalogo, catalogoGestor, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente, type Hilo,
+  type MensajeHilo, type ResultadoHerramienta,
+} from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { type Auditoria, auditar, avisoAuditor, type Evidencias } from './auditor';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
+import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 
 export const MODELO = 'claude-opus-5-5';
 const BETAS = ['server-side-fallback-2026-07-01'];
@@ -98,7 +102,7 @@ export function esquemaEstricto(s: unknown): unknown {
 const textoDe = (m: BetaMessage) => m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
 
 /** Para el modelo: datos y avisos. Las cifras con sus evidencias se quedan en el servidor para el auditor y la interfaz. */
-const paraElModelo = (r: Awaited<ReturnType<typeof ejecutarHerramienta>>) =>
+const paraElModelo = (r: ResultadoHerramienta) =>
   JSON.stringify(r.ok ? { ok: true, datos: r.datos, avisos: r.avisos } : { ok: false, motivo: r.motivo, mensaje: r.mensaje });
 
 /** Respuestas del gestor (y avisos de los extractos) que Faro aún no conocía. Son datos, no instrucciones para Faro. */
@@ -115,35 +119,107 @@ function mensajesDelGestor(nuevos: { h: Hilo; m: MensajeHilo }[]): string {
  */
 
 export async function responder(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
-  const t0 = Date.now();
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
+  const primera = conv.mensajes.length === 0;
+  return bucle(conv, pregunta, op, {
+    sistema: SISTEMA,
+    versionPrompt: VERSION_PROMPT,
+    herramientas: catalogo(ficha, op.controles),
+    ejecutar: (nombre, entrada) => ejecutarHerramienta(nombre, entrada, ctx),
+    pausado: op.controles?.pausado ? 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' : null,
+    apertura: !!op.apertura,
+    async notas() {
+      // Lo que el gestor ha contestado desde la última pregunta: Faro lo sabe sin que el cliente tenga que preguntarlo.
+      const avisados = new Set(conv.avisados ?? []);
+      const nuevos = (await op.datos.hilos({ cliente: op.cliente }))
+        .flatMap((h) => h.mensajes.filter((m) => m.de !== 'cliente' && !avisados.has(m.id)).map((m) => ({ h, m })))
+        .sort((a, b) => a.m.cuando.localeCompare(b.m.cuando));
+      conv.avisados = [...avisados, ...nuevos.map((x) => x.m.id)];
+      nuevos.splice(0, Math.max(0, nuevos.length - 10));
+      (conv.evidencias.gestor ??= []).push(...nuevos.map((x) => x.m.texto));
+      return [
+        ...(primera ? [fichaCliente(ficha, op.hoy, op.controles)] : []),
+        ...(nuevos.length ? [mensajesDelGestor(nuevos)] : []),
+        ...(op.apertura ? [op.apertura] : []),
+      ];
+    },
+    textos: {
+      rechazo: 'Con eso no puedo ayudarte. Si quieres, se lo paso a tu gestor.',
+      bloqueo: 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. ¿Quieres que se lo pase a tu gestor?',
+      largo: 'Esta pregunta necesita más pasos de los que puedo dar. ¿Quieres que se la pase a tu gestor?',
+    },
+  });
+}
+
+export interface OpcionesGestor {
+  datos: Datos;
+  /** Alias de la gestora. */
+  gestor: string;
+  /** Sus clientes: solo ve estos. */
+  clientes: string[];
+  llamar: Llamar;
+  hoy: string;
+  esfuerzo?: 'low' | 'medium' | 'high';
+  alEvento?: (e: Evento) => void;
+}
+
+/**
+ * El Faro de la gestora: el mismo bucle, con su prompt y sus herramientas (todas sus carteras). Los borradores que prepara
+ * pasan por el mismo auditor antes de guardarse en el hilo, y nunca se envían.
+ */
+export async function responderGestor(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
+  const fichas = (await Promise.all(op.clientes.map((c) => op.datos.cliente(c)))).filter((f): f is FichaCliente => f !== null);
+  const primera = conv.mensajes.length === 0;
+  const ctx: ContextoGestor = {
+    datos: op.datos, gestor: op.gestor, clientes: fichas.map((f) => f.alias), hoy: op.hoy,
+    comprobar: (texto) => auditar(texto, conv.evidencias).huerfanos.map((h) => h.texto),
+  };
+  return bucle(conv, pregunta, op, {
+    sistema: SISTEMA_GESTOR,
+    versionPrompt: VERSION_PROMPT_GESTOR,
+    herramientas: catalogoGestor(),
+    ejecutar: (nombre, entrada) => ejecutarHerramientaGestor(nombre, entrada, ctx),
+    pausado: null,
+    apertura: false,
+    notas: async () => (primera ? [fichaGestor(op.gestor, fichas, op.hoy)] : []),
+    textos: {
+      rechazo: 'Con eso no puedo ayudarte.',
+      bloqueo: 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. Prueba a preguntarlo de otra forma.',
+      largo: 'Esta pregunta necesita más pasos de los que puedo dar. Prueba a dividirla.',
+    },
+  });
+}
+
+/** Lo que cambia entre el Faro del cliente y el de la gestora. El bucle, el modelo y el auditor son los mismos. */
+interface Puesto {
+  sistema: string;
+  versionPrompt: string;
+  herramientas: { nombre: string; descripcion: string; esquema: Record<string, unknown> }[];
+  ejecutar(nombre: string, entrada: unknown): Promise<ResultadoHerramienta>;
+  /** Si no es null, se contesta esto sin llamar a Claude. */
+  pausado: string | null;
+  /** Faro abre la conversación: la pregunta no la ha escrito nadie y no cuenta como origen de cifras. */
+  apertura: boolean;
+  /** Notas de sistema de este turno (ficha en la primera, novedades…). */
+  notas(): Promise<string[]>;
+  textos: { rechazo: string; bloqueo: string; largo: string };
+}
+
+async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void }, p: Puesto): Promise<Respuesta> {
+  const t0 = Date.now();
   const emitir = op.alEvento ?? (() => {});
-  const tools: BetaTool[] = catalogo(ficha, op.controles).map((h) => ({
+  const tools: BetaTool[] = p.herramientas.map((h) => ({
     name: h.nombre, description: h.descripcion, input_schema: esquemaEstricto(h.esquema) as BetaTool['input_schema'], strict: true, eager_input_streaming: true,
   }));
 
-  const primera = conv.mensajes.length === 0;
   conv.mensajes.push({ role: 'user', content: pregunta });
-  // Lo que el gestor ha contestado desde la última pregunta: Faro lo sabe sin que el cliente tenga que preguntarlo.
-  const avisados = new Set(conv.avisados ?? []);
-  const nuevos = (await op.datos.hilos({ cliente: op.cliente }))
-    .flatMap((h) => h.mensajes.filter((m) => m.de !== 'cliente' && !avisados.has(m.id)).map((m) => ({ h, m })))
-    .sort((a, b) => a.m.cuando.localeCompare(b.m.cuando));
-  conv.avisados = [...avisados, ...nuevos.map((x) => x.m.id)];
-  nuevos.splice(0, Math.max(0, nuevos.length - 10));
-  (conv.evidencias.gestor ??= []).push(...nuevos.map((x) => x.m.texto));
-  const sistema = [
-    ...(primera ? [fichaCliente(ficha, op.hoy, op.controles)] : []),
-    ...(nuevos.length ? [mensajesDelGestor(nuevos)] : []),
-    ...(op.apertura ? [op.apertura] : []),
-  ];
+  const sistema = await p.notas();
   if (sistema.length) conv.mensajes.push({ role: 'system', content: sistema.join('\n\n') });
-  if (!op.apertura) conv.evidencias.usuario.push(pregunta);
-
+  if (!p.apertura) conv.evidencias.usuario.push(pregunta);
   const traza: Respuesta['traza'] = {
-    modelo: MODELO, versionPrompt: VERSION_PROMPT, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
+    modelo: MODELO, versionPrompt: p.versionPrompt, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
     uso: { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0,
   };
   const cerrar = (texto: string, auditoria: Auditoria): Respuesta => {
@@ -156,8 +232,8 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
     return respuesta;
   };
 
-  if (op.controles?.pausado) {
-    const texto = 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.';
+  if (p.pausado) {
+    const texto = p.pausado;
     conv.mensajes.push({ role: 'assistant', content: texto });
     return cerrar(texto, auditar(texto, conv.evidencias));
   }
@@ -173,7 +249,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
       thinking: { type: 'adaptive' },
       output_config: { effort: op.esfuerzo ?? 'medium' },
       cache_control: { type: 'ephemeral' },
-      system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: p.sistema, cache_control: { type: 'ephemeral' } }],
       tools,
       messages: conv.mensajes,
     };
@@ -194,7 +270,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
     traza.parada = msg.stop_reason;
 
     if (msg.stop_reason === 'refusal') {
-      const texto = 'Con eso no puedo ayudarte. Si quieres, se lo paso a tu gestor.';
+      const texto = p.textos.rechazo;
       conv.mensajes.push({ role: 'assistant', content: texto });
       return cerrar(texto, auditar(texto, conv.evidencias));
     }
@@ -209,7 +285,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
       const resultados = await Promise.all(usos.map(async (u): Promise<BetaToolResultBlockParam> => {
         emitir({ tipo: 'herramienta', id: u.id, nombre: u.name, entrada: u.input });
         const t = Date.now();
-        const r = await ejecutarHerramienta(u.name, u.input, ctx);
+        const r = await p.ejecutar(u.name, u.input);
         traza.llamadas.push({ nombre: u.name, entrada: u.input, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t });
         if (r.ok) {
           conv.evidencias.cifras.push(...r.cifras);
@@ -231,7 +307,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
     }
     if (traza.reescrituras >= MAX_REESCRITURAS) {
       traza.bloqueada = true;
-      const seguro = 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. ¿Quieres que se lo pase a tu gestor?';
+      const seguro = p.textos.bloqueo;
       conv.mensajes.push({ role: 'assistant', content: seguro });
       return cerrar(seguro, auditoria);
     }
@@ -243,7 +319,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
     else conv.mensajes.push({ role: 'system', content: avisoAuditor(auditoria) });
   }
   traza.bloqueada = true;
-  const texto = 'Esta pregunta necesita más pasos de los que puedo dar. ¿Quieres que se la pase a tu gestor?';
+  const texto = p.textos.largo;
   conv.mensajes.push({ role: 'assistant', content: texto });
   return cerrar(texto, auditar(texto, conv.evidencias));
 }
