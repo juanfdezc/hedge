@@ -201,6 +201,13 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
 
 ## 7c. Después
+
+**Cola de tareas (en este orden, pedida por el usuario el 12/12):**
+1. Informe trimestral en PDF (en curso, rama `feat/informe-pdf`).
+2. **Más UI y UX:** otra pasada de diseño a la web entera (cliente, gestora, `/entrar` y `/fuentes`) en ordenador y móvil: jerarquía, espacios, estados vacíos y de carga, microinteracciones, accesibilidad (foco, contraste, teclado) y coherencia con el lienzo del prototipo. Revisar con Playwright y con capturas.
+3. **Mejoras posteriores:** notas de la gestora por cliente (memoria), lo que salga de `pnpm evals --agente --real`, `DatosSupabase` y las migraciones pendientes, y lo que queda en esta sección.
+4. Vercel, README, vídeo de unos 3 minutos y correo de entrega.
+
 - Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
 - **Fichas de producto, lo que falta** (lo básico está hecho, §7p): leer el EMT o el PDF del KID directamente (escenarios de rentabilidad, página como fuente) y, para fondos españoles, los XML trimestrales de la CNMV. Morningstar o FE fundinfo son de pago.
 - **Citas, lo que falta** (lo básico está hecho, §7q): conectar el calendario de verdad detrás de `AgendaGestor` (Microsoft Graph `getSchedule` y la reunión de Teams al confirmar, o Google Calendar `freebusy`); necesita las credenciales de la entidad.
