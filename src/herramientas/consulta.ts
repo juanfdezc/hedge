@@ -44,6 +44,7 @@ export const resumenCartera = definir({
           efectivo: r.eur(`${k.id}.efectivo`, 'Efectivo', v.efectivo, [c.todas]),
           invertido: r.eur(`${k.id}.invertido`, 'Invertido en productos', v.invertido, [c.todas]),
           porClase: Object.fromEntries(CLASES.map((cl) => [cl, r.pct(`${k.id}.peso.${cl}`, `Peso en ${cl.replace('_', ' ')}`, v.porClase[cl], [c.todas])])),
+          importePorClase: Object.fromEntries(CLASES.map((cl) => [cl, r.eur(`${k.id}.importe.${cl}`, `Importe en ${cl.replace('_', ' ')}`, v.importePorClase[cl], [c.todas], cl === 'liquidez' ? 'efectivo' : 'suma de sus posiciones al último precio')])),
           posiciones: v.posiciones.length,
           fuente: 'extracto de movimientos',
         };
@@ -147,7 +148,20 @@ async function posicionesDeInforme(e: { isin?: string }, ctx: ContextoResuelto) 
     };
   });
   const total = r.eur(`${k.id}.valor`, `Valor de la ${k.nombre}`, u.valor, [pdf(u.fichero, u.pagina)], 'total del informe; las posiciones suman lo mismo');
-  return { datos: { fechaDatos: u.fecha, fuente: 'informe de cartera del banco', valorTotal: total, posiciones: datos }, cifras: r.cifras, avisos: [...new Set(avisos)] };
+  // El informe agrupa por tipo de producto (cuentas, depósitos, fondos…), no por clase de activo: se suman sus grupos tal cual.
+  const grupos = new Map<string, { valor: Decimal; paginas: Set<number> }>();
+  for (const p of u.posiciones) {
+    const g = grupos.get(p.grupo ?? 'Sin grupo') ?? { valor: CERO, paginas: new Set<number>() };
+    g.valor = g.valor.add(D(p.valor));
+    g.paginas.add(p.pagina);
+    grupos.set(p.grupo ?? 'Sin grupo', g);
+  }
+  const porGrupo = [...grupos].map(([grupo, g], i) => ({
+    grupo,
+    valor: r.eur(`${k.id}.grupo.${i}.valor`, `${grupo} en la ${k.nombre}`, g.valor, [...g.paginas].map((pg) => pdf(u.fichero, pg)), 'suma de sus posiciones en el informe'),
+    peso: r.pct(`${k.id}.grupo.${i}.peso`, `Peso de ${grupo} en la ${k.nombre}`, g.valor.div(D(u.valor)), [pdf(u.fichero, u.pagina)], 'suma del grupo ÷ total del informe'),
+  }));
+  return { datos: { fechaDatos: u.fecha, fuente: 'informe de cartera del banco', valorTotal: total, porGrupo, posiciones: datos }, cifras: r.cifras, avisos: [...new Set(avisos)] };
 }
 
 export const movimientos = definir({

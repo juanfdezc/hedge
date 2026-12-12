@@ -144,6 +144,13 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect(catalogo((await datos.cliente('pablo-r'))!).map((h) => h.nombre)).not.toContain('crear_propuesta');
   });
 
+  it('Lucía: el resumen da los euros de cada clase, no solo el peso', async () => {
+    const r = ok(await llamar('lucia-m', 'resumen_cartera'));
+    expect(valor(r, 'resumen.lucia.importe.renta_fija')).toBe('5157.78');
+    expect(valor(r, 'resumen.lucia.peso.renta_fija')).toBe('17.8');
+    expect(valor(r, 'resumen.lucia.importe.liquidez')).toBe('927.00');
+  });
+
   it('Pablo: el efectivo y los productos fuera del catálogo se dicen como supuestos', async () => {
     const r = ok(await llamar('pablo-r', 'posiciones'));
     expect(valor(r, 'posiciones.IE00BKM4GZ66.valor')).toBeDefined();
@@ -166,6 +173,10 @@ describe('guardián: tipo de servicio, cliente y controles del gestor', () => {
     expect((pos.datos as { posiciones: unknown[] }).posiciones).toHaveLength(18);
     expect(cifra(pos, 'posiciones.b-asesorada.0.valor')).toMatchObject({ valor: '201945.50', evidencias: [{ tipo: 'pdf', pagina: 12 }] });
     expect(pos.avisos.join(' ')).toMatch(/sin coste ni plusvalía latente/);
+    // El informe agrupa por tipo de producto, no por clase de activo: se suman sus grupos, con sus páginas.
+    const grupos = (pos.datos as { porGrupo: { grupo: string; valor: string }[] }).porGrupo;
+    expect(grupos.map((g) => g.grupo)).toEqual(['Cuentas a la vista', 'Depósitos', 'Fondos de Inversión', 'Productos de Previsión', 'Seguros de Ahorro e Inversión']);
+    expect(grupos.reduce((s, g) => s + Math.round(Number(g.valor) * 100), 0)).toBe(146979746);
   }, 30_000);
 
   it('no deja ver la cartera de otro cliente', async () => {

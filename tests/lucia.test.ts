@@ -31,6 +31,11 @@ describe('Cartera de Lucía (Excel de movimientos)', () => {
     expect(Math.round(v.porClase.renta_variable.toNumber() * 100)).toBe(79);
     expect(Math.round(v.porClase.renta_fija.toNumber() * 100)).toBe(18);
     expect(Math.round(v.porClase.liquidez.toNumber() * 100)).toBe(3);
+    // En euros, sumando posiciones (no peso × total): renta fija 5.157,78 €, y las clases suman el total.
+    expect(n2(v.importePorClase.renta_fija)).toBe(5157.78);
+    expect(n2(v.importePorClase.renta_variable)).toBe(22825.26);
+    expect(n2(v.importePorClase.liquidez)).toBe(927);
+    expect(n2(Object.values(v.importePorClase).reduce((a, b) => a.add(b)))).toBe(28910.04);
   });
 
   it('venta del ETF de semiconductores (30/06): +894,01 € sin retención', () => {

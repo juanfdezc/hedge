@@ -25,6 +25,8 @@ export interface Valoracion {
   ganancia: Decimal;
   aportadoNeto: Decimal;
   porClase: Record<Producto['clase'], Decimal>;
+  /** Euros en cada clase: la suma de sus posiciones (la liquidez es el efectivo). No sale de multiplicar el peso por el total. */
+  importePorClase: Record<Producto['clase'], Decimal>;
 }
 
 /** Valora la cartera al último precio conocido de cada producto. Cada posición se redondea a céntimos, como en el banco. */
@@ -42,11 +44,13 @@ export function valorar(st: Estado, productos: Record<string, Producto>): Valora
   const invertido = posiciones.reduce((s, p) => s.add(p.valor), CERO);
   const total = invertido.add(st.efectivo);
   const porClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: st.efectivo.div(total) };
+  const importePorClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: st.efectivo };
   for (const p of posiciones) {
     p.peso = p.valor.div(total);
     porClase[p.clase] = porClase[p.clase].add(p.peso);
+    importePorClase[p.clase] = importePorClase[p.clase].add(p.valor);
   }
   posiciones.sort((a, b) => b.valor.cmp(a.valor));
   const aportadoNeto = st.aportaciones.sub(st.retiradas);
-  return { posiciones, invertido, efectivo: st.efectivo, total, ganancia: total.sub(aportadoNeto), aportadoNeto, porClase };
+  return { posiciones, invertido, efectivo: st.efectivo, total, ganancia: total.sub(aportadoNeto), aportadoNeto, porClase, importePorClase };
 }
