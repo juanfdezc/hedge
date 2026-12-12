@@ -9,7 +9,8 @@
     "./mcp/http": "./src/mcp/http.ts",
     "./motor": "./src/motor/index.ts",
     "./ingesta": "./src/ingesta/index.ts",
-    "./formato": "./src/formato.ts"
+    "./formato": "./src/formato.ts",
+    "./evals": "./evals/index.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -22,7 +23,8 @@
     "mcp:http": "tsx scripts/mcp-http.ts",
     "web": "pnpm --filter @faro/web dev",
     "corpus": "tsx scripts/corpus.ts",
-    "fuentes": "tsx scripts/fuentes.ts"
+    "fuentes": "tsx scripts/fuentes.ts",
+    "evals": "tsx evals/ejecutar.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

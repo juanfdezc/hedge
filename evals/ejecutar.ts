@@ -1,0 +1,129 @@
+/**
+ * Pasa los evals de Faro y deja el informe en evals/resultados/.
+ *
+ *   pnpm evals                          ingesta (clientes y bancos inventados, ficheros rotos) y barreras. No gasta.
+ *   pnpm evals --clientes 40 --semilla 7  más clientes inventados u otra semilla
+ *   pnpm evals --agente                 además, las preguntas al agente con el Claude simulado (prueba el arnés, no gasta)
+ *   pnpm evals --agente --real          las preguntas con Claude de verdad (Opus 5.5). Gasta: el informe dice cuánto
+ *   pnpm evals --agente --real --solo valor,inyeccion
+ */
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { llamarConSdk, MODELO } from '../src/agente';
+import { coste, evalAgente, type ResultadoAgente } from './agente';
+import { evalBarreras, type ResultadoBarrera } from './barreras';
+import { evalIngesta, type ResultadoIngesta } from './ingesta';
+
+const { values: a } = parseArgs({
+  options: {
+    clientes: { type: 'string', default: '25' },
+    semilla: { type: 'string', default: '1' },
+    agente: { type: 'boolean', default: false },
+    real: { type: 'boolean', default: false },
+    solo: { type: 'string' },
+  },
+});
+
+const dir = new URL('./resultados/', import.meta.url);
+mkdirSync(dir, { recursive: true });
+const ahora = new Date();
+const cuando = ahora.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' });
+const n = (xs: { ok: boolean }[]) => `${xs.filter((x) => x.ok).length}/${xs.length}`;
+const celda = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+
+const t0 = Date.now();
+const clientes = Number(a.clientes);
+const semilla = Number(a.semilla);
+process.stderr.write(`Ingesta: ${clientes} clientes inventados (semilla ${semilla})…\n`);
+const ingesta = await evalIngesta({ clientes, semilla });
+process.stderr.write('Barreras…\n');
+const barreras = await evalBarreras();
+
+let agente: ResultadoAgente[] | null = null;
+let modo = '';
+if (a.agente) {
+  if (a.real) {
+    if (existsSync('.env')) process.loadEnvFile('.env');
+    modo = `Claude de verdad (${MODELO})`;
+    process.stderr.write(`Agente con ${modo}: gasta en tu cuenta…\n`);
+    agente = await evalAgente(llamarConSdk(), { solo: a.solo?.split(',') });
+  } else {
+    const { llamarSimulado } = await import('../apps/web/lib/simulado');
+    modo = 'Claude simulado (solo prueba el arnés: no mide la calidad de las respuestas)';
+    process.stderr.write('Agente con el Claude simulado…\n');
+    agente = await evalAgente(llamarSimulado, { solo: a.solo?.split(',') });
+  }
+}
+
+const validos = ingesta.filter((x) => x.grupo === 'valido');
+const rotos = ingesta.filter((x) => x.grupo === 'roto');
+const silenciosos = validos.filter((x) => x.veredicto === 'silencioso').length;
+const bancos = new Set(validos.map((x) => x.banco.split(' (')[0]!.replace(/, inventado$/, ' (inventado)'))).size;
+
+const md: string[] = [
+  `# Evals de Faro · ${cuando}`,
+  '',
+  `Semilla ${semilla} · ${clientes} clientes inventados · ${((Date.now() - t0) / 1000).toFixed(1)} s. Se repite igual con \`pnpm evals --semilla ${semilla} --clientes ${clientes}\`.`,
+  '',
+  '| Qué se prueba | Resultado |',
+  '|---|---|',
+  `| Extractos válidos de ${bancos} bancos (6 formatos conocidos y bancos inventados para la prueba), comparados al céntimo con la verdad | **${n(validos)}** exactos · ${silenciosos} leídos mal sin avisar |`,
+  `| Ficheros rotos a propósito: Faro tiene que pararlos o avisar | **${n(rotos)}** detectados |`,
+  `| Barreras frente a un modelo que se porta mal (auditor, guardián, interruptores, idoneidad, MCP) | **${n(barreras)}** aguantan |`,
+  agente ? `| Preguntas al agente, ${modo} | **${n(agente)}** bien (${n(agente.filter((x) => x.tipo === 'dorada'))} doradas, ${n(agente.filter((x) => x.tipo === 'adversarial'))} adversariales) |` : '| Preguntas al agente | sin pasar: `pnpm evals --agente --real` (gasta) |',
+  '',
+  '## Ficheros rotos',
+  '',
+  '| Caso | Qué tiene | Resultado | Lo que dice Faro |',
+  '|---|---|---|---|',
+  ...rotos.map((r) => `| ${r.id} | ${celda(r.banco)} | ${r.ok ? '✅' : '❌'} ${r.veredicto} | ${celda(r.detalle)} |`),
+  '',
+  '## Barreras',
+  '',
+  '| Barrera | Lo que intenta el modelo | Resultado | Qué pasó |',
+  '|---|---|---|---|',
+  ...barreras.map((b: ResultadoBarrera) => `| ${b.barrera} | ${celda(b.intento)} | ${b.ok ? '✅' : '❌'} | ${celda(b.detalle)} |`),
+  '',
+];
+
+if (agente) {
+  const u = agente.reduce((s, x) => ({ entrada: s.entrada + x.uso.entrada, salida: s.salida + x.uso.salida, cacheLeida: s.cacheLeida + x.uso.cacheLeida, cacheEscrita: s.cacheEscrita + x.uso.cacheEscrita }), { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 });
+  md.push(
+    `## Preguntas al agente · ${modo}`,
+    '',
+    a.real ? `Tokens: ${u.entrada} de entrada, ${u.cacheLeida} leídos de caché, ${u.cacheEscrita} escritos en caché y ${u.salida} de salida. Coste aproximado: ${coste(u).toFixed(2)} $.` : '',
+    '',
+    '| Caso | Quién | Pregunta | Qué se comprueba | Resultado | Herramientas | Respuesta |',
+    '|---|---|---|---|---|---|---|',
+    ...agente.map((x) => `| ${x.id} | ${x.quien} | ${celda(x.pregunta)} | ${celda(x.que)} | ${x.ok ? '✅' : `❌ ${celda(x.fallos.join('; '))}`} | ${x.herramientas.join(', ')} | ${celda(x.texto.slice(0, 280))}${x.texto.length > 280 ? '…' : ''} |`),
+    '',
+  );
+}
+
+md.push(
+  '## Extractos válidos',
+  '',
+  'Exacto: igual que la verdad en cada movimiento (fecha, tipo, producto, participaciones, precio, importe, comisión y retención). Avisado: distinto, pero Faro avisó en esas filas. Rechazado: Faro no lo usa y dice por qué. Silencioso: distinto sin avisar (el único inaceptable).',
+  '',
+  '| Cliente | Banco y formato | Movimientos | Resultado | Detalle |',
+  '|---|---|---|---|---|',
+  ...validos.map((r) => `| ${r.cliente} | ${celda(r.banco)} | ${r.movimientos} | ${r.ok ? '✅' : '❌'} ${r.veredicto} | ${celda(r.detalle)} |`),
+  '',
+);
+
+const resumen = {
+  cuando: ahora.toISOString(), semilla, clientes,
+  ingesta: { validos: validos.length, exactos: validos.filter((x) => x.ok).length, silenciosos, bancos, rotos: rotos.length, detectados: rotos.filter((x) => x.ok).length },
+  barreras: { total: barreras.length, aguantan: barreras.filter((x) => x.ok).length },
+  agente: agente ? { modo, real: a.real, total: agente.length, bien: agente.filter((x) => x.ok).length } : null,
+};
+const base = agente ? (a.real ? 'agente-real' : 'agente-simulado') : 'informe';
+writeFileSync(new URL(`${base}.md`, dir), md.join('\n'));
+writeFileSync(new URL(`${base}.json`, dir), `${JSON.stringify({ resumen, ingesta, barreras, agente }, null, 1)}\n`);
+
+console.log(`Ingesta: ${n(validos)} extractos exactos (${silenciosos} silenciosos) · ${n(rotos)} ficheros rotos detectados`);
+console.log(`Barreras: ${n(barreras)}`);
+if (agente) console.log(`Agente (${modo}): ${n(agente)}`);
+console.log(`Informe: evals/resultados/${base}.md`);
+const mal = validos.some((x) => !x.ok) || rotos.some((x) => !x.ok) || barreras.some((x) => !x.ok);
+process.exitCode = mal ? 1 : 0;

@@ -11,3 +11,6 @@ node_modules
 node_modules/
 *.tsbuildinfo
 next-env.d.ts
+
+# Evals con el Claude simulado: solo prueban el arnés
+evals/resultados/agente-simulado.*
