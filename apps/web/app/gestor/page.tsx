@@ -72,12 +72,12 @@ export default async function Gestor() {
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="titulo-seccion">
           <h2>Mensajes de tus clientes</h2>
-          <span>Te llegan a través de Faro. Tú contestas y, si hay que hacer algo, lo haces en el banco.</span>
+          <span>Te llegan a través de Hedge. Tú contestas y, si hay que hacer algo, lo haces en el banco.</span>
         </div>
         {!hilos.length && (
           <div className="tarjeta" style={{ display: 'flex', alignItems: 'center', gap: 14, borderRadius: 26 }}>
             <Mascota estado="dormido" />
-            <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Faro te lo traerá aquí con las cifras ya calculadas.</p>
+            <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Hedge te lo traerá aquí con las cifras ya calculadas.</p>
           </div>
         )}
         {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
@@ -91,7 +91,7 @@ export default async function Gestor() {
     <>
       <div className="titulo-seccion">
         <h2>Tus clientes</h2>
-        <span>Los que te ha pasado la entidad. Abre uno para decidir qué puede hacer Faro con él: vale al momento en el chat y en el MCP.</span>
+        <span>Los que te ha pasado la entidad. Abre uno para decidir qué puede hacer Hedge con él: vale al momento en el chat y en el MCP.</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {clientes.map(({ alias, resumen, rv, controles }) => (
@@ -110,16 +110,16 @@ export default async function Gestor() {
         consola={<>
           <section className="tarjeta cabeza-consola">
             <div className="saldo-consola">
-              <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Faro</div>
+              <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Hedge</div>
               <div className="cifra-grande" style={{ fontSize: 'clamp(34px, 5vw, 48px)', marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
               <div style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>{clientes.length} clientes · {carteras} carteras · cada una a la fecha de sus datos</div>
             </div>
             <form action={cambiarPausaGeneral} className="pausa-general">
-              <button className="sw" role="switch" aria-checked={!general} aria-label={general ? 'Reactivar Faro con todos tus clientes' : 'Pausar Faro con todos tus clientes'}><i /></button>
-              <span><b>{general ? 'Faro en pausa' : 'Faro activo'}</b><small>{general ? 'con todos tus clientes' : 'Páralo con todos a la vez'}</small></span>
+              <button className="sw" role="switch" aria-checked={!general} aria-label={general ? 'Reactivar Hedge con todos tus clientes' : 'Pausar Hedge con todos tus clientes'}><i /></button>
+              <span><b>{general ? 'Hedge en pausa' : 'Hedge activo'}</b><small>{general ? 'con todos tus clientes' : 'Páralo con todos a la vez'}</small></span>
             </form>
             <div className="kpis-gestora">
-              <div style={{ background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
+              <div style={{ background: 'var(--acento)', color: 'var(--sobre-acento)', boxShadow: '0 10px 24px var(--sombra-acento)' }}>
                 <span style={{ color: '#E4DDFF' }}>Sin leer</span>
                 <b>{sinLeer}</b>
                 <span style={{ color: '#E4DDFF' }}>mensajes de clientes</span>
@@ -162,7 +162,7 @@ function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string;
       <summary>
         <span className="avatar" style={{ width: 40, height: 40, fontSize: 13, boxShadow: 'none', cursor: 'inherit', flex: 'none' }}>{cu.iniciales}</span>
         <span className="quien">
-          <b>{cu.nombre}{mensaje && <i className="punto" title="Tiene un mensaje por contestar" style={{ background: 'var(--violeta)', marginLeft: 8 }} />}</b>
+          <b>{cu.nombre}{mensaje && <i className="punto" title="Tiene un mensaje por contestar" style={{ background: 'var(--acento)', marginLeft: 8 }} />}</b>
           <small>{resumen ? `${perfil(resumen.perfil)}${resumen.perfilEscala ? ` (${resumen.perfilEscala})` : ''}` : ''} · {[...servicios].map((x) => SERVICIO[x].toLowerCase()).join(', ')}</small>
         </span>
         <span className="rv">
@@ -189,7 +189,7 @@ function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string;
         <Interruptor cliente={alias} control="fiscalidad" activo={c.fiscalidad !== false} deshabilitado={apagado}
           titulo="Responder sobre fiscalidad" detalle="Con el motor fiscal y su fuente. También las simulaciones." />
         <Interruptor cliente={alias} control="pausado" activo={!c.pausado} deshabilitado={general}
-          titulo={`Faro con ${cu.nombre}`} detalle={c.pausado ? 'En pausa: no le contesta nada.' : 'Activo con este cliente.'} />
+          titulo={`Hedge con ${cu.nombre}`} detalle={c.pausado ? 'En pausa: no le contesta nada.' : 'Activo con este cliente.'} />
         {resumen && resumen.carteras.length > 1 && (
           <p style={{ fontSize: 13, color: 'var(--gris)', paddingTop: 12, borderTop: '1px solid var(--linea)' }}>
             {resumen.carteras.map((k) => `${k.nombre} (${SERVICIO[k.servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${eur(k.valor)}`).join(' · ')}
@@ -251,7 +251,7 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
         motivos.push(`La entidad ha pasado sus datos (${n.fichero}).`);
       } else {
         etiquetas.push({ texto: 'EXTRACTO NUEVO', tono: 'extracto' });
-        motivos.push(`Extracto nuevo con ${n.movimientos.length === 1 ? 'un movimiento' : `${n.movimientos.length} movimientos`}${n.confirmados.length ? '. Confirma lo que propuso, y Faro ya se lo ha dicho' : ''}.`);
+        motivos.push(`Extracto nuevo con ${n.movimientos.length === 1 ? 'un movimiento' : `${n.movimientos.length} movimientos`}${n.confirmados.length ? '. Confirma lo que propuso, y Hedge ya se lo ha dicho' : ''}.`);
       }
     }
     for (const d of desvios) {
@@ -284,7 +284,7 @@ function TusCitas({ hilos }: { hilos: Hilo[] }) {
   return (
     <section className="tarjeta" style={{ borderRadius: 26, padding: '20px 24px' }}>
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Tus citas</h2>
-      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las que te han pedido tus clientes a través de Faro, en tus horas libres. Las confirmas tú; Faro no reserva nada.</p>
+      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las que te han pedido tus clientes a través de Hedge, en tus horas libres. Las confirmas tú; Hedge no reserva nada.</p>
       {citas.map((h) => {
         const c = h.cita!;
         const nombre = usuario(h.cliente)?.nombre ?? h.cliente;
@@ -315,10 +315,10 @@ function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEvento
   return (
     <section className="tarjeta" style={{ borderRadius: 26, padding: '20px 24px' }}>
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Lo que viene</h2>
-      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las citas de los próximos días en el calendario del banco. A tus clientes se lo cuenta Faro al entrar, en palabras claras, si les dejas avisar de eventos.</p>
+      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las citas de los próximos días en el calendario del banco. A tus clientes se lo cuenta Hedge al entrar, en palabras claras, si les dejas avisar de eventos.</p>
       {citas.map((x) => (
         <div key={x.fecha + x.evento} style={fila}>
-          {chip(diaCita(x).toUpperCase(), 'var(--violeta-claro)', 'var(--violeta-osc)')}
+          {chip(diaCita(x).toUpperCase(), 'var(--acento-claro)', 'var(--acento-osc)')}
           <span><b>{x.evento}</b>: {x.esperamos}. <span style={{ color: 'var(--gris)' }}>{x.impacto}. Calendario del banco, p. {x.fuente.pagina}.</span></span>
         </div>
       ))}
@@ -334,8 +334,8 @@ interface DatosPropuesta {
 }
 
 const ESTADO = {
-  nuevo: { texto: 'SIN LEER', fondo: 'var(--violeta)', color: '#fff' },
-  visto: { texto: 'LEÍDO', fondo: 'var(--violeta-claro)', color: 'var(--violeta-osc)' },
+  nuevo: { texto: 'SIN LEER', fondo: 'var(--acento)', color: 'var(--sobre-acento)' },
+  visto: { texto: 'LEÍDO', fondo: 'var(--acento-claro)', color: 'var(--acento-osc)' },
   respondido: { texto: 'CONTESTADO', fondo: 'var(--naranja-claro)', color: 'var(--naranja)' },
   confirmado: { texto: 'HECHO · LO TRAE EL EXTRACTO', fondo: 'var(--cian-claro)', color: 'var(--cian-osc)' },
 } as const;
@@ -346,7 +346,7 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
   const cu = usuario(h.cliente);
   const e = ESTADO[h.estado];
   return (
-    <details className="tarjeta hilo" open={h.estado === 'nuevo' || !!h.borrador} style={{ padding: 0, overflow: 'hidden', borderRadius: 26, boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--violeta), 0 24px 60px rgba(106,79,240,.16)' : undefined }}>
+    <details className="tarjeta hilo" open={h.estado === 'nuevo' || !!h.borrador} style={{ padding: 0, overflow: 'hidden', borderRadius: 26, boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--acento), 0 24px 60px var(--sombra-acento)' : undefined }}>
       <summary style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '16px 22px' }}>
         <span className="avatar" style={{ width: 40, height: 40, boxShadow: 'none', cursor: 'default' }}>{cu?.iniciales ?? '?'}</span>
         <span style={{ display: 'flex', flexDirection: 'column' }}>
@@ -366,7 +366,7 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
           ) : (
           <div key={m.id} style={{ alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start', maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="mono" style={{ fontSize: 11, color: 'var(--gris)', alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start' }}>
-              {m.de === 'gestor' ? (usuario(m.quien)?.nombre ?? m.quien) : `${cu?.nombre ?? h.cliente}, por boca de Faro`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
+              {m.de === 'gestor' ? (usuario(m.quien)?.nombre ?? m.quien) : `${cu?.nombre ?? h.cliente}, por boca de Hedge`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
             </span>
             <div style={{ fontSize: 15, lineHeight: 1.5, padding: '12px 16px', borderRadius: m.de === 'gestor' ? '20px 20px 6px 20px' : '20px 20px 20px 6px', background: m.de === 'gestor' ? 'var(--tinta)' : 'var(--fondo)', color: m.de === 'gestor' ? '#fff' : undefined }}>{m.texto}</div>
           </div>
@@ -393,11 +393,11 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
             <input type="hidden" name="id" value={h.id} />
             <label htmlFor={`resp-${h.id}`} className="oculto">Tu respuesta a {cu?.nombre ?? h.cliente}</label>
             {h.borrador && (
-              <span className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--violeta-osc)' }}>
-                <span className="punto" style={{ background: 'var(--violeta)' }} />BORRADOR DE FARO · {hora(h.borrador.cuando)} · REVÍSALO Y ENVÍALO TÚ
+              <span className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--acento-osc)' }}>
+                <span className="punto" style={{ background: 'var(--acento)' }} />BORRADOR DE FARO · {hora(h.borrador.cuando)} · REVÍSALO Y ENVÍALO TÚ
               </span>
             )}
-            <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={h.cita?.estado === 'pedida' ? `Confirma sin escribir nada, o escribe la hora que propones a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}` : `Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Faro`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
+            <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={h.cita?.estado === 'pedida' ? `Confirma sin escribir nada, o escribe la hora que propones a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}` : `Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Hedge`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               {h.cita?.estado === 'pedida' ? (
                 <>
@@ -501,7 +501,7 @@ function ResumenFuentes() {
         {ficheros.length} {ficheros.length === 1 ? 'fichero' : 'ficheros'} en la carpeta de entrada · {mal ? `${mal} por revisar` : 'todo cargado y cuadrado'}
         {f.ultimaSincronizacion ? ` · mirado a las ${new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : ''}
       </span>
-      <span style={{ marginLeft: 'auto', fontSize: 14, color: 'var(--violeta)', fontWeight: 600 }}>Ver fuentes →</span>
+      <span style={{ marginLeft: 'auto', fontSize: 14, color: 'var(--acento)', fontWeight: 600 }}>Ver fuentes →</span>
     </a>
   );
 }

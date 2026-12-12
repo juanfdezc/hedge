@@ -162,7 +162,7 @@ export async function buscarEnInformes(datos: Datos, consulta: string, max = 3, 
   });
   cifras.push(...r.cifras);
   const avisos = hallazgos.length
-    ? ['Son textos de los informes del banco: cuéntalos como opinión o previsión del banco, con el informe y la página, no como algo que dice Faro ni como una certeza. No los cruces tú con la cartera del cliente.']
+    ? ['Son textos de los informes del banco: cuéntalos como opinión o previsión del banco, con el informe y la página, no como algo que dice Hedge ni como una certeza. No los cruces tú con la cartera del cliente.']
     : [`No he encontrado nada sobre «${consulta}» en los informes del banco (${informes.map((x) => x.titulo).join(', ')}). Dilo así; no lo completes con lo que sepas tú.`];
   return {
     datos: { consulta, informes: informes.map((x) => ({ informe: x.titulo, fichero: x.fichero, publicado: x.publicado, paginas: x.paginas.length })), resultados: hallazgos.map(({ puntos: _p, ...h }) => h) },

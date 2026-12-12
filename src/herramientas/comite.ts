@@ -62,7 +62,7 @@ export const visionComite = definir({
     const tusProductos = [];
     for (const k of carteras) {
       if (k.servicio === 'no_asesorada') {
-        avisos.push(`En la ${k.nombre} (no asesorada) Faro cuenta la visión general del comité, pero no la cruza con sus productos: sería una recomendación personalizada. Si el cliente la quiere, que hable con su gestor.`);
+        avisos.push(`En la ${k.nombre} (no asesorada) Hedge cuenta la visión general del comité, pero no la cruza con sus productos: sería una recomendación personalizada. Si el cliente la quiere, que hable con su gestor.`);
         continue;
       }
       let pos;

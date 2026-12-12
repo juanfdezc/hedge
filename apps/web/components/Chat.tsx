@@ -227,14 +227,14 @@ function Aviso({ a }: { a: AvisoGestor }) {
     );
   }
   return (
-    <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 24, background: 'var(--violeta-claro)' }}>
+    <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 24, background: 'var(--acento-claro)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span className="punto" style={{ background: 'var(--violeta)' }} />
-        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--violeta-osc)' }}>{a.quien} te ha contestado sobre {a.sobre}</b>
-        <span className="mono" style={{ fontSize: 10, padding: '2px 8px', borderRadius: 8, background: '#fff', color: 'var(--violeta-osc)' }}>GESTIÓN</span>
-        <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--violeta-osc)' }}>{hora}</span>
+        <span className="punto" style={{ background: 'var(--acento)' }} />
+        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--acento-osc)' }}>{a.quien} te ha contestado sobre {a.sobre}</b>
+        <span className="mono" style={{ fontSize: 10, padding: '2px 8px', borderRadius: 8, background: '#fff', color: 'var(--acento-osc)' }}>GESTIÓN</span>
+        <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--acento-osc)' }}>{hora}</span>
       </div>
-      {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--violeta)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
+      {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--acento)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
       <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
       {a.calendario && <a className="boton" href={a.calendario} download style={{ alignSelf: 'flex-start' }}>Añadir a mi calendario</a>}
       <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual. Puedes preguntarme lo que quieras sobre ello.</p>
@@ -422,7 +422,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
       <div className="cabeza-chat" style={{ minHeight: 84, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '14px 24px', borderBottom: '1px solid var(--linea)' }}>
         <Mascota estado={ocupado ? 'piensa' : 'quieto'} />
         <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 180px', minWidth: 0 }}>
-          <b style={{ fontWeight: 700, fontSize: 17 }}>Faro</b>
+          <b style={{ fontWeight: 700, fontSize: 17 }}>Hedge</b>
           <span style={{ fontSize: 13, color: 'var(--gris)' }} aria-live="polite">{estado}</span>
         </div>
         {simulado && <span className="mono" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 10, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>CLAUDE SIMULADO · SIN API</span>}
@@ -434,7 +434,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         {fuente && (
           <div role="dialog" aria-label="De dónde sale la cifra" className="recibo">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--violeta-osc)' }}>{gestor ? 'FUENTE DE LA CIFRA' : 'RECIBO DE LA CIFRA'}</span>
+              <span className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--acento-osc)' }}>{gestor ? 'FUENTE DE LA CIFRA' : 'RECIBO DE LA CIFRA'}</span>
               <button onClick={() => setFuente(null)} aria-label="Cerrar" className="cerrar">×</button>
             </div>
             <div className="valor">{valorDe(fuente)}</div>
@@ -448,7 +448,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             </dl>
             {!gestor && (
               <p className="pie"><span className="punto" />
-                {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Faro solo la cita.' : 'La calcula el motor con tus datos del banco, no la escribe Faro.'}
+                {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Hedge solo la cita.' : 'La calcula el motor con tus datos del banco, no la escribe Hedge.'}
               </p>
             )}
             {gestor && (fuente.evidencias ?? []).some((e) => e.tipo === 'excel' || e.tipo === 'pdf') && (
@@ -462,7 +462,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         {gestor && (
           <div className="entra" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.25 }}>Hola, {nombre.split(' ')[0]}.</p>
-            <span className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--violeta-osc)' }}>MIENTRAS NO MIRABAS</span>
+            <span className="mono" style={{ fontSize: 11, letterSpacing: '0.08em', color: 'var(--acento-osc)' }}>MIENTRAS NO MIRABAS</span>
             <ol className="pasos-faro">{(bienvenida ?? []).map((b) => <li key={b}>{b}</li>)}</ol>
             <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5 }}>Pregúntame por cualquiera de tus clientes o por todos a la vez. Calculo con el motor y te digo de dónde sale cada cifra. No envío nada a nadie: si me lo pides, te dejo la respuesta preparada en su hilo.</p>
           </div>
@@ -482,8 +482,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         {turnos.map((t, i) => t.aviso ? <Aviso key={i} a={t.aviso} /> : (
           <Fragment key={i}>
             {t.apertura ? (
-              <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--violeta-osc)', background: 'var(--violeta-claro)', padding: '6px 12px', borderRadius: 12 }}>
-                <span className="punto" style={{ background: 'var(--violeta)' }} />MIENTRAS NO MIRABAS · FARO TE AVISA
+              <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--acento-osc)', background: 'var(--acento-claro)', padding: '6px 12px', borderRadius: 12 }}>
+                <span className="punto" style={{ background: 'var(--acento)' }} />MIENTRAS NO MIRABAS · FARO TE AVISA
               </div>
             ) : (
               <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
@@ -491,16 +491,16 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
 
             {!gestor && !t.hecho && !t.texto && (
               <div className="entra" style={{ alignSelf: 'flex-start', fontSize: 14, color: 'var(--gris)', padding: '12px 16px', borderRadius: 18, background: 'var(--suave)' }}>
-                {t.apertura ? 'Faro está mirando qué ha cambiado desde tu última visita' : 'Faro está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span>
+                {t.apertura ? 'Hedge está mirando qué ha cambiado desde tu última visita' : 'Hedge está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span>
               </div>
             )}
 
             {gestor && (t.pasos.length > 0 || (!t.hecho && !t.texto)) && !t.traza && (
               <div className="entra" style={{ alignSelf: 'flex-start', background: 'var(--suave)', borderRadius: 22, padding: '16px 18px', minWidth: 280, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>{t.apertura ? 'Faro está mirando qué ha cambiado desde tu última visita' : 'Faro está mirando las carteras'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
+                {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>{t.apertura ? 'Hedge está mirando qué ha cambiado desde tu última visita' : 'Hedge está mirando las carteras'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
                 {t.pasos.map((p) => (
                   <div key={p.id} className="mono entra" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
-                    <span style={{ width: 18, height: 18, borderRadius: '50%', flex: 'none', boxSizing: 'border-box', ...(p.ok === undefined ? { border: '2px solid var(--violeta)' } : { background: p.ok ? 'var(--cian)' : 'var(--naranja)' }) }} />
+                    <span style={{ width: 18, height: 18, borderRadius: '50%', flex: 'none', boxSizing: 'border-box', ...(p.ok === undefined ? { border: '2px solid var(--acento)' } : { background: p.ok ? 'var(--cian)' : 'var(--naranja)' }) }} />
                     <span>{NOMBRES[p.nombre] ?? p.nombre}{p.ok === false ? ` · ${p.mensaje ?? 'no disponible'}` : ''}</span>
                   </div>
                 ))}
@@ -509,7 +509,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
 
             {gestor && t.reescrituras.map((h, j) => (
               <div key={j} className="entra mono" style={{ alignSelf: 'flex-start', fontSize: 12, padding: '8px 12px', borderRadius: 12, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>
-                El auditor ha parado {h.join(', ')}: no salen de ninguna herramienta. Faro lo reescribe.
+                El auditor ha parado {h.join(', ')}: no salen de ninguna herramienta. Hedge lo reescribe.
               </div>
             ))}
 
@@ -530,7 +530,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             )}
 
             {!gestor && t.hecho && t.oferta && !t.sinOferta && i === turnos.length - 1 && (
-              <div className="entra oferta" role="group" aria-label="Lo que te ofrece Faro">
+              <div className="entra oferta" role="group" aria-label="Lo que te ofrece Hedge">
                 <button className="boton oscuro" disabled={ocupado} onClick={() => preguntar(t.oferta!.texto, t.oferta!.plantilla)}>{t.oferta.texto}</button>
                 <button className="boton" disabled={ocupado} onClick={() => setTurnos((ts) => ts.map((x) => (x === t ? { ...x, sinOferta: true } : x)))}>Ahora no</button>
               </div>
@@ -566,8 +566,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           {turnos.length > 0 && <button className="sug" disabled={ocupado} onClick={nueva} style={{ marginLeft: 'auto', color: 'var(--gris)' }}>Nueva conversación</button>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }} style={{ display: 'flex', gap: 10, alignItems: 'center', borderRadius: 30, padding: '6px 6px 6px 22px', background: '#fff', boxShadow: '0 1px 2px rgba(14,16,32,.06), 0 10px 28px rgba(14,16,32,.08)' }}>
-          <label htmlFor="faro-q" className="oculto">Pregunta a Faro</label>
-          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregúntale a Faro por tus clientes…' : 'Pregúntale a Faro lo que quieras de tu cartera…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
+          <label htmlFor="faro-q" className="oculto">Pregunta a Hedge</label>
+          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregúntale a Hedge por tus clientes…' : 'Pregúntale a Hedge lo que quieras de tu cartera…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
           <button className="boton primario" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta" style={{ width: 48, height: 48, padding: 0, borderRadius: 24, background: 'var(--degradado)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>

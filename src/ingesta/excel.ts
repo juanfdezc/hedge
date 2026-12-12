@@ -265,9 +265,9 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
       });
     }
     identificarSinIsin(H, movs, sinIsin, op.catalogo ?? {}, new Map(), avisos);
-    avisos.push({ hoja: H, mensaje: `Extracto de posiciones a ${fecha.split('-').reverse().join('/')}: sin movimientos, Faro valora la cartera pero no puede calcular la TIR ni las ganancias ya realizadas.` });
-    if (sinCoste) avisos.push({ hoja: H, mensaje: `${sinCoste} posiciones sin coste de adquisición: Faro toma su valor actual como coste (supuesto), así que su plusvalía latente sale 0.` });
-    else avisos.push({ hoja: H, mensaje: 'La fecha de compra de cada posición no se conoce: Faro usa la del extracto (supuesto, afecta solo a la regla de recompra).' });
+    avisos.push({ hoja: H, mensaje: `Extracto de posiciones a ${fecha.split('-').reverse().join('/')}: sin movimientos, Hedge valora la cartera pero no puede calcular la TIR ni las ganancias ya realizadas.` });
+    if (sinCoste) avisos.push({ hoja: H, mensaje: `${sinCoste} posiciones sin coste de adquisición: Hedge toma su valor actual como coste (supuesto), así que su plusvalía latente sale 0.` });
+    else avisos.push({ hoja: H, mensaje: 'La fecha de compra de cada posición no se conoce: Hedge usa la del extracto (supuesto, afecta solo a la regla de recompra).' });
     return { hojaMovimientos: H, filas, cuenta, movimientos: movs, errores, avisos, formato: formatoLeido(false) };
   }
   const conSigno = col.cargo !== undefined || col.abono !== undefined || datosDe('importe').some((v) => num('importe', v)?.isNeg());
@@ -382,7 +382,7 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
         if (tc && tc.gt(0)) factor = D(1).div(tc);
       }
       if (!factor) {
-        err(`importe en ${divisa.toUpperCase()} sin contravalor en euros ni tipo de cambio: Faro necesita uno de los dos`);
+        err(`importe en ${divisa.toUpperCase()} sin contravalor en euros ni tipo de cambio: Hedge necesita uno de los dos`);
         continue;
       }
       importe = r2(importe!.mul(factor));
@@ -446,9 +446,9 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
     });
   }
   if (sinResultado > 0) {
-    avisos.push({ hoja: H, mensaje: `${sinResultado} importes son fórmulas sin valor guardado: Faro los calcula como REDONDEAR(participaciones × precio; 2).` });
+    avisos.push({ hoja: H, mensaje: `${sinResultado} importes son fórmulas sin valor guardado: Hedge los calcula como REDONDEAR(participaciones × precio; 2).` });
   }
-  if (netos > 0) avisos.push({ hoja: H, mensaje: `${netos} importes vienen netos de comisión o de retención: Faro guarda el bruto.` });
+  if (netos > 0) avisos.push({ hoja: H, mensaje: `${netos} importes vienen netos de comisión o de retención: Hedge guarda el bruto.` });
   if (convertidos > 0) avisos.push({ hoja: H, mensaje: `${convertidos} movimientos en otra divisa convertidos a euros con el contravalor o el tipo de cambio del propio fichero.` });
   identificarSinIsin(H, movimientos, sinIsin, op.catalogo ?? {}, tickers, avisos);
   if (precioYUnidadesCambiados(movimientos)) {
@@ -504,15 +504,15 @@ function identificarSinIsin(
     const mensaje =
       id.como === 'fichero' ? `«${nombre}» llega sin ISIN: es ${id.isin}, el mismo producto que otras filas del fichero (${donde}).`
       : id.como === 'catalogo' ? `«${nombre}» llega sin ISIN: por el nombre es ${id.isin} (${id.nombre}) del catálogo (${donde}).${exacto ? '' : ' Confírmalo.'}`
-      : id.como === 'ambiguo' ? `«${nombre}» llega sin ISIN y encaja con varios productos (${id.candidatos!.join(', ')}): Faro no elige; lo trata como un producto aparte, ${id.isin}, hasta que el gestor lo confirme (${donde}).`
-      : `«${nombre}» llega sin ISIN y no está en el catálogo: Faro le da el identificador ${id.isin} y lo clasifica por el nombre (supuesto, ${donde}).`;
+      : id.como === 'ambiguo' ? `«${nombre}» llega sin ISIN y encaja con varios productos (${id.candidatos!.join(', ')}): Hedge no elige; lo trata como un producto aparte, ${id.isin}, hasta que el gestor lo confirme (${donde}).`
+      : `«${nombre}» llega sin ISIN y no está en el catálogo: Hedge le da el identificador ${id.isin} y lo clasifica por el nombre (supuesto, ${donde}).`;
     avisos.push({ hoja: H, fila: filas[0], mensaje });
   }
 }
 
 function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, Decimal>, errores: Incidencia[], avisos: Incidencia[]) {
   const ordenados = [...movs].sort((a, b) => (a.fecha === b.fecha ? a.fila - b.fila : a.fecha < b.fecha ? -1 : 1));
-  if (ordenados.some((m, i) => m !== movs[i])) avisos.push({ hoja: H, mensaje: 'Los movimientos no están en orden de fecha: Faro los ordena antes de calcular.' });
+  if (ordenados.some((m, i) => m !== movs[i])) avisos.push({ hoja: H, mensaje: 'Los movimientos no están en orden de fecha: Hedge los ordena antes de calcular.' });
 
   // Dos filas idénticas (fecha, tipo, producto, participaciones, precio e importe) suelen ser una exportación duplicada.
   // Pueden ser dos operaciones iguales el mismo día, así que no se quita ninguna: se avisa para que alguien lo mire.
@@ -596,7 +596,7 @@ function comprobarSecuencia(H: string, movs: Movimiento[], saldos: Map<number, D
     avisos.push({
       hoja: H, fila: f,
       mensaje: m.tipo === 'Traspaso entrada'
-        ? 'traspaso desde otra entidad: no tributa, pero el fichero no trae su coste fiscal de origen; Faro usa el valor traspasado como coste (supuesto, confírmalo con el gestor)'
+        ? 'traspaso desde otra entidad: no tributa, pero el fichero no trae su coste fiscal de origen; Hedge usa el valor traspasado como coste (supuesto, confírmalo con el gestor)'
         : 'traspaso hacia otra entidad: no tributa y sale de esta cartera',
     });
   }

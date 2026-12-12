@@ -237,10 +237,10 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
     partes.push(`AUDITOR DE ENLACES: tu borrador no se ha enviado. Estos enlaces no los ha dado ninguna herramienta: ${a.enlaces.join(', ')}. Solo puedes enlazar las direcciones que devuelven las herramientas (el KID de ficha_producto): quítalos.`);
   }
   if (a.acciones.length) {
-    partes.push(`AUDITOR DE ACCIONES: tu borrador no se ha enviado. Dice que has hecho algo que Faro no hace: ${a.acciones.map((x) => `"${x}"`).join(', ')}. ` +
+    partes.push(`AUDITOR DE ACCIONES: tu borrador no se ha enviado. Dice que has hecho algo que Hedge no hace: ${a.acciones.map((x) => `"${x}"`).join(', ')}. ` +
       (voz === 'gestor'
-        ? 'Faro no ejecuta operaciones ni envía mensajes: prepara borradores que la gestora revisa y envía ella. '
-        : 'Faro no ejecuta operaciones: las hace el gestor en el banco. Lo más que hace Faro es simular, preparar una propuesta o pasar un mensaje al gestor. ') +
+        ? 'Hedge no ejecuta operaciones ni envía mensajes: prepara borradores que la gestora revisa y envía ella. '
+        : 'Hedge no ejecuta operaciones: las hace el gestor en el banco. Lo más que hace Hedge es simular, preparar una propuesta o pasar un mensaje al gestor. ') +
       'Reescribe la respuesta diciendo lo que de verdad ha pasado.');
   }
   return partes.join('\n\n');

@@ -96,7 +96,7 @@ describe('Ficheros nuevos', () => {
       [3, 'tipo de movimiento desconocido: "Permuta"'],
       [4, 'ISIN no válido: IE00BYX5NX34'],
       [5, 'fecha no válida: "31/13/2026"'],
-      [6, 'importe en USD sin contravalor en euros ni tipo de cambio: Faro necesita uno de los dos'],
+      [6, 'importe en USD sin contravalor en euros ni tipo de cambio: Hedge necesita uno de los dos'],
     ]);
   });
 

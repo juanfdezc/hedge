@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown; plantilla?: unknown };
   const apertura = cuerpo.apertura === true;
   const plantilla = typeof cuerpo.plantilla === 'string' ? cuerpo.plantilla : null;
-  if (ocupadas.has(s.id)) return Response.json({ error: 'Faro aún está respondiendo a la pregunta anterior.' }, { status: 409 });
+  if (ocupadas.has(s.id)) return Response.json({ error: 'Hedge aún está respondiendo a la pregunta anterior.' }, { status: 409 });
   let novedades: Novedades | null = null;
   if (apertura) {
     if (gestora) return new Response(null, { status: 204 });

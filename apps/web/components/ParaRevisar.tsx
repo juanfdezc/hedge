@@ -16,7 +16,7 @@ export interface Tarjeta {
 const TONO = {
   perfil: { fondo: '#fde8f1', tinta: '#a3245f' },
   extracto: { fondo: 'var(--cian-claro)', tinta: 'var(--cian-osc)' },
-  nuevo: { fondo: 'var(--violeta-claro)', tinta: 'var(--violeta-osc)' },
+  nuevo: { fondo: 'var(--acento-claro)', tinta: 'var(--acento-osc)' },
 };
 
 /**
@@ -31,10 +31,10 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
     <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="titulo-seccion">
         <h2>Para revisar</h2>
-        <span>Faro lo ha calculado con el motor. Tú decides qué se hace.</span>
+        <span>Hedge lo ha calculado con el motor. Tú decides qué se hace.</span>
       </div>
       {!vivas.length && (
-        <p className="tarjeta" style={{ fontSize: 15, color: 'var(--gris)' }}>Todo revisado. Faro te avisará aquí cuando entre algo nuevo.</p>
+        <p className="tarjeta" style={{ fontSize: 15, color: 'var(--gris)' }}>Todo revisado. Hedge te avisará aquí cuando entre algo nuevo.</p>
       )}
       <div className="tarjetas-revisar">
         {vivas.map((t) => (
@@ -47,7 +47,7 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
             </div>
             <div className="dato"><span>Qué pasa</span>{t.motivos.map((m) => <p key={m}>{m}</p>)}</div>
             <div className="dato">{t.cifras && <><span>En cifras</span><p>{t.cifras}</p></>}</div>
-            <div className="dato"><span>Faro propone</span><p>{t.propone}</p></div>
+            <div className="dato"><span>Hedge propone</span><p>{t.propone}</p></div>
             <div className="botones">
               {t.accion && <button className="boton oscuro" onClick={() => pedir(t.accion!)}>{t.accion.texto}</button>}
               <button className="boton" onClick={() => setFuera((f) => [...f, t.id])}>Descartar</button>

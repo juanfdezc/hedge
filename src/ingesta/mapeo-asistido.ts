@@ -78,7 +78,7 @@ export const PropuestaMapeo = z.object({
   tipos: z.array(z.object({
     texto: z.string().describe('Texto tal cual de la columna de tipo'),
     tipo: z.enum(['Ignorar', ...TIPOS_MOVIMIENTO] as unknown as [string, ...string[]]),
-  })).describe('Cada texto distinto de la columna de tipo, con su tipo de Faro. "Ignorar" para filas que no mueven dinero ni valores'),
+  })).describe('Cada texto distinto de la columna de tipo, con su tipo de Hedge. "Ignorar" para filas que no mueven dinero ni valores'),
   fechas: z.enum(['dmy', 'mdy']).nullable().describe('Orden de las fechas escritas como texto, si se puede saber'),
   explicacion: z.string().describe('Una o dos frases para el gestor: qué banco o formato parece y qué dudas hay'),
 });
@@ -87,9 +87,9 @@ export type PropuestaMapeo = z.infer<typeof PropuestaMapeo>;
 /** Quien propone el mapeo: Claude en producción, un guion en los tests. */
 export type ProponerMapeo = (muestra: string, correccion?: string) => Promise<{ propuesta: PropuestaMapeo; modelo: string }>;
 
-const INSTRUCCIONES = `Eres el importador de Faro, un agente de banca privada en España. Te paso el principio de un extracto de un banco.
-Di qué columna corresponde a cada campo de Faro y qué tipo de Faro es cada concepto del banco. No calcules nada.
-Tipos de Faro: Ingreso y Retirada (efectivo que entra o sale de la cuenta), Compra, Venta, Traspaso salida y Traspaso entrada
+const INSTRUCCIONES = `Eres el importador de Hedge, un agente de banca privada en España. Te paso el principio de un extracto de un banco.
+Di qué columna corresponde a cada campo de Hedge y qué tipo de Hedge es cada concepto del banco. No calcules nada.
+Tipos de Hedge: Ingreso y Retirada (efectivo que entra o sale de la cuenta), Compra, Venta, Traspaso salida y Traspaso entrada
 (fondos entre gestoras, sin tributar), Dividendo, Cupón, Interés, Comisión (cobrada aparte), Desdoblamiento (participaciones
 nuevas sin pagar) y Posición inicial (no la uses en movimientos). "Ignorar" solo para filas que no mueven dinero ni valores.
 Copia los nombres de columna exactamente como aparecen. Si un dato no está, usa null.`;
@@ -172,7 +172,7 @@ export async function leerConAyuda(
   const arreglable = ex.errores.some((e) => /No encuentro una tabla|tipo de movimiento desconocido|no se puede deducir el tipo|falta el ISIN y el nombre/.test(e.mensaje));
   if (!arreglable) return { extracto: ex, via: 'diccionario' };
   if (!proponer) {
-    ex.avisos.push({ mensaje: 'Formato no reconocido. Con un modelo configurado (ANTHROPIC_API_KEY), Faro propondría cómo leerlo y lo comprobaría.' });
+    ex.avisos.push({ mensaje: 'Formato no reconocido. Con un modelo configurado (ANTHROPIC_API_KEY), Hedge propondría cómo leerlo y lo comprobaría.' });
     return { extracto: ex, via: 'diccionario' };
   }
 

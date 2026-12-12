@@ -12,8 +12,8 @@ export interface Producto {
 export interface Mov { fila: number; fecha: string; tipo: string; producto: string; importe: string }
 export interface CarteraResumen { id: string; nombre: string; servicio: string; valor: string; rentabilidadAnioPct?: string }
 
-const COLOR: Record<string, string> = { renta_variable: 'var(--violeta)', renta_fija: 'var(--cian)', liquidez: 'var(--gris-claro)', alternativos: '#d33d82', oro: '#d4a017' };
-const FONDO: Record<string, string> = { renta_variable: 'var(--violeta-claro)', renta_fija: 'var(--cian-claro)', liquidez: 'var(--suave)', alternativos: '#fde8f1', oro: '#fbf3dc' };
+const COLOR: Record<string, string> = { renta_variable: 'var(--acento)', renta_fija: 'var(--cian)', liquidez: 'var(--gris-claro)', alternativos: '#cf7571', oro: '#d4a017' };
+const FONDO: Record<string, string> = { renta_variable: 'var(--acento-claro)', renta_fija: 'var(--cian-claro)', liquidez: 'var(--suave)', alternativos: '#fde8f1', oro: '#fbf3dc' };
 const ENTRA = new Set(['Ingreso', 'Venta', 'Traspaso entrada', 'Dividendo', 'Cupón', 'Interés']);
 
 /** Deja una pregunta escrita en el chat. El cliente la lee y la envía él: el panel nunca pregunta por su cuenta. */
@@ -75,11 +75,11 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 10 }}>
             {productos.map((p) => (
               <div key={p.isin} className="fila-ficha">
-              <button className="fila-producto" onClick={() => escribir(`¿Cómo va ${p.nombre}?`)} title="Preguntar a Faro por este producto">
+              <button className="fila-producto" onClick={() => escribir(`¿Cómo va ${p.nombre}?`)} title="Preguntar a Hedge por este producto">
                 <span className="nombre">
                   <b>{p.nombre}</b>
                   <small>{p.tipo === 'etf' ? 'ETF' : p.tipo === 'fondo' ? 'Fondo' : p.tipo.toUpperCase()} · {pct(p.peso)} de tu cartera</small>
-                  <span className="peso"><i style={{ width: `${(Number(p.peso) / max) * 100}%`, background: COLOR[p.clase] ?? 'var(--violeta)' }} /></span>
+                  <span className="peso"><i style={{ width: `${(Number(p.peso) / max) * 100}%`, background: COLOR[p.clase] ?? 'var(--acento)' }} /></span>
                 </span>
                 <span className="cifras">
                   <b>{eur(p.valor)}</b>
@@ -130,10 +130,10 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
 
       {gestora ? (
         <section className="tarjeta gestora">
-          <span className="avatar" aria-hidden="true" style={{ cursor: 'default', boxShadow: '0 0 0 3px #fff, 0 0 0 5px var(--violeta)' }}>{gestora.split(' ').map((x) => x[0]).join('')}</span>
+          <span className="avatar" aria-hidden="true" style={{ cursor: 'default', boxShadow: '0 0 0 3px #fff, 0 0 0 5px var(--acento)' }}>{gestora.split(' ').map((x) => x[0]).join('')}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <b style={{ display: 'block', fontSize: 15 }}>{gestora}, tu gestora</b>
-            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>Faro le lleva lo que quieras decirle o te busca una hora en su agenda. Te contesta aquí, en el chat.</span>
+            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>Hedge le lleva lo que quieras decirle o te busca una hora en su agenda. Te contesta aquí, en el chat.</span>
           </div>
           <div className="botones-gestora">
             <button className="boton oscuro" onClick={() => window.dispatchEvent(new CustomEvent('faro:preguntar', { detail: { texto: 'Quiero una cita con mi gestora', plantilla: 'cita' } }))}>Pedir cita</button>
@@ -144,7 +144,7 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
         <section className="tarjeta gestora">
           <div style={{ flex: 1 }}>
             <b style={{ display: 'block', fontSize: 15 }}>Inviertes por tu cuenta</b>
-            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>Faro te informa, calcula y simula. Las decisiones y las órdenes son tuyas.</span>
+            <span style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.45 }}>Hedge te informa, calcula y simula. Las decisiones y las órdenes son tuyas.</span>
           </div>
         </section>
       )}

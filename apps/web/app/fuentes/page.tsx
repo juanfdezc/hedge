@@ -17,7 +17,7 @@ const ESTADO = {
 
 /** Cómo ha entendido Faro el formato, en palabras. */
 const VIA: Record<string, string> = {
-  diccionario: 'Faro ha reconocido las columnas por sí solo.',
+  diccionario: 'Hedge ha reconocido las columnas por sí solo.',
   'formato guardado': 'El formato de este banco ya se conocía.',
   modelo: 'Formato nuevo: un modelo propuso qué es cada columna y el código lo comprobó con el fichero entero.',
   'informe PDF': 'Todos los totales del informe cuadran.',
@@ -46,7 +46,7 @@ export default async function Fuentes() {
   return (
     <div className="pagina">
       <Cabecera titulo="Fuentes de la entidad" nombre={u.nombre} iniciales={u.iniciales} gestor>
-        <a href="/gestor" style={{ fontSize: 14, color: 'var(--violeta)', fontWeight: 600, textDecoration: 'none' }}>← Consola</a>
+        <a href="/gestor" style={{ fontSize: 14, color: 'var(--acento)', fontWeight: 600, textDecoration: 'none' }}>← Consola</a>
       </Cabecera>
       <div style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
         <section className="tarjeta" style={{ display: 'flex', gap: 18, alignItems: 'center', padding: '26px 30px' }}>
@@ -54,7 +54,7 @@ export default async function Fuentes() {
           <div>
             <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em' }}>De dónde salen los datos de tus clientes</h1>
             <p style={{ marginTop: 6, fontSize: 15, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 720 }}>
-              La entidad le pasa a Faro los extractos de cada cliente, de cualquier banco (Excel, CSV o PDF), y su ficha. Faro comprueba cada
+              La entidad le pasa a Hedge los extractos de cada cliente, de cualquier banco (Excel, CSV o PDF), y su ficha. Hedge comprueba cada
               fichero entero antes de usarlo: si algo no cuadra, no lo usa y lo dice aquí. Cuando llega un extracto nuevo de un cliente, su
               cartera se pone al día sola y se confirma lo que hubiera pedido.
             </p>

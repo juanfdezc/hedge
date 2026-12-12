@@ -156,7 +156,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
     herramientas: herramientas.length ? [...herramientas, HERRAMIENTA_GRAFICO] : herramientas,
     ejecutar: (nombre, entrada) => (nombre === NOMBRE_HERRAMIENTA_GRAFICO ? ejecutarGrafico(entrada, graficos, ejecutar) : ejecutar(nombre, entrada)),
     finalizar: (texto) => colocarGrafico(texto, graficos.bloque),
-    pausado: op.controles?.pausado ? 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' : null,
+    pausado: op.controles?.pausado ? 'Tu gestor ha pausado Hedge por ahora. Puedes escribirle directamente y te responderá él.' : null,
     apertura: !!op.apertura,
     async notas() {
       // Lo que el gestor ha contestado desde la última pregunta: Faro lo sabe sin que el cliente tenga que preguntarlo.

@@ -1,18 +1,70 @@
-/** El faro con ojos (decisión 12). `estado` cambia la animación: piensa barre con la luz; dormido la apaga. */
-export function Mascota({ estado = 'quieto' }: { estado?: 'quieto' | 'piensa' | 'dormido' }) {
+/**
+ * Hedge, el seto con ojos (decisión 49). `estado` cambia la animación: respira y parpadea en reposo,
+ * se agita más deprisa cuando piensa y se queda gris y quieto en pausa.
+ * El relleno es un degradado global (DefinicionesMarca) que cambia con el tema verde o naranja.
+ */
+export function Mascota({ estado = 'quieto', tam = 48, className = '', style }: { estado?: 'quieto' | 'piensa' | 'dormido'; tam?: number; className?: string; style?: React.CSSProperties }) {
+  const dormido = estado === 'dormido';
   return (
-    <div className={`faro ${estado === 'quieto' ? '' : estado}`} aria-hidden="true" style={{ position: 'relative', width: 48, height: 58, flex: 'none' }}>
-      <span className="haz" style={{ position: 'absolute', left: '50%', bottom: 46, width: 70, height: 44, transformOrigin: '50% 100%', background: 'linear-gradient(to top, rgba(10,143,190,.65), rgba(10,143,190,0))', clipPath: 'polygon(44% 100%, 56% 100%, 100% 0, 0 0)' }} />
-      <span style={{ position: 'absolute', left: 15, top: 4, width: 18, height: 11, borderRadius: '7px 7px 2px 2px', background: 'var(--tinta)', display: 'grid', placeItems: 'center' }}>
-        <i style={{ width: 8, height: 4, borderRadius: 2, background: estado === 'dormido' ? '#575C7A' : 'var(--cian)', display: 'block' }} />
-      </span>
-      <span className="cuerpo" style={{ position: 'absolute', left: 0, top: 13, width: 48, height: 44, borderRadius: '18px 18px 20px 20px', background: 'linear-gradient(140deg, #D33D82, #6A4FF0 45%, #0A8FBE)', boxShadow: '0 8px 18px rgba(106,79,240,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
-        {[0, 1].map((i) => (
-          <span key={i} className="ojo" style={{ width: 11, height: estado === 'dormido' ? 3 : 14, borderRadius: '50%', background: '#fff', display: 'grid', placeItems: 'center' }}>
-            {estado !== 'dormido' && <i className="pupila" style={{ width: 6, height: 7, borderRadius: '50%', background: 'var(--tinta)', display: 'block' }} />}
-          </span>
-        ))}
-      </span>
-    </div>
+    <svg
+      className={`hz ${estado === 'piensa' ? 'piensa' : ''} ${dormido ? 'dormido' : ''} ${className}`}
+      width={tam}
+      height={Math.round(tam * 0.952 * 10) / 10}
+      viewBox="6 12 84 80"
+      aria-hidden="true"
+      style={style}
+    >
+      <path d="M28 74 V86 M68 74 V86" stroke="#575c7a" strokeWidth={5} strokeLinecap="round" />
+      <g className="hz-arbusto" style={{ fill: dormido ? 'url(#hz-gris)' : 'var(--hz-relleno)' }}>
+        <circle cx={28} cy={52} r={18} />
+        <circle cx={48} cy={40} r={22} />
+        <circle cx={68} cy={52} r={18} />
+        <rect x={12} y={50} width={72} height={26} rx={12} />
+      </g>
+      {dormido ? (
+        <path d="M35 55 h10 M51 55 h10" stroke="#fff" strokeWidth={3} strokeLinecap="round" />
+      ) : (
+        <g className="hz-ojos">
+          <ellipse cx={40} cy={54} rx={5} ry={6.5} fill="#fff" />
+          <ellipse cx={56} cy={54} rx={5} ry={6.5} fill="#fff" />
+          <g className="hz-pupila">
+            <ellipse cx={40} cy={54.6} rx={2.6} ry={3.2} fill="#0e1020" />
+            <ellipse cx={56} cy={54.6} rx={2.6} ry={3.2} fill="#0e1020" />
+          </g>
+        </g>
+      )}
+      {!dormido && <circle className="hz-chispa" cx={72} cy={26} r={3} style={{ fill: 'var(--chispa)' }} />}
+    </svg>
   );
+}
+
+/** Los degradados de la mascota, una vez por página (van en el layout). */
+export function DefinicionesMarca() {
+  const g = (id: string, a: string, b: string, c: string) => (
+    <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stopColor={a} />
+      <stop offset=".55" stopColor={b} />
+      <stop offset="1" stopColor={c} />
+    </linearGradient>
+  );
+  return (
+    <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+      <defs>
+        {g('hz-verde', '#3fd39a', '#19a974', '#0a8fbe')}
+        {g('hz-naranja', '#fdcd54', '#e88145', '#cf7571')}
+        {g('hz-gris', '#c9cbd8', '#a3a6ba', '#8a8da6')}
+      </defs>
+    </svg>
+  );
+}
+
+/** El logotipo: la mascota y «hedge» con el degradado de la marca. */
+export function Marca({ tam = 32, oscuro = false, href = '/' }: { tam?: number; oscuro?: boolean; href?: string | null }) {
+  const contenido = (
+    <>
+      <Mascota tam={tam} />
+      <span className={oscuro ? 'palabra-marca noche' : 'palabra-marca'} style={{ fontSize: Math.round(tam * 0.78) }}>hedge</span>
+    </>
+  );
+  return href ? <a href={href} className="marca" aria-label="Hedge, inicio">{contenido}</a> : <span className="marca">{contenido}</span>;
 }

@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const fichero = u.searchParams.get('fichero') ?? '';
   const d = await datos();
   const doc = d.documento ? await d.documento(fichero) : null;
-  if (!doc) return Response.json({ error: 'Faro no tiene ese fichero.' }, { status: 404 });
+  if (!doc) return Response.json({ error: 'Hedge no tiene ese fichero.' }, { status: 404 });
   const nombre = encodeURIComponent(doc.fichero);
   if (doc.tipo === 'pdf' || u.searchParams.get('original')) {
     return new Response(new Blob([doc.bytes as BlobPart]), {

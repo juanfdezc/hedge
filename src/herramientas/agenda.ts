@@ -173,7 +173,7 @@ export function citaIcs(h: Hilo, a: Pick<AgendaGestor, 'nombre' | 'zona'>, con: 
   const ics = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const escapar = (t: string) => t.replace(/[\\;,]/g, (x) => `\\${x}`).replace(/\n/g, '\\n');
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Faro//Citas//ES', 'METHOD:PUBLISH',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hedge//Citas//ES', 'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${h.id}@faro`,
     `DTSTAMP:${ics(new Date(h.actualizado))}`,

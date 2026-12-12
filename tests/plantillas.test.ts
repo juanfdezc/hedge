@@ -65,7 +65,7 @@ describe('el carril sin modelo (respuestas fijas)', () => {
     expect(sin.texto).toMatch(/^Ahora no puedo calcularlo/);
     expect(sin.traza.llamadas).toMatchObject([{ nombre: 'fiscalidad', ok: false }]);
     const pausa = await responderPlantilla(nuevaConversacion(), 'como_voy', op('lucia-m', { controles: { pausado: true } }));
-    expect(pausa.texto).toMatch(/pausado Faro/);
+    expect(pausa.texto).toMatch(/pausado Hedge/);
     expect(pausa.traza.llamadas).toEqual([]);
   });
 

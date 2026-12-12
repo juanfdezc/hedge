@@ -54,7 +54,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const evidencias: Evidencias = { cifras: [], datos: [], usuario: [] };
 
   const servidor = new Server(
-    { name: 'faro', title: 'Faro', version: VERSION_MOTOR },
+    { name: 'faro', title: 'Hedge', version: VERSION_MOTOR },
     { capabilities: { tools: {}, prompts: {} }, instructions: instruccionesFaro(ficha, hoy, controles) },
   );
 
@@ -122,8 +122,8 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     prompts: [
       {
         name: 'faro',
-        title: 'Habla con Faro',
-        description: `Convierte la conversación en Faro, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
+        title: 'Habla con Hedge',
+        description: `Convierte la conversación en Hedge, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
         arguments: [{ name: 'pregunta', description: 'La primera pregunta del cliente (opcional)', required: false }],
       },
     ],
@@ -133,7 +133,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     if (req.params.name !== 'faro') throw new McpError(ErrorCode.InvalidParams, `No existe el prompt ${req.params.name}.`);
     const pregunta = req.params.arguments?.pregunta?.trim();
     const texto = `${promptFaro(ficha, hoy, leer())}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
-    return { description: `Faro · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };
+    return { description: `Hedge · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };
   });
 
   return servidor;

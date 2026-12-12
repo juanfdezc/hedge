@@ -105,7 +105,7 @@ export function prepararExtracto(contenido: Uint8Array, ex: Extracto, catalogo: 
     fichas[m.isin] = ficha;
     nuevos.push({ isin: m.isin, ...ficha });
     avisos.push({
-      mensaje: `${esSintetico(m.isin) ? `${ficha.nombre} (sin ISIN, identificador de Faro ${m.isin})` : `${m.isin} (${ficha.nombre})`} no está en el catálogo: se trata como ${ficha.tipo === 'fondo' ? 'fondo no cotizado' : `${ficha.tipo.toUpperCase()} cotizado`} de ${ficha.clase.replace('_', ' ')}. Es un supuesto: confírmalo, porque decide el plazo de la regla de recompra (2 meses o 1 año).`,
+      mensaje: `${esSintetico(m.isin) ? `${ficha.nombre} (sin ISIN, identificador de Hedge ${m.isin})` : `${m.isin} (${ficha.nombre})`} no está en el catálogo: se trata como ${ficha.tipo === 'fondo' ? 'fondo no cotizado' : `${ficha.tipo.toUpperCase()} cotizado`} de ${ficha.clase.replace('_', ' ')}. Es un supuesto: confírmalo, porque decide el plazo de la regla de recompra (2 meses o 1 año).`,
     });
   }
   for (const m of ex.movimientos) {

@@ -30,12 +30,12 @@ export default async function Cliente() {
       <Cabecera titulo="Orvenza Banca Privada" nombre={u.nombre} iniciales={u.iniciales}>
         {ficha.carteras.map((k) => (
           <span key={k.id} className="pildora mono">
-            <span className="punto" style={{ background: k.servicio === 'asesorada' ? 'var(--violeta)' : k.servicio === 'discrecional' ? 'var(--tinta)' : 'var(--cian)' }} />
+            <span className="punto" style={{ background: k.servicio === 'asesorada' ? 'var(--acento)' : k.servicio === 'discrecional' ? 'var(--tinta)' : 'var(--cian)' }} />
             {SERVICIO[k.servicio].toUpperCase()}{k.servicioSupuesto ? ' (SUPUESTO)' : ''}
           </span>
         ))}
       </Cabecera>
-      {/* Faro a la derecha, a toda la altura; la cartera a la izquierda. En el móvil, dos pestañas: Faro primero. */}
+      {/* Hedge a la derecha, a toda la altura; la cartera a la izquierda. En el móvil, dos pestañas: Hedge primero. */}
       <Pestanas
         tipo="cliente" inicio="chat"
         nombrePanel={<>{resumen && resumen.carteras.length > 1 ? 'Tus carteras' : 'Tu cartera'}{saldo && <small>{eur(saldo).replace(/,\d\d €$/, ' €')}</small>}</>}
@@ -43,7 +43,7 @@ export default async function Cliente() {
           <Hero cliente={s.usuario} nombre={u.nombre} />
           <Panel cliente={s.usuario} gestora={u.gestor ? (usuario(u.gestor)?.nombre ?? null) : null} porSuCuenta={ficha.canal === 'por_su_cuenta'} />
         </>}
-        chat={<Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Faro te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />}
+        chat={<Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Hedge te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />}
       />
     </div>
   );
@@ -53,8 +53,8 @@ type Servicio = 'asesorada' | 'no_asesorada' | 'discrecional';
 
 /** Lo que Faro puede hacer, dicho al cliente (lo aplica el guardián, esto solo lo explica). */
 function nota(s: Set<Servicio>): string {
-  if (s.size > 1) return 'Cada cartera tiene su servicio: en la asesorada Faro puede llevar tus propuestas a tu gestor; en las demás, informa.';
-  if (s.has('asesorada')) return 'Cartera asesorada: Faro informa, simula y lleva tus propuestas a tu gestor, que te contesta aquí.';
-  if (s.has('no_asesorada')) return 'Cartera no asesorada: Faro te informa y calcula lo que tú elijas, pero no te dice qué hacer.';
-  return 'Gestión discrecional: decide tu gestor dentro del mandato; Faro te explica qué hace y por qué.';
+  if (s.size > 1) return 'Cada cartera tiene su servicio: en la asesorada Hedge puede llevar tus propuestas a tu gestor; en las demás, informa.';
+  if (s.has('asesorada')) return 'Cartera asesorada: Hedge informa, simula y lleva tus propuestas a tu gestor, que te contesta aquí.';
+  if (s.has('no_asesorada')) return 'Cartera no asesorada: Hedge te informa y calcula lo que tú elijas, pero no te dice qué hacer.';
+  return 'Gestión discrecional: decide tu gestor dentro del mandato; Hedge te explica qué hace y por qué.';
 }

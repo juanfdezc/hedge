@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  * Las dos vistas están siempre montadas (solo se ocultan), para que el chat no pierda la conversación al cambiar.
  * Cuando el panel le pasa algo a Faro (`faro:escribir`, `faro:preguntar`), la pestaña cambia sola a Faro.
  */
-export function Pestanas({ panel, chat, nombrePanel, nombreChat = 'Faro', inicio, tipo }: {
+export function Pestanas({ panel, chat, nombrePanel, nombreChat = 'Hedge', inicio, tipo }: {
   panel: React.ReactNode; chat: React.ReactNode;
   /** Lo que dicen las pestañas en el móvil. */
   nombrePanel: React.ReactNode; nombreChat?: React.ReactNode;

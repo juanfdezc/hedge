@@ -29,11 +29,11 @@ const SI_NO_ASESORADA = 'Lo que sí puede hacer: enseñar cómo va cada producto
 const SI_DISCRECIONAL = 'Lo que sí puede hacer: explicar qué tiene y por qué (posiciones, rentabilidad, vision_comite) y pasarle a su gestor lo que el cliente quiera decirle (derivar_a_gestor).';
 const POR_QUE: Record<string, Partial<Record<Servicio, string>>> = {
   crear_propuesta: {
-    no_asesorada: `En una cartera no asesorada Faro informa y simula, pero no propone cambios: sería asesoramiento, y el banco no lo presta en este servicio. ${SI_NO_ASESORADA}`,
+    no_asesorada: `En una cartera no asesorada Hedge informa y simula, pero no propone cambios: sería asesoramiento, y el banco no lo presta en este servicio. ${SI_NO_ASESORADA}`,
     discrecional: `En una cartera de gestión discrecional las decisiones las toma el gestor dentro del mandato. ${SI_DISCRECIONAL}`,
   },
   comparar_con_modelo: {
-    no_asesorada: `En una cartera no asesorada Faro no la compara con la cartera modelo de su perfil, porque sería una recomendación personalizada. ${SI_NO_ASESORADA}`,
+    no_asesorada: `En una cartera no asesorada Hedge no la compara con la cartera modelo de su perfil, porque sería una recomendación personalizada. ${SI_NO_ASESORADA}`,
   },
   simular_operacion: {
     discrecional: `En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dentro del mandato. ${SI_DISCRECIONAL}`,
@@ -41,7 +41,7 @@ const POR_QUE: Record<string, Partial<Record<Servicio, string>>> = {
 };
 
 /** Un cliente que invierte por su cuenta no tiene gestor ni visión de la casa: qué le contesta Faro y qué sí puede hacer. */
-const POR_SU_CUENTA = 'Este cliente usa Faro por su cuenta, sin gestor ni asesoramiento: no hay nadie a quien pasarle la pregunta ni una visión de la casa que contarle. Lo que sí puede hacer Faro: enseñarle sus posiciones, su rentabilidad y sus impuestos, calcular lo que costaría una operación que él plantee (simular_operacion) y explicarle cómo le afecta un tema de mercado (como_me_afecta). Las decisiones son suyas.';
+const POR_SU_CUENTA = 'Este cliente usa Hedge por su cuenta, sin gestor ni asesoramiento: no hay nadie a quien pasarle la pregunta ni una visión de la casa que contarle. Lo que sí puede hacer Hedge: enseñarle sus posiciones, su rentabilidad y sus impuestos, calcular lo que costaría una operación que él plantee (simular_operacion) y explicarle cómo le afecta un tema de mercado (como_me_afecta). Las decisiones son suyas.';
 
 /** Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción. */
 export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}) {
@@ -78,8 +78,8 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, ctx:
   const fallo = (motivo: Extract<ResultadoHerramienta, { ok: false }>['motivo'], mensaje: string): ResultadoHerramienta => ({ ok: false, herramienta: nombre, motivo, mensaje });
   const h = HERRAMIENTAS.find((x) => x.nombre === nombre);
   if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
-  if (ctx.controles?.pausado) return fallo('no_permitida', 'El gestor ha pausado Faro para este cliente. Puede seguir hablando con su gestor.');
-  if (h.control && ctx.controles?.[h.control] === false) return fallo('no_permitida', 'El gestor ha desactivado esta función de Faro para este cliente.');
+  if (ctx.controles?.pausado) return fallo('no_permitida', 'El gestor ha pausado Hedge para este cliente. Puede seguir hablando con su gestor.');
+  if (h.control && ctx.controles?.[h.control] === false) return fallo('no_permitida', 'El gestor ha desactivado esta función de Hedge para este cliente.');
   const e = h.entrada.safeParse(entrada ?? {});
   if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   try {

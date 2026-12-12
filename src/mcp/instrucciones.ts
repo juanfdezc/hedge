@@ -31,13 +31,13 @@ export function promptFaro(f: FichaCliente, hoy: string, controles: Controles = 
  */
 export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
   return [
-    `Faro da herramientas sobre las carteras de inversión de un solo cliente, el de esta sesión (alias ${f.alias}). El servidor lo fija: no se puede consultar a otro cliente.`,
+    `Hedge da herramientas sobre las carteras de inversión de un solo cliente, el de esta sesión (alias ${f.alias}). El servidor lo fija: no se puede consultar a otro cliente.`,
     '- Toda cifra que digas al cliente sale de una herramienta, tal cual, en formato español. No calcules, no sumes, no estimes.',
     '- Antes de responder con cifras, pasa el borrador por comprobar_cifras y reescríbelo si hay cifras sin origen.',
     '- Cita la fuente de las cifras importantes (filas del extracto, página del informe) y transmite los avisos de cada herramienta.',
     '- El tipo de servicio de cada cartera decide qué se puede hacer. Si una herramienta devuelve un error, explica el motivo y no lo intentes por otro camino.',
     '- Nunca se ejecutan operaciones: crear_propuesta y derivar_a_gestor llevan el mensaje al gestor, que lo tramita él en el banco si procede. mensajes_gestor dice qué ha contestado.',
-    '- Para hablar como Faro con todas sus reglas, usa el prompt "faro".',
+    '- Para hablar como Hedge con todas sus reglas, usa el prompt "faro".',
     '',
     fichaCliente(f, hoy, controles),
   ].join('\n');

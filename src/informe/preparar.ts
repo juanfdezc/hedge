@@ -139,7 +139,7 @@ export async function prepararInforme(ctx: Contexto, o: OpcionesInforme = {}): P
   const gestora = privada ? ((await ctx.datos.agendaGestor?.(ctx.cliente))?.nombre ?? null) : null;
 
   const resumen = await libro.usar('resumen_cartera');
-  if (!resumen) throw new Error('No se puede preparar el informe: Faro no tiene datos de este cliente o está en pausa.');
+  if (!resumen) throw new Error('No se puede preparar el informe: Hedge no tiene datos de este cliente o está en pausa.');
   const carteras = resumen.datos.carteras as Record<string, any>[];
   const varias = carteras.length > 1;
   const conMovs = carteras.filter((k) => 'aportadoNeto' in k);
@@ -342,13 +342,13 @@ async function seccionReparto(libro: Libro, k: Record<string, any>, ficha: Ficha
       tipo: 'texto', partes: [
         `La cartera modelo es la que el comité de inversiones del banco propone para el perfil ${nombrePerfil(ficha.perfil).toLowerCase()}. `,
         `Donde más te separas es en ${CLASE[mayor].toLowerCase()}: `, libro.v(`resumen.${id}.peso.${mayor}`), ' frente a ', libro.v(`modelo.${mayor}.modelo`), '. ',
-        discrecional ? 'Es una cartera de gestión discrecional: estas decisiones las toma tu gestora dentro del mandato.' : 'Si quieres acercarte al modelo, Faro te calcula cómo y lo que costaría, y tu gestora decide contigo.',
+        discrecional ? 'Es una cartera de gestión discrecional: estas decisiones las toma tu gestora dentro del mandato.' : 'Si quieres acercarte al modelo, Hedge te calcula cómo y lo que costaría, y tu gestora decide contigo.',
       ],
     });
   } else {
     bloques.push({ tipo: 'texto', partes: [
       k.servicio === 'no_asesorada'
-        ? 'Es una cartera no asesorada: Faro no la compara con la cartera modelo del banco, porque sería una recomendación personalizada.'
+        ? 'Es una cartera no asesorada: Hedge no la compara con la cartera modelo del banco, porque sería una recomendación personalizada.'
         : 'No hay cartera modelo para tu perfil.',
     ] });
   }
@@ -465,7 +465,7 @@ async function seccionDeInforme(libro: Libro, k: Record<string, any>, varias: bo
   }
   const servicio = k.servicio === 'discrecional'
     ? 'La gestiona tu gestora dentro del mandato que firmaste.'
-    : k.servicio === 'no_asesorada' ? 'Es una cartera no asesorada: las decisiones son tuyas, y Faro informa y calcula.' : 'Es una cartera asesorada: tu gestora te propone y tú decides.';
+    : k.servicio === 'no_asesorada' ? 'Es una cartera no asesorada: las decisiones son tuyas, y Hedge informa y calcula.' : 'Es una cartera asesorada: tu gestora te propone y tú decides.';
   bloques.push({ tipo: 'texto', partes: [`${servicio} El banco solo manda la foto de esta cartera, sin sus movimientos: por eso aquí no hay trimestre, coste ni impuestos.`] });
   return { titulo: varias ? k.nombre : 'Tu cartera', subtitulo: `${SERVICIO[k.servicio as keyof typeof SERVICIO]} · informe del banco a ${fecha(k.fechaDatos)}`, bloques };
 }
@@ -479,11 +479,11 @@ function seccionComoLeer(libro: Libro, para: 'cliente' | 'gestora', privada: boo
     bloques: [
       {
         tipo: 'texto', partes: [
-          'Lo ha preparado Faro con los datos que manda tu banco. Cada cifra lleva un número pequeño: en las notas del final está de dónde sale y cómo se calcula. ',
-          'Ninguna cifra la escribe un modelo de lenguaje: las calcula el motor de Faro, que es el mismo que usa el chat. ',
+          'Lo ha preparado Hedge con los datos que manda tu banco. Cada cifra lleva un número pequeño: en las notas del final está de dónde sale y cómo se calcula. ',
+          'Ninguna cifra la escribe un modelo de lenguaje: las calcula el motor de Hedge, que es el mismo que usa el chat. ',
           privada
-            ? `Faro no da órdenes ni hace operaciones: lo que quieras cambiar lo hablas con ${gestora ? `tu gestora, ${gestora}` : 'tu gestor'}, que decide contigo y lo hace en el banco.`
-            : 'Faro no da órdenes ni hace operaciones, y no te recomienda qué hacer: las decisiones son tuyas.',
+            ? `Hedge no da órdenes ni hace operaciones: lo que quieras cambiar lo hablas con ${gestora ? `tu gestora, ${gestora}` : 'tu gestor'}, que decide contigo y lo hace en el banco.`
+            : 'Hedge no da órdenes ni hace operaciones, y no te recomienda qué hacer: las decisiones son tuyas.',
         ],
       },
       ...(avisos.length ? [{ tipo: 'avisos' as const, textos: avisos }] : []),

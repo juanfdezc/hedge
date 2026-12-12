@@ -88,7 +88,7 @@ describe('servidor MCP', () => {
     expect((await c.listPrompts()).prompts.map((p) => p.name)).toEqual(['faro']);
     const p = await c.getPrompt({ name: 'faro', arguments: { pregunta: '¿Cuánto vale mi cartera?' } });
     const t = (p.messages[0]!.content as { text: string }).text;
-    expect(t).toMatch(/^Eres Faro/);
+    expect(t).toMatch(/^Eres Hedge/);
     expect(t).toMatch(/pasa el borrador por comprobar_cifras/);
     expect(t).not.toMatch(/Un auditor comprueba cada número/);
     expect(t).toMatch(/Primera pregunta del cliente: ¿Cuánto vale mi cartera\?$/);

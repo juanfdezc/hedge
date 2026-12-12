@@ -8,7 +8,7 @@ import { CLASE, eur, fecha, pct, perfil } from './formato';
  * Pasa por el mismo bucle, guardián y auditor que el Claude de verdad, y la interfaz lo dice en pantalla.
  */
 export const llamarSimulado: Llamar = async (params, alTexto) => {
-  if ((params.system as { text: string }[] | undefined)?.[0]?.text.startsWith('Eres Faro, el asistente de una gestora')) return gestora(params.messages, alTexto);
+  if ((params.system as { text: string }[] | undefined)?.[0]?.text.startsWith('Eres Hedge, el asistente de una gestora')) return gestora(params.messages, alTexto);
   const ultimo = params.messages.at(-1)!;
   const resultados = resultadosDe(ultimo);
   const pregunta = ultimaPregunta(params.messages).toLowerCase();
@@ -164,7 +164,7 @@ function usar(llamadas: [string, unknown][]): BetaMessage {
 function entradaPropuesta(rs: Resultado[]) {
   const plan = rs.find((r) => r.ok && Array.isArray(r.datos?.paraProponer))?.datos;
   if (!plan?.paraProponer.length || plan.idoneidad?.idonea === false) return null;
-  return { motivo: 'Acercar la cartera a su perfil con el plan que calcula Faro: traspasos entre fondos primero, sin tributar', operaciones: plan.paraProponer };
+  return { motivo: 'Acercar la cartera a su perfil con el plan que calcula Hedge: traspasos entre fondos primero, sin tributar', operaciones: plan.paraProponer };
 }
 
 function mensaje(content: unknown[], stop: string): BetaMessage {
@@ -248,7 +248,7 @@ function redactar(rs: Resultado[]): string {
       for (const x of d.desvios) partes.push(`Además, en ${x.nombre} la renta variable pesa un ${pct(x.rentaVariable)} frente al ${pct(x.modelo)} de la cartera modelo de tu perfil.`);
     } else if (Array.isArray(d.hilos)) {
       const ultimo = d.hilos[0]?.mensajes.filter((m: any) => m.de === 'gestor').at(-1);
-      partes.push(!d.hilos.length ? 'No le has enviado nada a tu gestor a través de Faro.' : ultimo ? `Tu gestor te contestó el ${fecha(ultimo.fecha)}: «${ultimo.texto}». Estado: ${d.hilos[0].estado}.` : `Tu mensaje está ${d.hilos[0].estado}. Cuando te conteste, lo verás aquí.`);
+      partes.push(!d.hilos.length ? 'No le has enviado nada a tu gestor a través de Hedge.' : ultimo ? `Tu gestor te contestó el ${fecha(ultimo.fecha)}: «${ultimo.texto}». Estado: ${d.hilos[0].estado}.` : `Tu mensaje está ${d.hilos[0].estado}. Cuando te conteste, lo verás aquí.`);
     } else if (d.estado === 'enviada_al_gestor' && !d.operaciones) {
       partes.push('Se lo he pasado a tu gestor. Si hay que hacer algo, lo hace él en el banco. Cuando te conteste, su respuesta aparecerá aquí.');
     } else if (d.estado === 'no_enviada' && d.idoneidad) {

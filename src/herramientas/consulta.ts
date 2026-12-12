@@ -220,7 +220,7 @@ export const rentabilidad = definir({
       return {
         datos: { fuente: 'informe del banco', fecha: u.fecha, rentabilidadAnioPct: r.pctDirecto('anio', 'Rentabilidad del año según el informe', u.rentAnioPct, [pdf(u.fichero, u.pagina)]) },
         cifras: r.cifras,
-        avisos: ['Es la cifra que publica el banco; Faro no tiene los movimientos de esta cartera para recalcularla.', ...avisoServicio(ctx)],
+        avisos: ['Es la cifra que publica el banco; Hedge no tiene los movimientos de esta cartera para recalcularla.', ...avisoServicio(ctx)],
       };
     }
     const c = await cargarCartera(ctx);

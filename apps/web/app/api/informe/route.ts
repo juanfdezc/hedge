@@ -22,7 +22,7 @@ export async function GET(req: Request) {
       { datos: await datos(), cliente, controles: controlesDe(cliente) },
       { trimestre, para: s.rol === 'gestor' ? 'gestora' : 'cliente', nombre: usuario(cliente)?.nombre ?? cliente },
     );
-    const nombre = `Faro - ${inf.cliente.nombre} - ${inf.trimestre ?? inf.fechaDatos}.pdf`;
+    const nombre = `Hedge - ${inf.cliente.nombre} - ${inf.trimestre ?? inf.fechaDatos}.pdf`;
     return new Response(new Blob([(await informePdf(inf)) as BlobPart]), {
       headers: {
         'content-type': 'application/pdf',

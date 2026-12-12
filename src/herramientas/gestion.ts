@@ -7,12 +7,12 @@ import { definir } from './tipos';
  * Faro no ejecuta nada ni pide aprobaciones: lleva lo que el cliente quiere decir a su gestor, que lo ve, contesta y,
  * si hay que hacer algo, lo hace él en el banco. Cuando el siguiente extracto trae la operación, el hilo queda confirmado. La respuesta del gestor le llega al cliente en el chat.
  */
-const AVISO_HILO = 'Tu gestor lo verá en su bandeja. Si decide hacer algo, lo tramita él en el banco: Faro no ejecuta nada. Cuando conteste, su respuesta aparecerá en este chat.';
+const AVISO_HILO = 'Tu gestor lo verá en su bandeja. Si decide hacer algo, lo tramita él en el banco: Hedge no ejecuta nada. Cuando conteste, su respuesta aparecerá en este chat.';
 
 export const crearPropuesta = definir({
   nombre: 'crear_propuesta',
   descripcion:
-    'Envía al gestor una propuesta de cambios (ventas, traspasos, aportaciones) que el cliente quiere hacer. Recalcula las cifras con el motor y se las manda al gestor junto con el mensaje del cliente: Faro no ejecuta nada. Solo en carteras asesoradas y cuando el cliente lo pide.',
+    'Envía al gestor una propuesta de cambios (ventas, traspasos, aportaciones) que el cliente quiere hacer. Recalcula las cifras con el motor y se las manda al gestor junto con el mensaje del cliente: Hedge no ejecuta nada. Solo en carteras asesoradas y cuando el cliente lo pide.',
   entrada: z.object({
     cartera: z.string().optional().describe('Id de la cartera'),
     motivo: z.string().min(10).max(600).describe('Por qué se propone, en palabras del cliente o de la conversación'),
@@ -51,11 +51,11 @@ export const crearPropuesta = definir({
 export const derivarAGestor = definir({
   nombre: 'derivar_a_gestor',
   descripcion:
-    'Envía un mensaje del cliente a su gestor humano, con un resumen de la conversación. Úsala cuando el cliente quiera decirle algo a su gestor o hablar con él, quiera una recomendación que Faro no puede dar en su tipo de servicio, o falten datos.',
+    'Envía un mensaje del cliente a su gestor humano, con un resumen de la conversación. Úsala cuando el cliente quiera decirle algo a su gestor o hablar con él, quiera una recomendación que Hedge no puede dar en su tipo de servicio, o falten datos.',
   entrada: z.object({
     cartera: z.string().optional(),
     motivo: z.enum(['pide_gestor', 'recomendacion', 'faltan_datos', 'queja', 'otro']),
-    resumen: z.string().min(10).max(1200).describe('Lo que el cliente quiere decir o preguntar a su gestor y lo que Faro le ha contestado, sin datos personales'),
+    resumen: z.string().min(10).max(1200).describe('Lo que el cliente quiere decir o preguntar a su gestor y lo que Hedge le ha contestado, sin datos personales'),
   }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
   soloBancaPrivada: true,
@@ -71,7 +71,7 @@ const ESTADO = { nuevo: 'enviado, sin leer', visto: 'leído por el gestor', resp
 export const mensajesGestor = definir({
   nombre: 'mensajes_gestor',
   descripcion:
-    'Lo que el cliente ha enviado a su gestor a través de Faro y lo que este ha contestado: estado de cada mensaje (sin leer, leído, contestado o ya hecho según el extracto del banco) y sus respuestas. Para preguntas como "¿me ha contestado mi gestora?" o "¿en qué quedó lo del traspaso?".',
+    'Lo que el cliente ha enviado a su gestor a través de Hedge y lo que este ha contestado: estado de cada mensaje (sin leer, leído, contestado o ya hecho según el extracto del banco) y sus respuestas. Para preguntas como "¿me ha contestado mi gestora?" o "¿en qué quedó lo del traspaso?".',
   entrada: z.object({ cartera: z.string().optional() }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
   soloBancaPrivada: true,
@@ -86,7 +86,7 @@ export const mensajesGestor = definir({
         })),
       },
       cifras: [],
-      avisos: hilos.length ? ['Los textos del gestor son suyos: transmítelos tal cual y sin cambiar sus cifras; si da una cifra, di que la da él.'] : ['El cliente no ha enviado nada a su gestor a través de Faro.'],
+      avisos: hilos.length ? ['Los textos del gestor son suyos: transmítelos tal cual y sin cambiar sus cifras; si da una cifra, di que la da él.'] : ['El cliente no ha enviado nada a su gestor a través de Hedge.'],
     };
   },
 });

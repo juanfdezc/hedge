@@ -3,8 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Mascota } from './Mascota';
 
-type Faro = 'acoplado' | 'amplio' | 'plegado';
-interface Controles { faro: Faro; estrecho: boolean; ampliar: () => void; reducir: () => void; plegar: () => void }
+type ModoFaro = 'acoplado' | 'amplio' | 'plegado';
+interface Controles { faro: ModoFaro; estrecho: boolean; ampliar: () => void; reducir: () => void; plegar: () => void }
 
 /** Lo que el chat necesita para pintar sus botones de ampliar, reducir y plegar. Sin consola (el cliente), no hay. */
 const ControlesFaro = createContext<Controles | null>(null);
@@ -17,7 +17,7 @@ const ControlesFaro = createContext<Controles | null>(null);
  * El chat siempre está montado: plegarlo no pierde la conversación ni su «Mientras no mirabas».
  */
 export function ConsolaGestora({ consola, chat, aviso }: { consola: React.ReactNode; chat: React.ReactNode; aviso: string }) {
-  const [faro, setFaro] = useState<Faro>('acoplado');
+  const [faro, setFaro] = useState<ModoFaro>('acoplado');
   const [estrecho, setEstrecho] = useState(false);
   useEffect(() => {
     const m = window.matchMedia('(max-width: 1199px)');
@@ -46,12 +46,12 @@ export function ConsolaGestora({ consola, chat, aviso }: { consola: React.ReactN
     <ControlesFaro.Provider value={controles}>
       <div className="consola" data-faro={faro}>
         <div className="lado-consola">{consola}</div>
-        <aside className="lado-faro" aria-label="Faro de la gestora">{chat}</aside>
+        <aside className="lado-faro" aria-label="Hedge de la gestora">{chat}</aside>
         {enBarra && (
-          <button className="lanzador" onClick={abrir} aria-label="Abrir Faro">
+          <button className="lanzador" onClick={abrir} aria-label="Abrir Hedge">
             <Mascota estado="quieto" />
             <span>
-              <b>Pregúntale a Faro</b>
+              <b>Pregúntale a Hedge</b>
               <small>{aviso}</small>
             </span>
           </button>
@@ -70,8 +70,8 @@ export function BotonesFaro() {
     <span style={{ display: 'inline-flex', gap: 6 }}>
       {c.faro === 'amplio'
         ? <button className="boton-cabeza" onClick={c.reducir} title="Volver a ver la consola al lado">Reducir</button>
-        : <button className="boton-cabeza" onClick={c.ampliar} title="Que Faro ocupe lo principal">Ampliar</button>}
-      <button className="boton-cabeza" onClick={c.plegar} title="Recoger Faro en una barra">Plegar</button>
+        : <button className="boton-cabeza" onClick={c.ampliar} title="Que Hedge ocupe lo principal">Ampliar</button>}
+      <button className="boton-cabeza" onClick={c.plegar} title="Recoger Hedge en una barra">Plegar</button>
     </span>
   );
 }

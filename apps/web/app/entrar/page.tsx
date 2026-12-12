@@ -16,12 +16,12 @@ interface Resumen {
   carteras: { id: string; nombre: string; servicio: Servicio; valor: string; porClase?: Record<string, string> }[];
 }
 
-const COLOR_SERVICIO: Record<Servicio, string> = { asesorada: 'var(--violeta)', no_asesorada: 'var(--cian)', discrecional: 'var(--tinta)' };
-const COLOR_CLASE: Record<string, string> = { renta_variable: '#6a4ff0', renta_fija: '#0a8fbe', liquidez: '#b4b2c6', oro: '#d9a441', alternativos: '#d33d82' };
+const COLOR_SERVICIO: Record<Servicio, string> = { asesorada: 'var(--acento)', no_asesorada: 'var(--cian)', discrecional: 'var(--tinta)' };
+const COLOR_CLASE: Record<string, string> = { renta_variable: 'var(--acento)', renta_fija: '#0a8fbe', liquidez: '#b4b2c6', oro: '#d9a441', alternativos: '#cf7571' };
 const QUE_HACE: Record<Servicio, string> = {
-  asesorada: 'Faro informa, simula y lleva propuestas al gestor',
-  no_asesorada: 'Faro informa y calcula; no aconseja',
-  discrecional: 'Decide el gestor; Faro lo explica',
+  asesorada: 'Hedge informa, simula y lleva propuestas al gestor',
+  no_asesorada: 'Hedge informa y calcula; no aconseja',
+  discrecional: 'Decide el gestor; Hedge lo explica',
 };
 
 /** Una pregunta para probar a cada cliente: lo que mejor enseña su tipo de servicio. */
@@ -86,14 +86,14 @@ export default async function Entrar() {
         </div>
         <p style={{ flex: '1 1 360px', margin: 0, fontSize: 15, color: 'var(--gris)', lineHeight: 1.55 }}>
           Esta página solo existe en la demo, para entrar como cada persona. Un cliente de verdad no la ve:
-          abre Faro desde la app de su banco, ya identificado, y solo ve sus carteras.
+          abre Hedge desde la app de su banco, ya identificado, y solo ve sus carteras.
         </p>
       </header>
 
-      <section aria-label="Cómo llega Faro al cliente" style={{ display: 'flex', flexWrap: 'wrap', gap: 20, padding: '22px 26px', borderRadius: 28, background: 'var(--tinta)', color: '#fff' }}>
-        <Paso n="1" titulo="El banco le pasa los datos" texto="Extractos, fichas e informes del comité llegan solos a Faro: carpeta, API o conector MCP." />
-        <Paso n="2" titulo="El cliente entra desde su app" texto="Su banco ya sabe quién es. Faro habla con él con cifras del motor, cada una con su fuente." />
-        <Paso n="3" titulo="El gestor manda" texto="Decide qué puede hacer Faro, recibe las propuestas y las hace él en el banco." />
+      <section aria-label="Cómo llega Hedge al cliente" style={{ display: 'flex', flexWrap: 'wrap', gap: 20, padding: '22px 26px', borderRadius: 28, background: 'var(--tinta)', color: '#fff' }}>
+        <Paso n="1" titulo="El banco le pasa los datos" texto="Extractos, fichas e informes del comité llegan solos a Hedge: carpeta, API o conector MCP." />
+        <Paso n="2" titulo="El cliente entra desde su app" texto="Su banco ya sabe quién es. Hedge habla con él con cifras del motor, cada una con su fuente." />
+        <Paso n="3" titulo="El gestor manda" texto="Decide qué puede hacer Hedge, recibe las propuestas y las hace él en el banco." />
       </section>
 
       <section aria-labelledby="clientes" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -123,12 +123,12 @@ export default async function Entrar() {
                     <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                       <span className="punto" style={{ background: COLOR_SERVICIO[s] }} />
                       <b style={{ fontWeight: 600 }}>{SERVICIO[s]}</b>
-                      <span style={{ color: 'var(--gris)' }}>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Faro informa y calcula; la decisión es suya'}</span>
+                      <span style={{ color: 'var(--gris)' }}>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Hedge informa y calcula; la decisión es suya'}</span>
                     </span>
                   ))}
                 </span>
                 <span style={{ marginTop: 'auto', fontSize: 13, padding: '10px 14px', borderRadius: 16, background: 'var(--suave)', color: 'var(--tinta)' }}>
-                  <span className="mono" style={{ fontSize: 10, color: 'var(--violeta-osc)' }}>PRUEBA A PREGUNTARLE</span>
+                  <span className="mono" style={{ fontSize: 10, color: 'var(--acento-osc)' }}>PRUEBA A PREGUNTARLE</span>
                   <br />«{pruebaPara(servicios, !u.gestor)}»
                 </span>
               </button>
@@ -149,7 +149,7 @@ export default async function Entrar() {
                   <span>
                     <b style={{ fontSize: 18, fontWeight: 600 }}>{u.nombre}</b>
                     <br />
-                    <span style={{ fontSize: 13, opacity: 0.85 }}>Consola: alertas, mensajes de sus clientes y «Faro, bajo control»</span>
+                    <span style={{ fontSize: 13, opacity: 0.85 }}>Consola: alertas, mensajes de sus clientes y «Hedge, bajo control»</span>
                   </span>
                 </span>
                 <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>CLIENTES</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{clientes.length}</b></span>

@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-12.f4';
+export const VERSION_PLANTILLAS = '2026-12-13.f1';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -223,7 +223,7 @@ const QUE_VENDER: Plantilla = {
     const d = ok(rs, 'posiciones');
     const solo = porSuCuenta(ficha);
     const partes = [solo
-      ? 'No puedo decirte qué vender: eso sería asesoramiento, y Faro no asesora. Lo que sí puedo es darte los datos para que decidas tú.'
+      ? 'No puedo decirte qué vender: eso sería asesoramiento, y Hedge no asesora. Lo que sí puedo es darte los datos para que decidas tú.'
       : 'En tu cartera no asesorada no puedo decirte qué vender: eso sería asesoramiento, y con este servicio el banco no te lo presta. Lo que sí puedo es darte los datos para que decidas tú.'];
     if (d?.posiciones?.length) {
       partes.push(`Cómo va cada producto sobre lo que te costó (datos a ${fecha(d.fechaDatos)}):`);
@@ -752,7 +752,7 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
   if (!p) throw new Error(`No hay respuesta fija «${id}» para este cliente`);
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}) };
   if (op.controles?.pausado) {
-    return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => porSuCuenta(ficha) ? 'Faro está en pausa por ahora. Tus datos siguen en la app de tu entidad.' : 'Tu gestor ha pausado Faro por ahora. Puedes escribirle directamente y te responderá él.' }, op);
+    return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => porSuCuenta(ficha) ? 'Hedge está en pausa por ahora. Tus datos siguen en la app de tu entidad.' : 'Tu gestor ha pausado Hedge por ahora. Puedes escribirle directamente y te responderá él.' }, op);
   }
   return turnoFijo(conv, {
     pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha),
@@ -880,7 +880,7 @@ const COMPENSAR: PlantillaGestora = {
     return [`En ${d.anio}:`, d.carteras.map((k: Obj) => k.compensable
       ? `- ${k.cliente} ha realizado ${eur(k.saldoRealizado)} y tiene pérdidas latentes en ${k.conPerdidas.map((p: Obj) => `${p.producto} (${eur(p.latente)})`).join(', ')}: podría compensar ${eur(k.compensable)}.`
       : `- ${k.cliente} tiene un saldo de ${eur(k.saldoRealizado)} y podría realizar ${eur(k.aprovechable)} de ganancias sin pagar más impuestos.`).join('\n'),
-    'Para realizar una pérdida en un fondo hace falta un reembolso, no un traspaso, y cuidado con la regla de recompra (dos meses en valores cotizados y un año en los demás, art. 33.5). Es una estimación con lo que hay en Faro: no conoce sus otras rentas.'].join('\n\n');
+    'Para realizar una pérdida en un fondo hace falta un reembolso, no un traspaso, y cuidado con la regla de recompra (dos meses en valores cotizados y un año en los demás, art. 33.5). Es una estimación con lo que hay en Hedge: no conoce sus otras rentas.'].join('\n\n');
   },
 };
 

@@ -26,7 +26,7 @@ export async function temasPedidos(datos: Datos, texto: string): Promise<Tema[]>
   const temas = (await datos.temas?.()) ?? [];
   const elegidos = temasDe(temas, texto);
   if (!elegidos.length) {
-    throw new ErrorHerramienta('no_encontrada', `No reconozco ningún tema en «${texto}». Los que Faro sabe cruzar con una cartera son: ${temas.map((t) => t.nombre[0]!.toLowerCase() + t.nombre.slice(1)).join(', ')}.`);
+    throw new ErrorHerramienta('no_encontrada', `No reconozco ningún tema en «${texto}». Los que Hedge sabe cruzar con una cartera son: ${temas.map((t) => t.nombre[0]!.toLowerCase() + t.nombre.slice(1)).join(', ')}.`);
   }
   return elegidos;
 }
@@ -128,7 +128,7 @@ export async function vistaDelBanco(datos: Datos, t: Tema) {
   };
 }
 
-export const AVISO_TEMA = 'Qué productos tocan el tema se decide por su nombre o su clase (supuesto): Faro no tiene la composición de los fondos. Esto dice cuánto hay expuesto, no qué va a pasar: Faro no hace previsiones.';
+export const AVISO_TEMA = 'Qué productos tocan el tema se decide por su nombre o su clase (supuesto): Hedge no tiene la composición de los fondos. Esto dice cuánto hay expuesto, no qué va a pasar: Hedge no hace previsiones.';
 
 export const ENTRADA_TEMA = z.object({
   tema: z.string().min(2).max(300).describe('El tema o la noticia, con las palabras de quien pregunta: «el petróleo», «sube el Brent un 3 %», «los tipos», «China»'),

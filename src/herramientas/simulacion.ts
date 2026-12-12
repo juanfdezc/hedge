@@ -203,7 +203,7 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
       };
     }
   }
-  avisos.push('Simulación: no se ha ejecutado nada. Faro nunca opera; cualquier orden la da el cliente o su gestor.');
+  avisos.push('Simulación: no se ha ejecutado nada. Hedge nunca opera; cualquier orden la da el cliente o su gestor.');
   const destinos = ops.flatMap((o) => (o.tipo === 'traspaso' ? [o.destino] : o.tipo === 'aportacion' && o.isin ? [o.isin] : []))
     .map((isin) => ({ isin, nombre: productos[isin]?.nombre ?? isin, clase: productos[isin]?.clase ?? null, supuesto: !!productos[isin]?.clasificacion_supuesta }));
   return { datos: { fecha, operaciones: detalle, total, movimientosFicticios: ficticios.length }, cifras: r.cifras, avisos: [...new Set([...avisos, ...avisoServicio(ctx)])], destinos };

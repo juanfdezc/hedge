@@ -25,8 +25,8 @@ export async function informePdf(inf: Informe): Promise<Uint8Array> {
     size: 'A4', bufferPages: true, autoFirstPage: true,
     margins: { top: MARGEN.arriba, bottom: MARGEN.abajo, left: MARGEN.izq, right: MARGEN.der },
     info: {
-      Title: winAnsi(`${inf.titulo} · ${inf.periodo}`), Author: 'Faro', Subject: winAnsi(`Cartera de ${inf.cliente.nombre}`),
-      Creator: `Faro (motor ${inf.versiones.motor}, informe ${inf.versiones.informe})`, CreationDate: new Date(`${inf.generado}T12:00:00Z`),
+      Title: winAnsi(`${inf.titulo} · ${inf.periodo}`), Author: 'Hedge', Subject: winAnsi(`Cartera de ${inf.cliente.nombre}`),
+      Creator: `Hedge (motor ${inf.versiones.motor}, informe ${inf.versiones.informe})`, CreationDate: new Date(`${inf.generado}T12:00:00Z`),
     },
     lang: 'es-ES', displayTitle: true,
   } as PDFKit.PDFDocumentOptions);
@@ -518,11 +518,11 @@ class Pintor {
       d.page.margins.bottom = 0;
       const y = d.page.height - 40;
       d.moveTo(MARGEN.izq, y - 8).lineTo(d.page.width - MARGEN.der, y - 8).lineWidth(0.4).strokeColor(C.linea).stroke();
-      const izq = `Faro · ${inf.cliente.nombre} · ${inf.periodo} · preparado el ${fechaEs(inf.generado)}`;
+      const izq = `Hedge · ${inf.cliente.nombre} · ${inf.periodo} · preparado el ${fechaEs(inf.generado)}`;
       this.t(izq, MARGEN.izq, y, { s: 7, c: C.suave });
       const pag = `Página ${i - r.start + 1} de ${r.count}`;
       this.t(pag, d.page.width - MARGEN.der - this.w(pag, F.r, 7), y, { s: 7, c: C.suave });
-      this.t('Faro informa y calcula; no da órdenes ni hace operaciones. No es una recomendación de inversión.', MARGEN.izq, y + 10, { s: 6.5, c: C.suave });
+      this.t('Hedge informa y calcula; no da órdenes ni hace operaciones. No es una recomendación de inversión.', MARGEN.izq, y + 10, { s: 6.5, c: C.suave });
       d.page.margins.bottom = bajo;
     }
   }

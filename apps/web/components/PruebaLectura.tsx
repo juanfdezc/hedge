@@ -41,7 +41,7 @@ export function PruebaLectura({ ultimo }: { ultimo: UltimoInforme | null }) {
         <div style={{ flex: '1 1 420px' }}>
           <h2 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em' }}>¿Lee bien un extracto que no ha visto nunca?</h2>
           <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.55, maxWidth: 680 }}>
-            Faro se inventa clientes con su historia completa (compras, ventas, traspasos, aportaciones) y escribe sus extractos como los exportarían
+            Hedge se inventa clientes con su historia completa (compras, ventas, traspasos, aportaciones) y escribe sus extractos como los exportarían
             bancos distintos, algunos inventados en el momento: otras columnas, otro orden, fechas y decimales a la inglesa, con o sin ISIN.
             Como sabe la verdad, compara al céntimo lo que lee. Y le mete ficheros rotos a propósito para ver si los para.
           </p>
@@ -76,7 +76,7 @@ export function PruebaLectura({ ultimo }: { ultimo: UltimoInforme | null }) {
             ))}
           </div>
           <details>
-            <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--gris)' }}>Qué ha dicho Faro de cada fichero roto</summary>
+            <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--gris)' }}>Qué ha dicho Hedge de cada fichero roto</summary>
             <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
               {r.casosRotos.map((c) => (
                 <li key={c.que}>

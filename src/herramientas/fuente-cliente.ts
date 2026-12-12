@@ -42,7 +42,7 @@ export class FuentesCliente {
         ? `Informe del banco «${nombreInforme(e.fichero)}».`
         : 'El informe de tu cartera que manda el banco.';
       case 'norma': return `Lo que dice la ley: ${e.texto}.`;
-      case 'supuesto': return `Estimación de Faro: ${e.texto.replace(/\.$/, '')}.`;
+      case 'supuesto': return `Estimación de Hedge: ${e.texto.replace(/\.$/, '')}.`;
     }
   }
 

@@ -24,7 +24,7 @@ export function BotonFuente({ fuente, titulo, compacto = false }: { fuente: Fuen
   return (
     <>
       <button type="button" onClick={() => setAbierto(true)} className="mono" title={`Abrir ${fuente.fichero}`}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 0, cursor: 'pointer', fontSize: compacto ? 11 : 12, padding: compacto ? '6px 10px' : '8px 12px', borderRadius: 12, background: 'var(--violeta-claro)', color: 'var(--violeta-osc)', textAlign: 'left' }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 0, cursor: 'pointer', fontSize: compacto ? 11 : 12, padding: compacto ? '6px 10px' : '8px 12px', borderRadius: 12, background: 'var(--acento-claro)', color: 'var(--acento-osc)', textAlign: 'left' }}>
         <Icono pdf={fuente.tipo === 'pdf'} /> {texto}
       </button>
       {abierto && <VisorFuente fuente={fuente} titulo={titulo} alCerrar={() => setAbierto(false)} />}

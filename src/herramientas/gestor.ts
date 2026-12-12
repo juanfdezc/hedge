@@ -133,7 +133,7 @@ const misClientes = herramienta({
     return {
       datos: {
         clientes: lista,
-        patrimonio: r.eur('patrimonio', 'Patrimonio de todos tus clientes con Faro', total, evTotal, 'suma de las carteras, cada una a la fecha de sus datos'),
+        patrimonio: r.eur('patrimonio', 'Patrimonio de todos tus clientes con Hedge', total, evTotal, 'suma de las carteras, cada una a la fecha de sus datos'),
         umbralFueraDePerfilPp: UMBRAL_FUERA_DE_PERFIL,
       },
       cifras: [...cifras, ...r.cifras],
@@ -147,7 +147,7 @@ const ESTADOS_PENDIENTES = new Set(['nuevo', 'visto']);
 const mensajesClientes = herramienta({
   nombre: 'mensajes_clientes',
   descripcion:
-    'Lo que tus clientes te han dicho a través de Faro: propuestas (con lo que calculó el motor y su idoneidad) y consultas, con su estado (nuevo, visto, respondido, confirmado por el extracto) y la conversación. Por defecto, las pendientes de contestar.',
+    'Lo que tus clientes te han dicho a través de Hedge: propuestas (con lo que calculó el motor y su idoneidad) y consultas, con su estado (nuevo, visto, respondido, confirmado por el extracto) y la conversación. Por defecto, las pendientes de contestar.',
   entrada: z.object({ todos: z.boolean().optional().describe('También las ya respondidas y confirmadas'), cliente: cliente.optional() }),
   async ejecutar(e, ctx) {
     if (e.cliente) await fichaDe(ctx, e.cliente);
@@ -336,7 +336,7 @@ const buscarInformesGestora = herramienta({
 
 /** Qué hacer con cada cliente según el servicio de la cartera expuesta: textos fijos, sin cifras. */
 const QUE_HACER: Record<Servicio, string> = {
-  asesorada: 'Llámale: repasad cómo le afecta y, si conviene cambiar algo, Faro prepara la simulación con sus impuestos.',
+  asesorada: 'Llámale: repasad cómo le afecta y, si conviene cambiar algo, Hedge prepara la simulación con sus impuestos.',
   discrecional: 'Cuéntale cómo lo está llevando la gestión de su mandato: las decisiones son tuyas.',
   no_asesorada: 'Puedes avisarle de su exposición, sin recomendarle nada: en esta cartera no hay asesoramiento. Si quiere consejo, ofrécele el servicio.',
 };
@@ -607,7 +607,7 @@ const costesDeCliente = herramienta({
 const misCitas = herramienta({
   nombre: 'mis_citas',
   descripcion:
-    'Tus citas con clientes pedidas a través de Faro, desde hoy: las que esperan tu confirmación y las confirmadas, con el cliente, la hora, cómo (videollamada, teléfono u oficina) y el tema. Para "¿qué citas tengo?" o "¿quién me ha pedido cita?". Para preparar una, usa preparar_reunion.',
+    'Tus citas con clientes pedidas a través de Hedge, desde hoy: las que esperan tu confirmación y las confirmadas, con el cliente, la hora, cómo (videollamada, teléfono u oficina) y el tema. Para "¿qué citas tengo?" o "¿quién me ha pedido cita?". Para preparar una, usa preparar_reunion.',
   entrada: z.object({ cliente: cliente.optional() }),
   async ejecutar(e, ctx) {
     if (e.cliente) await fichaDe(ctx, e.cliente);
@@ -616,7 +616,7 @@ const misCitas = herramienta({
       .filter((h) => ctx.clientes.includes(h.cliente) && h.cita && h.cita.estado !== 'otra_hora' && h.cita.inicio.slice(0, 10) >= hoy)
       .sort((a, b) => a.cita!.inicio.localeCompare(b.cita!.inicio))
       .map((h) => ({ hilo: h.id, cliente: h.cliente, cuando: cuandoTexto(h.cita!.inicio), inicio: h.cita!.inicio, fin: h.cita!.fin, modo: MODOS[h.cita!.modo], tema: h.cita!.tema, estado: h.cita!.estado === 'pedida' ? 'por confirmar' : 'confirmada' }));
-    return { datos: { citas }, cifras: [], avisos: citas.length ? [] : ['No tienes citas pedidas a través de Faro desde hoy.'] };
+    return { datos: { citas }, cifras: [], avisos: citas.length ? [] : ['No tienes citas pedidas a través de Hedge desde hoy.'] };
   },
 });
 

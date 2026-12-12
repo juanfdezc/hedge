@@ -7,7 +7,7 @@ export interface CifraDelGrafico { id: string; etiqueta: string; valor: string; 
 interface Serie { nombre: string; cifras: (string | null)[] }
 export interface DefGrafico { tipo: 'barras' | 'linea' | 'puntos'; titulo: string; unidad: 'EUR' | '%'; etiquetas: string[]; series: Serie[]; nota?: string }
 
-const COLORES = ['var(--violeta)', 'var(--cian)', 'var(--gris-claro)'];
+const COLORES = ['var(--acento)', 'var(--cian)', 'var(--gris-claro)'];
 const texto = (v: string, u: string) => (u === 'EUR' ? eur(v) : pct(v));
 /** Para los ejes: «28.910 €» sin céntimos. */
 const corto = (n: number, u: string) => (u === 'EUR' ? `${eur(Math.round(n).toFixed(2)).replace(/,00 €$/, ' €')}` : `${Math.round(n)} %`);
@@ -129,7 +129,7 @@ function Linea<C extends CifraDelGrafico>({ def, valor, alCitar }: { def: DefGra
 
 /** El color de cada clase de activo, el mismo en todo Faro. */
 const COLOR_CLASE: Record<string, string> = {
-  'renta variable': 'var(--violeta)', 'renta fija': 'var(--cian)', liquidez: 'var(--gris-claro)', alternativos: '#d33d82', oro: '#d4a017',
+  'renta variable': 'var(--acento)', 'renta fija': 'var(--cian)', liquidez: 'var(--gris-claro)', alternativos: '#cf7571', oro: '#d4a017',
 };
 const colorClase = (e: string, i: number) => COLOR_CLASE[e.toLowerCase()] ?? COLORES[i % COLORES.length]!;
 

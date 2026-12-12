@@ -169,7 +169,7 @@ describe('Productos sin ISIN', () => {
     expect(isinValido(raro)).toBe(true);
     expect(b.movimientos[1]!.isin).toBe(raro);
     expect(vanguard).toMatch(/^QZ/);
-    expect(a.avisos.map((x) => x.mensaje).join(' · ')).toMatch(/encaja con varios productos \(IE0032620787, IE00B1G3DH73\): Faro no elige/);
+    expect(a.avisos.map((x) => x.mensaje).join(' · ')).toMatch(/encaja con varios productos \(IE0032620787, IE00B1G3DH73\): Hedge no elige/);
   });
 });
 

@@ -31,14 +31,14 @@ function Linea({ puntos }: { puntos: { fecha: string; valor: string; aportado: s
   return (
     <figure style={{ margin: '18px 0 0' }} aria-label="Cómo ha ido tu cartera, mes a mes">
       <svg viewBox={`0 0 ${W} ${H}`} className="linea-hero" preserveAspectRatio="none" role="img">
-        <path d={`${valor} L${x(puntos.length - 1)},${H} L${x(0)},${H} Z`} fill="var(--violeta)" opacity="0.08" />
+        <path d={`${valor} L${x(puntos.length - 1)},${H} L${x(0)},${H} Z`} fill="var(--acento)" opacity="0.08" />
         <path d={camino('aportado')} fill="none" stroke="var(--gris-claro)" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
-        <path className="trazo-hero" d={valor} fill="none" stroke="var(--violeta)" strokeWidth="3" vectorEffect="non-scaling-stroke" pathLength={1} />
+        <path className="trazo-hero" d={valor} fill="none" stroke="var(--acento)" strokeWidth="3" vectorEffect="non-scaling-stroke" pathLength={1} />
       </svg>
       <figcaption className="mono pie-hero">
         <span>{mes(puntos[0]!.fecha)}</span>
         <span className="leyenda-hero">
-          <span><i style={{ width: 12, height: 3, borderRadius: 2, background: 'var(--violeta)' }} />Valor</span>
+          <span><i style={{ width: 12, height: 3, borderRadius: 2, background: 'var(--acento)' }} />Valor</span>
           <span><i style={{ width: 12, height: 0, borderTop: '2px dashed var(--gris-claro)' }} />Lo que has aportado</span>
         </span>
         <span>{mes(puntos.at(-1)!.fecha)}</span>
