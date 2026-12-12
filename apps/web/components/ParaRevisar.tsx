@@ -29,9 +29,9 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
   const pedir = (a: { pregunta: string; plantilla: string }) => window.dispatchEvent(new CustomEvent('faro:preguntar', { detail: { texto: a.pregunta, plantilla: a.plantilla } }));
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 12px', margin: '6px 4px 0' }}>
-        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Para revisar</h2>
-        <span style={{ fontSize: 13, color: 'var(--gris)' }}>Faro lo ha calculado con el motor. Tú decides qué se hace.</span>
+      <div className="titulo-seccion">
+        <h2>Para revisar</h2>
+        <span>Faro lo ha calculado con el motor. Tú decides qué se hace.</span>
       </div>
       {!vivas.length && (
         <p className="tarjeta" style={{ fontSize: 15, color: 'var(--gris)' }}>Todo revisado. Faro te avisará aquí cuando entre algo nuevo.</p>
@@ -39,20 +39,16 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
       <div className="tarjetas-revisar">
         {vivas.map((t) => (
           <article key={t.id} className="tarjeta entra">
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <b style={{ fontSize: 17, flex: 1, minWidth: 120 }}>{t.cliente}</b>
+            <b className="nombre">{t.cliente}</b>
+            <div className="etiquetas">
               {t.etiquetas.map((e) => (
-                <span key={e.texto} className="mono" style={{ fontSize: 11, letterSpacing: '0.05em', padding: '4px 10px', borderRadius: 10, background: TONO[e.tono].fondo, color: TONO[e.tono].tinta }}>{e.texto}</span>
+                <span key={e.texto} className="mono" style={{ background: TONO[e.tono].fondo, color: TONO[e.tono].tinta }}>{e.texto}</span>
               ))}
             </div>
-            <dl>
-              <dt>Qué pasa</dt>
-              <dd>{t.motivos.map((m) => <span key={m} style={{ display: 'block' }}>{m}</span>)}</dd>
-              {t.cifras && <><dt>En cifras</dt><dd>{t.cifras}</dd></>}
-              <dt>Faro propone</dt>
-              <dd>{t.propone}</dd>
-            </dl>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 'auto' }}>
+            <div className="dato"><span>Qué pasa</span>{t.motivos.map((m) => <p key={m}>{m}</p>)}</div>
+            <div className="dato">{t.cifras && <><span>En cifras</span><p>{t.cifras}</p></>}</div>
+            <div className="dato"><span>Faro propone</span><p>{t.propone}</p></div>
+            <div className="botones">
               {t.accion && <button className="boton oscuro" onClick={() => pedir(t.accion!)}>{t.accion.texto}</button>}
               <button className="boton" onClick={() => setFuera((f) => [...f, t.id])}>Descartar</button>
             </div>

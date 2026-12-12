@@ -5,6 +5,7 @@ import { eur, pct } from 'faro/formato';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { type DefGrafico, Grafico } from './Grafico';
+import { BotonesFaro } from './ConsolaGestora';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
 
@@ -403,6 +404,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         </div>
         {simulado && <span className="mono" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 10, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>CLAUDE SIMULADO · SIN API</span>}
         <span className="nota-chat" style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--gris)', maxWidth: 340, textAlign: 'right' }}>{nota}</span>
+        {gestor && <BotonesFaro />}
       </div>
 
       <div ref={caja} className="conversacion" style={{ position: 'relative', flex: 1, minHeight: 0, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>

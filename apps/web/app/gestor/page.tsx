@@ -6,12 +6,11 @@ import { Chat } from '@/components/Chat';
 import { sugerenciasGestora } from 'faro/agente';
 import { Mascota } from '@/components/Mascota';
 import { ParaRevisar, type Tarjeta } from '@/components/ParaRevisar';
-import { Pestanas } from '@/components/Pestanas';
+import { ConsolaGestora, PartesConsola } from '@/components/ConsolaGestora';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
-import Link from 'next/link';
 import { controlesPropios, datos, fuentes, novedades, pausaGeneral } from '@/lib/servidor';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
@@ -38,61 +37,9 @@ function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado 
   );
 }
 
-/** «Faro, bajo control»: qué puede hacer Faro con cada cliente, y el botón para pararlo con todos. Lo aplica el guardián, no el prompt. */
-function BajoControl({ clientes, elegido }: { clientes: { alias: string; servicios: Set<string>; pausado: boolean }[]; elegido: string }) {
-  const general = pausaGeneral();
-  const c = controlesPropios(elegido);
-  const cu = usuario(elegido)!;
-  const asesorada = clientes.find((x) => x.alias === elegido)?.servicios.has('asesorada') ?? false;
-  const apagado = general || !!c.pausado;
-  return (
-    <section id="bajo-control" className="tarjeta" style={{ borderRadius: 32, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <Mascota estado={general ? 'dormido' : 'quieto'} />
-        <div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Faro, bajo control</h2>
-          <p style={{ fontSize: 14, color: 'var(--gris)' }}>Decide qué puede hacer. Páralo con un toque. Vale al momento en el chat y en el MCP.</p>
-        </div>
-      </div>
-      <nav aria-label="Cliente" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {clientes.map((x) => {
-          const u = usuario(x.alias)!;
-          const sel = x.alias === elegido;
-          return (
-            <Link key={x.alias} href={`/gestor?control=${x.alias}#bajo-control`} scroll={false} aria-current={sel ? 'true' : undefined}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 999, fontSize: 14, textDecoration: 'none', border: '1px solid var(--linea)', background: sel ? 'var(--tinta)' : 'transparent', color: sel ? '#fff' : 'var(--tinta)' }}>
-              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: general || x.pausado ? 'var(--gris)' : 'var(--cian)' }} />
-              {u.nombre}
-            </Link>
-          );
-        })}
-      </nav>
-      <div>
-        <Interruptor cliente={elegido} control="proponer" activo={c.proponer !== false && asesorada} deshabilitado={apagado || !asesorada}
-          titulo="Proponer cambios" detalle={asesorada ? 'Solo en carteras asesoradas. Tú decides y lo haces en el banco.' : `Solo en carteras asesoradas: ${cu.nombre} no tiene ninguna.`} />
-        <Interruptor cliente={elegido} control="eventos" activo={c.eventos !== false} deshabilitado={apagado}
-          titulo="Avisar al cliente de eventos" detalle="Comité, bancos centrales, desvíos de su perfil. Sin que pregunte, al entrar." />
-        <Interruptor cliente={elegido} control="fiscalidad" activo={c.fiscalidad !== false} deshabilitado={apagado}
-          titulo="Responder sobre fiscalidad" detalle="Con el motor fiscal y su fuente. También las simulaciones." />
-        <Interruptor cliente={elegido} control="pausado" activo={!c.pausado} deshabilitado={general}
-          titulo={`Faro con ${cu.nombre}`} detalle={c.pausado ? 'En pausa: no contesta nada a este cliente.' : 'Activo con este cliente.'} />
-      </div>
-      <form action={cambiarPausaGeneral}>
-        <button className="boton" style={{ width: '100%', justifyContent: 'center', padding: '16px 20px', fontSize: 16, fontWeight: 600, borderRadius: 20, background: general ? 'var(--violeta)' : 'var(--tinta)', color: '#fff', border: 0 }}>
-          {general ? 'Reactivar Faro' : 'Pausar Faro'}
-        </button>
-        <p style={{ fontSize: 12, color: 'var(--gris)', textAlign: 'center', marginTop: 8 }}>
-          {general ? 'Faro está parado con todos tus clientes. Tus hilos y los datos siguen aquí.' : 'Lo para con todos tus clientes a la vez, en el chat y por MCP.'}
-        </p>
-      </form>
-    </section>
-  );
-}
-
-export default async function Gestor({ searchParams }: { searchParams: Promise<{ control?: string }> }) {
+export default async function Gestor() {
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') redirect('/entrar');
-  const { control } = await searchParams;
   const general = pausaGeneral();
   const u = usuario(s.usuario)!;
   const d = await datos();
@@ -115,133 +62,139 @@ export default async function Gestor({ searchParams }: { searchParams: Promise<{
   const tarjetas = paraRevisar(clientes);
   const bienvenida = await resumenDeEntrada({ carteras, revisar: tarjetas.length, sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias) });
 
+  const nombreDe = (a: string) => usuario(a)?.nombre ?? a;
+  const conMensaje = new Set(abiertos.map((h) => h.cliente));
+
+  const hoy = (
+    <>
+      <ParaRevisar tarjetas={tarjetas} />
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="titulo-seccion">
+          <h2>Mensajes de tus clientes</h2>
+          <span>Te llegan a través de Faro. Tú contestas y, si hay que hacer algo, lo haces en el banco.</span>
+        </div>
+        {!hilos.length && (
+          <div className="tarjeta" style={{ display: 'flex', alignItems: 'center', gap: 14, borderRadius: 26 }}>
+            <Mascota estado="dormido" />
+            <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Faro te lo traerá aquí con las cifras ya calculadas.</p>
+          </div>
+        )}
+        {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
+      </section>
+      <Alertas clientes={clientes} />
+    </>
+  );
+
+  const listaClientes = (
+    <>
+      <div className="titulo-seccion">
+        <h2>Tus clientes</h2>
+        <span>Los que te ha pasado la entidad. Abre uno para decidir qué puede hacer Faro con él: vale al momento en el chat y en el MCP.</span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {clientes.map(({ alias, resumen, rv, controles }) => (
+          <FichaCliente key={alias} alias={alias} resumen={resumen} rv={rv} pausado={general || !!controles.pausado} mensaje={conMensaje.has(alias)} />
+        ))}
+      </div>
+      <ResumenFuentes />
+    </>
+  );
+
   return (
     <div className="app">
       <Cabecera titulo="Consola del gestor" nombre={u.nombre} iniciales={u.iniciales} gestor />
-      <Pestanas tipo="gestora" inicio="panel"
-        nombrePanel={<>Consola{abiertos.length ? <small>{abiertos.length} por contestar</small> : null}</>}
-        nombreChat="Tu Faro"
-        panel={<>
-        <section className="tarjeta" style={{ borderRadius: 32, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div>
-            <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Faro</div>
-            <div className="cifra-grande" style={{ fontSize: 'clamp(36px, 7vw, 52px)', marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
-            <div style={{ fontSize: 14, color: 'var(--gris)', marginTop: 6 }}>{clientes.length} clientes · {carteras} carteras · valoración de cada cartera a la fecha de sus datos</div>
-          </div>
-          <div className="kpis-gestora">
-            <div style={{ background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
-              <span style={{ color: '#E4DDFF' }}>Sin leer</span>
-              <b>{sinLeer}</b>
-              <span style={{ color: '#E4DDFF' }}>mensajes de clientes</span>
+      <ConsolaGestora
+        aviso={bienvenida[0] ?? 'Pregúntale por tus clientes.'}
+        consola={<>
+          <section className="tarjeta cabeza-consola">
+            <div className="saldo-consola">
+              <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Faro</div>
+              <div className="cifra-grande" style={{ fontSize: 'clamp(34px, 5vw, 48px)', marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
+              <div style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>{clientes.length} clientes · {carteras} carteras · cada una a la fecha de sus datos</div>
             </div>
-            <div style={{ background: 'var(--naranja-claro)' }}>
-              <span style={{ color: '#7A2E0A' }}>Por contestar</span>
-              <b style={{ color: 'var(--naranja)' }}>{abiertos.length}</b>
-              <span style={{ color: '#7A2E0A' }}>de tus clientes</span>
+            <form action={cambiarPausaGeneral} className="pausa-general">
+              <button className="sw" role="switch" aria-checked={!general} aria-label={general ? 'Reactivar Faro con todos tus clientes' : 'Pausar Faro con todos tus clientes'}><i /></button>
+              <span><b>{general ? 'Faro en pausa' : 'Faro activo'}</b><small>{general ? 'con todos tus clientes' : 'Páralo con todos a la vez'}</small></span>
+            </form>
+            <div className="kpis-gestora">
+              <div style={{ background: 'var(--violeta)', color: '#fff', boxShadow: '0 10px 24px rgba(106,79,240,.3)' }}>
+                <span style={{ color: '#E4DDFF' }}>Sin leer</span>
+                <b>{sinLeer}</b>
+                <span style={{ color: '#E4DDFF' }}>mensajes de clientes</span>
+              </div>
+              <div style={{ background: 'var(--naranja-claro)' }}>
+                <span style={{ color: '#7A2E0A' }}>Por contestar</span>
+                <b style={{ color: 'var(--naranja)' }}>{abiertos.length}</b>
+                <span style={{ color: '#7A2E0A' }}>de tus clientes</span>
+              </div>
+              <div style={{ background: 'var(--tinta)', color: '#fff' }}>
+                <span style={{ color: '#A9AECB' }}>Fuera de perfil</span>
+                <b>{fueraDePerfil} <small style={{ fontSize: 16, color: '#A9AECB' }}>de {clientes.filter((c) => c.rv).length}</small></b>
+                <span style={{ color: '#A9AECB' }}>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</span>
+              </div>
             </div>
-            <div style={{ background: 'var(--tinta)', color: '#fff' }}>
-              <span style={{ color: '#A9AECB' }}>Fuera de perfil</span>
-              <b>{fueraDePerfil} <small style={{ fontSize: 16, color: '#A9AECB' }}>de {clientes.filter((c) => c.rv).length}</small></b>
-              <span style={{ color: '#A9AECB' }}>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</span>
-            </div>
-          </div>
-        </section>
-
-        <ParaRevisar tarjetas={tarjetas} />
-
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ margin: '8px 4px 0' }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700 }}>Lo que tus clientes te dicen a través de Faro</h2>
-            <p style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>Faro no ejecuta nada. Tú contestas y, si hay que hacer algo, lo haces en el banco. Tu respuesta le aparece al cliente en su chat, y cuando el extracto del banco trae la operación, Faro le avisa de que ya está hecha.</p>
-          </div>
-          {!hilos.length && (
-            <div className="tarjeta" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <Mascota estado="dormido" />
-              <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Faro te lo traerá aquí con las cifras ya calculadas.</p>
-            </div>
-          )}
-          {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
-        </section>
-
-        <Alertas clientes={clientes} />
-
-        <BajoControl
-          clientes={clientes.map((c) => ({ alias: c.alias, servicios: new Set(c.resumen?.carteras.map((k) => k.servicio)), pausado: !!c.controles.pausado }))}
-          elegido={clientes.some((c) => c.alias === control) ? control! : clientes[0]!.alias} />
-
-        <ResumenFuentes />
-
-        <section className="tarjeta" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '20px 24px 8px' }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Clientes</h2>
-            <p style={{ fontSize: 13, color: 'var(--gris)' }}>Los que te ha pasado la entidad, con la fecha de sus datos.</p>
-          </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 14 }}>
-              <thead>
-                <tr style={{ textAlign: 'left', color: 'var(--gris)', fontSize: 12 }}>
-                  {['Cliente', 'Patrimonio', 'Servicio', 'Renta variable', 'Faro'].map((h) => <th key={h} scope="col" style={{ padding: '10px 24px', fontWeight: 500 }}>{h}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {clientes.map(({ alias, resumen, rv, controles }) => {
-                  const cu = usuario(alias)!;
-                  const servicios = new Set(resumen?.carteras.map((k) => k.servicio));
-                  return (
-                    <tr key={alias} style={{ borderTop: '1px solid var(--linea)', verticalAlign: 'top' }}>
-                      <th scope="row" style={{ padding: '14px 24px', textAlign: 'left', fontWeight: 600 }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <span className="avatar" style={{ width: 36, height: 36, fontSize: 12, boxShadow: 'none', cursor: 'default' }}>{cu.iniciales}</span>
-                          <span>{cu.nombre}<br /><span style={{ fontSize: 12, color: 'var(--gris)', fontWeight: 400 }}>{resumen ? `${perfil(resumen.perfil)}${resumen.perfilEscala ? ` (${resumen.perfilEscala})` : ''}` : ''}</span></span>
-                        </span>
-                      </th>
-                      <td style={{ padding: '14px 24px', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        {resumen ? eur(resumen.valorTotal ?? resumen.carteras[0]!.valor) : '—'}
-                        <br /><span className="mono" style={{ fontSize: 11, color: 'var(--gris)', fontWeight: 400 }}>a {resumen ? fecha(resumen.carteras[0]!.fechaDatos) : '—'}</span>
-                      </td>
-                      <td style={{ padding: '14px 24px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                          {resumen?.carteras.map((k) => (
-                            <span key={k.id}>
-                              <span style={{ display: 'inline-flex', padding: '2px 8px', borderRadius: 8, background: k.servicio === 'discrecional' ? 'var(--tinta)' : k.servicio === 'asesorada' ? 'var(--violeta-claro)' : 'var(--cian-claro)', color: k.servicio === 'discrecional' ? '#fff' : k.servicio === 'asesorada' ? 'var(--violeta-osc)' : 'var(--cian-osc)' }}>{SERVICIO[k.servicio]}</span>
-                              {servicios.size > 1 || resumen.carteras.length > 1 ? <span className="mono"> {eur(k.valor)}</span> : null}
-                              {k.servicioSupuesto ? <span style={{ color: 'var(--gris)' }}> · supuesto</span> : null}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td style={{ padding: '14px 24px', minWidth: 180 }}>
-                        {rv ? (
-                          <>
-                            <div style={{ fontSize: 13 }}><b>{pct(rv.cartera)}</b> <span style={{ color: 'var(--gris)' }}>· modelo {pct(rv.modelo)}</span></div>
-                            <div className="barra" style={{ height: 8 }}>
-                              <div style={{ height: 8, width: `${Math.min(100, Number(rv.cartera))}%` }} />
-                              <span style={{ left: `${Number(rv.modelo)}%`, height: 14, top: -3 }} />
-                            </div>
-                          </>
-                        ) : <span style={{ fontSize: 12, color: 'var(--gris)' }}>{servicios.has('asesorada') ? 'Sin detalle de posiciones en el informe' : 'Sin cartera modelo: no asesorada'}</span>}
-                      </td>
-                      <td style={{ padding: '14px 24px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-                          <span>{general || controles.pausado ? 'En pausa' : [controles.proponer === false || !servicios.has('asesorada') ? null : 'propone', controles.fiscalidad === false ? null : 'fiscalidad', controles.eventos === false ? null : 'avisos'].filter(Boolean).join(' · ') || 'Solo consulta'}</span>
-                          <Link href={`/gestor?control=${alias}#bajo-control`} scroll={false} style={{ color: 'var(--violeta-osc)' }}>Cambiar</Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+          </section>
+          <PartesConsola hoy={hoy} clientes={listaClientes} nHoy={tarjetas.length + abiertos.length} nClientes={clientes.length} />
         </>}
         chat={<Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
-          nombres={Object.fromEntries(clientes.map((c) => [c.alias, usuario(c.alias)?.nombre ?? c.alias]))}
+          nombres={Object.fromEntries(clientes.map((c) => [c.alias, nombreDe(c.alias)]))}
           nota="Analiza y prepara. No envía ni ejecuta nada."
           sugerencias={sugerenciasGestora(abiertos[0] ? usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined,
-            ((a) => a ? { alias: a, nombre: usuario(a)?.nombre ?? a } : undefined)(abiertos[0]?.cliente ?? clientes[0]?.alias))} />}
+            ((a) => a ? { alias: a, nombre: nombreDe(a) } : undefined)(abiertos[0]?.cliente ?? clientes[0]?.alias))} />}
       />
     </div>
+  );
+}
+
+/** Un cliente en la lista: patrimonio, servicio, renta variable frente al modelo y, al abrirlo, lo que Faro puede hacer con él. */
+function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean }) {
+  const cu = usuario(alias)!;
+  const general = pausaGeneral();
+  const c = controlesPropios(alias);
+  const servicios = new Set(resumen?.carteras.map((k) => k.servicio));
+  const asesorada = servicios.has('asesorada');
+  const apagado = general || !!c.pausado;
+  const estado = pausado ? 'En pausa' : [c.proponer === false || !asesorada ? null : 'propone', c.fiscalidad === false ? null : 'fiscalidad', c.eventos === false ? null : 'avisos'].filter(Boolean).join(' · ') || 'solo consulta';
+  return (
+    <details className="tarjeta ficha-cliente">
+      <summary>
+        <span className="avatar" style={{ width: 40, height: 40, fontSize: 13, boxShadow: 'none', cursor: 'inherit', flex: 'none' }}>{cu.iniciales}</span>
+        <span className="quien">
+          <b>{cu.nombre}{mensaje && <i className="punto" title="Tiene un mensaje por contestar" style={{ background: 'var(--violeta)', marginLeft: 8 }} />}</b>
+          <small>{resumen ? `${perfil(resumen.perfil)}${resumen.perfilEscala ? ` (${resumen.perfilEscala})` : ''}` : ''} · {[...servicios].map((x) => SERVICIO[x].toLowerCase()).join(', ')}</small>
+        </span>
+        <span className="rv">
+          {rv ? (
+            <>
+              <small><b>{pct(rv.cartera)}</b> renta variable · modelo {pct(rv.modelo)}</small>
+              <span className="barra" style={{ height: 6, display: 'block' }}>
+                <span style={{ display: 'block', height: 6, width: `${Math.min(100, Number(rv.cartera))}%` }} />
+                <span style={{ left: `${Number(rv.modelo)}%`, height: 12, top: -3 }} />
+              </span>
+            </>
+          ) : <small>{asesorada ? 'Sin detalle de posiciones' : 'Sin cartera modelo: no asesorada'}</small>}
+        </span>
+        <span className="importe">
+          <b>{resumen ? eur(resumen.valorTotal ?? resumen.carteras[0]!.valor) : '—'}</b>
+          <small>{estado}</small>
+        </span>
+      </summary>
+      <div className="controles-cliente">
+        <Interruptor cliente={alias} control="proponer" activo={c.proponer !== false && asesorada} deshabilitado={apagado || !asesorada}
+          titulo="Proponer cambios" detalle={asesorada ? 'Solo en carteras asesoradas. Tú decides y lo haces en el banco.' : `Solo en carteras asesoradas: ${cu.nombre} no tiene ninguna.`} />
+        <Interruptor cliente={alias} control="eventos" activo={c.eventos !== false} deshabilitado={apagado}
+          titulo="Avisar de eventos" detalle="Comité, bancos centrales y desvíos de su perfil. Sin que pregunte, al entrar." />
+        <Interruptor cliente={alias} control="fiscalidad" activo={c.fiscalidad !== false} deshabilitado={apagado}
+          titulo="Responder sobre fiscalidad" detalle="Con el motor fiscal y su fuente. También las simulaciones." />
+        <Interruptor cliente={alias} control="pausado" activo={!c.pausado} deshabilitado={general}
+          titulo={`Faro con ${cu.nombre}`} detalle={c.pausado ? 'En pausa: no le contesta nada.' : 'Activo con este cliente.'} />
+        {resumen && resumen.carteras.length > 1 && (
+          <p style={{ fontSize: 13, color: 'var(--gris)', paddingTop: 12, borderTop: '1px solid var(--linea)' }}>
+            {resumen.carteras.map((k) => `${k.nombre} (${SERVICIO[k.servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${eur(k.valor)}`).join(' · ')}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -319,8 +272,8 @@ function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEvento
   const fila = { display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderTop: '1px solid var(--linea)', fontSize: 14 } as const;
   const chip = (texto: string, fondo: string, color: string) => <span className="mono" style={{ flex: 'none', fontSize: 11, padding: '3px 8px', borderRadius: 8, background: fondo, color }}>{texto}</span>;
   return (
-    <section className="tarjeta" style={{ borderRadius: 28, padding: '22px 26px' }}>
-      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Lo que viene</h2>
+    <section className="tarjeta" style={{ borderRadius: 26, padding: '20px 24px' }}>
+      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Lo que viene</h2>
       <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las citas de los próximos días en el calendario del banco. A tus clientes se lo cuenta Faro al entrar, en palabras claras, si les dejas avisar de eventos.</p>
       {citas.map((x) => (
         <div key={x.fecha + x.evento} style={fila}>
@@ -352,16 +305,17 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
   const cu = usuario(h.cliente);
   const e = ESTADO[h.estado];
   return (
-    <article className="tarjeta" style={{ padding: 0, overflow: 'hidden', boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--violeta), 0 24px 60px rgba(106,79,240,.16)' : undefined }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '18px 24px', borderBottom: '1px solid var(--linea)' }}>
+    <details className="tarjeta hilo" open={h.estado === 'nuevo' || !!h.borrador} style={{ padding: 0, overflow: 'hidden', borderRadius: 26, boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--violeta), 0 24px 60px rgba(106,79,240,.16)' : undefined }}>
+      <summary style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '16px 22px' }}>
         <span className="avatar" style={{ width: 40, height: 40, boxShadow: 'none', cursor: 'default' }}>{cu?.iniciales ?? '?'}</span>
         <span style={{ display: 'flex', flexDirection: 'column' }}>
           <b style={{ fontWeight: 600, fontSize: 16 }}>{cu?.nombre ?? h.cliente} · {h.tipo === 'propuesta' ? 'propone un cambio' : MOTIVO[h.motivo] ?? 'consulta'}</b>
           <span style={{ fontSize: 13, color: 'var(--gris)' }}>{cartera ?? 'Todas sus carteras'}{h.tipo === 'propuesta' ? ` · ${h.motivo}` : ''}</span>
         </span>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, padding: '6px 12px', borderRadius: 12, background: e.fondo, color: e.color }}>{e.texto}</span>
-      </div>
-      <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <span className="ultimo">{h.mensajes.at(-1)?.texto}</span>
+      </summary>
+      <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: 16, borderTop: '1px solid var(--linea)' }}>
         {h.mensajes.map((m) => (
           m.de === 'faro' ? (
             <div key={m.id} style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '8px 14px', borderRadius: 14, background: 'var(--cian-claro)', color: 'var(--cian-osc)' }}>
@@ -401,7 +355,7 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
           ))}
         </ol>
       </div>
-    </article>
+    </details>
   );
 }
 
