@@ -24,6 +24,8 @@ export interface Conversacion {
   avisados?: string[];
   /** Todo lo que dieron las herramientas en la conversación: el auditor acepta cifras dichas en turnos anteriores. */
   evidencias: Evidencias;
+  /** Quién respondió el último turno: el código (respuesta fija) o el modelo. Un «¿y en…?» tras el modelo sigue con el modelo. */
+  carril?: 'fijo' | 'modelo';
 }
 
 export const nuevaConversacion = (): Conversacion => ({ mensajes: [], evidencias: { cifras: [], datos: [], usuario: [], gestor: [] } });

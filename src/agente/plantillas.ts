@@ -1,7 +1,7 @@
 import { CLASE, eur, fecha, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
-  type Canal, porSuCuenta, type ResultadoHerramienta, type Servicio,
+  type Canal, type Clase, CLASES, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar } from './auditor';
@@ -38,6 +38,20 @@ const dia = (x: Obj) => `${x.aproximada ? 'hacia el ' : 'el '}${fecha(x.fecha).s
 const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 /** "54.0" → "54,0" (puntos porcentuales, sin signo). */
 const puntos = (v: string) => pct(v.replace('-', '')).replace(' %', '');
+const rent = (v: string) => pct(v.startsWith('-') ? v : `+${v}`);
+
+/**
+ * Una tabla en markdown: la pinta el chat, la lee igual un harness por MCP y el auditor comprueba sus cifras como las del texto.
+ * `derecha`: columnas con cifras, alineadas a la derecha.
+ */
+export function tabla(cabecera: string[], filas: string[][], derecha: number[] = []): string {
+  const celda = (t: string) => t.replace(/\|/g, '/').replace(/\n/g, ' ');
+  return [
+    `| ${cabecera.map(celda).join(' | ')} |`,
+    `|${cabecera.map((_, i) => (derecha.includes(i) ? ' ---: ' : ' --- ')).join('|')}|`,
+    ...filas.map((f) => `| ${f.map(celda).join(' | ')} |`),
+  ].join('\n');
+}
 
 interface Plantilla {
   id: string;
@@ -135,11 +149,11 @@ const PERFIL: Plantilla = {
   redactar(rs, ficha) {
     const c = ok(rs, 'comparar_con_modelo');
     if (!c) return `Ahora no puedo compararlo: ${fallo(rs, 'comparar_con_modelo')}`;
-    const lineas = c.clases
+    const filas = c.clases
       .filter((k: Obj) => k.cartera !== '0.0' || k.modelo !== '0')
-      .map((k: Obj) => `- ${CLASE[k.clase as keyof typeof CLASE]}: tienes un ${pct(k.cartera)} y el modelo lleva un ${pct(k.modelo)}.`);
+      .map((k: Obj) => [CLASE[k.clase as keyof typeof CLASE], pct(k.cartera), pct(k.modelo)]);
     const mayor = c.clases.find((k: Obj) => k.clase === c.mayorDesvio);
-    const partes = [`Comparo tu cartera con la cartera modelo del banco para un perfil ${perfilTexto(c.perfil).toLowerCase()} (comité del ${fecha(c.comite)}):`, lineas.join('\n')];
+    const partes = [`Comparo tu cartera con la cartera modelo del banco para un perfil ${perfilTexto(c.perfil).toLowerCase()} (comité del ${fecha(c.comite)}):`, tabla(['Clase', 'Tú', 'Modelo'], filas, [1, 2])];
     if (mayor) partes.push(`Lo que más se aleja es ${CLASE[mayor.clase as keyof typeof CLASE].toLowerCase()}: ${puntos(mayor.desvio)} puntos ${mayor.desvio.startsWith('-') ? 'por debajo' : 'por encima'} del modelo.`);
     partes.push(servicios(ficha).has('asesorada')
       ? 'Si quieres, preparo una propuesta para acercarla a tu perfil, con lo que costaría en impuestos, y se la paso a tu gestor.'
@@ -186,8 +200,8 @@ const QUE_VENDER: Plantilla = {
       ? 'No puedo decirte qué vender: eso sería asesoramiento, y Faro no asesora. Lo que sí puedo es darte los datos para que decidas tú.'
       : 'En tu cartera no asesorada no puedo decirte qué vender: eso sería asesoramiento, y con este servicio el banco no te lo presta. Lo que sí puedo es darte los datos para que decidas tú.'];
     if (d?.posiciones?.length) {
-      partes.push(`Cómo va cada producto sobre lo que te costó (datos a ${fecha(d.fechaDatos)}):\n${d.posiciones.map((p: Obj) =>
-        `- ${p.nombre}: vale ${eur(p.valor)}, ${eur(p.latente, true)} (${pct(p.rentabilidad.startsWith('-') ? p.rentabilidad : `+${p.rentabilidad}`)}).`).join('\n')}`);
+      partes.push(`Cómo va cada producto sobre lo que te costó (datos a ${fecha(d.fechaDatos)}):`);
+      partes.push(tablaPosiciones(d.posiciones));
     }
     partes.push(solo
       ? 'Si me dices cuál te planteas vender, calculo lo que pagarías a Hacienda y cómo quedaría tu cartera. La decisión y la orden son tuyas, en la app de tu entidad.'
@@ -206,7 +220,10 @@ const CADA_CARTERA: Plantilla = {
     if (!r) return `Ahora no puedo mirarlo: ${fallo(rs, 'resumen_cartera')}`;
     return [
       `Según el informe del banco, tus carteras valen ${r.valorTotal ? eur(r.valorTotal) : 'lo siguiente'}${r.valorTotal ? ' en total' : ''}:`,
-      r.carteras.map((k: Obj) => `- ${k.nombre} (${SERVICIO[k.servicio as Servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${eur(k.valor)} a ${fecha(k.fechaDatos)}${k.rentabilidadAnioPct ? `, un ${pct(k.rentabilidadAnioPct)} en lo que va de año` : ''}.`).join('\n'),
+      tabla(['Cartera', 'Servicio', 'Valor', 'En el año'], r.carteras.map((k: Obj) => [
+        k.nombre, `${SERVICIO[k.servicio as Servicio]}${k.servicioSupuesto ? ' (supuesto)' : ''}`, k.valor ? eur(k.valor) : 'sin datos', k.rentabilidadAnioPct ? rent(k.rentabilidadAnioPct) : '—',
+      ]), [2, 3]),
+      `Datos a ${fecha(r.carteras.find((k: Obj) => k.fechaDatos)?.fechaDatos ?? '')}.`,
       '¿Quieres que mire alguna con más detalle?',
     ].join('\n\n');
   },
@@ -286,7 +303,93 @@ const VOLVER: Plantilla = {
   },
 };
 
+/** Producto, valor, peso y cómo va sobre lo que costó. Del extracto: con resultado; del informe del banco: con su grupo. */
+function tablaPosiciones(pos: Obj[]): string {
+  if (pos[0]?.nombre !== undefined) {
+    return tabla(['Producto', 'Valor', 'Peso', 'Resultado', 'Sobre lo invertido'], pos.map((p) => [
+      p.nombre, eur(p.valor), pct(p.peso), eur(p.latente, true), p.rentabilidad ? rent(p.rentabilidad) : '—',
+    ]), [1, 2, 3, 4]);
+  }
+  return tabla(['Producto', 'Tipo', 'Valor', 'Peso'], pos.map((p) => [p.producto, p.grupo ?? '—', eur(p.valor), pct(p.peso)]), [2, 3]);
+}
+
+const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * «¿Cuánto tengo en renta fija?» (o en renta variable, liquidez, oro…): los euros y el peso de esa clase, que suma el motor,
+ * y la tabla de los productos que la forman. De un informe del banco que agrupa por tipo de producto, no por clase de activo,
+ * no se inventa la clase: se dice así y se enseñan sus grupos.
+ */
+function porClase(cl: Clase): Plantilla {
+  const nombre = CLASE[cl].toLowerCase();
+  return {
+    id: `clase:${cl}`,
+    pregunta: `¿Cuánto tengo en ${nombre}?`,
+    para: () => true,
+    llamadas: (ficha) => [['resumen_cartera', {}], ...ficha.carteras.map((k): [string, Record<string, unknown>] => ['posiciones', { cartera: k.id }])],
+    redactar(rs, ficha) {
+      const r = ok(rs, 'resumen_cartera');
+      if (!r) return `Ahora no puedo mirarlo: ${fallo(rs, 'resumen_cartera')}`;
+      const varias = r.carteras.length > 1;
+      const partes: string[] = [];
+      for (const k of r.carteras as Obj[]) {
+        const de = varias ? `la ${k.nombre}` : 'tu cartera';
+        const pos = ok(rs, `posiciones:${k.id}`);
+        if (k.importePorClase) {
+          const importe: string = k.importePorClase[cl];
+          if (importe === '0.00') {
+            partes.push(`${varias ? `En la ${k.nombre} no tienes` : 'No tienes'} nada en ${nombre} (datos a ${fecha(k.fechaDatos)}).`);
+            continue;
+          }
+          partes.push(`${varias ? `En la ${k.nombre} tienes` : 'Tienes'} **${eur(importe)}** en ${nombre}, el ${pct(k.porClase[cl])} de ${de} (datos a ${fecha(k.fechaDatos)}).`);
+          if (cl === 'liquidez') partes.push('Es el efectivo que no está invertido en ningún producto.');
+          const suyas = (pos?.posiciones ?? []).filter((p: Obj) => p.clase === cl);
+          if (suyas.length) partes.push(tablaPosiciones(suyas));
+        } else if (pos?.porGrupo) {
+          // El informe dice tipos de producto. Si un grupo se llama como la clase, eso sí lo dice el banco.
+          const igual = pos.porGrupo.find((g: Obj) => normal(g.grupo) === normal(CLASE[cl]));
+          if (igual) partes.push(`En la ${k.nombre}, el informe del banco pone **${eur(igual.valor)}** en ${igual.grupo}, el ${pct(igual.peso)} (datos a ${fecha(k.fechaDatos)}).`);
+          else {
+            partes.push(`De la ${k.nombre}, el informe del banco agrupa por tipo de producto, no por clase de activo, así que no puedo decirte cuánto es ${nombre} sin suponerlo. Así se reparte (datos a ${fecha(k.fechaDatos)}):`);
+            partes.push(tabla(['Tipo de producto', 'Valor', 'Peso'], pos.porGrupo.map((g: Obj) => [g.grupo, eur(g.valor), pct(g.peso)]), [1, 2]));
+          }
+        } else partes.push(`De la ${k.nombre} no tengo el detalle de lo que contiene.`);
+      }
+      if (r.carteras.some((k: Obj) => k.importePorClase)) partes.push('Valorado al precio de la última operación de cada producto: el extracto no trae cotizaciones de hoy.');
+      if (!varias && servicios(ficha).has('asesorada')) partes.push('¿Quieres compararlo con lo que lleva la cartera modelo de tu perfil?');
+      return partes.join('\n\n');
+    },
+  };
+}
+const POR_CLASE = CLASES.map(porClase);
+
+/** «¿Cómo va cada producto?»: la tabla de posiciones de cada cartera, sin opinar sobre ninguno. */
+const CADA_PRODUCTO: Plantilla = {
+  id: 'cada_producto',
+  pregunta: '¿Cómo va cada producto?',
+  para: () => true,
+  llamadas: (ficha) => ficha.carteras.map((k): [string, Record<string, unknown>] => ['posiciones', { cartera: k.id }]),
+  redactar(rs, ficha) {
+    const partes: string[] = [];
+    const varias = ficha.carteras.length > 1;
+    for (const k of ficha.carteras) {
+      const d = ok(rs, `posiciones:${k.id}`);
+      if (!d) {
+        partes.push(`${varias ? `De la ${k.nombre}: ` : ''}ahora no puedo mirarlo (${fallo(rs, `posiciones:${k.id}`)}).`);
+        continue;
+      }
+      partes.push(`${varias ? `**${k.nombre}**, ` : ''}datos a ${fecha(d.fechaDatos)}${d.fuente ? ', según el informe del banco' : ''}:`);
+      partes.push(tablaPosiciones(d.posiciones));
+      if (d.fuente) partes.push('El informe no trae lo que costó cada producto, así que no puedo decirte cuánto ganas en cada uno.');
+    }
+    return partes.join('\n\n');
+  },
+};
+
 const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER];
+/** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`). */
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE];
+const plantillaDeCliente = (id: string) => [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].find((x) => x.id === id);
 
 /** Los botones del chat del cliente, según el servicio y el tipo de cliente. Enviar una propuesta va al modelo: hay que confirmar qué quiere decir. */
 export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
@@ -329,6 +432,8 @@ async function turnoFijo(
     }
     emitir({ tipo: 'resultado', id, nombre, ok: r.ok, ...(r.ok ? {} : { mensaje: r.mensaje }), cifras: r.ok ? r.cifras : [] });
     rs.set(nombre, r);
+    // La misma herramienta en varias carteras: cada una, también por su nombre y cartera («posiciones:lucia»).
+    if (typeof entrada.cartera === 'string') rs.set(`${nombre}:${entrada.cartera}`, r);
   }
   let texto = t.redactar(rs);
   let auditoria = auditar(texto, conv.evidencias);
@@ -340,6 +445,7 @@ async function turnoFijo(
   }
   emitir({ tipo: 'texto', delta: texto });
   conv.mensajes.push({ role: 'assistant', content: texto });
+  if (!t.apertura) conv.carril = 'fijo';
   traza.ms = Date.now() - t0;
   const ids = new Set(auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])));
   const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
@@ -348,12 +454,21 @@ async function turnoFijo(
   return respuesta;
 }
 
-export interface OpcionesPlantilla extends Contexto, OpcionesFijas {}
+export interface OpcionesPlantilla extends Contexto, OpcionesFijas {
+  /** Lo que escribió el cliente, si la pregunta la reconoció el código: queda en la historia con sus palabras. */
+  pregunta?: string;
+}
+
+/** ¿Vale la plantilla para estas carteras y este tipo de cliente? */
+export function plantillaValida(id: string, ficha: FichaCliente): boolean {
+  const p = plantillaDeCliente(id);
+  return !!p && sirve(p, ficha);
+}
 
 /** ¿Existe la plantilla y vale para este cliente? (Si no, la pregunta va al modelo con su texto.) */
 export async function plantillaCliente(datos: Datos, cliente: string, id: string): Promise<{ pregunta: string } | null> {
   const ficha = await datos.cliente(cliente);
-  const p = PLANTILLAS_CLIENTE.find((x) => x.id === id);
+  const p = plantillaDeCliente(id);
   return ficha && p && sirve(p, ficha) ? { pregunta: p.pregunta } : null;
 }
 
@@ -361,7 +476,8 @@ export async function plantillaCliente(datos: Datos, cliente: string, id: string
 export async function responderPlantilla(conv: Conversacion, id: string, op: OpcionesPlantilla): Promise<Respuesta> {
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
-  const p = PLANTILLAS_CLIENTE.find((x) => x.id === id && sirve(x, ficha));
+  const fija = plantillaDeCliente(id);
+  const p = fija && sirve(fija, ficha) ? { ...fija, pregunta: op.pregunta ?? fija.pregunta } : null;
   if (!p) throw new Error(`No hay respuesta fija «${id}» para este cliente`);
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
   if (op.controles?.pausado) {
