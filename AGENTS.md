@@ -41,6 +41,7 @@ pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale de
 pnpm web                             # la web en el primer puerto libre; FARO_CLAUDE=simulado pnpm web para probarla sin API
 python3 scripts/portada-desde-lienzo.py   # regenera la portada de la web desde el lienzo (docs/diseno/portada.dc.html)
 pnpm evals                           # evals sin modelo: extractos de bancos inventados y barreras. --agente --real y --enrutador --real gastan (evals/README.md)
+pnpm lunes                           # el lunes de la gestora con el lote simulado; --real usa la API por lotes (gasta, a mitad de precio)
 pnpm ataque                          # Hedge se ataca a sí mismo (cada noche en GitHub Actions): huecos en evals/ataques/hallados.json. --real gasta
 ```
 
@@ -57,6 +58,7 @@ src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): gu
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
                   escrita y aprobada → frase aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande),
                   plantillas.ts, aprendidas.ts y escritas.ts (lo que el modelo contesta dos veces, escrito como fijo; lo aprueba la gestora)
+src/lunes/        el lunes de la gestora: lo que decide el código, el lote de la noche, el auditor y el almacén
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita) y pdf.ts (lo dibuja con pdfkit)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)
 apps/web/         Next.js 16: app/cliente y app/gestor, app/api/chat (SSE) y app/api/mcp; lib/servidor.ts (estado en memoria),

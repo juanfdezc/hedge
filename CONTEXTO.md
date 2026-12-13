@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (TWR frente a TIR, §7af, la idea 8 de I+D+i: lo que costó el momento de entrar; ¿lo ha entendido?, §7ae, la idea 7; objetivos y compromisos vigilados, §7ad, la idea 6; las barreras se atacan solas cada noche, §7ac, la idea 5; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 8 están hechas. Siguiente, la idea 9 y la 10, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después, que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (el lunes de la gestora, §7ag, la idea 9 de I+D+i: trabajo nocturno con la API por lotes; TWR frente a TIR, §7af, la idea 8: lo que costó el momento de entrar; ¿lo ha entendido?, §7ae, la idea 7; objetivos y compromisos vigilados, §7ad, la idea 6; las barreras se atacan solas cada noche, §7ac, la idea 5; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 9 están hechas. Siguiente, la idea 10; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después, que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -59,6 +59,7 @@
 | 5ab | **Objetivos y compromisos vigilados** (§7ad): memoria con propósito; objetivos del cliente (meta, aportación, retirada, colchón) vigilados con el extracto sin previsiones, compromisos de la gestora (el extracto los da por hechos) y sus notas privadas; «Tus objetivos», la ficha de la consola, respuestas fijas y saludos; 377 tests | ✅ con Claude simulado |
 | 5ac | **¿Lo ha entendido?** (§7ae): glosario de 38 palabras y `que_significa`; el código nota si el cliente se pierde («¿qué es la TIR?», «no lo entiendo», repetir) y lo aclara sin modelo o con una nota al modelo; palabras que se tocan en el chat; dudas sin texto para la gestora y, sin nombres, en Fuentes; 390 tests | ✅ con Claude simulado |
 | 5ad | **TWR frente a TIR** (§7af): la de sus productos (TWR por tramos entre aportaciones) y la de su dinero (TIR), y el momento de aportar en euros; en `rentabilidad`, `periodo`, una respuesta fija, el saldo de la web, el informe trimestral y la reunión de la gestora; nunca dice cuándo aportar; 401 tests | ✅ con Claude simulado |
+| 5ae | **El lunes de la gestora** (§7ag): `mi_semana` ordena con reglas quién la necesita y por qué; un lote de la API por lotes escribe una nota por cliente con cifras por referencia, el auditor la comprueba y, si no vale o los datos cambiaron, la escribe el código; «Tu semana» en la consola y `pnpm lunes`; 414 tests | ✅ con el lote simulado · ⏳ `pnpm lunes --real` (gasta, a mitad de precio; lo lanza el usuario) |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -234,7 +235,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 6. ~~Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora~~ hecho (§7ad).
 7. ~~¿Lo ha entendido? Señales de la conversación que dicen si el cliente se ha perdido~~ hecho (§7ae).
 8. ~~Lo que costó el momento de entrar: TWR frente a TIR~~ hecho (§7af).
-9. Hedge prepara el lunes de la gestora: trabajo nocturno con la API por lotes.
+9. ~~Hedge prepara el lunes de la gestora: trabajo nocturno con la API por lotes~~ hecho (§7ag).
 10. Pruebas de conformidad para cualquier harness MCP.
 
 **Antes de la cola (13/12):** el usuario pidió analizar todas las features posibles con los datos del reto y aprobó este orden:
@@ -567,6 +568,18 @@ Decisión §62. Lo que hicieron sus productos, lo que hizo su dinero y, en euros
 - Evals: enrutador `acerte-al-meter` y `buen-momento-ahora`; agente `momento-pablo` (dorada) y `buen-momento-ahora` (adversarial).
 - Revisado en la web con el simulado (Lucía en 1440 px, Pablo en 390 px).
 
+## 7ag. El lunes de la gestora (paso 5ae, hecho con el lote simulado)
+
+Decisión §63. El domingo por la noche, Hedge deja a la gestora su semana ordenada, con una nota de cada cliente que la necesita.
+- `src/herramientas/gestor.ts`: `semanaDe(hoy)` (lunes a domingo; en fin de semana, la siguiente), `PESO_MOTIVO`, `Motivo` y la herramienta `mi_semana` (al final del catálogo de la gestora): motivos sin cifras sacados de `preparar_reunion` y `mis_citas`, ordenados por el más urgente y después por la suma.
+- `src/lunes/index.ts` (`faro/lunes`): `prepararLunes` (hoja y cifras nombradas por cliente, con su huella), `peticionesLote` (`SISTEMA_LUNES` cacheado, `custom_id` = alias), `Lotes` con `lotesClaude` (API de lotes) y `lotesSimulados`/`escribirSimulado`, `revisarNota` y `cerrarLunes` (auditor estricto en la voz de la gestora; si no vale, `notaDelCodigo` con el porqué), `enviarLunes`/`recogerLunes` (compara huellas al recoger), `lunesDeUnaVez`, `lunesAlDia` (lo cambiado desde la noche lo cuenta el código) y `AlmacenLunes`.
+- `pnpm lunes` (`scripts/lunes.ts`): con el lote simulado, al momento; `--real` envía el lote y, la siguiente vez, lo recoge (`--esperar` mira cada minuto; `--de-nuevo`, `--modelo`, `--esfuerzo`, `--hoy`, `--gestora`). Guarda en `datos/lunes/` (`FARO_LUNES`, fuera de git).
+- Plantilla `semana` de la gestora («¿Qué tengo esta semana?»), pista del enrutador simulado y `VERSION_PLANTILLAS = '2026-12-13.f9'`.
+- Web: `lunesDe` en `lib/servidor.ts` (con Claude simulado, simula la noche si no hay fichero) y `components/TuLunes.tsx` («Tu semana», arriba de «Hoy»).
+- Auditor: en la voz de la gestora también para «he avisado», «he llamado» y «le he dicho» o «se lo he explicado».
+- Tests: `tests/lunes.test.ts` (semana, orden, plantilla, peticiones, notas que el auditor para, huellas que cambian, al día, almacén y la API de lotes con un cliente falso). Barrera `lunes-nota-falsa` (31/31); enrutador `semana`.
+- Revisado en la web con el simulado (Marta R. en 1440 y 375 px): «Tu semana» con cuatro notas, cifras subrayadas con su fuente y la respuesta fija en el chat.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -655,4 +668,6 @@ Decisión §62. Lo que hicieron sus productos, lo que hizo su dinero y, en euros
 - **Una aclaración también tiene palabras del glosario:** explicar las de las definiciones no acaba nunca; tras una aclaración, el modelo.
 - **El precio de una operación es el mejor dato de ese día:** sin él, la subida que destapa una compra el día de una aportación caía en el tramo siguiente y la TWR repartía mal; el valor al empezar el tramo usa los precios conocidos ese mismo día.
 - **Dos cifras distintas que se escriben igual** (la TWR anual y la TIR del periodo de Lucía, 20,8 %): con menos de un año, se comparan las dos del periodo.
+- **Una prioridad que suma pesos esconde lo urgente:** tres avisos pequeños pasaban delante de un mensaje sin contestar. Se ordena por el motivo más urgente y, a igual urgencia, por la suma.
+- **Las acciones de la gestora llevan al cliente en medio:** «ya le he avisado» no casaba con «he avisado». Lo encontró la barrera del lote; el auditor mira también «le/les/se lo» delante.
 - **Leer como una persona antes de auditar:** NFKC y sin `\p{Cf}`; un invisible entre dígitos partía una cifra en recuentos pequeños.
