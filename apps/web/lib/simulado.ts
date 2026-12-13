@@ -53,7 +53,11 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (nuevo) return usar([['apuntar_objetivo', nuevo]]);
   if (!resultados && /objetivo|\bmetas?\b|recuerdas|qu[eé] sabes de m[ií]|promet|compromis/.test(pregunta)) return usar([['objetivos', {}]]);
   // Fondos (decisión 65): el que ha subido, o el estilo de uno («¿Fundsmith es quality?»).
-  if (!resultados && /he subido|que te he (pasado|subido)|el (pdf|documento)|ese fondo|este fondo/.test(pregunta)) return usar([['analizar_fondo', {}]]);
+  // Algo concreto del fondo subido («¿el fondo que he subido usa derivados?»): se busca dentro; si no, el análisis entero.
+  if (!resultados && /he subido|que te he (pasado|subido)|el (pdf|documento)|ese fondo|este fondo|la ficha/.test(pregunta) && /derivad|china|emergent|divisa|cubr|reembols|sacar|vender|quiebr|no puede pagar|depositari|sostenib|sfdr|apalanc|liquidez|gestor del|qui[eé]n lo gestiona|benchmark|[ií]ndice/.test(pregunta)) {
+    return usar([['buscar_en_fondo', { consulta: ultimaPregunta(params.messages).replace(/[¿?]/g, '').slice(0, 200) }]]);
+  }
+  if (!resultados && /he subido|que te he (pasado|subido)|el (pdf|documento)|ese fondo|este fondo|la ficha/.test(pregunta)) return usar([['analizar_fondo', {}]]);
   const estilo = /(?:tipo de fondo|estilo(?: de inversi[oó]n)?) (?:es|tiene|de|del|sigue) (?:el |la )?(.{3,60}?)[?.!]*$|^[¿]?(.{3,60}?) (?:es|sigue) (?:un fondo )?(?:value|growth|quality)/.exec(pregunta);
   if (!resultados && estilo) return usar([['estilo_fondo', { fondo: (estilo[1] ?? estilo[2])!.replace(/^[¿]/, '') }]]);
   // Un gráfico lo pide el modelo y lo construye el código (mostrar_grafico).
@@ -383,6 +387,10 @@ function redactar(rs: Resultado[]): string {
     } else if (Array.isArray(d.posiciones)) {
       // Sin nada que proponer (por ejemplo, ya está en el modelo): no se inventa una operación.
     } else if (Array.isArray(d.resultados)) {
+      if (d.documento) {
+        partes.push(d.resultados.length ? d.resultados.slice(0, 2).map((x: any) => `La ficha que subiste lo dice en la página ${x.pagina}: «${x.extracto.replace(/^… /, '').slice(0, 320).replace(/\s\S*$/, '')}…»`).join('\n\n') : 'No encuentro nada de eso en la ficha que subiste, y no lo supongo.');
+        continue;
+      }
       if (!d.resultados.length) partes.push('No he encontrado nada sobre eso en los informes del banco, así que prefiero no decirte nada por mi cuenta.');
       for (const x of d.resultados.slice(0, 2)) partes.push(`Según el banco («${x.informe}», p. ${x.pagina}): «${x.extracto.replace(/^… /, '').slice(0, 320).replace(/\s\S*$/, '')}…»`);
       if (d.resultados.length) partes.push('Es la opinión del banco, no una certeza.');
