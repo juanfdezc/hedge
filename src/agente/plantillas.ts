@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f11';
+export const VERSION_PLANTILLAS = '2026-12-13.f13';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -616,6 +616,9 @@ function detalleFondo(f: Obj, gestora: boolean): string[] {
   return partes;
 }
 
+/** Si la ficha trae la rentabilidad de su índice, se ofrece compararlos (fondo_frente_indice). */
+const conIndice = (f: Obj | null) => !!f?.rentabilidadPorAnio?.filas?.some((x: Obj) => x.indice);
+
 /** El análisis de un fondo subido (`fondo:<id>`): sin modelo, nada más subirlo. */
 function fondoDe(id: string): Plantilla {
   return {
@@ -625,8 +628,10 @@ function fondoDe(id: string): Plantilla {
     llamadas: () => [['analizar_fondo', { documento: id }]],
     redactar(rs) {
       const f = ok(rs, 'analizar_fondo');
-      return f ? textoFondo(f) : `No he podido analizarlo: ${fallo(rs, 'analizar_fondo')}`;
+      if (!f) return `No he podido analizarlo: ${fallo(rs, 'analizar_fondo')}`;
+      return conIndice(f) ? `${textoFondo(f)}\n\n¿Quieres verlo frente a su índice, año a año?` : textoFondo(f);
     },
+    oferta: (rs) => (conIndice(ok(rs, 'analizar_fondo')) ? `frente:${id}` : null),
   };
 }
 
@@ -876,30 +881,6 @@ const MERCADO: Plantilla = {
   },
 };
 
-const DIVISAS: Plantilla = {
-  id: 'divisas',
-  pregunta: '¿Cuánto tengo fuera del euro?',
-  informe: true,
-  para: () => true,
-  llamadas: () => [['informe_del_banco', { seccion: 'divisas' }]],
-  redactar(rs) {
-    const d = delInforme(rs, 'divisas');
-    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'divisas')}`;
-    const rep = (d.repartos as Obj[])[0]!;
-    // De más a menos, con «Otras» y «Desconocido» al final.
-    const resto = (x: Obj) => /^(otras|desconocid)/i.test(x.etiqueta);
-    const filas = (rep.filas as Obj[]).filter((x) => Number(x.valor) > 0).sort((a, b) => Number(resto(a)) - Number(resto(b)) || Number(b.valor) - Number(a.valor));
-    const euro = filas.find((x) => x.etiqueta === 'EUR');
-    const otra = filas.find((x) => x.etiqueta !== 'EUR' && !resto(x));
-    const partes: string[] = [];
-    if (euro && rep.fueraDelEuro) {
-      partes.push(`El ${pct(euro.peso)} de tu patrimonio está en euros. Fuera del euro tienes ${eur(rep.fueraDelEuro.valor)} (${pct(rep.fueraDelEuro.peso)})${otra ? `, sobre todo en ${MONEDA[otra.etiqueta] ?? otra.etiqueta}: ${eur(otra.valor)}` : ''}.`);
-    }
-    partes.push(tabla(['Moneda', 'Valor', 'Peso'], filas.map((x) => [MONEDA[x.etiqueta] ? `${mayuscula(MONEDA[x.etiqueta]!)} (${x.etiqueta})` : x.etiqueta, eur(x.valor), pct(x.peso)]), [1, 2]));
-    partes.push('Es el reparto que da el banco de toda tu cartera, mirando dentro de cada fondo. Lo que no está en euros sube o baja también con el tipo de cambio: si esa moneda cae frente al euro, vale menos en euros aunque su precio no se mueva.');
-    return partes.join('\n\n');
-  },
-};
 const MONEDA: Record<string, string> = { USD: 'dólares', GBP: 'libras', JPY: 'yenes', CHF: 'francos suizos', SEK: 'coronas suecas', DKK: 'coronas danesas', NOK: 'coronas noruegas', CAD: 'dólares canadienses', AUD: 'dólares australianos', HKD: 'dólares de Hong Kong', EUR: 'euros' };
 
 const DEPOSITOS: Plantilla = {
@@ -1218,7 +1199,239 @@ const OBJETIVOS: Plantilla = {
   oferta: (rs, ficha) => ((ok(rs, 'objetivos')?.objetivos ?? []).some((o: Obj) => o.atencion) && !porSuCuenta(ficha) ? 'cita' : null),
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS];
+// ——— Datos de fuera y en el tiempo (decisión 67) ———
+
+const sinSigno = (v: string) => v.replace(/^-/, '');
+/** «ganado un 20,8 %» o «perdido un 0,4 %», según el signo (el auditor de afirmaciones lo comprueba). */
+const ganaPierde = (v: string, negrita = false) => {
+  const n = negrita ? `**${pct(sinSigno(v))}**` : pct(sinSigno(v));
+  return v.startsWith('-') ? `perdido un ${n}` : `ganado un ${n}`;
+};
+const pp = (v: string) => `${v.startsWith('-') ? '−' : '+'}${pct(v.replace('-', '')).replace(' %', '')} puntos`;
+
+/** «¿Cuánto gano de verdad?»: la rentabilidad después de la inflación del INE, y en euros lo que se comió la inflación. */
+const REAL: Plantilla = {
+  id: 'real',
+  pregunta: '¿Cuánto gano de verdad, descontando la inflación?',
+  para: () => true,
+  llamadas: () => [['rentabilidad_real', {}]],
+  redactar(rs, ficha) {
+    const d = ok(rs, 'rentabilidad_real');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'rentabilidad_real')}`;
+    const partes: string[] = [];
+    const varias = ficha.carteras.length > 1;
+    const delBanco = (d.carteras as Obj[]).filter((k) => k.fuente && k.real);
+    for (const k of (d.carteras as Obj[]).filter((x) => !x.fuente)) {
+      const de = varias ? ` en la ${k.nombre}` : '';
+      if (k.sinDato) {
+        partes.push(`${varias ? `De la ${k.nombre}: ` : ''}${k.sinDato}`);
+        continue;
+      }
+      if (k.suDinero) partes.push(`Del ${fecha(k.desde)} al ${fecha(k.hasta)}, **tu dinero**${de} ha ${ganaPierde(k.suDinero.nominal)} y **los precios** han subido un ${pct(k.inflacion)} (IPC del INE, de ${k.ipcDe.desde} a ${k.ipcDe.hasta}). Descontando la inflación, has ${ganaPierde(k.suDinero.real, true)} de verdad.`);
+      const filas: string[][] = [];
+      if (k.suDinero) filas.push(['Tu dinero (TIR)', pct(k.suDinero.nominal), pct(k.suDinero.real)]);
+      if (k.susProductos) filas.push(['Tus productos (TWR)', pct(k.susProductos.nominal), pct(k.susProductos.real)]);
+      if (filas.length) partes.push(tabla(['', 'Lo que has ganado', 'Después de la inflación'], filas, [1, 2]));
+      const e = k.enEuros;
+      if (e) {
+        partes.push(Number(e.seComioLaInflacion) > 0
+          ? `En euros: ${e.ganancia.startsWith('-') ? `has perdido ${eur(sinSigno(e.ganancia))}, y la subida de los precios te quita otros ${eur(e.seComioLaInflacion)}` : `has ganado ${eur(e.ganancia)}, pero ${eur(e.seComioLaInflacion)} de eso solo compensan que todo cuesta más que cuando aportaste`}. En poder de compra has ${e.gananciaReal.startsWith('-') ? `perdido **${eur(sinSigno(e.gananciaReal))}**` : `ganado **${eur(e.gananciaReal)}**`}.`
+          : `En euros: has ganado ${eur(e.ganancia)}, y los precios no han subido en este tiempo.`);
+      }
+      if (k.liquidez) partes.push(`Tus ${eur(k.liquidez.efectivo)} de liquidez sin invertir han perdido ${eur(sinSigno(k.liquidez.poderPerdido))} de poder de compra en un año (los precios subieron un ${pct(k.liquidez.inflacionAnual)} de ${k.liquidez.ipcDe.desde} a ${k.liquidez.ipcDe.hasta}).`);
+    }
+    if (delBanco.length) {
+      const k0 = delBanco[0]!;
+      partes.push(`Con lo que da el informe del banco, del ${fecha(k0.desde)} al ${fecha(k0.hasta)}. Los precios subieron un ${pct(k0.inflacion)} (IPC del INE, de ${k0.ipcDe.desde} a ${k0.ipcDe.hasta}):`);
+      partes.push(tabla(['Cartera', 'En el año, según el banco', 'Después de la inflación'], delBanco.map((k) => [k.nombre, pct(k.nominal), `**${pct(k.real)}**`]), [1, 2]));
+      if (delBanco.some((k) => k.real.startsWith('-'))) partes.push('Una cifra en negativo quiere decir que esa cartera ha ganado menos de lo que han subido los precios: con lo que vale hoy compras algo menos que a principios de año.');
+    }
+    partes.push('La inflación es la media de lo que sube la cesta de la compra de todos (el IPC): la tuya puede ser otra. Es lo que pasó, no una previsión.');
+    return partes.join('\n\n');
+  },
+};
+
+/** «¿Cuánto tengo fuera del euro?»: dentro de cada fondo, con los tipos del BCE y lo que mueve un 10 % de la divisa que más pesa. */
+const DIVISAS: Plantilla = {
+  id: 'divisas',
+  pregunta: '¿Cuánto tengo fuera del euro?',
+  para: () => true,
+  llamadas: () => [['exposicion_divisas', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'exposicion_divisas');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'exposicion_divisas')}`;
+    const filas = d.porDivisa as Obj[];
+    const fuera = filas.filter((x) => !['EUR', 'Varias', 'Sin dato'].includes(x.divisa));
+    const mayor = fuera[0];
+    const partes: string[] = [];
+    partes.push(`Fuera del euro tienes **${eur(d.fueraDelEuro.euros)}**, el ${pct(d.fueraDelEuro.peso)} de tu cartera${mayor ? `, sobre todo en ${mayor.nombre}: ${eur(mayor.euros)}` : ''}.`);
+    const conAnio = filas.some((x) => x.unAnio);
+    partes.push(tabla(['Moneda', 'Euros', 'Peso', ...(conAnio ? ['En un año, frente al euro'] : [])], filas.map((x) => [
+      x.divisa === 'Varias' || x.divisa === 'Sin dato' || x.divisa === 'Otras' ? mayuscula(x.nombre) : `${mayuscula(x.nombre)} (${x.divisa})`,
+      eur(x.euros), pct(x.peso), ...(conAnio ? [x.unAnio ? pctSigno(x.unAnio.frenteAlEuro) : '—'] : []),
+    ]), conAnio ? [1, 2, 3] : [1, 2]));
+    if (mayor?.siSeMueve) partes.push(`Si el ${mayor.nombre} bajara un ${pct(mayor.siSeMueve.variacion)} frente al euro, lo que tienes en esa moneda valdría **${eur(mayor.siSeMueve.euros)}** menos en euros; si subiera, otro tanto más. Es una cuenta, no una previsión.`);
+    if (conAnio) partes.push(`«En un año» es lo que ha cambiado cada moneda frente al euro${d.tiposDeCambio?.aFinDe ? ` hasta ${d.tiposDeCambio.aFinDe}` : ''}, con los tipos de referencia del Banco Central Europeo: en positivo, esa moneda vale hoy más en euros.`);
+    for (const s of (d.sinDato ?? []) as Obj[]) partes.push(s.isin ? `De **${s.nombre}** (${eur(s.valor)}) no sé en qué monedas invierte: si subes su ficha comercial (con el reparto por divisa), lo miro.` : `De la ${s.nombre} (${eur(s.valor)}): ${s.porque}`);
+    if (filas.some((x) => x.divisa === 'Varias')) partes.push('«Varias» son países de un índice que la ficha no separa: parte están en euros, así que no los cuento fuera del euro.');
+    partes.push('Un fondo que compras en euros pero invierte en empresas de fuera también se mueve con sus monedas, salvo que la gestora cubra la divisa.');
+    return partes.join('\n\n');
+  },
+};
+
+const QUE_REPARTE: Record<string, string> = {
+  acumula: 'Acumulan: no te pagan nada, lo que ganan se queda dentro y sube el precio de la participación',
+  reparte: 'Reparten: te pagan una parte de lo que ganan',
+  puede_repartir: 'Pueden pagar dividendo, cuando la empresa lo decida (no hay fecha que yo sepa)',
+  segun_contrato: 'Se cobran al rescatarlos o como renta, según su contrato',
+  no_paga: 'No pagan nada: solo cambia su precio',
+  sin_dato: 'No sé si pagan algo',
+};
+
+/** «¿Qué dinero me llega y cuándo?»: lo que tiene fecha (depósitos), lo ya cobrado y qué productos reparten o acumulan. */
+const RENTAS: Plantilla = {
+  id: 'rentas',
+  pregunta: '¿Qué dinero me llega y cuándo?',
+  para: () => true,
+  llamadas: () => [['calendario_rentas', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'calendario_rentas');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'calendario_rentas')}`;
+    const partes: string[] = [];
+    const prox = d.proximos as Obj[];
+    if (prox.length) {
+      const intereses = prox.filter((x) => x.que === 'intereses');
+      const vence = prox.filter((x) => x.que === 'vencimiento');
+      const vistos = intereses.slice(0, 4);
+      partes.push('Lo que te llega con fecha:');
+      partes.push(tabla(['Fecha', 'Qué', 'Bruto', 'Te llega'], [
+        ...vistos.map((x) => [fecha(x.fecha), `Intereses de ${x.producto}`, eur(x.bruto), `**${eur(x.neto)}**`]),
+        ...vence.map((x) => [fecha(x.fecha), `Vence ${x.producto}: te devuelve el dinero`, '—', `**${eur(x.devuelve)}**`]),
+      ], [2, 3]));
+      if (intereses.length > vistos.length) partes.push(`Después siguen igual cada mes hasta el vencimiento (${intereses.length} pagos en total). Lo que te llega es el interés menos la retención a cuenta del IRPF del 19 %, que luego cuenta en tu Renta.`);
+      else partes.push('Lo que te llega es el interés menos la retención a cuenta del IRPF del 19 %, que luego cuenta en tu Renta.');
+    } else partes.push(d.sinFechas);
+    for (const c of d.cobrado as Obj[]) {
+      if (c.fuente) partes.push(`Del ${fecha(c.desde)} al ${fecha(c.hasta)}, según el informe del banco, has cobrado ${eur(c.rendimientos)} en intereses, dividendos y cupones, con ${eur(c.retenciones)} de retenciones.`);
+    }
+    const delExtracto = (d.cobrado as Obj[]).filter((c) => !c.fuente);
+    if (delExtracto.length) {
+      partes.push('Lo que ya has cobrado, según tu extracto:');
+      partes.push(tabla(['Año', 'Qué', 'Producto', 'Bruto', 'Retención'], delExtracto.map((c) => [c.anio, c.que, c.producto, eur(c.bruto), eur(c.retencion)]), [3, 4]));
+    }
+    const grupos = new Map<string, string[]>();
+    for (const p of d.productos as Obj[]) grupos.set(p.reparte, [...(grupos.get(p.reparte) ?? []), p.nombre]);
+    const lineas = ['acumula', 'reparte', 'puede_repartir', 'segun_contrato', 'no_paga', 'sin_dato'].filter((k) => grupos.has(k)).map((k) => {
+      const n = grupos.get(k)!;
+      const lista = n.length > 4 ? `${n.slice(0, 4).join(', ')} y ${n.length - 4} más` : n.join(', ');
+      return `- **${QUE_REPARTE[k]}:** ${lista.replace(/\.$/, '')}.`;
+    });
+    if (lineas.length) partes.push(`Tus productos:\n${lineas.join('\n')}`);
+    partes.push('Las fechas que vienen solo salen de contratos con calendario, como un depósito: de una acción o un fondo no invento cuándo pagará.');
+    return partes.join('\n\n');
+  },
+};
+
+/** «¿Cuánto me cuestan mis fondos en 10 años?»: los costes de cada año del KID acumulados, en euros. */
+const COSTES_TIEMPO: Plantilla = {
+  id: 'costes_tiempo',
+  pregunta: '¿Cuánto se llevan los costes en 10 años?',
+  para: () => true,
+  llamadas: () => [['costes_en_el_tiempo', { anios: 10 }]],
+  redactar(rs) {
+    const d = ok(rs, 'costes_en_el_tiempo');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'costes_en_el_tiempo')}`;
+    const partes = [
+      `Si tus productos valieran siempre lo de hoy, sus costes se llevarían **${eur(d.total.enNAnios)}** en ${d.anios} años, el ${pct(d.total.sobreLoDeHoy)} de lo que valen hoy. En un año son ${eur(d.total.enUnAnio)}.`,
+      tabla(['Producto', 'Costes cada año', 'En un año', `En ${d.anios} años`], (d.productos as Obj[]).map((p) => [p.nombre, pct(p.anualPct), eur(p.enUnAnio), eur(p.enNAnios)]), [1, 2, 3]),
+      'Cada año se cobra sobre lo que queda, por eso es algo menos que multiplicar por los años. Si tus productos suben, los costes en euros también suben. Salen de la ficha oficial (KID) de cada producto; lo que cobre el banco por su servicio va aparte.',
+    ];
+    if (d.sinFicha?.length) partes.splice(2, 0, `Sin ficha, y fuera de la cuenta: ${(d.sinFicha as string[]).join(', ')}.`);
+    return partes.join('\n\n');
+  },
+};
+
+/** Un fondo subido frente a su índice (`frente:<id>`, o el último subido): año a año y por plazos, con su coste al lado. */
+function frenteDe(id?: string): Plantilla {
+  return {
+    id: id ? `frente:${id}` : 'frente_indice',
+    pregunta: '¿Cómo le ha ido frente a su índice?',
+    para: () => true,
+    llamadas: () => [['fondo_frente_indice', id ? { documento: id } : {}]],
+    redactar(rs) {
+      const d = ok(rs, 'fondo_frente_indice');
+      if (!d) return `${fallo(rs, 'fondo_frente_indice')}`;
+      const partes: string[] = [];
+      const a = d.porAnio;
+      if (a) {
+        const media = a.diferenciaMedia as string;
+        partes.push(`**${d.nombre}** batió a su índice **${a.aniosBatido} de ${a.aniosComparados} años**, según su propia ficha (p. ${a.pagina}). De media, cada año ${media.startsWith('-') ? 'quedó' : 'sacó'} ${pp(media).replace(/^[+−]/, '')} ${media.startsWith('-') ? 'por debajo' : 'por encima'}.`);
+        partes.push(tabla(['Año', 'El fondo', 'Su índice', 'Diferencia'], (a.filas as Obj[]).map((x) => [String(x.anio), pct(x.fondo), pct(x.indice), x.batio ? `**${pp(x.diferencia)}**` : pp(x.diferencia)]), [1, 2, 3]));
+      }
+      const p = d.porPlazo;
+      if (p) {
+        partes.push(`Por plazos (p. ${p.pagina}):`);
+        partes.push(tabla(['Plazo', 'El fondo', 'Su índice', 'Diferencia'], (p.filas as Obj[]).map((x) => [`${mayuscula(x.plazo)}${x.anualizada ? ' (al año)' : ''}`, pct(x.fondo), pct(x.indice), pp(x.diferencia)]), [1, 2, 3]));
+      }
+      if (d.costeAnual) partes.push(`El fondo cuesta un ${pct(d.costeAnual.valor)} cada año (p. ${d.costeAnual.pagina}). Sus rentabilidades ya van después de ese coste; el índice no paga ninguno.`);
+      if (d.trackingError) partes.push(`Su tracking error es del ${pct(d.trackingError.valor)} (p. ${d.trackingError.pagina}): ${d.trackingError.queEs.charAt(0).toLowerCase()}${d.trackingError.queEs.slice(1)}`);
+      partes.push('Son rentabilidades pasadas, publicadas por la propia gestora: no dicen cómo le irá. No es una recomendación.');
+      return partes.join('\n\n');
+    },
+  };
+}
+
+/** «¿Se pisan los fondos que he subido?»: las empresas en común y cuánto pesan, y cada ficha al lado de la otra. */
+const SOLAPAMIENTO: Plantilla = {
+  id: 'solapamiento',
+  pregunta: '¿Se pisan los fondos que he subido?',
+  para: () => true,
+  llamadas: () => [['solapamiento_fondos', { con_mi_cartera: true }]],
+  redactar(rs) {
+    const d = ok(rs, 'solapamiento_fondos');
+    if (!d) return `${fallo(rs, 'solapamiento_fondos')}`;
+    const partes: string[] = [];
+    for (const par of (d.pares ?? []) as Obj[]) {
+      const [a, b] = par.entre as [string, string];
+      const p = par.posiciones;
+      if (p?.sinDato) partes.push(p.sinDato);
+      else if (p) {
+        partes.push(Number(p.enComun) === 0
+          ? `**${a}** y **${b}** no tienen ninguna empresa en común entre las que publican (${p.publicaUno} y ${p.publicaOtro} posiciones).`
+          : `**${a}** y **${b}** tienen **${p.enComun}** empresas en común entre las que publican. Se pisan, como mínimo, en un **${pct(p.solapamiento)}** de su dinero.`);
+        if (p.comunes.length) partes.push(tabla(['Empresa', a, b], (p.comunes as Obj[]).map((x) => [x.empresa, pct(x.enUno), pct(x.enOtro)]), [1, 2]));
+        partes.push(`Es un mínimo: cada ficha solo enseña sus principales posiciones (el ${pct(p.cubreUno)} de ${a} y el ${pct(p.cubreOtro)} de ${b}).`);
+      }
+      const rep = [par.sectores ? `por sectores se parecen en un ${pct(par.sectores.parecido)}` : '', par.paises ? `por países, en un ${pct(par.paises.parecido)}` : ''].filter(Boolean);
+      if (rep.length) partes.push(`Además, ${rep.join(' y ')} (si repartieran igual, se parecerían del todo).`);
+    }
+    // Lo que ya tiene directamente (acciones de un informe del banco): solo si coincide alguna.
+    for (const t of (d.conTuCartera ?? []) as Obj[]) {
+      if (!t.coinciden?.length) continue;
+      partes.push(`**${t.fondo}** tiene ${(t.coinciden as Obj[]).map((x) => `${x.empresa} (un ${pct(x.enElFondo)} del fondo), que tú ya tienes directamente: **${eur(x.loTienes)}**`).join('; ')}. Con el fondo, tendrías más en ella.`);
+    }
+    const comp = d.comparacion as Obj[];
+    if (comp.length > 1) {
+      const filas: [string, (f: Obj) => string][] = [
+        ['Riesgo', (f) => f.riesgo ?? '—'],
+        ['Costes cada año', (f) => (f.coste ? pct(f.coste) : '—')],
+        ['Volatilidad', (f) => (f.volatilidad ? pct(f.volatilidad) : '—')],
+        ['Último año', (f) => (f.rentabilidad_1_anio ? pct(f.rentabilidad_1_anio) : '—')],
+        ['3 años', (f) => (f.rentabilidad_3_anios ? pct(f.rentabilidad_3_anios) : '—')],
+        ['5 años', (f) => (f.rentabilidad_5_anios ? pct(f.rentabilidad_5_anios) : '—')],
+      ];
+      const usadas = filas.filter(([, g]) => comp.some((f) => g(f) !== '—'));
+      if (usadas.length) {
+        partes.push('Las dos fichas, una al lado de la otra:');
+        partes.push(tabla(['', ...comp.map((f) => f.fondo)], usadas.map(([n, g]) => [n, ...comp.map(g)]), comp.map((_, i) => i + 1)));
+      }
+    }
+    partes.push('Que dos fondos se pisen quiere decir que tenerlos los dos diversifica menos de lo que parece; no dice cuál es mejor. Sale de las fichas que has subido, leídas tal cual.');
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS, REAL, RENTAS];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 /**
  * «¿Me ha salido bien el momento de aportar?»: lo que hicieron sus productos (TWR) frente a lo que hizo su dinero (TIR), y la
@@ -1257,7 +1470,7 @@ const MOMENTO: Plantilla = {
   },
 };
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO];
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
@@ -1345,6 +1558,8 @@ const plantillaDeCliente = (id: string) => {
   if (m) return fichaDe(m[1]!);
   const fo = /^fondo:([a-f0-9]{12})$/.exec(id);
   if (fo) return fondoDe(fo[1]!);
+  const fr = /^frente:([a-f0-9]{12})$/.exec(id);
+  if (fr) return frenteDe(fr[1]!);
   const es = /^estilo:([A-Za-z0-9 ]{2,60})$/.exec(id);
   if (es) return estiloDe(es[1]!);
   const c = /^cita:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/.exec(id);

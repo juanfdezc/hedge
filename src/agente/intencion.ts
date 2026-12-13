@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i9';
+export const VERSION_INTENCION = '2026-12-13.i11';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -126,7 +126,7 @@ const INTENCIONES: Intencion[] = [
   {
     plantilla: 'divisas',
     frases: ['divisas', 'divisa', 'monedas', 'dolares', 'dolar', 'otras monedas', 'fuera del euro', 'tipo de cambio', 'yenes', 'libras'],
-    admite: ['otras', 'otra', 'moneda', 'monedas', 'divisa', 'divisas', 'euros', 'euro', 'fuera', 'expuesto', 'exposicion', 'cambio', 'tipo', 'en'],
+    admite: ['otras', 'otra', 'moneda', 'monedas', 'divisa', 'divisas', 'euros', 'euro', 'fuera', 'expuesto', 'exposicion', 'cambio', 'tipo', 'en', 'afecta', 'si', 'baja', 'sube', 'bajara', 'subiera', 'cae'],
   },
   {
     plantilla: 'escenarios',
@@ -152,6 +152,32 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'depositos',
     frases: ['deposito', 'depositos', 'plazo fijo', 'imposicion a plazo'],
     admite: ['vence', 'vencen', 'vencimiento', 'cuando', 'interes', 'intereses', 'tae', 'plazo', 'fijo', 'da', 'paga', 'rinde', 'cobro'],
+  },
+  // Datos de fuera y en el tiempo (decisión 67).
+  {
+    plantilla: 'real',
+    frases: ['rentabilidad real', 'descontando la inflacion', 'quitando la inflacion', 'con la inflacion', 'la inflacion', 'inflacion', 'poder de compra', 'gano de verdad', 'he ganado de verdad', 'gano en realidad', 'ipc'],
+    admite: ['gano', 'ganado', 'he', 'de', 'verdad', 'realidad', 'descontando', 'quitando', 'come', 'comido', 'comiendo', 'afecta', 'rentabilidad', 'real', 'pierdo', 'perdido', 'mi', 'si', 'se'],
+  },
+  {
+    plantilla: 'rentas',
+    frases: ['dividendos', 'cupones', 'que dinero me llega', 'dinero me llega', 'que me pagan', 'cuando cobro', 'que cobro', 'calendario de cobros', 'calendario de pagos', 'me pagan algo', 'reparten', 'reparte', 'acumulan', 'acumula', 'intereses', 'cobros'],
+    admite: ['cuando', 'cobro', 'cobrare', 'pagan', 'paga', 'pagara', 'llega', 'llegan', 'llegara', 'mis', 'fondos', 'productos', 'acciones', 'deposito', 'algun', 'algo', 'si', 'o', 'dividendo', 'cupon', 'intereses'],
+  },
+  {
+    plantilla: 'costes_tiempo',
+    frases: ['en 10 anos', 'en 20 anos', 'en diez anos', 'en veinte anos', 'a largo plazo', 'con los anos', 'con el tiempo', 'a la larga'],
+    admite: ['costes', 'comisiones', 'gastos', 'se', 'llevan', 'comen', 'cuestan', 'cuesta', 'costaran', 'costara', 'costarian', 'mis', 'fondos', 'productos', 'inversiones', 'cartera', 'pago', 'pagare', 'pagaria'],
+  },
+  {
+    plantilla: 'frente_indice',
+    frases: ['frente a su indice', 'contra su indice', 'a su indice', 'su indice de referencia', 'frente al indice', 'que su indice', 'que el indice', 'bate al indice'],
+    admite: ['fondo', 'este', 'ese', 'le', 'ha', 'ido', 'bate', 'batido', 'gana', 'ganado', 'mejor', 'peor', 'que', 'he', 'subido', 'el', 'lo'],
+  },
+  {
+    plantilla: 'solapamiento',
+    frases: ['se pisan', 'se solapan', 'solapamiento', 'se parecen', 'en comun', 'las mismas empresas', 'las mismas acciones'],
+    admite: ['fondos', 'dos', 'estos', 'esos', 'he', 'subido', 'que', 'empresas', 'acciones', 'tienen', 'entre', 'mucho', 'si', 'se', 'parecidos'],
   },
   {
     plantilla: 'calidad_renta_fija',

@@ -625,6 +625,85 @@
       "marcar": [
         "quality"
       ]
+    },
+    {
+      "id": "inflacion",
+      "termino": "inflación",
+      "variantes": [
+        "inflacion",
+        "inflación",
+        "ipc",
+        "indice de precios",
+        "índice de precios",
+        "subida de precios"
+      ],
+      "definicion": "Lo que suben los precios de las cosas que compramos. En España la mide el INE con el IPC, la media de una cesta de la compra. Si tu dinero crece menos que los precios, con él compras menos.",
+      "fuente": "INE, IPC",
+      "marcar": [
+        "inflación",
+        "IPC"
+      ]
+    },
+    {
+      "id": "rentabilidad_real",
+      "termino": "rentabilidad real",
+      "variantes": [
+        "rentabilidad real",
+        "ganancia real",
+        "poder de compra",
+        "descontando la inflacion",
+        "descontando la inflación"
+      ],
+      "definicion": "Lo que ganas después de restar lo que han subido los precios. Si tu cartera sube lo mismo que los precios, tu rentabilidad real es cero: tienes más euros, pero compras lo mismo.",
+      "marcar": [
+        "rentabilidad real",
+        "poder de compra"
+      ]
+    },
+    {
+      "id": "solapamiento",
+      "termino": "solapamiento",
+      "variantes": [
+        "solapamiento",
+        "se solapan",
+        "se pisan",
+        "en comun",
+        "en común"
+      ],
+      "definicion": "Cuando dos fondos tienen las mismas empresas. Si se pisan mucho, tener los dos diversifica menos de lo que parece: es casi como tener uno.",
+      "marcar": [
+        "solapamiento",
+        "se pisan"
+      ]
+    },
+    {
+      "id": "acumulacion",
+      "termino": "fondo de acumulación",
+      "variantes": [
+        "acumulacion",
+        "acumulación",
+        "acumula",
+        "acumulan",
+        "de acumulacion",
+        "de acumulación"
+      ],
+      "definicion": "Un fondo que no te paga nada mientras lo tienes: lo que cobra de sus empresas o bonos lo reinvierte, y sube el precio de cada participación. Lo contrario es un fondo de reparto o distribución.",
+      "marcar": [
+        "acumulación",
+        "acumulan"
+      ]
+    },
+    {
+      "id": "tracking_error",
+      "termino": "tracking error",
+      "variantes": [
+        "tracking error",
+        "error de seguimiento"
+      ],
+      "definicion": "Cuánto se separa un fondo de su índice de referencia de un año a otro. Un indexado lo tiene muy bajo; uno que elige sus empresas, más alto.",
+      "marcar": [
+        "tracking error"
+      ]
     }
   ]
 }

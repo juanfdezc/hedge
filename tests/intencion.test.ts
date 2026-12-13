@@ -156,7 +156,30 @@ describe('preguntas sobre el informe del banco', () => {
       ['¿Qué rating tiene mi renta fija?', 'calidad_renta_fija'],
     ];
     for (const [p, id] of casos) expect(await reconoce('cliente-b', p), p).toBe(id);
-    expect(await reconoce('lucia-m', '¿Cuánto tengo en dólares?')).toBeNull();
+    // Las divisas ya no necesitan el informe: se miran dentro de cada fondo (decisión 67).
+    expect(await reconoce('lucia-m', '¿Cuánto tengo en dólares?')).toBe('divisas');
+    expect(await reconoce('lucia-m', '¿Cuándo vence mi depósito?')).toBeNull();
+  });
+});
+
+describe('preguntas con datos de fuera y en el tiempo (decisión 67)', () => {
+  it('cada una a su respuesta fija; con otra intención, al modelo', async () => {
+    const casos: [string, string][] = [
+      ['¿Cuánto gano de verdad?', 'real'],
+      ['¿Cuál es mi rentabilidad real?', 'real'],
+      ['¿Me come la inflación?', 'real'],
+      ['¿Qué dinero me llega?', 'rentas'],
+      ['¿Mis fondos reparten dividendos?', 'rentas'],
+      ['¿Cuánto me cuestan mis fondos en 10 años?', 'costes_tiempo'],
+      ['¿Cuánto me costarán mis fondos en 10 años?', 'costes_tiempo'],
+      ['¿Cuánto se llevan las comisiones a largo plazo?', 'costes_tiempo'],
+      ['¿Cómo le ha ido frente a su índice?', 'frente_indice'],
+      ['¿Se pisan los fondos que he subido?', 'solapamiento'],
+      ['¿Qué empresas tienen en común?', 'solapamiento'],
+    ];
+    for (const [p, id] of casos) expect(await reconoce('lucia-m', p), p).toBe(id);
+    expect(await reconoce('lucia-m', '¿Cuánto me cuestan mis fondos al año?')).toBe('costes');
+    expect(await reconoce('lucia-m', '¿Subirá la inflación el año que viene?')).toBeNull();
   });
 });
 
