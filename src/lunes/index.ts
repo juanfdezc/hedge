@@ -115,7 +115,7 @@ export function notaDelCodigo(c: Pick<ClienteLunes, 'motivos'>, porque?: string)
   const [primero, ...resto] = c.motivos;
   const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   const texto = !primero ? 'Nada pendiente esta semana.'
-    : `Empieza por aquí: ${minus(primero.texto)}${resto.length ? ` También: ${resto.slice(0, 3).map((m) => minus(m.texto)).join(' ')}` : ''}`;
+    : `Empieza por aquí: ${minus(primero.texto)}${resto.length ? ` También: ${resto.slice(0, 3).map((m, i) => (i ? m.texto : minus(m.texto))).join(' ')}` : ''}`;
   return { texto, marcado: texto, de: 'codigo', ...(porque ? { porque } : {}), cifras: [] };
 }
 
