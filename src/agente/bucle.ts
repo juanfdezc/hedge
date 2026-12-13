@@ -11,6 +11,7 @@ import { VERSION_MOTOR } from '../motor';
 import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from './auditor';
 import { cifrasParaElModelo, nombrarCifras, Pluma, ponerCifras, ponerEnEntrada } from './referencias';
 import type { AfirmacionFalsa } from './afirmaciones';
+import { apuntarLlamada, hacerRecibo, type Quien, type Recibo } from './recibo';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 import type { Enrutar, Ruta } from './enrutador';
@@ -96,6 +97,8 @@ export interface Respuesta {
     /** Lo que eligió el modelo pequeño antes (también si al final contestó el grande). Sus tokens van sumados en `uso`. */
     enrutador?: Pick<Ruta, 'modelo' | 'plantilla' | 'cubre' | 'ms' | 'memoria'>;
   };
+  /** Lo que hace falta para repetirla y comprobar que sale igual (recibo.ts, decisión 57). */
+  recibo?: Recibo;
 }
 
 /** Una petición a Claude con streaming: devuelve el mensaje completo y va pasando el texto. Se sustituye en los tests. */
@@ -206,6 +209,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
       largo: 'Esta pregunta necesita más pasos de los que puedo dar. ¿Quieres que se la pase a tu gestor?',
     },
     voz: 'cliente',
+    recibo: { datos: op.datos, quien: { cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) }, hoy: op.hoy },
   });
 }
 
@@ -249,6 +253,7 @@ export async function responderGestor(conv: Conversacion, pregunta: string, op: 
       largo: 'Esta pregunta necesita más pasos de los que puedo dar. Prueba a dividirla.',
     },
     voz: 'gestor',
+    recibo: { datos: op.datos, quien: { gestor: op.gestor, clientes: fichas.map((f) => f.alias) }, hoy: op.hoy },
   });
 }
 
@@ -269,6 +274,8 @@ interface Puesto {
   textos: { rechazo: string; bloqueo: string; largo: string };
   /** Quién habla, para el auditor: el Faro de la gestora tampoco puede decir que ha enviado nada. */
   voz: Voz;
+  /** Para el recibo: quién pregunta, sus datos y el día. */
+  recibo: { datos: Datos; quien: Quien; hoy?: string };
 }
 
 async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void; previo?: Ruta }, p: Puesto): Promise<Respuesta> {
@@ -288,7 +295,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
     uso: { entrada: op.previo?.uso.entrada ?? 0, salida: op.previo?.uso.salida ?? 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0, via: 'modelo',
     ...(op.previo ? { enrutador: rastroEnrutador(op.previo) } : {}),
   };
-  const cerrar = (texto: string, auditoria: Auditoria, marcado?: string): Respuesta => {
+  const cerrar = async (texto: string, auditoria: Auditoria, marcado?: string, borrador?: string): Promise<Respuesta> => {
     traza.ms = Date.now() - t0;
     const ev = conv.evidencias;
     // Una herramienta repetida en la conversación vuelve a registrar sus cifras: por id, la más reciente.
@@ -306,7 +313,12 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       const c = porId(id);
       if (c && ![...citadas.values()].some((x) => x.id === id)) citadas.set(id, c);
     }
-    const respuesta: Respuesta = { texto, ...(marcado && marcado !== texto ? { marcado } : {}), cifrasCitadas: [...citadas.values()], auditoria, traza };
+    const cifrasCitadas = [...citadas.values()];
+    const recibo = await hacerRecibo({
+      ev, citadas: cifrasCitadas, texto, ...(borrador !== undefined ? { borrador } : {}), ...p.recibo,
+      via: traza.via ?? 'modelo', prompt: traza.versionPrompt, modelo: traza.modelo,
+    });
+    const respuesta: Respuesta = { texto, ...(marcado && marcado !== texto ? { marcado } : {}), cifrasCitadas, auditoria, traza, recibo };
     emitir({ tipo: 'fin', respuesta });
     return respuesta;
   };
@@ -378,6 +390,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
           // Sin await entre apuntar y nombrar: las herramientas van en paralelo y cada una nombra sus cifras.
           const desde = conv.evidencias.cifras.length;
           conv.evidencias.cifras.push(...r.cifras);
+          apuntarLlamada(conv.evidencias.llamadas ??= [], u.name, entrada, r, desde);
           nombres = nombrarCifras(conv.evidencias, desde);
           conv.evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
         }
@@ -390,12 +403,13 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
 
     // Respuesta final: el código pone los números de las referencias y el auditor la revisa antes de guardarse.
     // En la historia queda lo que escribió el modelo, con sus referencias: siguen valiendo en los turnos siguientes.
-    const puesto = ponerCifras(p.finalizar ? p.finalizar(textoDe(msg)) : textoDe(msg), conv.evidencias);
+    const borrador = p.finalizar ? p.finalizar(textoDe(msg)) : textoDe(msg);
+    const puesto = ponerCifras(borrador, conv.evidencias);
     const texto = puesto.texto;
     const auditoria = auditar(texto, conv.evidencias, p.voz, { puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true });
     if (auditoria.ok) {
       conv.mensajes.push({ role: 'assistant', content: msg.content });
-      return cerrar(texto, auditoria, puesto.marcado);
+      return cerrar(texto, auditoria, puesto.marcado, borrador);
     }
     if (traza.reescrituras >= MAX_REESCRITURAS) {
       traza.bloqueada = true;

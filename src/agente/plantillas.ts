@@ -1,12 +1,13 @@
+import { apuntarLlamada, hacerRecibo, type Quien } from './recibo';
 import { CLASE, eur, fecha, nivel, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
-  type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
+  type Cifra, type Contexto, type ContextoGestor, type Controles, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
   type Canal, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar, enOrdenDelTexto } from './auditor';
 import { bloqueDe } from './graficos';
-import { type Conversacion, type Evento, type Opcion, rastroEnrutador, type Respuesta, type Via } from './bucle';
+import { type Conversacion, type Evento, type Opcion, nuevaConversacion, rastroEnrutador, type Respuesta, type Via } from './bucle';
 import type { OpcionMenu, Ruta } from './enrutador';
 import { APERTURA, type Novedades } from './prompt';
 
@@ -999,6 +1000,8 @@ export function sugerenciasCliente(ficha: FichaCliente, hoy?: string): Sugerenci
 /** Opciones comunes de un turno fijo. */
 interface OpcionesFijas {
   alEvento?: (e: Evento) => void;
+  datos: Datos;
+  hoy?: string;
   /** Por dónde se llegó a la respuesta fija (botón, intención, pregunta aprendida o enrutador), para la traza. */
   via?: Via;
   /** Si la eligió el enrutador: su modelo, sus tokens y lo que dijo. */
@@ -1013,8 +1016,10 @@ async function turnoFijo(
     oferta?(rs: Resultados): string | null;
     opciones?(rs: Resultados): Opcion[];
     pendiente?(rs: Resultados): Conversacion['pendiente'] | null;
+    /** La respuesta fija que es, para rehacerla al comprobar el recibo. Sin ella (la apertura, el tema de una cita), depende de lo pasado. */
+    plantilla?: string;
   },
-  op: OpcionesFijas,
+  op: OpcionesFijas & ({ cliente: string; controles?: Controles } | { gestor: string; clientes: string[] }),
 ): Promise<Respuesta> {
   const t0 = Date.now();
   const emitir = op.alEvento ?? (() => {});
@@ -1034,7 +1039,9 @@ async function turnoFijo(
     const r = await t.ejecutar(nombre, entrada);
     traza.llamadas.push({ nombre, entrada, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t1 });
     if (r.ok) {
+      const desde = conv.evidencias.cifras.length;
       conv.evidencias.cifras.push(...r.cifras);
+      apuntarLlamada(conv.evidencias.llamadas ??= [], nombre, entrada, r, desde);
       conv.evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
     }
     emitir({ tipo: 'resultado', id, nombre, ok: r.ok, ...(r.ok ? {} : { mensaje: r.mensaje }), cifras: r.ok ? r.cifras : [] });
@@ -1068,7 +1075,13 @@ async function turnoFijo(
   traza.ms = Date.now() - t0;
   const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
   const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
-  const respuesta: Respuesta = { texto, cifrasCitadas: enOrdenDelTexto([...citadas.values()], auditoria), auditoria, traza };
+  const cifrasCitadas = enOrdenDelTexto([...citadas.values()], auditoria);
+  const quien: Quien = 'gestor' in op ? { gestor: op.gestor, clientes: op.clientes } : { cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}) };
+  const recibo = await hacerRecibo({
+    ev: conv.evidencias, citadas: cifrasCitadas, texto, ...(t.plantilla && !traza.bloqueada ? { plantilla: t.plantilla } : {}),
+    datos: op.datos, quien, ...(op.hoy ? { hoy: op.hoy } : {}), via: traza.via ?? 'boton', prompt: traza.versionPrompt, modelo: traza.modelo,
+  });
+  const respuesta: Respuesta = { texto, cifrasCitadas, auditoria, traza, recibo };
   emitir({ tipo: 'fin', respuesta });
   return respuesta;
 }
@@ -1107,7 +1120,7 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
     return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: [], ejecutar: () => { throw new Error('pausado'); }, redactar: () => porSuCuenta(ficha) ? 'Hedge está en pausa por ahora. Tus datos siguen en la app de tu entidad.' : 'Tu gestor ha pausado Hedge por ahora. Puedes escribirle directamente y te responderá él.' }, op);
   }
   return turnoFijo(conv, {
-    pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha),
+    pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(ficha), ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), redactar: (rs) => p.redactar(rs, ficha), plantilla: id,
     oferta: (rs) => ((o) => (o && plantillaValida(o, ficha) ? o : null))(p.oferta?.(rs, ficha) ?? null),
     opciones: (rs) => p.opciones?.(rs, ficha) ?? [],
     pendiente: (rs) => p.pendiente?.(rs) ?? null,
@@ -1400,5 +1413,21 @@ export async function responderPlantillaGestor(conv: Conversacion, id: string, o
   const p = plantillaGestora(id);
   if (!p) throw new Error(`No hay respuesta fija «${id}»`);
   const ctx: ContextoGestor = { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy };
-  return turnoFijo(conv, { pregunta: op.pregunta ?? p.pregunta, apertura: false, llamadas: p.llamadas(op.clientes), ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), redactar: (rs) => p.redactar(rs) }, op);
+  return turnoFijo(conv, { pregunta: op.pregunta ?? p.pregunta, apertura: false, llamadas: p.llamadas(op.clientes), ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), redactar: (rs) => p.redactar(rs), plantilla: id }, op);
 }
+
+/**
+ * Rehace una respuesta fija para comprobar su recibo (recibo.ts): la misma plantilla, el mismo cliente o la misma gestora y el
+ * mismo día, en una conversación nueva. Devuelve su texto, o null si ya no se puede (la plantilla ya no existe o no le vale).
+ */
+export const rehacerFija = (datos: Datos) => async (plantilla: string, quien: Quien, hoy: string | null): Promise<string | null> => {
+  const conv = nuevaConversacion();
+  try {
+    const r = 'cliente' in quien
+      ? await responderPlantilla(conv, plantilla, { datos, cliente: quien.cliente, ...(quien.controles ? { controles: quien.controles } : {}), ...(hoy ? { hoy } : {}) })
+      : await responderPlantillaGestor(conv, plantilla, { datos, gestor: quien.gestor, clientes: quien.clientes, hoy: hoy ?? new Date().toISOString().slice(0, 10) });
+    return r.texto;
+  } catch {
+    return null;
+  }
+};

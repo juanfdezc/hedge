@@ -4,6 +4,7 @@ import type { Cifra } from '../herramientas';
 import { revisarGraficos } from './grafico';
 import type { Puesta, Referencias } from './referencias';
 import { type AfirmacionFalsa, comprobarAfirmaciones } from './afirmaciones';
+import type { LlamadaHecha } from './recibo';
 
 export type Unidad = 'EUR' | '%' | 'pp' | null;
 
@@ -88,6 +89,8 @@ export interface Evidencias {
   turno?: number;
   /** Los nombres con los que el modelo cita las cifras (referencias.ts). */
   refs?: Referencias;
+  /** Cada consulta al motor de la conversación, con las cifras que apuntó: el recibo de una respuesta sale de aquí (recibo.ts). */
+  llamadas?: LlamadaHecha[];
 }
 
 /** Constantes de la ley que el agente puede citar sin herramienta: tipos y tramos del ahorro, retención. */
