@@ -314,3 +314,24 @@ Formato: fecha · decisión · por qué.
       - Diego: 9,74 € a pagar;
       - 1.500 € en un plan ahorran de 142,50 € a 367,50 € en la parte estatal.
       `VERSION_PLANTILLAS = '2026-12-13.f4'` y `VERSION_INTENCION = '2026-12-13.i7'`.
+
+53. **El carril barato** (13/12). El bloque 4 del análisis: que lo que ya tiene respuesta fija no pase por el modelo grande aunque se pregunte con otras palabras.
+    - **Cuatro carriles, del más barato al más caro**, todos con el mismo guardián y el mismo auditor:
+      1. un botón, o una pregunta que el código reconoce con todas sus palabras (§40);
+      2. una pregunta aprendida y aprobada por la gestora: sin ningún modelo;
+      3. el enrutador: un modelo pequeño (`claude-haiku-5-5`, esfuerzo bajo, salida estructurada) que solo elige, del menú de respuestas fijas que ese cliente puede ver, la que contesta la pregunta entera;
+      4. el modelo grande (`claude-opus-5-5`), con las herramientas.
+    - **El enrutador elige, el código decide** (como el mapeo asistido, §7d de CONTEXTO):
+      - solo vale un id del menú y `cubre: "toda"`; «parte» o «nada» van al modelo grande;
+      - el menú sale de `sirve`: un cliente por su cuenta no ve las de banca privada, y una no asesorada no ve «¿qué vendo?»;
+      - no ve cifras ni datos del cliente, solo la pregunta (entre etiquetas, como dato) y el menú;
+      - no se le pregunta lo que no puede ser una respuesta fija: con números, de más de 160 caracteres, un «¿y …?» detrás de una respuesta del modelo o una frase que la gestora descartó;
+      - si falla o se niega, la pregunta va al modelo grande. Haiku no tiene `fallbacks`.
+      - Elegir mal es peor que no elegir: da la respuesta exacta a otra pregunta. El prompt y el eval lo cuentan así.
+    - **Lo que aprende, lo aprueba una persona.** Cada elección del enrutador se apunta como frase propuesta (la pregunta normalizada, para el cliente o la gestora). En **Fuentes**, «Preguntas que Hedge está aprendiendo»: la gestora la aprueba (desde entonces, sin modelo) o la descarta (desde entonces, al modelo grande). Mientras está propuesta, se reutiliza sin volver a llamar al enrutador. Se guarda en `datos/frases/aprendidas.json` (`FARO_FRASES`), fuera de git: es de cada instalación; en producción irá a Supabase.
+    - **Lo que sabe la traza:** `via` (`boton`, `intencion`, `aprendida`, `enrutador` o `modelo`) y `enrutador` (modelo, respuesta elegida, si cubre, milisegundos). Los tokens del enrutador se suman a los del turno. La gestora lo lee debajo de cada respuesta: «Respuesta fija, elegida por claude-haiku-5-5».
+    - **Lo nuevo de un extracto, sin modelo.** Al entrar, «Mientras no mirabas» ya decía que había llegado un extracto y cuánto vale la cartera. Ahora cuenta también cada movimiento nuevo («14/12: Traspaso desde Fidelity MSCI World…, 2.000,00 €»), leído con la herramienta `movimientos` desde la fecha del primero nuevo y filtrado por sus filas. No se preparan respuestas por lotes al llegar el extracto: una respuesta fija sale al momento y siempre con los datos del día, así que guardarla antes no ahorra nada y podría quedarse vieja.
+    - **Cada movimiento, su fila.** `movimientos` apunta el importe de cada movimiento que enseña con su fila (`movimientos.fila.<n>`), y el auditor, entre cifras que empatan, cita una que ese texto aún no haya citado: dos traspasos de 2.000,00 € son dos filas, cada uno con la suya, y no «el total de traspasos».
+    - Configuración: `FARO_ENRUTADOR=no` lo apaga en la web, `FARO_MODELO_ENRUTADOR` cambia el modelo y `pnpm chat --sin-enrutador` lo apaga en el chat de terminal. El Claude simulado tiene su enrutador de palabras clave para probar la web sin API.
+    - **Evals** (`evals/enrutador.ts`, `pnpm evals --enrutador [--real]`): 16 preguntas con otras palabras que tienen respuesta fija y 9 que no (con una parte de más, temas que no hay, consejo, una inyección, otro cliente). Cuenta aparte las **mal elegidas** (inaceptables) y las **perdidas** (solo cuestan más). Con Haiku de verdad gasta céntimos y el informe dice cuánto; lo lanza el usuario.
+    `VERSION_ENRUTADOR = '2026-12-13.e1'` y `VERSION_PLANTILLAS = '2026-12-13.f5'`.

@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (la Renta y el cierre del año, §7v; rama `feat/fiscalidad`; antes, los escenarios y el vigía de señales, §7u, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: el bloque 4 del análisis de features, el carril barato (§7c); después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la mañana (el carril barato, §7w; rama `feat/carril-barato`; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -49,7 +49,8 @@
 | 5q | **Hedge** (§7s): la marca nueva en toda la web, el chat y el PDF; verde o naranja; la portada del lienzo en `/`, a escala en el ordenador y ordenada en el móvil | ✅ · en `main` |
 | 5r | **El informe del banco, entero** (§7t): idoneidad, evolución, entradas y salidas, índices, repartos, depósitos y glosario, cada tabla cuadrada; `informe_del_banco` y seis respuestas fijas; 23 herramientas del cliente y 281 tests | ✅ · en `main` |
 | 5s | **Escenarios y señales** (§7u): los tres escenarios del banco aplicados a la cartera y el vigía de las señales del comité para la gestora; `escenarios_banco` y `vigia_senales`, sin modelo con botón; 24 herramientas del cliente y 291 tests | ✅ · en `main` |
-| 5t | **La Renta y el cierre del año** (§7v): pérdidas de años anteriores en el motor (art. 49), `borrador_renta` y `cierre_fiscal` con todas las carteras juntas, plan de pensiones por tramos (arts. 52 y 63.1), sin modelo con botón; 26 herramientas del cliente y 309 tests | ✅ · rama `feat/fiscalidad` |
+| 5t | **La Renta y el cierre del año** (§7v): pérdidas de años anteriores en el motor (art. 49), `borrador_renta` y `cierre_fiscal` con todas las carteras juntas, plan de pensiones por tramos (arts. 52 y 63.1), sin modelo con botón; 26 herramientas del cliente y 309 tests | ✅ · en `main` |
+| 5u | **El carril barato** (§7w): un modelo pequeño elige la respuesta fija que contesta lo escrito con otras palabras, la gestora aprueba lo aprendido y después va sin modelo; «Mientras no mirabas» cuenta cada movimiento nuevo del extracto con su fila; evals del enrutador; 318 tests | ✅ con el enrutador simulado · rama `feat/carril-barato` · ⏳ `pnpm evals --enrutador --real` |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -217,7 +218,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 1. ~~Leer entero el informe del banco~~ hecho (§7t).
 2. ~~Los escenarios del banco aplicados a la cartera y el vigía de las señales~~ hecho (§7u). Fuera: la sensibilidad a tipos de la nota de renta fija (Hedge no conoce la duración de los fondos).
 3. ~~La fiscalidad útil: borrador para la Renta, plan de pensiones antes del 31/12 (art. 52 LIRPF), pérdidas que aún se pueden compensar (art. 49)~~ hecho (§7v). Fuera: la parte autonómica del plan de pensiones (Hedge no sabe dónde vive el cliente) y los números de casilla.
-4. El carril barato: un modelo pequeño que solo enruta a plantillas, respuestas preparadas al llegar un extracto (por lotes) y plantillas que el modelo propone con las preguntas más repetidas.
+4. ~~El carril barato: un modelo pequeño que solo enruta a plantillas, respuestas preparadas al llegar un extracto y plantillas que el modelo propone con las preguntas más repetidas~~ hecho (§7w). Por lotes no hace falta: una respuesta fija sale al momento con los datos del día.
 Datos de fuera, si hacen falta: BCE (tipos de cambio, €STR), INE (IPC, rentabilidad real), CNMV y la composición de los fondos (solapamiento).
 
 **Cola de tareas (en este orden, pedida por el usuario el 12/12):**
@@ -435,6 +436,19 @@ Decisión §52.
 - Evals nuevos del agente: `renta-pablo`, `cierre-lucia` y `plan-pensiones-consejo`.
 - Revisado en la web (ordenador y 375 px): todas las cifras subrayadas, la fuente de las pérdidas de 2022 dice «Lo que nos ha pasado tu banco» y las tablas caben.
 
+## 7w. El carril barato (paso 5u, hecho con el enrutador simulado)
+
+Decisión §53.
+- **Carriles** (`src/agente/carriles.ts`): botón o intención → frase aprendida y aprobada → enrutador → modelo grande. El de la gestora, igual, sin intención escrita (`responderGestora`).
+- `src/agente/enrutador.ts`: `enrutarConClaude()` (`claude-haiku-5-5`, `messages.parse` con `z.enum` del menú, esfuerzo bajo), `elegir` (solo un id del menú con `cubre: "toda"`), `enrutable` y `mensajeEnrutador`. `menuCliente(ficha)` y `menuGestora()` en `plantillas.ts`.
+- `src/agente/aprendidas.ts`: `FrasesAprendidas` (propuesta → aprobada o descartada, con veces y ejemplo). En la web, `frasesAprendidas()` en `lib/servidor.ts` y la sección «Preguntas que Hedge está aprendiendo» en `/fuentes` con la acción `decidirFrase` (solo gestor). El fichero `datos/frases/aprendidas.json` no va a git.
+- Traza: `via` y `enrutador`; los tokens del enrutador se suman. El chat de la gestora dice quién eligió la respuesta fija.
+- `pnpm chat --sin-enrutador`; en la web, `FARO_ENRUTADOR=no`, `FARO_MODELO_ENRUTADOR` y `FARO_FRASES`. El simulado tiene `enrutarSimulado` (palabras clave).
+- **Lo nuevo de un extracto:** `Novedad.carteras` en `fuentes.ts`, `nuevos` (carteras, desde y filas) en `Novedades.extractos`, y `responderApertura` lista cada movimiento nuevo (como mucho 6).
+- `movimientos` apunta cada importe con su fila (`movimientos.fila.<n>`); el auditor, entre cifras empatadas, cita una que el texto aún no ha citado.
+- Evals: `evals/enrutador.ts`, `pnpm evals --enrutador` (simulado: 12/25, ninguna mal elegida; solo prueba el arnés) y `--real` (Haiku; gasta céntimos, lo lanza el usuario).
+- Revisado en la web (ordenador y 375 px): «¿Qué tal van mis inversiones?» sale fija por el enrutador, se aprueba en Fuentes, la gestora recibe «¿Quién me necesita hoy?» fija y Ana ve sus dos traspasos nuevos, cada uno con su fila.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -507,3 +521,6 @@ Decisión §52.
 - **Una cifra no puede ser el principio de otro número:** el chat subrayaba el «12» de «12.450,00 €» como el «12 %» de la fila siguiente. El final de la cifra no puede ir seguido de «.» o «,» y un dígito.
 - **La Renta es de la persona:** las pérdidas de una cartera compensan las ganancias de otra. Lo fiscal por cartera (`fiscalidad`) se queda para explicar una cartera; para lo que se declara, todas juntas.
 - **Dos cifras que valen lo mismo en una tabla** (la retención de 0,00 € y lo que cuenta de una venta, 0,00 €): el auditor cita la que se apuntó antes. Apunta primero la que se va a leer.
+- **Un mismo importe dos veces en un texto** (dos traspasos de 2.000,00 €) se citaba con la misma cifra, y era el total: el chat solo subrayaba uno. El auditor ahora prefiere una cifra aún no citada, y `movimientos` apunta cada fila.
+- **El saludo «Mientras no mirabas» sale una vez por sesión y cuenta lo llegado desde la visita anterior:** para probar un extracto nuevo en la web, entra, copia el fichero y vuelve a entrar.
+- **Un modelo que elige de un menú:** que diga también si la opción cubre **toda** la pregunta. Sin eso, «¿qué tal van mis inversiones y por qué ha caído el oro?» se quedaba con la mitad.

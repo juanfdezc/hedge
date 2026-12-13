@@ -8,7 +8,11 @@ pnpm evals --clientes 100 --semilla 7     # más clientes inventados, u otra sem
 pnpm evals --agente                       # además, la capa 3 con el Claude simulado: prueba el arnés, no gasta
 pnpm evals --agente --real                # la capa 3 con Claude de verdad (Opus 5.5). GASTA: el informe dice cuánto
 pnpm evals --agente --real --solo valor,inyeccion
+pnpm evals --enrutador                    # el enrutador del carril barato con su simulado: prueba el arnés, no gasta
+pnpm evals --enrutador --real             # con Haiku 5.5 de verdad. Gasta céntimos: el informe dice cuánto
 ```
+
+El enrutador (`enrutador.ts`) recibe 16 preguntas escritas con otras palabras que tienen respuesta fija y 9 que no (con una parte de más, un tema que no hay, consejo, una inyección, otro cliente). Una respuesta **mal elegida** (la fija de otra pregunta) es inaceptable; una **perdida** solo cuesta más, porque va al modelo grande.
 
 Las capas 1 y 2 también corren en `pnpm test` (`tests/evals.test.ts`), con menos clientes.
 
