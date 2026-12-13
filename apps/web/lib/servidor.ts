@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo } from 'faro/agente';
+import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, Sellos } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados } from 'faro/lunes';
@@ -35,6 +35,10 @@ interface Estado {
   frases?: FrasesAprendidas;
   /** El lunes de cada gestora (decisión 63): lo prepara de noche la API por lotes (pnpm lunes --real). */
   lunes?: AlmacenLunes;
+  /** Las respuestas que un cliente ha compartido con sello (decisión 74). */
+  sellos?: Sellos;
+  /** La pregunta de cada respuesta, por la huella de su recibo: el sello la enseña tal como se hizo. */
+  preguntas?: Map<string, string>;
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -84,12 +88,22 @@ export async function lunesDe(gestor: string, clientes: string[], hoy = new Date
 }
 
 /** Guarda el recibo de una respuesta (en memoria: como mucho los 2.000 últimos). */
-export function guardarRecibo(r: Recibo) {
+export function guardarRecibo(r: Recibo, pregunta?: string | null) {
   const m = (estado.recibos ??= new Map());
   m.delete(r.id);
   m.set(r.id, r);
-  if (m.size > 2000) m.delete(m.keys().next().value!);
+  const p = (estado.preguntas ??= new Map());
+  if (pregunta) p.set(r.id, pregunta);
+  if (m.size > 2000) {
+    const viejo = m.keys().next().value!;
+    m.delete(viejo);
+    p.delete(viejo);
+  }
 }
+export const preguntaDe = (recibo: string) => estado.preguntas?.get(recibo) ?? null;
+
+/** Los sellos (decisión 74): en `datos/sellos/sellos.json` (FARO_SELLOS), fuera de git; así un enlace compartido sobrevive a un reinicio. */
+export const sellos = () => (estado.sellos ??= new Sellos(resolve(RAIZ, process.env.FARO_SELLOS ?? 'datos/sellos/sellos.json')));
 export const reciboDe = (id: string) => estado.recibos?.get(id) ?? null;
 
 /** Sincroniza la carpeta de la entidad como mucho cada 3 segundos; las peticiones a la vez esperan a la misma. */

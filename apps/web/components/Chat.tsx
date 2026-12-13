@@ -155,7 +155,49 @@ function RepetirCuenta({ id, gestor }: { id: string; gestor: boolean }) {
           Recibo {id.slice(0, 12)} · <a href={`/api/recibo?id=${id}&descargar=1`}>descargar</a>
         </span>
       )}
+      {!gestor && <CompartirConSello recibo={id} />}
     </div>
+  );
+}
+
+/**
+ * Respuesta con sello (decisión 74): el cliente comparte esta respuesta por un enlace. Quien lo abre ve solo esta respuesta,
+ * con la fuente de cada cifra y la cuenta repetida, sin cuenta. Dura 30 días y se puede retirar.
+ */
+function CompartirConSello({ recibo }: { recibo: string }) {
+  const [e, setE] = useState<{ id: string; url: string } | 'creando' | { error: string } | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const crear = async () => {
+    setE('creando');
+    const r = await fetch('/api/sello', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recibo }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    setE(r?.ok && j?.id ? { id: j.id, url: `${window.location.origin}${j.ruta}` } : { error: j?.error ?? 'No he podido compartirla. Prueba otra vez.' });
+  };
+  const retirar = async (id: string) => {
+    await fetch(`/api/sello?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null);
+    setE(null);
+    setCopiado(false);
+  };
+  if (e && typeof e === 'object' && 'url' in e) {
+    return (
+      <div className="sello-chat entra" role="status">
+        <span className="sello-chat-texto">Enlace con sello: quien lo abra verá solo esta respuesta, con sus fuentes. Dura 30 días.</span>
+        <span className="sello-chat-fila">
+          <a className="mono" href={e.url} target="_blank" rel="noreferrer">{e.url.replace(/^https?:\/\//, '')}</a>
+          <button className="repetir-boton" onClick={() => { void navigator.clipboard?.writeText(e.url).then(() => setCopiado(true)).catch(() => undefined); }}>{copiado ? 'Copiado' : 'Copiar'}</button>
+          <button className="repetir-boton" onClick={() => void retirar(e.id)}>Retirar</button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <>
+      <button className="repetir-boton" onClick={crear} disabled={e === 'creando'}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>
+        {e === 'creando' ? 'Preparando el enlace…' : 'Compartir con sello'}
+      </button>
+      {e && typeof e === 'object' && 'error' in e && <span className="repetir-dice mal" role="alert"><span className="punto" />{e.error}</span>}
+    </>
   );
 }
 

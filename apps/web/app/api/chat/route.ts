@@ -94,7 +94,7 @@ export async function POST(req: Request) {
           const r: Respuesta = fin;
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).
           const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
-          if (r.recibo) guardarRecibo(r.recibo);
+          if (r.recibo) guardarRecibo(r.recibo, novedades ? null : pregunta || null);
           enviar('fin', {
             // Con su recibo se puede repetir la cuenta y ver que sale lo mismo (decisión 57).
             recibo: r.recibo?.id ?? null,

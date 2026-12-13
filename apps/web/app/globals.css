@@ -898,3 +898,51 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 
 /* Cargando (loading.tsx): Hedge pensando, en el centro. */
 .cargando { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding-bottom: 12vh; color: var(--gris); font-size: 15px; animation: aparecer 0.4s 0.15s both; }
+
+/* ——— Respuesta con sello (decisión 74): el botón del chat y la página pública ——— */
+.sello-chat { display: flex; flex-direction: column; gap: 6px; flex-basis: 100%; padding: 10px 12px; border-radius: 14px; background: var(--suave); font-size: 13px; }
+.sello-chat-texto { color: var(--gris); line-height: 1.4; }
+.sello-chat-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sello-chat-fila a { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--tinta); }
+
+.sello-pagina { max-width: 780px; margin: 0 auto; padding: 22px 18px 56px; display: flex; flex-direction: column; gap: 16px; }
+.sello-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 8px; }
+.sello-marca { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--acento-claro); color: var(--acento-osc); }
+.sello-marca i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.sello-marca[data-ok='false'] { background: #fdf0e3; color: #9a4a06; }
+.sello-pagina .tarjeta { padding: 24px 26px; }
+.sello-quien { margin: 0 0 10px; font-size: 13.5px; color: var(--gris); }
+.sello-respuesta h1 { margin: 0 0 16px; font-size: clamp(21px, 3.4vw, 27px); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.sello-texto { display: flex; flex-direction: column; gap: 12px; font-size: 15.5px; line-height: 1.6; }
+.sello-texto p, .sello-texto ul { margin: 0; }
+.sello-texto ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.sello-texto > div { display: flex; flex-direction: column; gap: 8px; }
+.sello-tabla { overflow-x: auto; border: 1px solid var(--linea); border-radius: 14px; }
+.sello-tabla table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sello-tabla th, .sello-tabla td { padding: 9px 12px; text-align: left; border-top: 1px solid var(--linea); vertical-align: top; }
+.sello-tabla thead th { border-top: 0; font-size: 12px; font-weight: 600; color: var(--gris); background: var(--suave); }
+.sello-tabla [data-derecha='true'] { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sello-comprobacion h2, .sello-cifras h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
+.sello-comprobacion > p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--gris); }
+.sello-comprobacion.bien { border-left: 4px solid var(--acento); }
+.sello-comprobacion.mal { border-left: 4px solid #d97a1c; }
+.sello-pasos { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.sello-pasos li { display: flex; gap: 9px; align-items: baseline; }
+.sello-pasos li::before { content: '✓'; flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--acento-claro); color: var(--acento-osc); transform: translateY(2px); }
+.sello-pasos li[data-ok='false']::before { content: '!'; background: #fdf0e3; color: #9a4a06; }
+.sello-huella { margin: 0; font-size: 11px; color: var(--gris); overflow-wrap: anywhere; }
+.sello-cifras ul { list-style: none; margin: 0; padding: 0; }
+.sello-cifras li { display: flex; flex-direction: column; gap: 3px; padding: 11px 0; border-top: 1px solid var(--linea); }
+.sello-cifras li:first-child { border-top: 0; padding-top: 2px; }
+.sello-cifras li > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font-size: 14.5px; }
+.sello-cifras li b { flex: none; font-size: 14px; font-weight: 600; }
+.sello-cifras small { font-size: 12.5px; line-height: 1.45; color: var(--gris); }
+.sello-calculo { font-style: italic; }
+.sello-pie { padding: 0 6px; font-size: 12.5px; line-height: 1.5; color: var(--gris); }
+.sello-pie p { margin: 0 0 6px; }
+.sello-fuera h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+.sello-fuera p { margin: 0; color: var(--gris); line-height: 1.5; }
+@media (max-width: 520px) {
+  .sello-pagina .tarjeta { padding: 18px 16px; }
+  .sello-cifras li > div { flex-direction: column; gap: 2px; }
+}
