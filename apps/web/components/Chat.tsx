@@ -10,7 +10,7 @@ import { BotonesFaro } from './ConsolaGestora';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
 
-type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto'; texto: string };
+type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
 interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
@@ -127,8 +127,9 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
         // Con su signo delante (+4.710,04 €), para que no se quede suelto al partir la línea.
         // El signo tiene que cuadrar: una cifra positiva no se lleva un «−4,0 %» ni una negativa un «4,0 %» sin signo.
         const signo = c.valor.startsWith('-') ? '[−-]?' : '\\+?';
-        // Un solo dígito («2 %») solo con su unidad: suelto podría ser cualquier cosa.
-        const re = new RegExp(`(?<![\\d.,/+−-])${signo}${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))${f.length < 2 ? '' : '?'}`);
+        // Un solo dígito («2 %») solo con su unidad: suelto podría ser cualquier cosa. Y nunca el principio de otro número
+        // («12» no es el «12» de «12.450,00 €»).
+        const re = new RegExp(`(?<![\\d.,/+−-])${signo}${f.replace(/[.]/g, '\\.')}(?![\\d/]|[.,]\\d)(\\s?(?:€|%|pp))${f.length < 2 ? '' : '?'}`);
         const m = re.exec(t);
         if (!m) continue;
         marcadas.add(c.id);

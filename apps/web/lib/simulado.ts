@@ -47,6 +47,9 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   const deUno = /(?:ficha|kid|riesgo|comisiones|costes)\s+(?:de |del |tiene )(?:el |la |los |las )?(.{3,60}?)[?.!]*$/.exec(pregunta);
   if (!resultados && deUno && !/^mis? |^tus? |^la cartera/.test(deUno[1]!)) return usar([['ficha_producto', { producto: deUno[1]! }]]);
   if (!resultados && /comisi|costes?\b|me cuesta|me cobra|gastos/.test(pregunta)) return usar([['costes_cartera', {}]]);
+  // La Renta y lo que aún cuenta antes del 31/12, con todas las carteras juntas.
+  if (!resultados && /fin de a[ñn]o|acabe el a[ñn]o|31 de diciembre|plan(es)? de pensiones|pagar menos/.test(pregunta)) return usar([['cierre_fiscal', {}]]);
+  if (!resultados && /la renta|declaraci[oó]n/.test(pregunta)) return usar([['borrador_renta', {}]]);
   if (!resultados && /gr[aá]fic|evoluci[oó]n|c[oó]mo ha ido|hist[oó]ric/.test(pregunta)) return usar([['mostrar_grafico', { tipo: 'evolucion' }]]);
   if (!resultados && /reparto|repartid|en qu[eé] estoy invertid|distribu/.test(pregunta)) return usar([['mostrar_grafico', { tipo: 'reparto' }]]);
   if (!resultados) {

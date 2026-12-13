@@ -43,7 +43,7 @@ export default async function Cliente() {
           <Hero cliente={s.usuario} nombre={u.nombre} />
           <Panel cliente={s.usuario} gestora={u.gestor ? (usuario(u.gestor)?.nombre ?? null) : null} porSuCuenta={ficha.canal === 'por_su_cuenta'} />
         </>}
-        chat={<Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Hedge te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha)} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />}
+        chat={<Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Hedge te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha, new Date().toISOString().slice(0, 10))} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />}
       />
     </div>
   );

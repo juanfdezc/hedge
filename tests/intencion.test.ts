@@ -170,3 +170,14 @@ describe('preguntas sobre los escenarios del banco', () => {
     expect(await reconoce('diego-s', '¿Y si hay una crisis?')).toBeNull();
   });
 });
+
+describe('preguntas sobre la Renta y el cierre del año', () => {
+  it('se reconocen; con una palabra de más, al modelo', async () => {
+    for (const p of ['¿Qué pongo en la Renta?', '¿Qué tengo que declarar?', 'Mi declaración de la renta']) expect(await reconoce('lucia-m', p), p).toBe('renta');
+    for (const p of ['¿Qué puedo hacer antes de fin de año con mis impuestos?', '¿Cómo puedo pagar menos impuestos?', 'Plan de pensiones']) expect(await reconoce('pablo-r', p), p).toBe('cierre_fiscal');
+    expect(await reconoce('lucia-m', '¿Cuánto tengo en renta fija?')).toBe('clase:renta_fija');
+    expect(await reconoce('lucia-m', '¿Me conviene un plan de pensiones?')).toBeNull();
+    expect(await reconoce('cliente-b', '¿Qué pongo en la Renta?')).toBeNull();
+  });
+});
+

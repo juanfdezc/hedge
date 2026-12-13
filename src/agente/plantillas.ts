@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f3';
+export const VERSION_PLANTILLAS = '2026-12-13.f4';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -56,6 +56,8 @@ const pesosDe = (r: Obj | null): Record<string, string> | undefined => (r?.carte
 const minus = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 /** "54.0" → "54,0" (puntos porcentuales, sin signo). */
 const puntos = (v: string) => pct(v.replace('-', '')).replace(' %', '');
+/** «30.0» → «30 %», «9.5» → «9,5 %». */
+const redondo = (v: string) => pct(v).replace(',0 %', ' %');
 const rent = (v: string) => pct(v.startsWith('-') ? v : `+${v}`);
 
 /**
@@ -80,6 +82,8 @@ interface Plantilla {
   canal?: Canal;
   /** Solo si sus datos vienen de un informe de cartera del banco (informe_del_banco). */
   informe?: boolean;
+  /** Solo si alguna cartera tiene movimientos (lo fiscal del año). */
+  movimientos?: boolean;
   llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
   redactar(rs: Resultados, ficha: FichaCliente): string;
   /** Lo que la respuesta ofrece al final (otra plantilla), para que un «sí» lo haga. Solo si el texto lo pregunta así. */
@@ -91,7 +95,7 @@ interface Plantilla {
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
-const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada')) && (!p.informe || f.carteras.some((k) => k.conInforme));
+const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada')) && (!p.informe || f.carteras.some((k) => k.conInforme)) && (!p.movimientos || f.carteras.some((k) => k.conMovimientos));
 const solo = (s: Servicio) => (x: Set<Servicio>) => x.size === 1 && x.has(s);
 const varias = (x: Set<Servicio>) => x.size > 1;
 
@@ -867,7 +871,100 @@ const ESCENARIOS: Plantilla = {
   },
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS];
+/** «¿Qué pongo en la Renta?»: lo que sus inversiones llevan a la declaración, con todas las carteras juntas. */
+const RENTA: Plantilla = {
+  id: 'renta',
+  pregunta: '¿Qué pongo en la Renta?',
+  para: () => true,
+  movimientos: true,
+  llamadas: () => [['borrador_renta', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'borrador_renta');
+    if (!d) return `Ahora no puedo calcularlo: ${fallo(rs, 'borrador_renta')}`;
+    const filas: string[][] = [];
+    for (const x of (d.rendimientos ?? []) as Obj[]) filas.push([x.que, eur(x.bruto)]);
+    if (d.gastosQueSeRestan) filas.push(['Comisiones de custodia, que se restan', eur(d.gastosQueSeRestan, true)]);
+    const venta = (v: Obj, sin: boolean) => {
+      const cuenta = v.cuentaEsteAnio ?? v.resultado;
+      const espera = v.cuentaEsteAnio !== undefined && Number(v.resultado) < 0 ? ', su pérdida aún no cuenta' : '';
+      return [`Venta de ${v.producto} (${fecha(v.fecha).slice(0, 5)})${sin ? ', sin retención' : ''}${espera}`, Number(cuenta) === 0 ? eur(cuenta) : eur(cuenta, true)];
+    };
+    for (const v of d.ventasDeFondos as Obj[]) filas.push(venta(v, false));
+    for (const v of d.ventasDeEtfYEtc as Obj[]) filas.push(venta(v, true));
+    for (const a of (d.deAniosAnteriores ?? []) as Obj[]) filas.push([`Pérdidas de ${a.deAnio} que aún te quedaban`, eur(a.importe, true)]);
+    if (d.compensadoEntreBloques) filas.push(['Pérdidas de este año que restan de lo demás', eur(`-${d.compensadoEntreBloques}`, true)]);
+    filas.push(['**Base del ahorro**', `**${eur(d.base)}**`], ['Impuesto estimado', eur(d.cuota)], ['Ya retenido por el banco', eur(d.retenido)]);
+    filas.push(d.aDevolver ? ['**Te devolverían**', `**${eur(d.aDevolver)}**`] : ['**Te faltaría por pagar**', `**${eur(d.aPagar)}**`]);
+    const partes = [`Esto es lo que tus inversiones llevan a la Renta de ${d.anio}, que se presenta de ${d.seDeclaraEn}:`, tabla(['Qué', 'Importe'], filas, [1])];
+    const notas: string[] = [];
+    for (const t of d.traspasosNoSeDeclaran as Obj[]) notas.push(`El traspaso de ${t.origen} a ${t.destino} (${fecha(t.fecha).slice(0, 5)}) no se declara: entre fondos no tributa hasta que vendas.`);
+    if ((d.ventasDeEtfYEtc as Obj[]).length) notas.push('Las ventas de ETF y ETC no llevan retención: comprueba que salen en el borrador de Hacienda y, si no, añádelas.');
+    for (const p of (d.perdidasQueEsperan ?? []) as Obj[]) notas.push(`Hay ${eur(p.importe)} de pérdidas que aún no cuentan, porque volviste a comprar el mismo producto dentro del plazo de la regla de recompra. Contarán cuando lo vendas.`);
+    for (const q of (d.paraAniosSiguientes ?? []) as Obj[]) {
+      notas.push(q.deAnio === d.anio
+        ? `Te quedan ${eur(q.importe)} de pérdidas de este año (${q.de}) para restar en los cuatro siguientes.`
+        : q.ultimoAnio === d.anio
+          ? `Te quedan ${eur(q.importe)} de pérdidas de ${q.deAnio} que se pierden si no las usas en esta Renta.`
+          : `Te quedan ${eur(q.importe)} de pérdidas de ${q.deAnio} para los años siguientes, hasta la Renta de ${q.ultimoAnio}.`);
+    }
+    if (notas.length) partes.push(notas.map((n) => `- ${n}`).join('\n'));
+    const abierto = rs.get('borrador_renta')?.ok && (rs.get('borrador_renta') as Obj).avisos?.some((a: string) => /aún no ha terminado/.test(a));
+    partes.push(`Es una estimación solo con tus carteras de este banco: tu trabajo y otras cuentas también van a la Renta, y el borrador de Hacienda es el que vale.${abierto ? ' El año aún no ha terminado: ¿quieres ver qué puedes hacer antes del 31/12?' : ''}`);
+    return partes.join('\n\n');
+  },
+  oferta: (rs) => ((rs.get('borrador_renta') as Obj | undefined)?.avisos?.some((a: string) => /aún no ha terminado/.test(a)) ? 'cierre_fiscal' : null),
+};
+
+/** «¿Qué puedo hacer antes de fin de año con mis impuestos?»: lo que aún cuenta este año, sin recomendar nada. */
+const CIERRE_FISCAL: Plantilla = {
+  id: 'cierre_fiscal',
+  pregunta: '¿Qué puedo hacer antes de fin de año con mis impuestos?',
+  para: () => true,
+  movimientos: true,
+  llamadas: () => [['cierre_fiscal', {}]],
+  redactar(rs, ficha) {
+    const d = ok(rs, 'cierre_fiscal');
+    if (!d) return `Ahora no puedo calcularlo: ${fallo(rs, 'cierre_fiscal')}`;
+    const partes = [
+      `Quedan ${d.diasHasta31Dic} días para el 31 de diciembre: lo que hagas hasta entonces cuenta en la Renta de ${d.anio}.`,
+      `Hasta hoy, lo que has vendido este año deja ${eur(d.ganadoEnVentas, true)}${d.interesesYDividendos ? ` y has cobrado ${eur(d.interesesYDividendos)} en intereses y dividendos` : ''}. El impuesto estimado por tus inversiones es de ${eur(d.impuestoEstimado)}.`,
+    ];
+    const caducan = new Set(((d.caducanEl31 ?? []) as Obj[]).map((c) => c.deAnio));
+    for (const q of (d.perdidasDeAniosAnteriores ?? []) as Obj[]) {
+      partes.push(caducan.has(q.deAnio)
+        ? `**Ojo:** te quedan ${eur(q.importe)} de pérdidas de ${q.deAnio} que se pierden el 31/12 si este año no hay ganancias contra las que restarlas.`
+        : `Te quedan ${eur(q.importe)} de pérdidas de ${q.deAnio}, que puedes usar hasta la Renta de ${q.ultimoAnio}.`);
+    }
+    const g = d.gananciasSinImpuesto as Obj | undefined;
+    if (g) {
+      partes.push(`Podrías realizar hasta ${eur(g.hasta)} de ganancias este año sin pagar impuesto por ellas. Lo que tienes con ganancia:`);
+      partes.push(tabla(['Producto', 'Ganancia'], (g.productosConGanancia as Obj[]).map((p) => [p.producto, eur(p.ganancia, true)]), [1]));
+    }
+    const enPerdidas = (d.productosEnPerdidas ?? []) as Obj[];
+    if (enPerdidas.length) {
+      partes.push(`Si vendieras lo que va en pérdidas, tu impuesto de ${d.anio} bajaría así:`);
+      partes.push(tabla(['Producto', 'Pérdida', 'Impuesto'], enPerdidas.map((p) => [p.producto, eur(p.perdida, true), eur(`-${p.impuestoBajaria}`, true)]), [1, 2]));
+      partes.push(enPerdidas.map((p) => `- ${p.siVuelvesAComprar.replace(/ \(LIRPF[^)]*\)\)?\.$/, '.')}${p.como ? ` En un fondo, tiene que ser un reembolso: un traspaso no realiza la pérdida.` : ''}`).join('\n'));
+    } else if (!g) partes.push('Ahora mismo no tienes productos en pérdidas que puedan bajar tu impuesto.');
+    for (const p of (d.perdidasQueEsperan ?? []) as Obj[]) partes.push(`Además, ${eur(p.importe)} de pérdidas esperan por la regla de recompra: cuentan el año en que vendas lo que volviste a comprar.`);
+    const plan = d.planDePensiones as Obj;
+    const tramos = plan.ahorroEstatalSegunTramo as Obj[];
+    partes.push(`**Plan de pensiones.** Lo que aportes antes del 31/12, hasta ${eur(plan.limite)}, resta de tu base general (la de tu sueldo). En la parte del Estado, ${eur(plan.limite)} ahorran según tu tramo:`);
+    partes.push(tabla(['Tu base general', 'Tipo estatal', 'Ahorro'], tramos.map((t, i) => [
+      i === 0 ? `Hasta ${eur(t.hasta)}` : t.hasta ? `De ${eur(t.desde)} a ${eur(t.hasta)}` : `Más de ${eur(t.desde)}`, redondo(t.tipoEstatal), eur(t.ahorro),
+    ]), [1, 2]));
+    partes.push(`A eso se suma lo de tu comunidad autónoma. Como mucho cuenta el ${redondo(plan.topeSobreElTrabajo)} de lo que ganas trabajando. Y no es un ahorro para siempre: lo que cobres del plan al jubilarte tributará como sueldo.`);
+    const r = rs.get('cierre_fiscal') as Obj | undefined;
+    const discrecional = (r?.avisos ?? []).find((a: string) => /decide tu gestor/.test(a));
+    if (discrecional) partes.push(discrecional);
+    const privada = !porSuCuenta(ficha);
+    partes.push(`No sé lo que ganas trabajando ni en qué comunidad vives, y no te recomiendo vender ni aportar: te digo qué pasaría con tus impuestos. La decisión es tuya.${privada ? ' ¿Quieres pedir cita con tu gestora para verlo juntos?' : ''}`);
+    return partes.join('\n\n');
+  },
+  oferta: (_rs, ficha) => (porSuCuenta(ficha) ? null : 'cita'),
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF];
 const plantillaDeCliente = (id: string) => {
@@ -879,9 +976,15 @@ const plantillaDeCliente = (id: string) => {
 };
 
 /** Los botones del chat del cliente, según el servicio y el tipo de cliente. Enviar una propuesta va al modelo: hay que confirmar qué quiere decir. */
-export function sugerenciasCliente(ficha: FichaCliente): Sugerencia[] {
+/** Lo de cada época del año va delante: antes del 31/12, lo que aún cuenta; de abril a junio, la Renta. */
+const DE_TEMPORADA: [meses: number[], plantilla: string][] = [[[11, 12], 'cierre_fiscal'], [[4, 5, 6], 'renta']];
+
+export function sugerenciasCliente(ficha: FichaCliente, hoy?: string): Sugerencia[] {
   const s = servicios(ficha);
-  const fijas = PLANTILLAS_CLIENTE.filter((p) => sirve(p, ficha)).map((p) => ({ texto: p.pregunta, plantilla: p.id }));
+  const mes = Number((hoy ?? new Date().toISOString()).slice(5, 7));
+  const primero = DE_TEMPORADA.find(([m]) => m.includes(mes))?.[1];
+  const fijas = PLANTILLAS_CLIENTE.filter((p) => sirve(p, ficha)).map((p) => ({ texto: p.pregunta, plantilla: p.id }))
+    .sort((a, b) => Number(b.plantilla === primero) - Number(a.plantilla === primero));
   const libres: Sugerencia[] = [];
   if (s.has('discrecional') && s.size > 1) libres.push({ texto: '¿Puedo meter dinero en la discrecional?' });
   return [...fijas, ...libres];

@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i6';
+export const VERSION_INTENCION = '2026-12-13.i7';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -127,6 +127,16 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'escenarios',
     frases: ['escenarios', 'escenario', 'una crisis', 'cuanto podria perder', 'cuanto puedo perder', 'que espera el banco', 'el ano que viene', 'el proximo ano', 'en 2027'],
     admite: ['que', 'pasaria', 'pasa', 'pasar', 've', 'ves', 'tiene', 'podria', 'puede', 'pueda', 'mi', 'cartera', 'con', 'banco', 'espera', 'perder', 'ganar', 'crisis', 'si', 'hay', 'ano', 'proximo', 'viene', 'el', 'en', 'para', 'mis', 'carteras', 'peor', 'caso', 'del', 'los'],
+  },
+  {
+    plantilla: 'renta',
+    frases: ['la renta', 'declaracion de la renta', 'la declaracion', 'mi declaracion', 'borrador de la renta', 'que declaro', 'que tengo que declarar'],
+    admite: ['pongo', 'poner', 'meto', 'declaro', 'declarar', 'tengo', 'borrador', 'mis', 'inversiones', 'sale', 'saldra'],
+  },
+  {
+    plantilla: 'cierre_fiscal',
+    frases: ['antes de fin de ano', 'antes de final de ano', 'antes de que acabe el ano', 'antes del 31 de diciembre', 'antes del 31', 'cierre fiscal', 'plan de pensiones', 'planes de pensiones', 'pagar menos impuestos', 'ahorrar impuestos', 'ahorrar en impuestos', 'compensar perdidas'],
+    admite: ['puedo', 'hacer', 'impuestos', 'hacienda', 'mis', 'algo', 'aportar', 'fiscal', 'pagar', 'menos'],
   },
   {
     plantilla: 'depositos',

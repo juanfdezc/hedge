@@ -273,3 +273,38 @@ describe('escenarios y señales sin modelo (decisión 51)', () => {
   });
 });
 
+describe('la Renta y el cierre del año, sin modelo', () => {
+  it('Pablo: le devolverían lo retenido y tiene pérdidas de 2022 que se pierden el 31/12', async () => {
+    const r = await responderPlantilla(nuevaConversacion(), 'renta', op('pablo-r', { hoy: '2026-12-13' }));
+    expect(r.auditoria.huerfanos).toEqual([]);
+    expect(r.texto).toMatch(/\*\*Te devolverían\*\* \| \*\*20,84 €\*\*/);
+    expect(r.texto).toContain('Pérdidas de 2022 que aún te quedaban | −155,59 €');
+    expect(r.texto).toMatch(/24,41 € de pérdidas de 2022 que se pierden/);
+    const c = await responderPlantilla(nuevaConversacion(), 'cierre_fiscal', op('pablo-r', { hoy: '2026-12-13' }));
+    expect(c.auditoria.huerfanos).toEqual([]);
+    expect(c.texto).toMatch(/Quedan 18 días/);
+    expect(c.texto).toMatch(/hasta 24,41 € de ganancias este año sin pagar impuesto/);
+    expect(c.texto).toContain('| De 35.200,00 € a 60.000,00 € | 18,5 % | 277,50 € |');
+    expect(c.texto).toMatch(/no te recomiendo vender ni aportar/);
+  });
+
+  it('Lucía: la venta del S&P 500 no cuenta, y vender el Euro Gov bajaría el impuesto 23,22 €', async () => {
+    const r = await responderPlantilla(nuevaConversacion(), 'renta', op('lucia-m', { hoy: '2026-12-13' }));
+    expect(r.texto).toMatch(/U\.S\. 500.*su pérdida aún no cuenta \| 0,00 €/);
+    expect(r.texto).toContain('**Te faltaría por pagar** | **161,61 €**');
+    const c = await responderPlantilla(nuevaConversacion(), 'cierre_fiscal', op('lucia-m', { hoy: '2026-12-13' }));
+    expect(c.texto).toContain('| Vanguard Euro Government Bond Index Fund Investor EUR Acc | −122,22 € | −23,22 € |');
+    expect(c.texto).toMatch(/tiene que ser un reembolso/);
+  });
+
+  it('en diciembre el botón del cierre va primero; sin movimientos no hay botones de la Renta', async () => {
+    const lucia = (await datos.cliente('lucia-m'))!;
+    expect(sugerenciasCliente(lucia, '2026-12-13')[0]!.plantilla).toBe('cierre_fiscal');
+    expect(sugerenciasCliente(lucia, '2027-05-02')[0]!.plantilla).toBe('renta');
+    expect(sugerenciasCliente(lucia, '2026-09-01')[0]!.plantilla).toBe('como_voy');
+    const b = sugerenciasCliente((await datos.cliente('cliente-b'))!).map((x) => x.plantilla);
+    expect(b).not.toContain('renta');
+    expect(b).not.toContain('cierre_fiscal');
+  });
+});
+
