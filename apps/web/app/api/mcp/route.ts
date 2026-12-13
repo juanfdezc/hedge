@@ -1,4 +1,4 @@
-import { crearManejadorMcp, leerTokens } from 'faro/mcp/http';
+import { crearManejadorMcp, leerOrigenes, leerTokens } from 'faro/mcp/http';
 import { controlesDe, datos } from '@/lib/servidor';
 
 export const runtime = 'nodejs';
@@ -18,6 +18,7 @@ function manejador() {
     return crearManejadorMcp({
       datos: await datos(),
       tokens,
+      origenes: leerOrigenes(process.env.FARO_MCP_ORIGENES),
       alLlamar: (cliente, nombre, _entrada, r) => console.info(`[mcp] ${cliente} · ${nombre} · ${r.ok ? 'ok' : `no: ${r.mensaje}`}`),
     });
   })());

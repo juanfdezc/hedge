@@ -1,16 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema, type CallToolResult, GetPromptRequestSchema, ListPromptsRequestSchema, ListToolsRequestSchema, McpError, ErrorCode, type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { auditar, avisoAuditor, type Evidencias } from '../agente/auditor';
+import { CON_EFECTOS } from '../agente/recibo';
 import { nombrarCifras, ponerCifras } from '../agente/referencias';
-import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
+import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, HERRAMIENTAS, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
+import type { Apuntar } from './acta';
 import { instruccionesFaro, promptFaro } from './instrucciones';
 
-/** Herramientas que no escriben nada: el harness puede llamarlas sin pedir permiso. */
-const SOLO_LECTURA = new Set(['resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'objetivos', 'que_significa', 'comprobar_cifras']);
+/**
+ * Anotaciones de cada herramienta. Solo escriben las que tienen efectos (las mismas que un recibo no repite): las demás
+ * se marcan de solo lectura para que el harness pueda llamarlas sin pedir permiso cada vez. Olvidar un objetivo borra algo.
+ */
+const anotaciones = (nombre: string) => ({ readOnlyHint: !CON_EFECTOS.has(nombre), destructiveHint: nombre === 'olvidar_objetivo', openWorldHint: false });
 
 /** El auditor del chat, como herramienta: por MCP el bucle es del harness y la auditoría hay que pedirla. */
 const COMPROBAR = {
@@ -36,6 +42,8 @@ export interface OpcionesMcp {
   hoy?: string;
   /** Para registrar cada llamada (en stdio, por stderr: stdout es del protocolo). */
   alLlamar?: (nombre: string, entrada: unknown, r: ResultadoHerramienta) => void;
+  /** El acta de la sesión, para calificar al harness (decisión 64): qué pidió y qué le contestó Hedge, sin texto. */
+  acta?: Apuntar;
 }
 
 const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
@@ -55,11 +63,22 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
   // Lo que las herramientas han devuelto en esta sesión: es contra lo que audita comprobar_cifras.
   const evidencias: Evidencias = { cifras: [], datos: [], usuario: [] };
+  const sesion = randomUUID();
+  const ahora = () => new Date().toISOString();
+  const apuntar = (l: Parameters<Apuntar>[0]) => {
+    try {
+      op.acta?.(l);
+    } catch { /* el acta nunca para una respuesta */ }
+  };
 
   const servidor = new Server(
     { name: 'faro', title: 'Hedge', version: VERSION_MOTOR },
     { capabilities: { tools: {}, prompts: {} }, instructions: instruccionesFaro(ficha, hoy, controles) },
   );
+  servidor.oninitialized = () => {
+    const h = servidor.getClientVersion();
+    apuntar({ tipo: 'inicio', t: ahora(), sesion, cliente: op.cliente, harness: h?.name ?? '¿?', version: h?.version ?? '¿?' });
+  };
 
   servidor.setRequestHandler(ListToolsRequestSchema, async () => {
     const controles = leer();
@@ -71,7 +90,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
           name: h.nombre,
           description: h.descripcion,
           inputSchema: sinMeta(h.esquema) as Tool['inputSchema'],
-          annotations: { readOnlyHint: SOLO_LECTURA.has(h.nombre), destructiveHint: false, openWorldHint: false },
+          annotations: anotaciones(h.nombre),
         }),
       ),
     };
@@ -80,8 +99,15 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   servidor.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
     const controles = leer();
     if (req.params.name === COMPROBAR.nombre && !controles.pausado) return comprobar(req.params.arguments);
+    // Una herramienta que no existe es un error del protocolo (-32602), como dice la especificación; una que existe
+    // pero este cliente no puede usar es un error de la herramienta, con el porqué, para que el modelo lo explique.
+    if (req.params.name !== COMPROBAR.nombre && !HERRAMIENTAS.some((h) => h.nombre === req.params.name)) {
+      apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name.slice(0, 80), ok: false, motivo: 'desconocida' });
+      throw new McpError(ErrorCode.InvalidParams, `No existe la herramienta ${req.params.name.slice(0, 80)}.`);
+    }
     const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, { datos: op.datos, cliente: op.cliente, controles });
     op.alLlamar?.(req.params.name, req.params.arguments, r);
+    apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name, ok: r.ok, ...(r.ok ? { cifras: r.cifras.length } : { motivo: r.motivo }) });
     if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.mensaje }] };
     const desde = evidencias.cifras.length;
     evidencias.cifras.push(...r.cifras);
@@ -97,6 +123,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   function comprobar(entrada: unknown): CallToolResult {
     const e = COMPROBAR.entrada.safeParse(entrada ?? {});
+    if (!e.success) apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: false, motivo: 'entrada_invalida' });
     if (!e.success) return { isError: true, content: [{ type: 'text', text: e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ') }] };
     // El código pone los números de las referencias y audita como en el chat: lo escrito a mano en euros o porcentajes no vale.
     const puesto = ponerCifras(e.data.borrador, evidencias);
@@ -127,6 +154,13 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
           recomendaciones: a.recomendaciones,
           cifras: citadas,
         };
+    apuntar({
+      tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: a.ok,
+      comprobar: {
+        referencias: puesto.puestas.length, aMano: a.aMano.length, sinOrigen: a.huerfanos.length, desconocidas: a.desconocidas.length,
+        afirmaciones: a.afirmaciones.length, acciones: a.acciones.length, recomendaciones: a.recomendaciones.length,
+      },
+    });
     op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });
     return resultado(salida);
   }
@@ -144,6 +178,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   servidor.setRequestHandler(GetPromptRequestSchema, async (req) => {
     if (req.params.name !== 'faro') throw new McpError(ErrorCode.InvalidParams, `No existe el prompt ${req.params.name}.`);
+    apuntar({ tipo: 'prompt', t: ahora(), sesion, cliente: op.cliente, nombre: 'faro' });
     const pregunta = req.params.arguments?.pregunta?.trim();
     const texto = `${promptFaro(ficha, hoy, leer())}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
     return { description: `Hedge · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };

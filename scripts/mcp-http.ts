@@ -1,18 +1,19 @@
 import { existsSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { Readable } from 'node:stream';
-import type { ReadableStream as WebStream } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DatosLocales } from '../src/herramientas';
-import { crearManejadorMcp, leerTokens } from '../src/mcp/http';
+import { actaEnFichero } from '../src/mcp/acta';
+import { crearManejadorMcp, leerOrigenes, leerTokens } from '../src/mcp/http';
+import { servirEnNode } from '../src/mcp/nodo';
 
 const AYUDA = `pnpm mcp:http [--puerto 3333] [--host 127.0.0.1]
 
 Servidor MCP de Faro por Streamable HTTP en http://<host>:<puerto>/mcp, con los datos locales de datos/.
 Cada token da acceso a un cliente. Se configuran en FARO_MCP_TOKENS (en .env o en el entorno):
   FARO_MCP_TOKENS=lucia-m:<token>,pablo-r:<token>
-Un token se genera con: openssl rand -hex 24`;
+Un token se genera con: openssl rand -hex 24
+FARO_MCP_ORIGENES=https://… deja llamar a esos orígenes de navegador (los demás reciben 403).
+FARO_MCP_ACTA=datos/actas/http.jsonl apunta cada sesión para calificar al harness (pnpm conformidad --acta).`;
 
 const { values } = parseArgs({
   options: {
@@ -42,32 +43,11 @@ for (const { cliente } of Object.values(tokens)) {
 }
 
 const manejador = crearManejadorMcp({
-  datos, tokens,
+  datos, tokens, origenes: leerOrigenes(process.env.FARO_MCP_ORIGENES),
+  ...(process.env.FARO_MCP_ACTA ? { acta: actaEnFichero(process.env.FARO_MCP_ACTA) } : {}),
   alLlamar: (cliente, nombre, entrada, r) => console.log(`[${cliente}] ${nombre} ${JSON.stringify(entrada ?? {})} → ${r.ok ? `${r.cifras.length} cifras` : `✗ ${r.motivo}`}`),
 });
 
-// Adaptador mínimo de Node a Request/Response: el manejador es el mismo que irá en Next.js.
-createServer(async (req, res) => {
-  try {
-    if (new URL(req.url ?? '/', 'http://x').pathname !== '/mcp') return void res.writeHead(404).end();
-    const cabeceras = new Headers();
-    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) cabeceras.set(k, Array.isArray(v) ? v.join(', ') : v);
-    const conCuerpo = req.method !== 'GET' && req.method !== 'HEAD';
-    const r = await manejador(
-      new Request(`http://${req.headers.host ?? 'localhost'}${req.url}`, {
-        method: req.method!, headers: cabeceras, ...(conCuerpo ? { body: Readable.toWeb(req) as ReadableStream, duplex: 'half' } : {}),
-      } as RequestInit),
-    );
-    res.writeHead(r.status, Object.fromEntries(r.headers));
-    if (!r.body) return void res.end();
-    const cuerpo = Readable.fromWeb(r.body as WebStream);
-    res.on('close', () => cuerpo.destroy());
-    cuerpo.pipe(res);
-  } catch (err) {
-    console.error(err);
-    if (!res.headersSent) res.writeHead(500);
-    res.end();
-  }
-}).listen(Number(values.puerto), values.host, () => {
+servirEnNode(manejador, { alFallar: (err) => console.error(err) }).listen(Number(values.puerto), values.host, () => {
   console.log(`Faro MCP en http://${values.host}:${values.puerto}/mcp · clientes: ${[...new Set(Object.values(tokens).map((a) => a.cliente))].join(', ')}`);
 });

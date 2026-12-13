@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Controles, Datos, ResultadoHerramienta } from '../herramientas';
+import type { Apuntar } from './acta';
 import { crearServidorMcp } from './servidor';
 
 /** A quién da acceso un token: un cliente, con los interruptores de su gestor. */
@@ -18,9 +19,20 @@ export interface OpcionesHttp {
   alLlamar?: (cliente: string, nombre: string, entrada: unknown, r: ResultadoHerramienta) => void;
   /** Sesiones abiertas a la vez; al pasarse se cierra la más antigua. */
   maxSesiones?: number;
+  /**
+   * Orígenes de navegador que pueden llamar (`https://…`). La especificación pide validar la cabecera Origin contra el
+   * DNS rebinding: una petición con un Origin que no está en la lista recibe 403. Los harnesses de escritorio y de
+   * servidor no la mandan. Por defecto, ninguno.
+   */
+  origenes?: string[];
+  /** El acta de cada sesión (decisión 64). */
+  acta?: Apuntar;
 }
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** "https://a.es,https://b.es" → la lista de orígenes permitidos. */
+export const leerOrigenes = (texto: string | undefined) => (texto ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
 /** "lucia-m:token1,pablo-r:token2" → { token1: { cliente: 'lucia-m' }, … }. Así se configura por variable de entorno. */
 export function leerTokens(texto: string | undefined): Record<string, Acceso> {
@@ -50,7 +62,10 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
       status, headers: { 'content-type': 'application/json', ...cabeceras },
     });
 
+  const origenes = new Set(op.origenes ?? []);
   return async (req) => {
+    const origen = req.headers.get('origin');
+    if (origen !== null && !origenes.has(origen)) return json(403, `Origen no permitido: ${origen.slice(0, 100)}.`);
     const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
     const h = token ? hash(token) : '';
     const acceso = accesos.get(h);
@@ -69,6 +84,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     try {
       servidor = await crearServidorMcp({
         datos: op.datos, cliente: acceso.cliente, ...(acceso.controles ? { controles: acceso.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}),
+        ...(op.acta ? { acta: op.acta } : {}),
         ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(acceso.cliente, n, e, r) } : {}),
       });
     } catch (err) {
