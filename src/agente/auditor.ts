@@ -188,9 +188,10 @@ function numerosDeDatos(datos: unknown, acc: Decimal[] = []): Decimal[] {
  * 1. la de su signo, si el texto lo escribe («−4,0 %» es la caída de la cartera, no el +4 % de la renta fija);
  * 2. la de esta respuesta, antes que una de un turno anterior (el +3,9 % del escenario, no el del año);
  * 3. la que vale exactamente eso («1,9 %» con 1,9 y con 1,91);
+ * 4. una que este texto aún no ha citado (dos traspasos de 2.000,00 € son dos filas, cada uno con la suya);
  * y, si siguen empatadas, la primera.
  */
-function elegirCifra(n: NumeroEnTexto, ev: Evidencias): Cifra | undefined {
+function elegirCifra(n: NumeroEnTexto, ev: Evidencias, citadas: Set<string>): Cifra | undefined {
   const inicio = ev.turno ?? 0;
   let mejor: { c: Cifra; r: number[] } | undefined;
   ev.cifras.forEach((c, i) => {
@@ -198,11 +199,12 @@ function elegirCifra(n: NumeroEnTexto, ev: Evidencias): Cifra | undefined {
     const v = new Decimal(c.valor);
     if (!encaja(n, v)) return;
     const mismoSigno = !n.conSigno || v.isZero() || v.isNeg() === n.valor.isNeg();
-    const r = [mismoSigno ? 0 : 1, i >= inicio ? 0 : 1, v.eq(n.valor) ? 0 : v.abs().eq(n.valor.abs()) ? 1 : 2];
+    const r = [mismoSigno ? 0 : 1, i >= inicio ? 0 : 1, v.eq(n.valor) ? 0 : v.abs().eq(n.valor.abs()) ? 1 : 2, citadas.has(c.id) ? 1 : 0];
     // Orden lexicográfico; en empate se queda la primera, la que la herramienta da como principal.
     const k = mejor ? r.findIndex((x, j) => x !== mejor!.r[j]) : -1;
     if (!mejor || (k !== -1 && r[k]! < mejor.r[k]!)) mejor = { c, r };
   });
+  if (mejor) citadas.add(mejor.c.id);
   return mejor?.c;
 }
 
@@ -226,9 +228,10 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   const datos = ev.datos.map((d) => ({ herramienta: d.herramienta, numeros: numerosDeDatos(d.datos) }));
   const usuario = ev.usuario.flatMap(extraerNumeros);
   const gestor = (ev.gestor ?? []).flatMap(extraerNumeros);
+  const citadas = new Set<string>();
   const numeros = extraerNumeros(texto).map((n): Comprobacion => {
     // Si varias cifras encajan al redondear («1,9 %» con 1,9 y con 1,91), la que vale exactamente eso: es la que se cita.
-    const cifra = elegirCifra(n, ev);
+    const cifra = elegirCifra(n, ev, citadas);
     if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     const norma = enFraseFiscal(texto, n.posicion) ? NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor)) : undefined;
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };

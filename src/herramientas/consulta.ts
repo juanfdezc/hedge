@@ -180,6 +180,9 @@ export const movimientos = definir({
     const c = await cargarCartera(ctx);
     const r = new Registro('movimientos');
     const sel = c.movs.filter((m) => (!e.desde || m.fecha >= e.desde) && (!e.hasta || m.fecha <= e.hasta) && (!e.tipo || m.tipo === e.tipo) && (!e.isin || m.isin === e.isin));
+    const MAX = 60;
+    // Cada movimiento que se enseña, con su fila: así «14/12: traspaso de 2.000,00 €» cita esa fila y no el total.
+    for (const m of sel.slice(0, MAX)) r.eur(`fila.${m.fila}`, `${m.tipo} del ${m.fecha.split('-').reverse().join('/')}${m.producto ? ` (${m.producto})` : ''}`, D(m.importe).abs(), [excel(c.fichero, [m.fila])]);
     const porTipo = new Map<string, { n: number; importe: Decimal; filas: number[] }>();
     for (const m of sel) {
       const t = porTipo.get(m.tipo) ?? { n: 0, importe: CERO, filas: [] };
@@ -191,7 +194,6 @@ export const movimientos = definir({
     const totales = Object.fromEntries(
       [...porTipo].map(([tipo, t]) => [tipo, { numero: t.n, importe: r.eur(`total.${tipo}`, `Total de ${tipo.toLowerCase()} en el periodo`, t.importe, [excel(c.fichero, t.filas)]) }]),
     );
-    const MAX = 60;
     return {
       datos: {
         filtro: e, numero: sel.length, totales,
