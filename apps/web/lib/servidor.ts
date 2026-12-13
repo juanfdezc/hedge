@@ -47,7 +47,7 @@ const g = globalThis as typeof globalThis & { __faro?: Estado };
 // Lo que Hedge recuerda (decisión 60): FARO_MEMORIA cambia el fichero (por defecto datos/memoria/memoria.json, fuera de git);
 // si aún no existe, parte de la demo (datos/memoria/demo.json).
 const estado: Estado = (g.__faro ??= {
-  datos: DatosLocales.crear(RAIZ, { memoria: resolve(RAIZ, process.env.FARO_MEMORIA ?? 'datos/memoria/memoria.json'), dudas: resolve(RAIZ, process.env.FARO_DUDAS ?? 'datos/dudas/dudas.json') }),
+  datos: DatosLocales.crear(RAIZ, { memoria: resolve(RAIZ, process.env.FARO_MEMORIA ?? 'datos/memoria/memoria.json'), dudas: resolve(RAIZ, process.env.FARO_DUDAS ?? 'datos/dudas/dudas.json'), empresas: resolve(RAIZ, process.env.FARO_EMPRESAS ?? 'datos/empresas/aprendidas.json') }),
   conversaciones: new Map(), controles: new Map(),
 });
 

@@ -6,8 +6,8 @@ import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
 import { type FraseAprendida, type PlantillaEscrita, preguntaFija, probarEscrita } from 'faro/agente';
 import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ } from '@/lib/servidor';
-import { glosarioDe, resumirDudas } from 'faro/herramientas';
-import { decidirEscrita, decidirFrase } from './acciones';
+import { type EmpresaAprendida, glosarioDe, resumirDudas } from 'faro/herramientas';
+import { decidirEmpresa, decidirEscrita, decidirFrase } from './acciones';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import { Fragment } from 'react';
 
@@ -231,6 +231,8 @@ export default async function Fuentes() {
         <Aprendidas frases={frasesAprendidas().todas()} />
 
         <Escritas gestor={s.usuario} />
+
+        <Empresas />
 
         <Entiende />
 
@@ -497,6 +499,73 @@ async function Escritas({ gestor }: { gestor: string }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Un botón que aprueba o descarta una empresa que Hedge ha aprendido a reconocer. */
+function DecidirEmpresa({ e, estado, texto, oscuro }: { e: EmpresaAprendida; estado: 'aprobada' | 'descartada'; texto: string; oscuro?: boolean }) {
+  return (
+    <form action={decidirEmpresa}>
+      <input type="hidden" name="clave" value={e.clave} />
+      <input type="hidden" name="estado" value={estado} />
+      <button className={oscuro ? 'boton oscuro' : 'boton'} type="submit">{texto}</button>
+    </form>
+  );
+}
+
+/**
+ * Las empresas que Hedge ha aprendido a reconocer (decisión 68): la tabla de empresas cotizadas, comprobada con OpenFIGI, y lo
+ * que no estaba en ella. Lo que una fuente externa confirma vale ya; lo que solo propone un modelo espera a una persona.
+ */
+async function Empresas() {
+  const d = await datos();
+  const tabla = (await d.empresas())?.empresas ?? [];
+  const todas = d.empresasAprendidas().todas();
+  const nombreDe = (e: EmpresaAprendida) => (e.empresa ? tabla.find((x) => x.id === e.empresa)?.nombre ?? e.empresa : `${e.nueva?.nombre} (${e.nueva?.ticker}, ${e.nueva?.mercado})`);
+  const propuestas = todas.filter((e) => e.estado === 'propuesta');
+  const valen = todas.filter((e) => e.estado === 'verificada' || e.estado === 'aprobada');
+  const descartadas = todas.filter((e) => e.estado === 'descartada');
+  const fila = (e: EmpresaAprendida, botones: React.ReactNode) => (
+    <li key={e.clave} className="frase-aprendida">
+      <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+        <p style={{ fontSize: 15, fontWeight: 600 }}>«{e.nombre}» → {nombreDe(e)}</p>
+        <p style={{ marginTop: 3, fontSize: 14, color: 'var(--gris)' }}>{e.porque}{e.estado === 'aprobada' ? ' · aprobada por la gestora' : ''}</p>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>{botones}</div>
+    </li>
+  );
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <h2 style={{ fontSize: 19, fontWeight: 700 }}>¿Sabe qué empresa es cada nombre?</h2>
+        <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 760 }}>
+          Un fondo escribe «Banco Bilbao Vizcaya Argentaria» y el extracto, «BBVA»: es la misma empresa. Hedge lo sabe por el ISIN o por su
+          tabla de {tabla.length} empresas cotizadas (el Ibex 35, el Euro Stoxx 50 y las mayores del mundo), cada una comprobada con
+          OpenFIGI, el registro público de identificadores de Bloomberg. Lo que no está en la tabla lo busca en OpenFIGI al subir la
+          ficha. {process.env.FARO_EMPRESAS_MODELO === 'si'
+            ? 'Si aún no lo sabe, un modelo pequeño lo propone sin ver ninguna cifra. Lo que OpenFIGI confirma vale ya; lo demás, si lo apruebas.'
+            : 'Lo que ni así reconoce se empareja solo por el nombre, y Hedge lo dice. (La entidad puede encender un modelo pequeño que proponga los que falten; lo que proponga, lo apruebas tú.)'}
+        </p>
+      </div>
+      {!todas.length && <p style={{ fontSize: 14, color: 'var(--gris)' }}>Todavía nada fuera de la tabla: aparecerá aquí lo que Hedge aprenda al subir fichas de fondos.</p>}
+      {propuestas.length > 0 && (
+        <ul className="frases-aprendidas">
+          {propuestas.map((e) => fila(e, <><DecidirEmpresa e={e} estado="aprobada" texto="Es esa" oscuro /><DecidirEmpresa e={e} estado="descartada" texto="No es" /></>))}
+        </ul>
+      )}
+      {valen.length > 0 && (
+        <details open={!propuestas.length}>
+          <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>{valen.length === 1 ? 'Una ya la reconoce' : `${valen.length} ya las reconoce`}, sin red ni modelo</summary>
+          <ul className="frases-aprendidas">{valen.map((e) => fila(e, <DecidirEmpresa e={e} estado="descartada" texto="Quitar" />))}</ul>
+        </details>
+      )}
+      {descartadas.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--gris)' }}>{descartadas.length === 1 ? 'Una descartada' : `${descartadas.length} descartadas`}: se emparejan solo por el nombre</summary>
+          <ul className="frases-aprendidas">{descartadas.map((e) => fila(e, <DecidirEmpresa e={e} estado="aprobada" texto="Es esa" />))}</ul>
+        </details>
+      )}
     </section>
   );
 }

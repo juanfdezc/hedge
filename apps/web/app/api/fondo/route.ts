@@ -1,4 +1,5 @@
-import { leerDocumentoFondo, MAX_BYTES_FONDO } from 'faro/ingesta';
+import { type DocumentoFondo, leerDocumentoFondo, MAX_BYTES_FONDO, nombresParaReconocer, proponerEmpresasConClaude, reconocerConAyuda } from 'faro/ingesta';
+import { type DatosLocales, openFigi, ReconocedorEmpresas } from 'faro/herramientas';
 import { datos } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
@@ -31,5 +32,27 @@ export async function POST(req: Request) {
   const d = await datos();
   if (!d.fondosSubidos) return Response.json({ error: 'Esta instalación de Hedge no guarda documentos subidos.' }, { status: 501 });
   const sub = d.fondosSubidos.guardar(s.usuario, nombre, r.doc, bytes);
+  await reconocerEmpresas(d, r.doc, s.rol === 'cliente' ? s.usuario : null);
   return Response.json({ id: sub.id, fichero: nombre, nombre: r.doc.nombre?.valor ?? null, plantilla: `fondo:${sub.id}` });
+}
+
+/**
+ * Las empresas de la ficha que el código no reconoce (decisión 68): primero OpenFIGI por el nombre (FARO_OPENFIGI=no lo
+ * apaga) y, si la entidad lo enciende (FARO_EMPRESAS_MODELO=si), un modelo pequeño que propone y el código comprueba. Se guarda para que las herramientas lo lean
+ * sin red ni modelo. Si algo falla, la ficha ya está guardada: se queda sin reconocer.
+ */
+async function reconocerEmpresas(d: DatosLocales, doc: DocumentoFondo, cliente: string | null): Promise<void> {
+  const tabla = (await d.empresas())?.empresas ?? [];
+  const aprendidas = d.empresasAprendidas();
+  try {
+    await reconocerConAyuda(await nombresParaReconocer(doc, d, cliente), {
+      reconocedor: new ReconocedorEmpresas({ descripcion: '', generado: '', empresas: tabla }, aprendidas),
+      aprendidas, tabla,
+      fuente: process.env.FARO_OPENFIGI === 'no' ? null : openFigi({ clave: process.env.FARO_OPENFIGI_CLAVE }),
+      // El modelo, solo si la entidad lo enciende: lo normal es que el ISIN, la tabla y OpenFIGI basten.
+      proponer: process.env.FARO_EMPRESAS_MODELO === 'si' && process.env.FARO_CLAUDE !== 'simulado' && tabla.length ? proponerEmpresasConClaude() : null,
+    });
+  } catch (e) {
+    console.error('No se han podido reconocer las empresas de la ficha:', e);
+  }
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { evalIngesta } from 'faro/evals';
-import { frasesAprendidas, plantillasEscritas } from '@/lib/servidor';
+import { datos, frasesAprendidas, plantillasEscritas } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
 export interface PruebaLectura {
@@ -77,5 +77,19 @@ export async function decidirEscrita(formulario: FormData): Promise<void> {
   const estado = formulario.get('estado');
   if (typeof id !== 'string' || !/^escrita:[0-9a-f]{12}$/.test(id) || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
   plantillasEscritas().decidir(id, estado);
+  revalidatePath('/fuentes');
+}
+
+/**
+ * Aprobar o descartar una empresa que propuso un modelo (decisión 68). Aprobada, ese nombre se reconoce como esa empresa sin
+ * red ni modelo; descartada, se empareja solo por el nombre. Lo decide una persona, nunca un modelo.
+ */
+export async function decidirEmpresa(formulario: FormData): Promise<void> {
+  const s = await leerSesion();
+  if (!s || s.rol !== 'gestor') throw new Error('Solo el gestor puede hacer esto.');
+  const clave = formulario.get('clave');
+  const estado = formulario.get('estado');
+  if (typeof clave !== 'string' || clave.length > 200 || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
+  (await datos()).empresasAprendidas().decidir(clave, estado);
   revalidatePath('/fuentes');
 }
