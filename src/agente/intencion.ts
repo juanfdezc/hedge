@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i5';
+export const VERSION_INTENCION = '2026-12-13.i6';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -122,6 +122,11 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'divisas',
     frases: ['divisas', 'divisa', 'monedas', 'dolares', 'dolar', 'otras monedas', 'fuera del euro', 'tipo de cambio', 'yenes', 'libras'],
     admite: ['otras', 'otra', 'moneda', 'monedas', 'divisa', 'divisas', 'euros', 'euro', 'fuera', 'expuesto', 'exposicion', 'cambio', 'tipo', 'en'],
+  },
+  {
+    plantilla: 'escenarios',
+    frases: ['escenarios', 'escenario', 'una crisis', 'cuanto podria perder', 'cuanto puedo perder', 'que espera el banco', 'el ano que viene', 'el proximo ano', 'en 2027'],
+    admite: ['que', 'pasaria', 'pasa', 'pasar', 've', 'ves', 'tiene', 'podria', 'puede', 'pueda', 'mi', 'cartera', 'con', 'banco', 'espera', 'perder', 'ganar', 'crisis', 'si', 'hay', 'ano', 'proximo', 'viene', 'el', 'en', 'para', 'mis', 'carteras', 'peor', 'caso', 'del', 'los'],
   },
   {
     plantilla: 'depositos',

@@ -152,4 +152,13 @@ describe('a qué cifra se atribuye un número', () => {
     expect(a.ok).toBe(true);
     expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'yen.peso' }]);
   });
+
+  it('y si valen lo mismo sin signo, la que tiene su signo', () => {
+    const ev = { cifras: [
+      { id: 'adverso.probabilidad', etiqueta: 'Probabilidad del adverso', valor: '25', unidad: '%' as const, evidencias: [] },
+      { id: 'adverso.rv.desde', etiqueta: 'Bolsa en el adverso, lo peor', valor: '-25.0', unidad: '%' as const, evidencias: [] },
+    ], datos: [], usuario: [] };
+    const a = auditar('Con un 25 % de probabilidad, la bolsa caería un −25,0 %.', ev);
+    expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'adverso.probabilidad' }, { tipo: 'cifra', id: 'adverso.rv.desde' }]);
+  });
 });

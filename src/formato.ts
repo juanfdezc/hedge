@@ -22,6 +22,12 @@ export const pct = (v: string) => {
   return `${neg ? '−' : ''}${ent}${dec ? `,${dec}` : ''} %`;
 };
 
+/** Un nivel de mercado tal cual, sin unidad: "7340.53" → "7.340,53", "159" → "159". */
+export const nivel = (v: string) => {
+  const { neg, ent, dec } = partir(v);
+  return `${neg ? '−' : ''}${ent}${dec ? `,${dec}` : ''}`;
+};
+
 /** "2026-10-30" → "30/10/2026". */
 export const fecha = (iso: string) => iso.split('-').reverse().join('/');
 

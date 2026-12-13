@@ -1,5 +1,5 @@
 import { auditar } from '../agente/auditor';
-import { CLASE, eur, fecha, perfil as nombrePerfil, pct, SERVICIO } from '../formato';
+import { CLASE, eur, fecha, nivel, perfil as nombrePerfil, pct, SERVICIO } from '../formato';
 import { VERSION_MOTOR } from '../motor';
 import { type Cifra, type Contexto, ejecutarHerramienta, type Evidencia, FuentesCliente, porSuCuenta, textoEvidencia, trimestreDe } from '../herramientas';
 import { CLASES, type FichaCliente } from '../herramientas/tipos';
@@ -94,6 +94,7 @@ function formatear(c: Cifra, signo = false): string {
     case '%': return signo && !c.valor.startsWith('-') && Number(c.valor) !== 0 ? `+${pct(c.valor)}` : pct(c.valor);
     case 'pp': return `${signo && !c.valor.startsWith('-') ? '+' : ''}${pct(c.valor).replace(' %', '')} puntos`;
     case 'dias': return `${c.valor} días`;
+    case 'nivel': return nivel(c.valor);
     default: return c.valor;
   }
 }

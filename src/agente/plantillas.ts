@@ -1,4 +1,4 @@
-import { CLASE, eur, fecha, pct, perfil as perfilTexto, SERVICIO } from '../formato';
+import { CLASE, eur, fecha, nivel, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type Cifra, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
   type Canal, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f2';
+export const VERSION_PLANTILLAS = '2026-12-13.f3';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -820,7 +820,54 @@ const INFORME: Plantilla = {
   },
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME];
+/** Un rango del banco aplicado a la cartera: «de +1.889,45 € a +2.283,41 €». */
+const deA = (a: string, b: string, f: (v: string, s?: boolean) => string) => `de ${f(a, true)} a ${f(b, true)}`;
+const pctSigno = (v: string) => (v.startsWith('-') ? pct(v) : `+${pct(v)}`);
+
+/** «¿Qué podría pasar con mi cartera en 2027?»: los tres escenarios del banco aplicados a lo que tiene en cada clase. */
+const ESCENARIOS: Plantilla = {
+  id: 'escenarios',
+  pregunta: '¿Qué podría pasar con mi cartera en 2027?',
+  canal: 'banca_privada',
+  para: () => true,
+  llamadas: () => [['escenarios_banco', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'escenarios_banco');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'escenarios_banco')}`;
+    const carteras = d.carteras as Obj[];
+    const una = carteras.length === 1;
+    const total = (id: string): Obj | null => una ? (carteras[0]!.escenarios as Obj[]).find((e) => e.id === id)?.total ?? null : (d.total as Obj[] | undefined)?.find((t) => t.escenario === id) ?? null;
+    const escenarios = carteras[0]!.escenarios as Obj[];
+    const partes = [`El comité del banco dibuja tres escenarios hasta ${d.horizonte}. Aplicados a lo que tienes en cada tipo de activo, ${una ? 'tu cartera' : 'tus carteras'} quedaría${una ? '' : 'n'} así:`];
+    // Lo peor y lo mejor en columnas: una sola columna «de … a …» no cabe en el móvil.
+    const filas = escenarios.map((e) => {
+      const t = total(e.id);
+      return [e.nombre, pct(e.probabilidad), t ? eur(t.desde, true) : 'sin cifras', t ? eur(t.hasta, true) : '—'];
+    });
+    partes.push(tabla(['Escenario', 'Prob.', 'Lo peor', 'Lo mejor'], filas, [1, 2, 3]));
+    if (una) {
+      const cs = escenarios.filter((e) => e.total);
+      partes.push(`Sobre el valor de tu cartera: ${cs.map((e) => `${e.nombre.toLowerCase()}, ${deA(e.total.desdePct, e.total.hastaPct, (v) => pctSigno(v))}`).join('; ')}.`);
+    } else {
+      partes.push(carteras.map((k) => {
+        const cs = (k.escenarios as Obj[]).filter((e) => e.total);
+        return `- ${k.nombre}: ${cs.map((e) => `${e.nombre.toLowerCase()}, ${deA(e.total.desdePct, e.total.hastaPct, (v) => pctSigno(v))}`).join('; ')}.`;
+      }).join('\n'));
+    }
+    // Qué hay detrás de cada cifra: el rango del banco de cada clase, una vez.
+    const detras = escenarios.map((e) => {
+      const cs = (e.clases as Obj[]);
+      const con = cs.filter((c) => !c.sinCifra).map((c) => `${minus(CLASE[c.clase as keyof typeof CLASE])} ${deA(c.desdePct, c.hastaPct, (v) => pctSigno(v))}`);
+      const sin = cs.filter((c) => c.sinCifra && c.clase !== 'liquidez').map((c) => `${minus(CLASE[c.clase as keyof typeof CLASE])}${c.banco ? ` (${c.banco})` : ''}`);
+      return `- **${e.nombre}.** ${e.relato}${con.length ? ` Con el rango del banco: ${con.join(' y ')}.` : ''}${sin.length ? ` Sin cifra del banco: ${sin.join(', ')}.` : ''}`;
+    });
+    partes.push(`Qué hay detrás:\n${detras.join('\n')}`);
+    partes.push('Son los escenarios del banco, no una previsión mía: cada uno es un camino posible y no se suman. Se aplica el rango del banco a cada tipo de activo entero, así que tus productos concretos pueden ir mejor o peor; la liquidez no se mueve con los mercados.');
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF];
 const plantillaDeCliente = (id: string) => {
@@ -1121,7 +1168,38 @@ const IDEA: PlantillaGestora = {
   },
 };
 
-const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR];
+const ESTADO_SENAL: Record<string, string> = { cruzada: 'Cruzada', cerca: 'Cerca', lejos: 'Lejos' };
+
+/** «¿Cómo están las señales del comité?»: cada señal frente al último nivel de mercado y a quién toca la que está cerca. */
+const VIGIA: PlantillaGestora = {
+  id: 'vigia',
+  pregunta: '¿Cómo están las señales del comité?',
+  llamadas: () => [['vigia_senales', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'vigia_senales');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'vigia_senales')}`;
+    const ss = d.senales as Obj[];
+    const conNivel = ss.filter((s) => s.nivel);
+    const vivas = ss.filter((s) => s.estado === 'cruzada' || s.estado === 'cerca');
+    const partes = [`El comité del ${fecha(d.fecha)} fijó una señal de alerta para cada riesgo, con su respuesta decidida de antemano. ${vivas.length ? `${vivas.length === 1 ? 'Hay una que mirar' : `Hay ${vivas.length} que mirar`}:` : 'Ninguna está cruzada ni cerca de su umbral.'}`];
+    for (const s of vivas) {
+      const hoy = s.variable ? ` ${s.hipotesis ? 'Si llega a' : 'Hoy está en'} ${nivel(s.nivel)}${s.aproximado ? ' aprox.' : ''}${s.falta ? `: le falta un ${pct(s.faltaPct)}` : ''}${s.estado === 'cruzada' && s.durante ? `, y tendría que durar ${s.durante}` : ''}.` : '';
+      const l = [`**${s.riesgo}** (${s.estado === 'cruzada' ? 'cruzada' : 'cerca'}). La señal: ${minus(s.senal)}.${hoy} Respuesta prevista (p. ${s.pagina}): ${minus(s.respuesta)}.`];
+      if (s.tambien) l.push(s.tambien.texto);
+      const cs = (s.clientes ?? []) as Obj[];
+      l.push(cs.length ? `Toca a:\n${cs.map((c) => `- ${c.cliente}: ${c.carteras.map((k: Obj) => k.posiciones ? `${k.posiciones.map((p: Obj) => p.producto).join(', ')}, ${eur(k.total)} (${pct(k.peso)} de su ${k.nombre})` : `${eur(k.valor)} en ${MONEDA[k.producto] ?? k.producto} (${pct(k.peso)} de ${k.nombre})`).join('; ')}. ${c.queHacer.join(' ')}`).join('\n')}` : 'Ninguno de tus clientes tiene productos ligados directamente a esta señal.');
+      partes.push(l.join('\n\n'));
+    }
+    const resto = conNivel.filter((s) => !vivas.includes(s));
+    if (resto.length) partes.push(`Las demás con número:\n${tabla(['Señal', 'Hoy', 'Umbral', 'Le falta'], resto.map((s) => [s.riesgo, `${nivel(s.nivel)}${s.aproximado ? ' (aprox.)' : ''}`, nivel(s.umbral), s.faltaPct ? pct(s.faltaPct) : '—']), [1, 2, 3])}`);
+    const sinNum = ss.filter((s) => s.estado === 'sin_umbral');
+    if (sinNum.length) partes.push(`Sin un número que vigilar, se siguen por las noticias: ${sinNum.map((s) => minus(s.riesgo)).join(', ')}.`);
+    partes.push(`${d.principio.texto.replace(/\.$/, '')} (p. ${d.principio.pagina}). Los niveles son los del último informe de mercado del banco, no en tiempo real.`);
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR, VIGIA];
 
 /** «Prepárame la reunión con …»: una hoja por cliente. El cliente va en el id («reunion:lucia-m»). */
 function reunion(alias: string): PlantillaGestora {

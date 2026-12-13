@@ -159,3 +159,14 @@ describe('preguntas sobre el informe del banco', () => {
     expect(await reconoce('lucia-m', '¿Cuánto tengo en dólares?')).toBeNull();
   });
 });
+
+describe('preguntas sobre los escenarios del banco', () => {
+  it('se reconocen en banca privada; con otra intención o por su cuenta, al modelo', async () => {
+    for (const p of ['¿Qué podría pasar con mi cartera en 2027?', '¿Y si hay una crisis?', '¿Cuánto podría perder?', '¿Qué espera el banco para el año que viene?']) {
+      expect(await reconoce('lucia-m', p), p).toBe('escenarios');
+    }
+    expect(await reconoce('cliente-b', '¿Qué escenarios ve el banco?')).toBe('escenarios');
+    expect(await reconoce('lucia-m', '¿Cuánto podría perder si vendo el oro?')).toBeNull();
+    expect(await reconoce('diego-s', '¿Y si hay una crisis?')).toBeNull();
+  });
+});

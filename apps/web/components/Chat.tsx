@@ -1,7 +1,7 @@
 'use client';
 
 import type { Sugerencia } from 'faro/agente';
-import { eur, pct } from 'faro/formato';
+import { eur, nivel, pct } from 'faro/formato';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { type DefGrafico, Grafico } from './Grafico';
@@ -67,21 +67,23 @@ function conNombres(texto: string, nombres: Record<string, string>): string {
   return Object.entries(nombres).reduce((t, [alias, nombre]) => t.replace(new RegExp(`\\b${alias.replace(/[-]/g, '\\-')}\\b`, 'g'), nombre), texto);
 }
 
-/** Las formas en que una cifra del motor ("28910.04") puede aparecer en el texto: "28.910,04", "28.910". */
-function formas(c: CifraCitada): string[] {
+/**
+ * Las formas en que una cifra del motor ("28910.04") puede aparecer en el texto: la exacta ("28.910,04") y la redondeada
+ * ("28.910"). Una cifra entera ("25") solo tiene la exacta: así el «25 %» de una probabilidad no se lo lleva un −25,0 %.
+ */
+function formas(c: CifraCitada): { f: string; exacta: boolean }[] {
   const neg = c.valor.startsWith('-');
   const [ent = '', dec = ''] = (neg ? c.valor.slice(1) : c.valor).split('.');
   const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const f = new Set<string>();
-  if (dec) f.add(`${miles},${dec}`);
-  f.add(miles);
-  return [...f].filter((x) => x.length >= 2).sort((a, b) => b.length - a.length);
+  const f = dec ? [{ f: `${miles},${dec}`, exacta: true }, { f: miles, exacta: false }] : [{ f: miles, exacta: true }];
+  return f.filter((x) => x.f.length >= 2);
 }
 
 /** La cifra como se lee: «28.910,04 €», «79,0 %». */
 function valorDe(c: CifraCitada): string {
   if (c.unidad === 'EUR') return eur(c.valor);
   if (c.unidad === '%') return pct(c.valor);
+  if (c.unidad === 'nivel') return nivel(c.valor);
   return `${c.valor.replace('.', ',')} ${c.unidad}`;
 }
 
@@ -117,7 +119,7 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
     // Primero la forma exacta de cada cifra (con decimales) y después la redondeada: así «20/10» no se toma por 20,84 €.
     for (const exacta of [true, false]) for (const c of cifras) {
       if (marcadas.has(c.id)) continue;
-      for (const f of formas(c).filter((x) => x.includes(',') === exacta)) {
+      for (const { f } of formas(c).filter((x) => x.exacta === exacta)) {
         // Con su signo delante (+4.710,04 €), para que no se quede suelto al partir la línea.
         const re = new RegExp(`(?<![\\d.,/])[+−-]?${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))?`);
         const m = re.exec(t);

@@ -202,7 +202,8 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   const numeros = extraerNumeros(texto).map((n): Comprobacion => {
     // Si varias cifras encajan al redondear («1,9 %» con 1,9 y con 1,91), la que vale exactamente eso: es la que se cita.
     const encajan = ev.cifras.filter((c) => unidadCompatible(n.unidad, c.unidad) && encaja(n, new Decimal(c.valor)));
-    const cifra = encajan.find((c) => new Decimal(c.valor).abs().eq(n.valor.abs())) ?? encajan[0];
+    // Entre varias que encajan, la que vale exactamente eso, y mejor con su signo («−25 %» es la caída, no la probabilidad del 25 %).
+    const cifra = encajan.find((c) => new Decimal(c.valor).eq(n.valor)) ?? encajan.find((c) => new Decimal(c.valor).abs().eq(n.valor.abs())) ?? encajan[0];
     if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     const norma = enFraseFiscal(texto, n.posicion) ? NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor)) : undefined;
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };

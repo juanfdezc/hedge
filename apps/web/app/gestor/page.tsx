@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import { type Cifra, cuandoTexto, type Evidencia, type Hilo, MODOS } from 'faro/herramientas';
+import { type Cifra, cuandoTexto, type Evidencia, type Hilo, MODOS, Registro, vigilar } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -227,6 +227,16 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
   const hoy = new Date().toISOString().slice(0, 10);
   const prox = cal?.eventos.find((e) => e.fecha >= hoy);
   if (prox) lineas.push(`Lo próximo del calendario del banco: ${prox.aproximada ? 'hacia el' : 'el'} ${fecha(prox.fecha).slice(0, 5)}, ${prox.evento}.`);
+  // Las señales del comité frente al último nivel de mercado: solo si alguna está cruzada o cerca. Sin cifras (el detalle, en el botón).
+  const vigia = await vigilar(await datos(), new Registro('saludo')).catch(() => null);
+  const vivas = vigia?.senales.filter((s) => s.estado === 'cruzada' || s.estado === 'cerca') ?? [];
+  if (vivas.length) {
+    const nombres = (e: string) => vivas.filter((s) => s.estado === e).map((s) => `${s.riesgo.charAt(0).toLowerCase()}${s.riesgo.slice(1)}`);
+    const cruzadas = nombres('cruzada');
+    const cerca = nombres('cerca');
+    const frase = [cruzadas.length ? `${cruzadas.length === 1 ? 'ha cruzado su umbral la señal de' : 'han cruzado su umbral las señales de'} ${cruzadas.join(', ')}` : '', cerca.length ? `${cerca.length === 1 ? 'está cerca la de' : 'están cerca las de'} ${cerca.join(', ')}` : ''].filter(Boolean).join(' y ');
+    lineas.push(`Señales del comité: ${frase}. Te digo a quién toca con «¿Cómo están las señales del comité?».`);
+  }
   return lineas;
 }
 
