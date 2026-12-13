@@ -13,7 +13,8 @@ import { type AgendaFichero, agendaDeFichero } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
 import { MemoriaLocal } from './memoria';
-import type { Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import { DudasLocal, type Dudas } from './dudas';
+import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
@@ -24,6 +25,8 @@ const MEMORIA_DEMO = 'datos/memoria/demo.json';
 export interface OpcionesDatosLocales {
   /** Fichero donde guardar la memoria (objetivos, compromisos y notas). Sin él, solo en el proceso. */
   memoria?: string | null;
+  /** Fichero donde guardar las dudas del chat (decisión 61). Sin él, solo en el proceso. */
+  dudas?: string | null;
 }
 
 interface CarteraJson {
@@ -100,6 +103,7 @@ export class DatosLocales implements Datos {
   private readonly estrategia = new Set<string>();
   /** Lo apuntado para vigilar (decisión 60). */
   memoria: Memoria = new MemoriaLocal();
+  dudas: Dudas = new DudasLocal(null);
 
   private constructor(
     private clientes: ClienteJson[],
@@ -139,6 +143,7 @@ export class DatosLocales implements Datos {
     const agenda = existsSync(join(raiz, 'datos/ref/calendario.json')) ? (leer('datos/ref/calendario.json') as Calendario) : null;
     const decisiones = existsSync(join(raiz, 'datos/ref/comite.json')) ? (leer('datos/ref/comite.json') as Comite) : null;
     const d = new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda, decisiones);
+    d.dudas = new DudasLocal(op.dudas ?? null);
     d.memoria = new MemoriaLocal(op.memoria ?? null, existsSync(join(raiz, MEMORIA_DEMO)) ? leer(MEMORIA_DEMO) : undefined);
     for (const k of clientes.flatMap((c) => c.carteras)) {
       for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
@@ -283,6 +288,10 @@ export class DatosLocales implements Datos {
 
   async escenarios() {
     return this.ref<Escenarios>('escenarios.json');
+  }
+
+  async glosario() {
+    return this.ref<Glosario>('glosario.json');
   }
 
   async senales() {

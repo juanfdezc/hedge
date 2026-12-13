@@ -15,6 +15,8 @@ import { informeDelBanco } from './informe-banco';
 import { escenariosBanco, vigilar } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
 import { memoriaDe, objetivos as objetivosCliente } from './memoria';
+import { glosarioDe } from './glosario';
+import { dudasRecientes } from './dudas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
@@ -477,7 +479,7 @@ type Obj = Record<string, any>;
 const prepararReunion = herramienta({
   nombre: 'preparar_reunion',
   descripcion:
-    'Prepara la reunión con un cliente: cada cartera con su valor, resultado, rentabilidad (TIR), desvío frente al modelo de su perfil, impuestos del año y pérdidas que no cuentan todavía; lo que opina el comité de sus productos (con página), lo que viene en el calendario, los mensajes abiertos y una lista de temas para hablar, según su tipo de servicio. Indica el cliente.',
+    'Prepara la reunión con un cliente: cada cartera con su valor, resultado, rentabilidad (TIR), desvío frente al modelo de su perfil, impuestos del año y pérdidas que no cuentan todavía; lo que opina el comité de sus productos (con página), lo que viene en el calendario, los mensajes abiertos, las palabras que le han costado en el chat (leCuesta, sin lo que escribió) y una lista de temas para hablar, según su tipo de servicio. Indica el cliente.',
   entrada: z.object({ cliente }),
   async ejecutar(e, ctx) {
     const alias = e.cliente;
@@ -545,6 +547,14 @@ const prepararReunion = herramienta({
         : o.tipo === 'aportacion' ? `No llegó a la aportación acordada para «${o.titulo}» en el último periodo cerrado.`
           : `«${o.titulo}»: su liquidez no cubre lo que necesitará; mirad de dónde saldría y lo que costaría en impuestos.`);
     }
+    // Lo que le ha costado entender en el chat (decisión 61): las palabras y cuántas veces se perdió, nunca lo que escribió.
+    const dudas = await dudasRecientes(ctx.datos, alias, ctx.hoy, await glosarioDe(ctx.datos));
+    if (dudas) {
+      const palabras = dudas.palabras.slice(0, 3).map((p) => p.termino);
+      temas.push(palabras.length
+        ? `En el chat le ha costado entender ${palabras.length > 1 ? `${palabras.slice(0, -1).join(', ')} y ${palabras.at(-1)}` : palabras[0]}: explícaselo con su propia cartera.`
+        : 'Se ha perdido alguna vez en el chat: pregúntale qué no le queda claro.');
+    }
     for (const c of (mem?.compromisos ?? []) as Obj[]) {
       if (c.estado === 'vencido' || c.estado === 'vence_pronto' || c.estado === 'pendiente') temas.unshift(`${c.estado === 'vencido' ? 'Tienes vencido' : 'Le debes'}: «${c.texto}» (antes del ${c.vence.split('-').reverse().join('/')}).`);
     }
@@ -555,6 +565,7 @@ const prepararReunion = herramienta({
         proximos, mensajesAbiertos: abiertos,
         ...(mem ? { objetivos: mem.objetivos, compromisos: mem.compromisos } : {}),
         ...(notas.length ? { notas: notas.map((n) => ({ texto: n.texto, fecha: n.creado.slice(0, 10) })) } : {}),
+        ...(dudas ? { leCuesta: dudas } : {}),
         temas,
       },
       cifras,

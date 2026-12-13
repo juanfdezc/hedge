@@ -19,3 +19,5 @@ export { informeDelBanco, SECCIONES_INFORME, type SeccionInforme } from './infor
 export * from './escenarios';
 export * from './renta';
 export * from './memoria';
+export * from './glosario';
+export * from './dudas';

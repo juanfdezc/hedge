@@ -461,6 +461,10 @@ export interface Datos {
   calendario(): Promise<Calendario | null>;
   /** Decisiones del último comité de inversiones (matriz de preferencias, mensaje e ideas). */
   comite(): Promise<Comite | null>;
+  /** El glosario de Hedge (datos/ref/glosario.json): palabras de sus respuestas dichas en claro (decisión 61). */
+  glosario?(): Promise<Glosario | null>;
+  /** Cuándo un cliente se ha perdido en el chat y con qué palabra, sin lo que escribió (decisión 61). */
+  dudas?: import('./dudas').Dudas;
   /** Fichas de producto (riesgo y costes de cada KID) que pasa la entidad: ficha_producto, comparar_productos y costes_cartera. */
   fichasProducto?(): Promise<CatalogoFichas | null>;
   /** Temas de mercado («el petróleo», «los tipos»…) y qué productos tocan, para como_me_afecta y a_quien_llamar. */
@@ -554,4 +558,21 @@ export class ErrorHerramienta extends Error {
   ) {
     super(mensaje);
   }
+}
+
+/** Una palabra del glosario de Hedge (decisión 61). */
+export interface TerminoGlosario {
+  id: string;
+  termino: string;
+  /** Cómo puede escribirla el cliente al preguntar («¿qué es la base?»). */
+  variantes: string[];
+  /** Cómo aparece en las respuestas de Hedge, para marcarla: solo las formas técnicas, no «base» ni «bolsa». */
+  marcar: string[];
+  definicion: string;
+  /** El artículo de la ley, si lo es. */
+  fuente?: string;
+}
+export interface Glosario {
+  fuente: string;
+  terminos: TerminoGlosario[];
 }

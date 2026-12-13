@@ -1,0 +1,570 @@
+{
+  "fuente": "Glosario de Hedge: palabras que salen en sus respuestas, dichas en claro. Lo fiscal cita su artículo de la Ley del IRPF (LIRPF).",
+  "terminos": [
+    {
+      "id": "tir",
+      "termino": "TIR",
+      "variantes": [
+        "tir",
+        "tasa interna de rentabilidad",
+        "rentabilidad anual",
+        "rentabilidad anualizada"
+      ],
+      "definicion": "Lo que ha rendido tu dinero al año, teniendo en cuenta cuándo metiste y sacaste cada euro. Es como el interés que te habría tenido que dar una cuenta para acabar con lo mismo.",
+      "marcar": [
+        "TIR"
+      ]
+    },
+    {
+      "id": "rentabilidad",
+      "termino": "rentabilidad",
+      "variantes": [
+        "rentabilidad",
+        "rendimiento",
+        "rentabilidades"
+      ],
+      "definicion": "Lo que has ganado o perdido en proporción a lo que pusiste. Ganar poco sobre poco dinero puede ser tanto como ganar mucho sobre mucho dinero.",
+      "marcar": []
+    },
+    {
+      "id": "resultado",
+      "termino": "resultado",
+      "variantes": [
+        "resultado",
+        "lo ganado",
+        "ganancia acumulada"
+      ],
+      "definicion": "Lo que vale tu cartera menos lo que has metido en ella (descontando lo que has sacado). Es lo que llevas ganado o perdido en euros.",
+      "marcar": []
+    },
+    {
+      "id": "aportado_neto",
+      "termino": "aportado neto",
+      "variantes": [
+        "aportado neto",
+        "aportado",
+        "lo aportado",
+        "aportaciones netas"
+      ],
+      "definicion": "Todo lo que has ingresado en la cartera menos lo que has retirado. Es el dinero que salió de tu bolsillo.",
+      "marcar": [
+        "aportado neto"
+      ]
+    },
+    {
+      "id": "renta_variable",
+      "termino": "renta variable",
+      "variantes": [
+        "renta variable",
+        "acciones",
+        "bolsa"
+      ],
+      "definicion": "Inversiones en empresas (acciones, o fondos que las compran). Pueden subir mucho y también caer mucho: es la parte con más riesgo y más recorrido.",
+      "marcar": [
+        "renta variable"
+      ]
+    },
+    {
+      "id": "renta_fija",
+      "termino": "renta fija",
+      "variantes": [
+        "renta fija",
+        "bonos",
+        "bono",
+        "deuda"
+      ],
+      "definicion": "Préstamos a gobiernos o empresas (bonos, o fondos que los compran) que pagan un interés. Se mueven menos que las acciones, aunque su precio también cambia.",
+      "marcar": [
+        "renta fija"
+      ]
+    },
+    {
+      "id": "liquidez",
+      "termino": "liquidez",
+      "variantes": [
+        "liquidez",
+        "efectivo",
+        "sin invertir",
+        "monetario",
+        "monetarios"
+      ],
+      "definicion": "Dinero que tienes en la cuenta sin invertir, o en productos que se pueden sacar enseguida casi sin riesgo. Sirve para imprevistos, pero apenas rinde.",
+      "marcar": [
+        "liquidez"
+      ]
+    },
+    {
+      "id": "cartera_modelo",
+      "termino": "cartera modelo",
+      "variantes": [
+        "cartera modelo",
+        "modelo",
+        "cartera de referencia"
+      ],
+      "definicion": "El reparto que el comité del banco considera adecuado para cada perfil de riesgo: cuánto en acciones, cuánto en bonos y cuánto en liquidez. Sirve para comparar el tuyo.",
+      "marcar": [
+        "cartera modelo"
+      ]
+    },
+    {
+      "id": "perfil",
+      "termino": "perfil de riesgo",
+      "variantes": [
+        "perfil de riesgo",
+        "perfil",
+        "perfil inversor",
+        "moderado",
+        "conservador",
+        "dinamico",
+        "dinámico"
+      ],
+      "definicion": "Lo que tu banco sabe de cuánto riesgo puedes y quieres asumir, según el test que hiciste. De él sale la cartera modelo que te corresponde.",
+      "marcar": [
+        "perfil de riesgo"
+      ]
+    },
+    {
+      "id": "desvio",
+      "termino": "desvío",
+      "variantes": [
+        "desvio",
+        "desvío",
+        "se aleja de tu perfil",
+        "fuera de perfil",
+        "puntos"
+      ],
+      "definicion": "Cuánto se separa el reparto de tu cartera del de tu cartera modelo. Se cuenta en puntos: la diferencia entre el peso que tienes en algo y el que marca el modelo.",
+      "marcar": [
+        "desvío"
+      ]
+    },
+    {
+      "id": "traspaso",
+      "termino": "traspaso",
+      "variantes": [
+        "traspaso",
+        "traspasos",
+        "traspasar"
+      ],
+      "definicion": "Pasar dinero de un fondo a otro sin venderlo. Mientras siga invertido en fondos, Hacienda no te cobra nada: el impuesto se aplaza hasta que vendas de verdad.",
+      "fuente": "LIRPF art. 94.1.a",
+      "marcar": [
+        "traspaso",
+        "traspasos",
+        "traspasar"
+      ]
+    },
+    {
+      "id": "fifo",
+      "termino": "FIFO",
+      "variantes": [
+        "fifo",
+        "primero en entrar",
+        "primeras compras"
+      ],
+      "definicion": "Cuando vendes parte de algo que compraste en varias veces, se entiende que vendes primero lo que compraste primero. Así se calcula lo que ganaste en esa venta.",
+      "fuente": "LIRPF art. 37.2",
+      "marcar": [
+        "FIFO"
+      ]
+    },
+    {
+      "id": "recompra",
+      "termino": "regla de recompra",
+      "variantes": [
+        "regla de recompra",
+        "recompra",
+        "perdida diferida",
+        "pérdida diferida",
+        "dos meses",
+        "un año"
+      ],
+      "definicion": "Si vendes con pérdidas y vuelves a comprar lo mismo poco antes o poco después (dos meses en valores cotizados, un año en los demás), esa pérdida no cuenta todavía: se guarda hasta que vendas lo recomprado.",
+      "fuente": "LIRPF art. 33.5.f y g",
+      "marcar": [
+        "regla de recompra",
+        "pérdida diferida"
+      ]
+    },
+    {
+      "id": "ganancia_patrimonial",
+      "termino": "ganancia patrimonial",
+      "variantes": [
+        "ganancia patrimonial",
+        "ganancias patrimoniales",
+        "plusvalia",
+        "plusvalía",
+        "ganancia realizada",
+        "ganancias realizadas"
+      ],
+      "definicion": "Lo que ganas al vender algo por más de lo que te costó. Solo cuenta para Hacienda cuando vendes; mientras no vendes, es una ganancia latente.",
+      "fuente": "LIRPF art. 33",
+      "marcar": [
+        "ganancia patrimonial",
+        "ganancias patrimoniales",
+        "plusvalía"
+      ]
+    },
+    {
+      "id": "latente",
+      "termino": "latente",
+      "variantes": [
+        "latente",
+        "latentes",
+        "no realizada",
+        "sobre el papel",
+        "minusvalia",
+        "minusvalía"
+      ],
+      "definicion": "Lo que ganarías o perderías si vendieras hoy. Mientras no vendas, no es real para Hacienda: puede cambiar con el precio.",
+      "marcar": [
+        "latente",
+        "latentes"
+      ]
+    },
+    {
+      "id": "compensar",
+      "termino": "compensar",
+      "variantes": [
+        "compensar",
+        "compensacion",
+        "compensación",
+        "compensa",
+        "compensan"
+      ],
+      "definicion": "Restar unas pérdidas de unas ganancias para pagar impuestos solo por la diferencia. Las pérdidas que no puedas usar un año se pueden restar en los cuatro siguientes.",
+      "fuente": "LIRPF art. 49",
+      "marcar": [
+        "compensar",
+        "compensación"
+      ]
+    },
+    {
+      "id": "base_ahorro",
+      "termino": "base del ahorro",
+      "variantes": [
+        "base del ahorro",
+        "base imponible del ahorro",
+        "base"
+      ],
+      "definicion": "La suma de lo que has ganado este año con tus inversiones (ventas, dividendos, intereses), después de restar las pérdidas. Es la cifra sobre la que se calcula el impuesto.",
+      "fuente": "LIRPF art. 49",
+      "marcar": [
+        "base del ahorro"
+      ]
+    },
+    {
+      "id": "cuota",
+      "termino": "cuota",
+      "variantes": [
+        "cuota",
+        "cuota del ahorro",
+        "a pagar"
+      ],
+      "definicion": "El impuesto que sale de aplicar los tramos del ahorro a tu base. A esa cifra se le restan después las retenciones que ya te hicieron.",
+      "fuente": "LIRPF arts. 66 y 76",
+      "marcar": []
+    },
+    {
+      "id": "retencion",
+      "termino": "retención",
+      "variantes": [
+        "retencion",
+        "retención",
+        "retenciones",
+        "retenido"
+      ],
+      "definicion": "Una parte del impuesto que el banco o la gestora te quita por adelantado al vender un fondo o cobrar un dividendo, y se la da a Hacienda. En la Renta se descuenta de lo que pagas.",
+      "marcar": [
+        "retención",
+        "retenciones"
+      ]
+    },
+    {
+      "id": "tramos",
+      "termino": "tramos del ahorro",
+      "variantes": [
+        "tramos",
+        "tramo",
+        "escala del ahorro",
+        "tipo marginal"
+      ],
+      "definicion": "El impuesto sube por escalones: cada parte de lo ganado paga su porcentaje, no todo al del escalón más alto.",
+      "fuente": "LIRPF arts. 66 y 76",
+      "marcar": [
+        "tramos del ahorro",
+        "escala del ahorro"
+      ]
+    },
+    {
+      "id": "asesorada",
+      "termino": "cartera asesorada",
+      "variantes": [
+        "asesorada",
+        "asesoramiento",
+        "cartera asesorada"
+      ],
+      "definicion": "Tu gestor te recomienda qué hacer y tú decides. Hedge puede proponerle cambios de tu parte, pero nunca los hace él.",
+      "marcar": [
+        "cartera asesorada"
+      ]
+    },
+    {
+      "id": "no_asesorada",
+      "termino": "cartera no asesorada",
+      "variantes": [
+        "no asesorada",
+        "sin asesoramiento",
+        "cartera no asesorada",
+        "solo ejecucion",
+        "solo ejecución"
+      ],
+      "definicion": "Decides tú sin recomendación del banco. Hedge te informa y calcula lo que plantees, pero no te dice qué hacer.",
+      "marcar": [
+        "no asesorada"
+      ]
+    },
+    {
+      "id": "discrecional",
+      "termino": "gestión discrecional",
+      "variantes": [
+        "discrecional",
+        "gestion discrecional",
+        "gestión discrecional",
+        "mandato"
+      ],
+      "definicion": "Le has dado al banco un mandato para que decida por ti dentro de unas reglas. Hedge te explica qué hace y por qué; tú no das órdenes sobre esa cartera.",
+      "marcar": [
+        "gestión discrecional",
+        "discrecional"
+      ]
+    },
+    {
+      "id": "idoneidad",
+      "termino": "idoneidad",
+      "variantes": [
+        "idoneidad",
+        "idoneo",
+        "idóneo",
+        "idonea",
+        "idónea",
+        "encaja con tu perfil"
+      ],
+      "definicion": "La comprobación de que un cambio encaja con tu perfil, tus conocimientos y tu situación. Si no encaja, Hedge no se lo manda a tu gestor como propuesta.",
+      "marcar": [
+        "idoneidad",
+        "idónea",
+        "idóneo"
+      ]
+    },
+    {
+      "id": "kid",
+      "termino": "KID",
+      "variantes": [
+        "kid",
+        "dfi",
+        "datos fundamentales",
+        "ficha oficial"
+      ],
+      "definicion": "La ficha oficial de un producto, de pocas páginas y con el mismo formato en toda Europa: riesgo, plazo recomendado y costes.",
+      "marcar": [
+        "KID"
+      ]
+    },
+    {
+      "id": "indicador_riesgo",
+      "termino": "indicador de riesgo",
+      "variantes": [
+        "indicador de riesgo",
+        "riesgo de 1 a 7",
+        "nivel de riesgo",
+        "sri"
+      ],
+      "definicion": "Un número del 1 al 7 que sale del KID: 1 es lo que menos se mueve y 7 lo que más. Más riesgo no quiere decir que vaya a ir mejor.",
+      "marcar": [
+        "indicador de riesgo"
+      ]
+    },
+    {
+      "id": "costes",
+      "termino": "costes corrientes",
+      "variantes": [
+        "costes corrientes",
+        "costes",
+        "comisiones",
+        "gastos",
+        "ter"
+      ],
+      "definicion": "Lo que te cobra cada año un producto por gestionarlo. No lo ves como un cargo: ya va descontado de su precio.",
+      "marcar": [
+        "costes corrientes"
+      ]
+    },
+    {
+      "id": "comite",
+      "termino": "comité de inversiones",
+      "variantes": [
+        "comite",
+        "comité",
+        "comite de inversiones",
+        "comité de inversiones"
+      ],
+      "definicion": "El grupo de expertos del banco que se reúne cada cierto tiempo para decidir qué ve mejor o peor en los mercados. De ahí salen sus carteras modelo.",
+      "marcar": [
+        "comité de inversiones"
+      ]
+    },
+    {
+      "id": "sobreponderar",
+      "termino": "sobreponderar",
+      "variantes": [
+        "sobreponderar",
+        "sobrepondera",
+        "infraponderar",
+        "infrapondera",
+        "neutral"
+      ],
+      "definicion": "Sobreponderar es tener más de algo de lo normal porque se ve con buenos ojos; infraponderar, tener menos. Es la opinión del banco, no una certeza.",
+      "marcar": [
+        "sobrepondera",
+        "infrapondera",
+        "sobreponderar",
+        "infraponderar"
+      ]
+    },
+    {
+      "id": "etf",
+      "termino": "ETF",
+      "variantes": [
+        "etf",
+        "etfs",
+        "fondo cotizado",
+        "fondos cotizados"
+      ],
+      "definicion": "Un fondo que se compra y se vende en bolsa como una acción, normalmente para copiar un índice. A diferencia de un fondo normal, pasar de uno a otro no es un traspaso: sí tributa.",
+      "marcar": [
+        "ETF"
+      ]
+    },
+    {
+      "id": "fondo_indexado",
+      "termino": "fondo indexado",
+      "variantes": [
+        "fondo indexado",
+        "fondos indexados",
+        "indexado",
+        "indexados",
+        "indice",
+        "índice"
+      ],
+      "definicion": "Un fondo que no elige empresas: compra todas las de un índice (por ejemplo, las grandes empresas de EE. UU.) en su proporción. Suele costar poco.",
+      "marcar": [
+        "fondo indexado"
+      ]
+    },
+    {
+      "id": "volatilidad",
+      "termino": "volatilidad",
+      "variantes": [
+        "volatilidad",
+        "volatil",
+        "volátil"
+      ],
+      "definicion": "Cuánto sube y baja el valor de algo de un día a otro. Mucha volatilidad quiere decir sustos más grandes, hacia arriba y hacia abajo.",
+      "marcar": [
+        "volatilidad"
+      ]
+    },
+    {
+      "id": "divisa",
+      "termino": "divisa",
+      "variantes": [
+        "divisa",
+        "divisas",
+        "moneda",
+        "tipo de cambio",
+        "fuera del euro"
+      ],
+      "definicion": "Una moneda que no es el euro. Si inviertes en dólares o yenes, tu dinero sube o baja también con el cambio de esa moneda frente al euro.",
+      "marcar": [
+        "divisa",
+        "divisas",
+        "tipo de cambio"
+      ]
+    },
+    {
+      "id": "dividendo",
+      "termino": "dividendo",
+      "variantes": [
+        "dividendo",
+        "dividendos",
+        "cupon",
+        "cupón",
+        "cupones"
+      ],
+      "definicion": "Lo que te paga una empresa (dividendo) o un bono (cupón) por tenerlo. Cuenta como rendimiento para Hacienda el año que lo cobras.",
+      "fuente": "LIRPF art. 25",
+      "marcar": [
+        "dividendo",
+        "dividendos",
+        "cupón"
+      ]
+    },
+    {
+      "id": "participaciones",
+      "termino": "participaciones",
+      "variantes": [
+        "participaciones",
+        "participacion",
+        "participación",
+        "valor liquidativo"
+      ],
+      "definicion": "Las partes de un fondo que tienes. Su precio (el valor liquidativo) cambia cada día; lo que tienes vale las participaciones por ese precio.",
+      "marcar": [
+        "participaciones",
+        "valor liquidativo"
+      ]
+    },
+    {
+      "id": "plan_pensiones",
+      "termino": "plan de pensiones",
+      "variantes": [
+        "plan de pensiones",
+        "planes de pensiones",
+        "plan de jubilacion",
+        "plan de jubilación"
+      ],
+      "definicion": "Un ahorro para la jubilación que te deja pagar menos IRPF el año que aportas, con un límite al año. A cambio, en general no puedes sacarlo hasta jubilarte y tributa al cobrarlo.",
+      "fuente": "LIRPF arts. 51 y 52",
+      "marcar": [
+        "plan de pensiones"
+      ]
+    },
+    {
+      "id": "isin",
+      "termino": "ISIN",
+      "variantes": [
+        "isin",
+        "codigo isin",
+        "código isin"
+      ],
+      "definicion": "El código de letras y números que identifica cada producto en todo el mundo, como la matrícula de un coche.",
+      "marcar": [
+        "ISIN"
+      ]
+    },
+    {
+      "id": "escenario",
+      "termino": "escenario",
+      "variantes": [
+        "escenario",
+        "escenarios",
+        "central",
+        "adverso",
+        "favorable"
+      ],
+      "definicion": "Una de las situaciones que el banco imagina para el próximo año (la central, una mala y una buena). Aplicarlas a tu cartera dice qué podría pasar en cada una, no qué va a pasar.",
+      "marcar": []
+    }
+  ]
+}
