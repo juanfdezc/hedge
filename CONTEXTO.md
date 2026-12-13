@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (la marca Hedge y su portada, §7s; rama `feat/hedge`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (el informe del banco, entero, §7t; rama `feat/informe-entero`; antes, la marca Hedge, §7s). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: los bloques 2 a 4 del análisis de features (§7t); después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -46,7 +46,8 @@
 | 5n | **Fichas de producto y costes** (§7p): la entidad pasa el KID de cada producto; `ficha_producto`, `comparar_productos` y `costes_cartera`; botón «Ficha» con el riesgo en cada producto; «¿Cuánto me cuestan mis fondos?» sin modelo y con gráfico; el auditor bloquea enlaces inventados; 19 herramientas del cliente y 229 tests | ✅ con Claude simulado |
 | 5o | **Citas con la gestora** (§7q): horas libres de su agenda, pedir cita con tema y modo sin modelo, la gestora confirma o propone otra hora, «Tus citas» y .ics; 21 herramientas del cliente, 15 de la gestora y 239 tests | ✅ con Claude simulado · calendario real (Graph o Google) sin conectar |
 | 5p | **Informe trimestral en PDF** (§7r): `periodo` en el motor y como herramienta, el informe con cada cifra numerada y su nota, auditado entero; tarjeta en «Tu cartera», respuesta fija en el chat y ficha de la gestora; 22 herramientas del cliente y 259 tests | ✅ |
-| 5q | **Hedge** (§7s): la marca nueva en toda la web, el chat y el PDF; verde o naranja; la portada del lienzo en `/`, a escala en el ordenador y ordenada en el móvil | ✅ · rama `feat/hedge` |
+| 5q | **Hedge** (§7s): la marca nueva en toda la web, el chat y el PDF; verde o naranja; la portada del lienzo en `/`, a escala en el ordenador y ordenada en el móvil | ✅ · en `main` |
+| 5r | **El informe del banco, entero** (§7t): idoneidad, evolución, entradas y salidas, índices, repartos, depósitos y glosario, cada tabla cuadrada; `informe_del_banco` y seis respuestas fijas; 23 herramientas del cliente y 281 tests | ✅ · rama `feat/informe-entero` |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -203,6 +204,13 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
 
 ## 7c. Después
+
+**Antes de la cola (13/12):** el usuario pidió analizar todas las features posibles con los datos del reto y aprobó este orden:
+1. ~~Leer entero el informe del banco~~ hecho (§7t).
+2. Los escenarios del banco aplicados a la cartera (Perspectivas 2027, pp. 3 y 8; sensibilidad a tipos de la nota de renta fija) y un vigía de las señales con umbral (calendario p. 4, comité p. 7) que avisa a la gestora con los clientes afectados y un borrador.
+3. La fiscalidad útil: borrador para la Renta, plan de pensiones antes del 31/12 (art. 52 LIRPF), pérdidas que aún se pueden compensar (art. 49).
+4. El carril barato: un modelo pequeño que solo enruta a plantillas, respuestas preparadas al llegar un extracto (por lotes) y plantillas que el modelo propone con las preguntas más repetidas.
+Datos de fuera, si hacen falta: BCE (tipos de cambio, €STR), INE (IPC, rentabilidad real), CNMV y la composición de los fondos (solapamiento).
 
 **Cola de tareas (en este orden, pedida por el usuario el 12/12):**
 1. ~~Informe trimestral en PDF~~ hecho (§7r).
@@ -383,6 +391,17 @@ Decisión §49.
 - Portada en `/`: `components/landing/Portada.tsx` con `contenido.ts` y `landing.css`, generados por `python3 scripts/portada-desde-lienzo.py` desde `docs/diseno/portada.dc.html` (el lienzo aprobado). No se editan a mano.
 - Lienzo del diseño: https://claude.ai/artifact/AcQdiJmZyg6LpxEQaZ8AVL
 
+## 7t. El informe del banco, entero (paso 5r, hecho)
+
+Decisión §50.
+- `src/ingesta/informe-secciones.ts` (`leerSeccionesInforme(doc, totales)`): idoneidad, evolución (global y por subcartera), entradas y salidas, índices, clases de activo, repartos (`divisa`, `rf_*`, `rv_*`, `alternativos`), depósitos y glosario. Cada tabla cuadra o no se usa. `seccionesDe` (en `datos-locales.ts`) le pasa los totales de las posiciones.
+- `ValoracionInforme.secciones` y `CarteraInfo.conInforme`; `importarCliente` las calcula también para un PDF nuevo.
+- `src/herramientas/informe-banco.ts`: `informe_del_banco` con `seccion` (y `cartera` o `termino`), `soloConInforme`. En la gestora, con `cliente`, al final de su catálogo.
+- Plantillas: `mi_anio`, `idoneidad` y `divisas` (botones); `mercado` (oferta de `mi_anio`), `depositos` y `calidad_renta_fija` (escritas). Los resultados de varias secciones en un turno se guardan como `informe_del_banco#<seccion>`.
+- Gráfico `evolucion` sin extracto: la del informe. El auditor, entre dos cifras que encajan, cita la exacta.
+- Evals nuevos del agente: `informe-idoneidad`, `informe-dolares`, `informe-mercado`.
+- Cliente B: volatilidad 4,28 % (test 7,88 %), 3,9 % en el año, 465.891,25 € fuera del euro, depósito de 250.000,00 € que vence el 23/09/2027.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -442,3 +461,8 @@ Decisión §49.
 - **Fuentes de `next/font`:** el nombre de la familia lleva un hash; en HTML o CSS traído de fuera, usa `var(--fuente-texto)` y `var(--fuente-mono)`, nunca `'Hind Madurai'`.
 - **CSS con ámbito:** los `@keyframes` son globales aunque las reglas lleven `.landing`; por eso los de la portada llevan el prefijo `l-`. Un estilo en línea gana a la hoja: para esconder una variante hace falta `!important`.
 - **Variables en atributos SVG** (`fill="var(--x)"`): pásalas a `style`.
+- **Un PDF de banco no siempre suma consigo mismo:** el desglose de «Otros» del informe del Cliente B no da su total. Comprueba cada nivel por separado y usa el que cuadra, diciendo qué no.
+- **Dos cifras que redondean igual:** el auditor tiene que citar la exacta, o el chat no subraya el número («1,9 %» acababa citando 1,91).
+- **Una herramienta que solo sirve a unos clientes** se quita del catálogo de los demás (`soloConInforme`, como `soloBancaPrivada`): el modelo no la llama en balde y el prompt cacheado de los demás no cambia.
+- En el móvil, la cabecera del cliente con tres servicios corta el avatar por la derecha (ya pasaba antes): para la pasada de UI.
+
