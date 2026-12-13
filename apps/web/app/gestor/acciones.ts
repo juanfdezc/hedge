@@ -1,6 +1,6 @@
 'use server';
 
-import { apuntarObjetivoDeGestora, cuandoTexto, memoriaDe, MODOS } from 'faro/herramientas';
+import { cuandoTexto, memoriaDe, MODOS } from 'faro/herramientas';
 import { revalidatePath } from 'next/cache';
 import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
@@ -65,7 +65,7 @@ export async function responder(formData: FormData) {
 const hoy = () => new Date().toISOString().slice(0, 10);
 const campo = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 
-/** Un compromiso con un cliente, desde su ficha: lo verá en «Tus objetivos» y Hedge lo vigila. */
+/** Un compromiso con un cliente, desde su ficha: él lo verá en «Tus objetivos», junto a lo suyo, y Hedge lo vigila. */
 export async function apuntarCompromiso(f: FormData) {
   const s = await gestor();
   const cliente = campo(f, 'cliente');
@@ -99,21 +99,6 @@ export async function borrarNota(f: FormData) {
   const s = await gestor();
   await memoriaDe(await datos()).borrarNota(s.usuario, campo(f, 'id'));
   revalidatePath('/gestor');
-}
-
-/** Un objetivo que ha hablado con su cliente («origen: gestora»): las mismas comprobaciones que si lo apuntara él. */
-export async function apuntarObjetivoCliente(_antes: { ok: boolean; mensaje: string } | null, f: FormData) {
-  const s = await gestor();
-  const cliente = campo(f, 'cliente');
-  if (!esSuyo(cliente, s.usuario)) return { ok: false, mensaje: 'No es uno de tus clientes.' };
-  const tipo = campo(f, 'tipo');
-  const entrada: Record<string, unknown> = { tipo, titulo: campo(f, 'titulo'), importe: Number(campo(f, 'importe').replace(/\./g, '').replace(',', '.')) };
-  if (campo(f, 'fecha')) entrada.fecha = campo(f, 'fecha');
-  if (tipo === 'aportacion') entrada.cada = campo(f, 'cada') || 'mes';
-  const r = await apuntarObjetivoDeGestora(await datos(), cliente, s.usuario, entrada);
-  if (!r.ok) return r;
-  revalidatePath('/gestor');
-  return { ok: true, mensaje: `Apuntado. ${usuario(cliente)?.nombre ?? cliente} lo verá en «Tus objetivos».` };
 }
 
 /**

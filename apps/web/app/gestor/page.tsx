@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import Decimal from 'decimal.js';
-import { type Cifra, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, vigilar } from 'faro/herramientas';
+import { type Cifra, compromisosDelCliente, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, vigilar } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -18,8 +18,6 @@ import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
 import { apuntarCompromiso, apuntarNota, borrarNota, cambiarControl, cambiarPausaGeneral, cerrarCompromiso, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
-import { ObjetivoParaCliente } from '@/components/ObjetivoParaCliente';
-import { lineaObjetivo } from 'faro/agente';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,11 +53,11 @@ export default async function Gestor() {
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
     const eventos = await datosPanel<DatosEventos>(alias, 'eventos');
-    // Lo que Hedge recuerda de él (decisión 60): sus objetivos vigilados, tus compromisos y tus notas, que solo ves tú.
-    const vigilado = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[] }>(alias, 'objetivos');
+    // Lo que tienes apuntado de él (decisiones 60 y 70): tus compromisos y tus notas. Sus objetivos son suyos: aquí no salen.
+    const ficha = d.memoria ? await d.cliente(alias) : null;
+    const prometido = ficha ? (await compromisosDelCliente({ datos: d, cliente: alias, ficha })).compromisos as Obj[] : [];
     const memoria: MemoriaCliente = {
-      objetivos: vigilado?.objetivos ?? [],
-      compromisos: (vigilado?.compromisos ?? []).filter((c) => c.gestora === s.usuario),
+      compromisos: prometido.filter((c) => c.gestora === s.usuario),
       notas: d.memoria ? await d.memoria.notas(alias, s.usuario) : [],
       // Lo que le ha costado entender en el chat (decisión 61): palabras y veces, nunca lo que escribió.
       dudas: await dudasRecientes(d, alias, undefined, glosario),
@@ -168,12 +166,12 @@ export default async function Gestor() {
 
 /** Un cliente en la lista: patrimonio, servicio, renta variable frente al modelo y, al abrirlo, lo que Faro puede hacer con él. */
 type Obj = Record<string, any>;
-interface MemoriaCliente { objetivos: Obj[]; compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[]; dudas: Awaited<ReturnType<typeof dudasRecientes>> }
+interface MemoriaCliente { compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[]; dudas: Awaited<ReturnType<typeof dudasRecientes>> }
 const ESTADO_COMPROMISO: Record<string, string> = { vencido: 'Vencido', vence_pronto: 'Vence pronto', pendiente: 'Pendiente', hecho: 'Hecho' };
 
 /**
- * Lo que Hedge recuerda de un cliente (decisión 60), en su ficha: sus objetivos con lo que dicen los datos, tus compromisos con
- * él (los lee el cliente) y tus notas (solo tú).
+ * Lo que la gestora tiene apuntado de un cliente, en su ficha: sus compromisos con él (los lee el cliente) y sus notas (solo
+ * ella). Los objetivos que el cliente apunta en Hedge son suyos y aquí no salen (decisión 70).
  */
 function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
   const cu = usuario(alias)!;
@@ -181,17 +179,6 @@ function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
   const vivos = m.compromisos.filter((c) => c.estado !== 'retirado');
   return (
     <div className="memoria-gestora">
-      <h3>Sus objetivos</h3>
-      {m.objetivos.length ? (
-        <ul>{m.objetivos.map((o) => (
-          <li key={o.id} data-tono={o.atencion ? 'ojo' : undefined}>
-            <span>{lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '')}</span>
-            <small>{o.origen === 'cliente' ? 'Lo apuntó él' : o.origen === 'gestora' ? 'Lo apuntaste tú' : 'De la entidad'}</small>
-          </li>
-        ))}</ul>
-      ) : <p className="vacio">No tiene objetivos apuntados.</p>}
-      <ObjetivoParaCliente cliente={alias} nombre={cu.nombre} />
-
       <h3>Lo que le has prometido</h3>
       {vivos.length ? (
         <ul>{vivos.map((c) => (
@@ -320,12 +307,10 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
   if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${enLista([...new Set(extractos.map((x) => nombre(x.alias)))])}.`);
   lineas.push(`He repasado tus ${n.carteras} carteras con el motor${n.revisar ? `: te dejo ${n.revisar === 1 ? 'un cliente' : `${n.revisar} clientes`} en «Para revisar»` : ' y no hay nada que revisar'}.`);
   if (n.fuera.length) lineas.push(`${enLista(n.fuera.map(nombre))} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
-  // Lo que prometió y lo que piden los objetivos de sus clientes (decisión 60). Sin cifras: el detalle, en el botón.
+  // Lo que prometió (decisión 60). Sin cifras: el detalle, en el botón.
   const vencidos = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vencido').map(() => m.alias));
   const pronto = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vence_pronto').map(() => m.alias));
-  const objetivos = n.memoria.filter((m) => m.objetivos.some((o) => o.atencion)).map((m) => m.alias);
   if (vencidos.length || pronto.length) lineas.push(`Lo que prometiste: ${[vencidos.length ? `${vencidos.length === 1 ? 'uno ha pasado' : `${vencidos.length} han pasado`} de fecha (${enLista([...new Set(vencidos)].map(nombre))})` : '', pronto.length ? `${pronto.length === 1 ? 'uno vence' : `${pronto.length} vencen`} esta semana (${enLista([...new Set(pronto)].map(nombre))})` : ''].filter(Boolean).join(' y ')}. Te lo cuento con «¿Qué tengo pendiente con mis clientes?».`);
-  if (objetivos.length) lineas.push(`${objetivos.length === 1 ? `Un objetivo de ${nombre(objetivos[0]!)} pide` : `Objetivos de ${enLista(objetivos.map(nombre))} piden`} atención: está en «Para revisar».`);
   const cal = await (await datos()).calendario();
   const hoy = new Date().toISOString().slice(0, 10);
   const prox = cal?.eventos.find((e) => e.fecha >= hoy);
@@ -356,17 +341,12 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
     const desvios = c.eventos?.desvios ?? [];
     const suyos = extractos.filter((n) => n.alias === c.alias);
     const prometido = c.memoria.compromisos.filter((x) => x.estado === 'vencido' || x.estado === 'vence_pronto');
-    const objetivos = c.memoria.objetivos.filter((o) => o.atencion);
-    if (!desvios.length && !suyos.length && !prometido.length && !objetivos.length) continue;
+    if (!desvios.length && !suyos.length && !prometido.length) continue;
     const etiquetas: Tarjeta['etiquetas'] = [];
     const motivos: string[] = [];
     for (const x of prometido) {
       etiquetas.push({ texto: x.estado === 'vencido' ? 'COMPROMISO VENCIDO' : 'COMPROMISO', tono: 'memoria' });
       motivos.push(`Le prometiste «${x.texto}» antes del ${fecha(x.vence)}${x.estado === 'vencido' ? ', y ya ha pasado' : ''}.`);
-    }
-    for (const o of objetivos) {
-      if (!etiquetas.some((e) => e.texto === 'OBJETIVO')) etiquetas.push({ texto: 'OBJETIVO', tono: 'memoria' });
-      motivos.push(`${lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '').replace(/ Sacarlo de un producto.*$/, '')}`);
     }
     for (const n of suyos) {
       if (n.nuevo) {
@@ -391,7 +371,7 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
       motivos: [...new Set(motivos)],
       cifras: valor ? `Patrimonio de ${eur(valor)} a ${fecha(c.resumen!.carteras[0]!.fechaDatos)}.` : undefined,
       propone: !desvios.length && !suyos.length
-        ? 'Repasarlo en su reunión: la hoja ya trae sus objetivos y lo que le prometiste.'
+        ? 'Repasarlo en su reunión: la hoja ya trae lo que le prometiste.'
         : desvios.length
         ? discrecional ? 'Repasar el desvío dentro del mandato antes de la próxima revisión.' : 'Prepararte la reunión: cómo volvería a su perfil, con los traspasos primero y lo que costaría en impuestos.'
         : 'Repasar con su hoja lo que ha cambiado.',

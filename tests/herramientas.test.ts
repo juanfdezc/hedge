@@ -788,7 +788,7 @@ describe('memoria con propósito (decisión 60): objetivos, compromisos y notas'
     expect(aporta.periodos.find((p: any) => p.estado === 'no_cumple')).toMatchObject({ aportado: '300.00' });
     expect(retira).toMatchObject({ tipo: 'retirada', estado: 'no_cubierta', liquidez: '927.00', falta: '2073.00', atencion: true });
     // Cada cifra con su fuente: lo apuntado, o las filas del extracto.
-    expect(cifra(r, 'objetivo.obj-1.importe').evidencias[0]).toMatchObject({ tipo: 'apuntado', quien: 'gestora' });
+    expect(cifra(r, 'objetivo.obj-1.importe').evidencias[0]).toMatchObject({ tipo: 'apuntado', quien: 'cliente' });
     expect(cifra(r, 'objetivo.obj-2.periodo.2026-08').evidencias[0]).toMatchObject({ tipo: 'excel' });
     expect(datosDe(r).compromisos[0]).toMatchObject({ id: 'comp-1', estado: 'pendiente', dias: '38' });
   });
@@ -861,7 +861,16 @@ describe('memoria con propósito (decisión 60): objetivos, compromisos y notas'
     const d = await propio();
     const r = datosDe(await gestora(d, 'mis_compromisos'));
     expect(r.compromisos.map((c: any) => `${c.cliente}:${c.estado}`)).toEqual(['pablo-r:vencido', 'lucia-m:pendiente', 'cliente-b:pendiente']);
-    expect(r.objetivos.map((o: any) => `${o.cliente}:${o.titulo}`)).toEqual(['lucia-m:Matrícula del máster']);
+    // Los objetivos son del cliente (decisión 70): la gestora no los ve por ninguna de sus herramientas, ni sus cifras.
+    expect(r.objetivos).toBeUndefined();
+    const memoria = await gestora(d, 'memoria_cliente', { cliente: 'lucia-m' });
+    expect(datosDe(memoria).objetivos).toBeUndefined();
+    expect(datosDe(memoria).compromisos.length).toBeGreaterThan(0);
+    const reunion = await gestora(d, 'preparar_reunion', { cliente: 'lucia-m' });
+    expect(datosDe(reunion).objetivos).toBeUndefined();
+    expect(datosDe(reunion).temas.join(' ')).not.toMatch(/objetivo|Matrícula|Entrada de un piso/i);
+    for (const x of [memoria, reunion]) expect((x as any).cifras.filter((c: any) => /objetivo/.test(c.id))).toEqual([]);
+    expect(JSON.stringify(datosDe(await gestora(d, 'mi_semana')))).not.toMatch(/objetivo|Matrícula/i);
     expect(await gestora(d, 'apuntar_nota', { cliente: 'lucia-m', texto: 'Su contraseña es 1234' })).toMatchObject({ ok: false, motivo: 'entrada_invalida' });
     expect((await gestora(d, 'apuntar_nota', { cliente: 'diego-s', texto: 'No es suyo' })).ok).toBe(false);
     ok(await gestora(d, 'apuntar_nota', { cliente: 'pablo-r', texto: 'Prefiere el correo al teléfono.' }));

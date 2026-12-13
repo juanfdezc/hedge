@@ -9,7 +9,6 @@ const ETIQUETA: Record<TipoMotivo, { texto: string; tono: string }> = {
   compromiso_vencido: { texto: 'COMPROMISO VENCIDO', tono: 'urgente' },
   compromiso: { texto: 'COMPROMISO', tono: 'memoria' },
   cita: { texto: 'CITA', tono: 'urgente' },
-  objetivo: { texto: 'OBJETIVO', tono: 'memoria' },
   fuera_de_perfil: { texto: 'FUERA DE PERFIL', tono: 'perfil' },
   le_cuesta: { texto: 'LE CUESTA', tono: 'suave' },
   momento: { texto: 'MOMENTO', tono: 'suave' },

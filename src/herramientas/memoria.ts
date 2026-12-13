@@ -270,6 +270,18 @@ export async function vigilarCliente(ctx: ContextoResuelto, reg: Registro, regCo
   return { hoy, objetivos, compromisos };
 }
 
+/**
+ * Lo que la gestora ve de lo apuntado de un cliente (decisión 70): solo lo que ella le prometió. Los objetivos son del
+ * cliente y no salen de aquí, ni ellos ni sus cifras.
+ */
+export async function compromisosDelCliente(ctx: ContextoResuelto) {
+  const reg = new Registro('compromiso');
+  const hilos = await ctx.datos.hilos({ cliente: ctx.ficha.alias });
+  const compromisos = (await memoriaDe(ctx.datos).compromisos({ cliente: ctx.ficha.alias })).map((c) => estadoCompromiso(c, hilos, hoyDe(ctx), reg)).filter((c) => c.estado !== 'retirado')
+    .sort((a, b) => a.vence.localeCompare(b.vence));
+  return { compromisos, cifras: reg.cifras };
+}
+
 const RECUERDA = 'Hedge solo recuerda lo que está apuntado aquí (los objetivos del cliente y los compromisos de su gestora). No guarda lo que se habla en el chat.';
 
 export const objetivos = definir({
@@ -368,20 +380,3 @@ export const olvidarObjetivo = definir({
   },
 });
 
-/**
- * La gestora apunta un objetivo de su cliente desde la consola (no es una herramienta del chat): las mismas comprobaciones que
- * `apuntar_objetivo`, con origen «gestora». Devuelve el objetivo o el motivo en palabras.
- */
-export async function apuntarObjetivoDeGestora(datos: Datos, cliente: string, gestor: string, entrada: unknown, hoy?: string): Promise<{ ok: true; objetivo: Objetivo } | { ok: false; mensaje: string }> {
-  const ficha = await datos.cliente(cliente);
-  if (!ficha) return { ok: false, mensaje: 'No es uno de tus clientes.' };
-  const e = ENTRADA_OBJETIVO.safeParse(entrada);
-  if (!e.success) return { ok: false, mensaje: 'Falta algo: el tipo, un título de al menos 3 letras y el importe en euros.' };
-  try {
-    const ctx: ContextoResuelto = { datos, cliente, ficha, ...(hoy ? { hoy } : {}) };
-    return { ok: true, objetivo: await memoriaDe(datos).apuntarObjetivo(await nuevoObjetivo(e.data, { ctx, origen: 'gestora', quien: gestor })) };
-  } catch (x) {
-    if (x instanceof ErrorHerramienta) return { ok: false, mensaje: x.message };
-    throw x;
-  }
-}

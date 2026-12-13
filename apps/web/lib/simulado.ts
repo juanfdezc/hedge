@@ -162,10 +162,9 @@ function redactarGestora(rs: Resultado[]): string {
       partes.push(`Apuntado en las notas de ${d.nota.cliente}. Solo las ves tú.`);
       continue;
     }
-    if (Array.isArray(d.compromisos) && Array.isArray(d.objetivos)) {
+    if (Array.isArray(d.compromisos) && !Array.isArray(d.carteras)) {
       const quien = (x: any) => (x.cliente ? `${x.cliente}: ` : '');
       partes.push(d.compromisos.length ? `Compromisos: ${d.compromisos.map((c: any) => `${quien(c)}${lineaCompromiso(c, 'gestora').replace(/^- /, '')}`).join(' ')}` : 'No tienes compromisos apuntados.');
-      if (d.objetivos.length) partes.push(`Objetivos: ${d.objetivos.map((o: any) => `${quien(o)}${lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '')}`).join(' ')}`);
       if (d.notas?.length) partes.push(`Tus notas: ${d.notas.map((n: any) => `«${n.texto}»`).join(' ')}`);
       continue;
     }

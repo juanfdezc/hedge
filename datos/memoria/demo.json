@@ -11,8 +11,8 @@
       "importe": "40000.00",
       "fecha": "2028-12-31",
       "desde": "2026-01-01",
-      "origen": "gestora",
-      "quien": "marta-r",
+      "origen": "cliente",
+      "quien": "lucia-m",
       "creado": "2026-01-08T10:00:00.000Z"
     },
     {
@@ -24,8 +24,8 @@
       "importe": "600.00",
       "cada": "mes",
       "desde": "2026-01-01",
-      "origen": "gestora",
-      "quien": "marta-r",
+      "origen": "cliente",
+      "quien": "lucia-m",
       "creado": "2026-01-08T10:05:00.000Z"
     },
     {

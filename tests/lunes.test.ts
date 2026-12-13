@@ -37,7 +37,8 @@ describe('la semana de la gestora, sin modelo', () => {
     expect(pablo.motivos[0].tipo).toBe('compromiso_vencido');
     expect(pablo.motivos.map((m: any) => m.tipo)).toContain('fuera_de_perfil');
     expect(pablo.motivos.find((m: any) => m.tipo === 'fuera_de_perfil').texto).toMatch(/no asesorada: solo se le informa/);
-    expect(d.clientes[1].motivos[0].tipo).toBe('objetivo');
+    // Los objetivos de un cliente no son un motivo: la gestora no los ve (decisión 70).
+    expect(d.clientes.flatMap((c: any) => c.motivos.map((m: any) => m.tipo))).not.toContain('objetivo');
     expect(r.cifras).toEqual([]);
     // Las razones van en palabras: ni euros ni porcentajes.
     for (const c of d.clientes) for (const m of c.motivos) expect(m.texto).not.toMatch(/€|%/);
@@ -102,7 +103,8 @@ describe('el lote de la noche', () => {
     const [pablo, lucia, b] = l.clientes.map((c) => c.nota!) as [NotaLunes, NotaLunes, NotaLunes];
     expect(lucia.de).toBe('codigo');
     expect(lucia.porque).toMatch(/El auditor la paró: cifras sin origen \(30\.000 €\)/);
-    expect(lucia.texto).toMatch(/^Empieza por aquí: su liquidez no cubre «Matrícula del máster»\./);
+    expect(lucia.texto).toMatch(/^Empieza por aquí: su renta variable/);
+    expect(lucia.texto).not.toMatch(/Matrícula|objetivo/i);
     expect(pablo.de).toBe('codigo');
     expect(pablo.porque).toMatch(/ha hecho algo que no hace/);
     expect(b.de).toBe('codigo');

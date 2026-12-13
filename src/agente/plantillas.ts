@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f14';
+export const VERSION_PLANTILLAS = '2026-12-13.f15';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1961,10 +1961,9 @@ const PENDIENTE: PlantillaGestora = {
     if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mis_compromisos')}`;
     const abiertos = (d.compromisos as Obj[]).filter((c) => c.estado !== 'hecho');
     const hechos = (d.compromisos as Obj[]).filter((c) => c.estado === 'hecho');
-    if (!abiertos.length && !d.objetivos.length) return `No tienes nada pendiente apuntado${hechos.length ? ' (todo lo que prometiste está hecho)' : ''}, y ningún objetivo de tus clientes pide atención.`;
+    if (!abiertos.length) return `No tienes nada pendiente apuntado${hechos.length ? ' (todo lo que prometiste está hecho)' : ''}.`;
     const partes: string[] = [];
-    partes.push(abiertos.length ? `Lo que has prometido:\n${abiertos.map((c) => lineaCompromiso(c, 'gestora').replace(/^- /, `- ${c.cliente}: `)).join('\n')}` : 'No tienes compromisos abiertos.');
-    if (d.objetivos.length) partes.push(`Objetivos de tus clientes que piden atención:\n${(d.objetivos as Obj[]).map((o) => `- ${o.cliente}: ${lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '')}`).join('\n')}`);
+    partes.push(`Lo que has prometido:\n${abiertos.map((c) => lineaCompromiso(c, 'gestora').replace(/^- /, `- ${c.cliente}: `)).join('\n')}`);
     partes.push('Los compromisos los marcas tú como hechos en la ficha de cada cliente; los que van con una propuesta los da por hechos el extracto del banco.');
     return partes.join('\n\n');
   },

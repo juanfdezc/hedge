@@ -14,7 +14,7 @@ import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { informeDelBanco } from './informe-banco';
 import { escenariosBanco, vigilar } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
-import { memoriaDe, objetivos as objetivosCliente } from './memoria';
+import { compromisosDelCliente, memoriaDe } from './memoria';
 import { glosarioDe } from './glosario';
 import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamientoFondos } from './fondos';
 import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
@@ -74,6 +74,16 @@ async function enCliente(ctx: ContextoGestor, alias: string, h: HerramientaAlgun
   const cartera = resolverCartera(ficha, e.cartera, h.porCartera);
   const r = await h.ejecutar(e, { datos: ctx.datos, cliente: alias, ficha, ...(cartera ? { cartera } : {}), ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
   return { ...r, cifras: conAlias(alias, r.cifras) };
+}
+
+/**
+ * Lo que la gestora le prometió a un cliente, con sus cifras. Los objetivos del cliente son suyos (decisión 70): la
+ * gestora no los ve, ni en la consola ni por sus herramientas.
+ */
+async function compromisosCon(ctx: ContextoGestor, alias: string) {
+  const ficha = await fichaDe(ctx, alias);
+  const r = await compromisosDelCliente({ datos: ctx.datos, cliente: alias, ficha, ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
+  return { compromisos: r.compromisos as Obj[], cifras: conAlias(alias, r.cifras) };
 }
 
 /** Las herramientas del cliente, con el cliente como un campo más. */
@@ -550,15 +560,10 @@ const prepararReunion = herramienta({
     const abiertos = hilos.map((h) => ({ id: h.id, estado: h.estado, motivo: h.motivo, actualizado: h.actualizado, ...(h.propuesta ? { propuesta: true } : {}) }));
     if (hilos.some((h) => h.estado === 'nuevo' || h.estado === 'visto')) temas.unshift('Tiene mensajes sin contestar: empieza por ahí.');
     if (ficha.carteras.some((k) => k.servicioSupuesto)) temas.push('El tipo de servicio de alguna cartera es un supuesto: confírmalo en la reunión.');
-    // Lo apuntado (decisión 60): sus objetivos, tus compromisos con él y tus notas.
-    const mem = ctx.datos.memoria ? await usar(objetivosCliente) : null;
+    // Lo apuntado (decisiones 60 y 70): tus compromisos con él y tus notas. Sus objetivos son suyos: aquí no entran.
+    const mem = ctx.datos.memoria ? await compromisosCon(ctx, alias) : null;
+    if (mem) cifras.push(...mem.cifras);
     const notas = ctx.datos.memoria ? await ctx.datos.memoria.notas(alias, ctx.gestor) : [];
-    for (const o of (mem?.objetivos ?? []) as Obj[]) {
-      if (!o.atencion) continue;
-      temas.push(o.tipo === 'meta' ? `Su objetivo «${o.titulo}» va por detrás de lo previsto: repasadlo juntos (sin previsiones: lo que falta y el plazo).`
-        : o.tipo === 'aportacion' ? `No llegó a la aportación acordada para «${o.titulo}» en el último periodo cerrado.`
-          : `«${o.titulo}»: su liquidez no cubre lo que necesitará; mirad de dónde saldría y lo que costaría en impuestos.`);
-    }
     // Lo que le ha costado entender en el chat (decisión 61): las palabras y cuántas veces se perdió, nunca lo que escribió.
     const dudas = await dudasRecientes(ctx.datos, alias, ctx.hoy, await glosarioDe(ctx.datos));
     if (dudas) {
@@ -575,7 +580,7 @@ const prepararReunion = herramienta({
         cliente: alias, perfil: ficha.perfil, carteras,
         comite: { fecha: comite.comite, resumen: comite.resumen, cambiosEnSusProductos: cambios, proximo: comite.proximo },
         proximos, mensajesAbiertos: abiertos,
-        ...(mem ? { objetivos: mem.objetivos, compromisos: mem.compromisos } : {}),
+        ...(mem ? { compromisos: mem.compromisos } : {}),
         ...(notas.length ? { notas: notas.map((n) => ({ texto: n.texto, fecha: n.creado.slice(0, 10) })) } : {}),
         ...(dudas ? { leCuesta: dudas } : {}),
         temas,
@@ -748,53 +753,45 @@ const misCitas = herramienta({
   },
 });
 
-/** Lo que Hedge recuerda de un cliente (decisión 60): sus objetivos vigilados, tus compromisos con él y tus notas, que solo ves tú. */
+/** Lo que la gestora tiene apuntado de un cliente (decisiones 60 y 70): sus compromisos con él y sus notas, que solo ve ella. */
 const NOTAS_SUYAS = 'Las notas son tuyas: el cliente no las ve. No las pongas en un borrador para él salvo que te lo pidan.';
+const OBJETIVOS_SUYOS = 'Los objetivos que el cliente apunta en Hedge son suyos: tú no los ves. Si quieres hablar de sus metas, pregúntaselas.';
 const memoriaCliente = herramienta({
   nombre: 'memoria_cliente',
   descripcion:
-    'Lo que Hedge recuerda de un cliente: sus objetivos (metas, aportaciones, retiradas y colchón) vigilados con su extracto, tus compromisos con él con su fecha y si ya están hechos, y tus notas sobre él (solo las ves tú). Para "¿qué objetivos tiene…?", "¿qué le prometí a…?" o "¿qué tengo apuntado de…?". Indica el cliente.',
+    'Lo que tienes apuntado de un cliente: tus compromisos con él, con su fecha y si ya están hechos, y tus notas sobre él (solo las ves tú). Para "¿qué le prometí a…?" o "¿qué tengo apuntado de…?". Los objetivos que el cliente apunta en Hedge son suyos y no salen aquí.',
   entrada: z.object({ cliente }),
   async ejecutar(e, ctx) {
-    const r = await enCliente(ctx, e.cliente, objetivosCliente, {});
+    const r = await compromisosCon(ctx, e.cliente);
     const notas = await memoriaDe(ctx.datos).notas(e.cliente, ctx.gestor);
     return {
-      datos: { ...r.datos, notas: notas.map((n) => ({ id: n.id, texto: n.texto, fecha: n.creado.slice(0, 10) })) },
+      datos: { cliente: e.cliente, compromisos: r.compromisos, notas: notas.map((n) => ({ id: n.id, texto: n.texto, fecha: n.creado.slice(0, 10) })) },
       cifras: r.cifras,
-      avisos: [...r.avisos, ...(notas.length ? [NOTAS_SUYAS] : [])],
+      avisos: [OBJETIVOS_SUYOS, ...(r.compromisos.length ? ['Los compromisos los escribiste tú, como los lee el cliente.'] : ['No le has prometido nada que esté apuntado.']), ...(notas.length ? [NOTAS_SUYAS] : [])],
     };
   },
 });
 
-/** Lo que tiene pendiente con todos sus clientes: compromisos vencidos o a punto y objetivos que piden atención. */
+/** Lo que tiene pendiente con todos sus clientes: sus compromisos vencidos, a punto de vencer y hechos. */
 const misCompromisos = herramienta({
   nombre: 'mis_compromisos',
   descripcion:
-    'Lo que tienes pendiente con tus clientes: tus compromisos con cada uno (vencidos, que vencen esta semana o más adelante, y los hechos), y sus objetivos que piden atención (una meta que va por detrás, una aportación que no llegó, una retirada que su liquidez no cubre). Para "¿qué tengo pendiente?", "¿qué he prometido?" o "¿a quién le debo algo?".',
+    'Lo que tienes pendiente con tus clientes: tus compromisos con cada uno (vencidos, que vencen esta semana o más adelante, y los hechos). Para "¿qué tengo pendiente?", "¿qué le prometí a quién?" o "¿se me ha pasado algo?".',
   entrada: z.object({}),
   async ejecutar(_e, ctx) {
     const cifras: Cifra[] = [];
     const compromisos: Obj[] = [];
-    const objetivos: Obj[] = [];
     for (const alias of ctx.clientes) {
-      const r = await enCliente(ctx, alias, objetivosCliente, {});
-      const d = r.datos as { objetivos: Obj[]; compromisos: Obj[] };
-      const usados = new Set<string>();
-      for (const c of d.compromisos.filter((x) => x.gestora === ctx.gestor)) {
-        compromisos.push({ cliente: alias, ...c });
-        usados.add(`compromiso.${c.id}.`);
-      }
-      for (const o of d.objetivos.filter((x) => x.atencion)) {
-        objetivos.push({ cliente: alias, ...o });
-        usados.add(`objetivo.${o.id}.`);
-      }
-      cifras.push(...r.cifras.filter((c) => [...usados].some((u) => c.id.startsWith(`${alias}.${u}`))));
+      const r = await compromisosCon(ctx, alias);
+      const suyos = r.compromisos.filter((x) => x.gestora === ctx.gestor);
+      for (const c of suyos) compromisos.push({ cliente: alias, ...c });
+      cifras.push(...r.cifras.filter((c) => suyos.some((x) => c.id.startsWith(`${alias}.compromiso.${x.id}.`))));
     }
     const orden: Record<string, number> = { vencido: 0, vence_pronto: 1, pendiente: 2, hecho: 3 };
     compromisos.sort((a, b) => orden[a.estado]! - orden[b.estado]! || a.vence.localeCompare(b.vence));
     const avisos = ['Los compromisos los escribiste tú, como los lee el cliente. Hedge no los cumple ni avisa al cliente por ti: los de una propuesta los da por hechos el extracto del banco; los demás, márcalos tú en su ficha.'];
-    if (!compromisos.length && !objetivos.length) avisos.push('No tienes compromisos apuntados ni objetivos de clientes que pidan atención.');
-    return { datos: { compromisos, objetivos }, cifras, avisos };
+    if (!compromisos.length) avisos.push('No tienes compromisos apuntados.');
+    return { datos: { compromisos }, cifras, avisos };
   },
 });
 
@@ -822,21 +819,21 @@ export function semanaDe(hoy: string): { desde: string; hasta: string } {
 }
 
 /** Por qué un cliente necesita a la gestora esta semana. Lo decide el código, con un peso fijo por tipo (decisión 63). */
-export type TipoMotivo = 'mensaje' | 'compromiso_vencido' | 'compromiso' | 'cita' | 'objetivo' | 'fuera_de_perfil' | 'le_cuesta' | 'momento' | 'comite' | 'fiscal' | 'supuesto';
+export type TipoMotivo = 'mensaje' | 'compromiso_vencido' | 'compromiso' | 'cita' | 'fuera_de_perfil' | 'le_cuesta' | 'momento' | 'comite' | 'fiscal' | 'supuesto';
 export const PESO_MOTIVO: Record<TipoMotivo, number> = {
-  mensaje: 50, compromiso_vencido: 45, cita: 40, compromiso: 35, objetivo: 30, fuera_de_perfil: 25, le_cuesta: 15, momento: 15, comite: 15, fiscal: 10, supuesto: 5,
+  mensaje: 50, compromiso_vencido: 45, cita: 40, compromiso: 35, fuera_de_perfil: 25, le_cuesta: 15, momento: 15, comite: 15, fiscal: 10, supuesto: 5,
 };
 export interface Motivo { tipo: TipoMotivo; texto: string; peso: number }
 
 /**
  * Quién necesita a la gestora esta semana y por qué, sin modelo: lo que ya sabe preparar_reunion (mensajes, compromisos,
- * objetivos, desvíos, dudas, momento, comité e impuestos) y sus citas de la semana, con un peso por motivo. Sin cifras:
+ * desvíos, dudas, momento, comité e impuestos) y sus citas de la semana, con un peso por motivo. Sin cifras:
  * las razones se dicen con palabras; los números los pone quien las cuente (la nota de la noche o la reunión).
  */
 const miSemana = herramienta({
   nombre: 'mi_semana',
   descripcion:
-    'Tu semana con tus clientes (de lunes a domingo): quién te necesita y por qué, primero lo más urgente (mensajes sin contestar, compromisos vencidos o que vencen, citas, objetivos que piden atención, carteras fuera de perfil, palabras que les cuestan, el momento de aportar, cambios del comité en sus productos, impuestos antes del 31/12), y quién está tranquilo. Lo decide el código con reglas fijas, sin cifras. Para "¿qué tengo esta semana?", "¿por quién empiezo?" o "prepárame el lunes".',
+    'Tu semana con tus clientes (de lunes a domingo): quién te necesita y por qué, primero lo más urgente (mensajes sin contestar, compromisos vencidos o que vencen, citas, carteras fuera de perfil, palabras que les cuestan, el momento de aportar, cambios del comité en sus productos, impuestos antes del 31/12), y quién está tranquilo. Lo decide el código con reglas fijas, sin cifras. Para "¿qué tengo esta semana?", "¿por quién empiezo?" o "prepárame el lunes".',
   entrada: z.object({}),
   async ejecutar(_e, ctx) {
     const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
@@ -858,11 +855,6 @@ const miSemana = herramienta({
       }
       for (const c of citas.filter((x) => x.cliente === alias && x.inicio.slice(0, 10) <= semana.hasta)) {
         poner('cita', c.estado === 'por confirmar' ? `Te ha pedido cita el ${c.cuando} (${c.modo}), sin confirmar: «${c.tema}».` : `Tenéis cita el ${c.cuando} (${c.modo}): «${c.tema}».`);
-      }
-      for (const o of ((d.objetivos ?? []) as Obj[]).filter((x) => x.atencion)) {
-        poner('objetivo', o.tipo === 'meta' ? `Su objetivo «${o.titulo}» va por detrás de lo previsto.`
-          : o.tipo === 'aportacion' ? `No llegó a la aportación acordada para «${o.titulo}».`
-            : `Su liquidez no cubre «${o.titulo}».`);
       }
       // Con una cartera se habla de «su»; con varias, se dice cuál.
       const varias = (d.carteras as Obj[]).length > 1;
