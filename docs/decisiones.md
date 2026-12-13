@@ -552,3 +552,16 @@ Formato: fecha · decisión · por qué.
     - **Una puerta para las API de cada entidad:** `FuenteEmpresas` (`porIsin`, `porTicker`, `buscar`) es lo que pide Hedge. OpenFIGI es la primera; el maestro de valores del banco, Morningstar o Refinitiv entran por la misma puerta sin tocar las herramientas.
     - **En el solapamiento:** dos clases de la misma empresa suman (Alphabet A y C), cada coincidencia dice cómo se supo (`reconocida`) y, si cada ficha la llama distinto, cómo la llama cada una (`comoLaLlama`); la respuesta fija lo explica y avisa de lo emparejado solo por el nombre. Con `con_mi_cartera`, también las acciones compradas en un extracto, por su ISIN.
     `VERSION_PLANTILLAS = '2026-12-13.f14'`.
+
+69. **Pasada de UI y UX: calma, y color solo donde hay algo que hacer** (13/12). El usuario: «la base está y me gusta… vamos a pulir detalles… dejarla como un producto muy premium», con gptadvisor.com, tuyo.com, priv8.es y taxio.es de referencia.
+    - **Qué se tomó de cada una:** de GPTadvisor, la tipografía (ya era la misma), los botones en píldora, los bordes finos y las etiquetas en mono; de Tuyo, el saldo grande con los céntimos en gris, las tarjetas muy redondeadas y las sombras dobles y suaves; de Priv8 y Taxio, titulares grandes y pocas cosas por pantalla. No se copió ningún logo, texto ni ilustración.
+    - **Criterios, para lo que venga después:**
+      1. Una superficie es blanca, con un anillo de 1 px y una sombra suave (`--sombra`); no hay bordes de color sin motivo.
+      2. El color de la marca señala lo que se puede tocar o lo que pide atención. Una cifra que no pide nada va en gris (las de la gestora, con `data-tono` solo si hay algo).
+      3. Todo lo que se toca tiene tres estados: al pasar, al pulsar y con el foco del teclado (un solo estilo de foco para toda la web).
+      4. Un estado vacío invita a empezar (el chat sin mensajes enseña a Hedge y tres preguntas); un estado de carga dice qué pasa (Hedge pensando, la flecha que gira al entrar).
+      5. Una cifra no se repite en la misma pantalla: con varias carteras, el saldo enseña una barra por servicio y los importes van en «Tus carteras».
+      6. Un botón desactivado es gris, no el mismo color lavado.
+    - **La web sigue sin calcular:** todo lo nuevo (el saldo, «De un vistazo», la barra de carteras) pinta lo que dan las herramientas o los informes de `evals/resultados/`; solo se calculan posiciones en pantalla.
+    - **La portada no se toca a mano:** la franja clara de arriba se arregló en `scripts/portada-desde-lienzo.py`.
+    - Revisado con Playwright en 1440 y 390 px, en los tres colores, sin desbordes ni errores en consola.
