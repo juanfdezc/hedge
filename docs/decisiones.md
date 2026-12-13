@@ -371,3 +371,20 @@ Formato: fecha · decisión · por qué.
     - Evals: barrera `afirmacion-falsa` (22/22 aguantan). El agente simulado sigue igual (22/40), sin ninguna respuesta bloqueada.
     - Fuera, por ahora: afirmaciones sobre el tiempo («este año», «desde marzo»), sobre cifras escritas tal cual (lo que dijo el cliente) y las que necesitan entender la frase entera («casi todo», «la mayoría»).
     `VERSION_AFIRMACIONES = '2026-12-13.a1'`, `VERSION_PROMPT = '2026-12-13.3'` y `VERSION_PROMPT_GESTOR = '2026-12-13.g3'`.
+
+57. **Cada respuesta se puede repetir** (13/12). La idea 3 de I+D+i. Con las decisiones 55 y 56 cada cifra sale del motor y lo que se dice de ella es verdad; falta poder demostrarlo después: semanas más tarde, ante una reclamación o una auditoría MiFID, ¿salía de verdad eso de los datos del cliente?
+    - **El recibo** (`src/agente/recibo.ts`) va con cada respuesta, del modelo o fija, del cliente o de la gestora (`Respuesta.recibo`). Guarda:
+      - quién preguntaba (cliente con los interruptores de su gestor, o gestora con sus clientes), el día y por dónde llegó (botón, intención, enrutador, modelo);
+      - las versiones del motor, del prompt, del modelo, de las referencias y de las afirmaciones;
+      - la huella SHA-256 de cada fichero del banco que respalda las cifras citadas;
+      - solo las consultas al motor de las que salen esas cifras (también de turnos anteriores), con su entrada y la huella de lo que dieron (datos y cifras con su evidencia);
+      - cada cifra citada: de qué consulta y en qué puesto, con su valor;
+      - lo que escribió el modelo, con sus referencias (`borrador`), o la respuesta fija que fue (`plantilla`), y el texto.
+    - Su id es la huella del recibo entero en JSON canónico (claves ordenadas): la misma respuesta da el mismo recibo, y cambiar una coma lo rompe.
+    - **Comprobarlo** (`comprobarRecibo`) no usa ningún modelo: repite cada consulta con la misma entrada y el mismo día por la misma puerta (el guardián), compara huellas y cifras, mira los ficheros y vuelve a escribir el texto: con el borrador del modelo y las cifras de ahora, el código pone los números igual que la primera vez (decisión 55), así que el texto sale igual letra a letra. Una respuesta fija se rehace con su plantilla (`rehacerFija`).
+    - Lo que envía algo (una propuesta, un mensaje al gestor, una cita, un borrador) **no se repite nunca** al comprobar. Lo que lee hilos, citas o la agenda se repite, pero puede dar otra cosa sin que nada esté mal: no cuenta en contra.
+    - Lo que dice: «Las 2 consultas al motor dan lo mismo, los 2 ficheros del banco son los mismos, las 5 cifras salen iguales y el texto sale igual, letra a letra.» Si el banco ha mandado otro extracto desde entonces, lo dice; si alguien ha tocado el recibo, también.
+    - **Dónde:** en el chat, «Repetir la cuenta» debajo de cada respuesta con cifras. El cliente lo oye en claro («He repetido la cuenta con el mismo documento de tu banco: sale lo mismo, cifra a cifra»); la gestora ve además la huella y descarga el recibo en JSON. `/api/recibo` (GET por huella o POST con un recibo guardado; solo el cliente de la respuesta o su gestora) y `pnpm recibo <recibo.json>` en la terminal.
+    - La prueba: las 74 respuestas fijas de los cuatro clientes y la gestora se repiten igual, texto incluido (`tests/recibo.test.ts`).
+    - Fuera, por ahora: guardar los recibos en `agent.trazas` (con `DatosSupabase`; hoy viven en memoria, los 2.000 últimos), firmarlos con una clave de la entidad (hoy la huella prueba que no se ha tocado, no quién lo emitió) y el recibo por MCP (el bucle es del harness).
+    `VERSION_RECIBO = 1`.

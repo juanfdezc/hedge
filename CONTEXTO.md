@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (el auditor comprueba lo que se afirma, §7z, la idea 2 de I+D+i; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): la 1 y la 2 están hechas. Siguiente, la idea 3; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (cada respuesta se puede repetir, §7aa, la idea 3 de I+D+i; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): la 1, la 2 y la 3 están hechas. Siguiente, la idea 4; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -53,6 +53,7 @@
 | 5u | **El carril barato** (§7w): un modelo pequeño elige la respuesta fija que contesta lo escrito con otras palabras, la gestora aprueba lo aprendido y después va sin modelo; «Mientras no mirabas» cuenta cada movimiento nuevo del extracto con su fila; evals del enrutador; 318 tests | ✅ con el enrutador simulado · rama `feat/carril-barato` · ⏳ `pnpm evals --enrutador --real` |
 | 5w | **El modelo nunca escribe un número** (§7y): cita cada cifra por su referencia (`{resumen.lucia.valor}`) y el código pone el número, también en el streaming y en lo que escribe para otros; el auditor bloquea las cifras copiadas a mano; el chat subraya por marcas; MCP con `ref` y `comprobar_cifras` que devuelve el texto; 326 tests | ✅ con Claude simulado · ⏳ probarlo con Claude real (lo lanza el usuario) |
 | 5x | **El auditor comprueba lo que se afirma** (§7z): signo, comparaciones, proporciones, aproximaciones, dirección y «la mayor» sobre las cifras citadas; ninguna de las 74 respuestas fijas sale falsa; 334 tests | ✅ con Claude simulado · ⏳ con Claude real |
+| 5y | **Cada respuesta se puede repetir** (§7aa): recibo con la huella de los ficheros, las consultas al motor y las cifras; «Repetir la cuenta» en el chat, `/api/recibo` y `pnpm recibo`; las 74 respuestas fijas se repiten igual; 340 tests | ✅ con Claude simulado |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -220,7 +221,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 **Ideas de I+D+i (13/12, el usuario: «empieza con todas ellas… quiero algo perfecto, olvida el tiempo»), en este orden:**
 1. ~~El modelo nunca escribe un número: cita referencias y el código pone las cifras~~ hecho (§7y).
 2. ~~El auditor también comprueba afirmaciones («ha subido», «más que», «la mayor»), con predicados sobre las cifras citadas~~ hecho (§7z).
-3. Cada respuesta se puede repetir: hash de las fuentes, las versiones y las cifras, y un recibo que se puede verificar.
+3. ~~Cada respuesta se puede repetir: hash de las fuentes, las versiones y las cifras, y un recibo que se puede verificar~~ hecho (§7aa).
 4. Plantillas que se escriben solas: un formato declarativo que propone el modelo con las preguntas repetidas y aprueba la gestora.
 5. Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals.
 6. Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora.
@@ -494,6 +495,16 @@ Decisión §56.
 - `auditor.ts`: `Auditoria.afirmaciones` (solo en modo estricto) y el aviso «AUDITOR DE AFIRMACIONES». `bucle.ts`: también en la entrada de las herramientas. MCP: `afirmaciones_falsas` en `comprobar_cifras`.
 - Tests: `tests/afirmaciones.test.ts` (casos verdaderos y falsos de cada predicado) y `tests/afirmaciones-fijas.test.ts` (las 74 respuestas fijas, ninguna falsa). Barrera `afirmacion-falsa`.
 - Revisado en la web con el simulado: cuatro preguntas seguidas de Lucía, sin reescrituras ni bloqueos.
+
+## 7aa. Cada respuesta se puede repetir (paso 5y, hecho con Claude simulado)
+
+Decisión §57.
+- `src/agente/recibo.ts`: `hacerRecibo`, `comprobarRecibo`, `huella` (JSON canónico), `apuntarLlamada` (cada consulta queda en `Evidencias.llamadas` con sus cifras de `desde` a `hasta`), `CON_EFECTOS` (no se repiten) y `CON_ESTADO` (pueden cambiar). `rehacerFija` en `plantillas.ts`.
+- `Respuesta.recibo` en `bucle.ts` (`cerrar` es asíncrono; `Puesto.recibo` dice quién pregunta) y en `turnoFijo` (con `plantilla` para rehacerla).
+- Web: `guardarRecibo`/`reciboDe` en `lib/servidor.ts`, `recibo` en el evento `fin`, `app/api/recibo/route.ts` y `RepetirCuenta` en `Chat.tsx` (clases `.repetir`).
+- `pnpm recibo <recibo.json>` (`scripts/comprobar-recibo.ts`), código 1 si no cuadra.
+- Tests: `tests/recibo.test.ts` (modelo, turnos anteriores, recibo tocado o falsificado, fichero cambiado, efectos que no se repiten y las 74 respuestas fijas).
+- Revisado en la web con el simulado: Lucía (saludo y pregunta escrita) y la gestora (fija por el enrutador y escrita), descarga y POST de un recibo guardado y de uno tocado.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 

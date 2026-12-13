@@ -34,6 +34,7 @@ pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
 pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R.
 pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
 pnpm informe <cliente> [--trimestre 2026-T4] [--gestora]   # escribe el informe trimestral en PDF
+pnpm recibo <recibo.json>            # repite la cuenta de una respuesta con su recibo, sin modelo
 pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KEY en .env o `ant auth login`; gasta). --sin-enrutador: sin el carril barato
 pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness). Ver docs/mcp.md
 pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS)
