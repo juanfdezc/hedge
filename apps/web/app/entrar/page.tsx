@@ -122,7 +122,7 @@ export default async function Entrar() {
                   {[...servicios].map((s) => (
                     <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                       <span className="punto" style={{ background: COLOR_SERVICIO[s] }} />
-                      <b style={{ fontWeight: 600 }}>{SERVICIO[s]}</b>
+                      <b style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{SERVICIO[s]}</b>
                       <span style={{ color: 'var(--gris)' }}>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Hedge informa y calcula; la decisión es suya'}</span>
                     </span>
                   ))}

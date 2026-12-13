@@ -263,6 +263,8 @@ button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { .visor-entra { animation: none; } }
 
 .sugerencias-fila { overflow-x: auto; scrollbar-width: none; margin: 0 -24px; padding: 2px 24px; }
+/* Se desliza de lado: los bordes se difuminan para que se note que hay más. */
+.sugerencias-fila { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 48px), transparent); }
 .sugerencias-fila::-webkit-scrollbar { display: none; }
 .sugerencias-fila .sug { flex: none; white-space: nowrap; }
 
@@ -413,6 +415,8 @@ button { font-family: inherit; }
   .titulo-cabecera { display: none; }
   .app > .cabecera { min-height: 64px; flex-wrap: nowrap; gap: 8px; }
   .app > .cabecera .pildora { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* «(supuesto)» no cabe: queda en el título de la píldora. */
+  .pildora-supuesto { display: none; }
   /* Con varias carteras no caben los nombres de los servicios: queda el punto de color de cada una (el texto sigue para el lector de pantalla). */
   .app > .cabecera .pildora:has(+ .pildora), .app > .cabecera .pildora + .pildora { flex: none; font-size: 0; gap: 0; padding: 0 10px; }
 }

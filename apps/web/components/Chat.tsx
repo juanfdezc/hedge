@@ -705,7 +705,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           <SubirFondo desactivado={ocupado} alSubir={(texto, plantilla) => void preguntar(texto, plantilla)}
             alFallar={(error, fichero) => setTurnos((ts) => [...ts, { pregunta: `He subido «${fichero}».`, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: true, error }])} />
           <label htmlFor="faro-q" className="oculto">Pregunta a Hedge</label>
-          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregúntale a Hedge por tus clientes…' : 'Pregúntale a Hedge lo que quieras de tu cartera…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
+          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregunta por un cliente…' : 'Escribe tu pregunta…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
           <Dictar desactivado={ocupado} alDictar={(texto, final) => { setPregunta(texto); if (final) entrada.current?.focus(); }} />
           <button className="boton primario" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta" style={{ width: 48, height: 48, padding: 0, borderRadius: 24, background: 'var(--degradado)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

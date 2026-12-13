@@ -316,15 +316,15 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
   if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const extractos = novedades().filter((x) => x.cuando >= semana && !x.nuevo && x.movimientos.length);
-  if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${[...new Set(extractos.map((x) => nombre(x.alias)))].join(', ')}.`);
+  if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${enLista([...new Set(extractos.map((x) => nombre(x.alias)))])}.`);
   lineas.push(`He repasado tus ${n.carteras} carteras con el motor${n.revisar ? `: te dejo ${n.revisar === 1 ? 'un cliente' : `${n.revisar} clientes`} en «Para revisar»` : ' y no hay nada que revisar'}.`);
-  if (n.fuera.length) lineas.push(`${n.fuera.map(nombre).join(', ')} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
+  if (n.fuera.length) lineas.push(`${enLista(n.fuera.map(nombre))} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
   // Lo que prometió y lo que piden los objetivos de sus clientes (decisión 60). Sin cifras: el detalle, en el botón.
   const vencidos = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vencido').map(() => m.alias));
   const pronto = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vence_pronto').map(() => m.alias));
   const objetivos = n.memoria.filter((m) => m.objetivos.some((o) => o.atencion)).map((m) => m.alias);
-  if (vencidos.length || pronto.length) lineas.push(`Lo que prometiste: ${[vencidos.length ? `${vencidos.length === 1 ? 'uno ha pasado' : `${vencidos.length} han pasado`} de fecha (${[...new Set(vencidos)].map(nombre).join(', ')})` : '', pronto.length ? `${pronto.length === 1 ? 'uno vence' : `${pronto.length} vencen`} esta semana (${[...new Set(pronto)].map(nombre).join(', ')})` : ''].filter(Boolean).join(' y ')}. Te lo cuento con «¿Qué tengo pendiente con mis clientes?».`);
-  if (objetivos.length) lineas.push(`${objetivos.length === 1 ? `Un objetivo de ${nombre(objetivos[0]!)} pide` : `Objetivos de ${objetivos.map(nombre).join(', ')} piden`} atención: está en «Para revisar».`);
+  if (vencidos.length || pronto.length) lineas.push(`Lo que prometiste: ${[vencidos.length ? `${vencidos.length === 1 ? 'uno ha pasado' : `${vencidos.length} han pasado`} de fecha (${enLista([...new Set(vencidos)].map(nombre))})` : '', pronto.length ? `${pronto.length === 1 ? 'uno vence' : `${pronto.length} vencen`} esta semana (${enLista([...new Set(pronto)].map(nombre))})` : ''].filter(Boolean).join(' y ')}. Te lo cuento con «¿Qué tengo pendiente con mis clientes?».`);
+  if (objetivos.length) lineas.push(`${objetivos.length === 1 ? `Un objetivo de ${nombre(objetivos[0]!)} pide` : `Objetivos de ${enLista(objetivos.map(nombre))} piden`} atención: está en «Para revisar».`);
   const cal = await (await datos()).calendario();
   const hoy = new Date().toISOString().slice(0, 10);
   const prox = cal?.eventos.find((e) => e.fecha >= hoy);
@@ -336,7 +336,7 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
     const nombres = (e: string) => vivas.filter((s) => s.estado === e).map((s) => `${s.riesgo.charAt(0).toLowerCase()}${s.riesgo.slice(1)}`);
     const cruzadas = nombres('cruzada');
     const cerca = nombres('cerca');
-    const frase = [cruzadas.length ? `${cruzadas.length === 1 ? 'ha cruzado su umbral la señal de' : 'han cruzado su umbral las señales de'} ${cruzadas.join(', ')}` : '', cerca.length ? `${cerca.length === 1 ? 'está cerca la de' : 'están cerca las de'} ${cerca.join(', ')}` : ''].filter(Boolean).join(' y ');
+    const frase = [cruzadas.length ? `${cruzadas.length === 1 ? 'ha cruzado su umbral la señal de' : 'han cruzado su umbral las señales de'} ${enLista(cruzadas)}` : '', cerca.length ? `${cerca.length === 1 ? 'está cerca la de' : 'están cerca las de'} ${enLista(cerca)}` : ''].filter(Boolean).join(' y ');
     lineas.push(`Señales del comité: ${frase}. Te digo a quién toca con «¿Cómo están las señales del comité?».`);
   }
   return lineas;
@@ -644,4 +644,9 @@ function Dato({ titulo, valor }: { titulo: string; valor: string }) {
       <div style={{ fontSize: 18, fontWeight: 600, marginTop: 2 }}>{valor}</div>
     </div>
   );
+}
+
+/** «A», «A y B», «A, B y C». */
+function enLista(xs: string[]): string {
+  return xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
 }

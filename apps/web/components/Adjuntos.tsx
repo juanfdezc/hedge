@@ -29,7 +29,7 @@ export function SubirFondo({ desactivado, alSubir, alFallar }: { desactivado: bo
 
   return (
     <>
-      <input ref={input} type="file" accept="application/pdf,.pdf" className="oculto" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); }} />
+      <input ref={input} type="file" accept="application/pdf,.pdf" className="oculto" tabIndex={-1} aria-hidden="true" aria-label="Ficha del fondo en PDF" onChange={(e) => { const f = e.target.files?.[0]; if (f) void subir(f); }} />
       <button type="button" className="adjunto" disabled={desactivado || subiendo} onClick={() => input.current?.click()} aria-label="Subir la ficha de un fondo (PDF)" title="Sube la ficha de un fondo (PDF) y la analizo">
         {subiendo ? <span className="girando" aria-hidden="true" /> : (
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
