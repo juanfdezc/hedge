@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la mañana (el carril barato, §7w; rama `feat/carril-barato`; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la mañana (el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -400,6 +400,7 @@ Decisión §49.
 - Portada en `/`: `components/landing/Portada.tsx` con `contenido.ts` y `landing.css`, generados por `python3 scripts/portada-desde-lienzo.py` desde `docs/diseno/portada.dc.html` (el lienzo aprobado). No se editan a mano.
 - Lienzo del diseño: https://claude.ai/artifact/AcQdiJmZyg6LpxEQaZ8AVL
 - El fondo del inicio (13/12) desliza empresas con su código de bolsa, fondos e índices, sin logos: son marcas de otros y parecería que respaldan a Hedge. Algunos nombres se encienden con el color del tema.
+- **El inicio, «hacia la luna»** (13/12, el diseño «Cohete 3» del lienzo de ideas, https://claude.ai/artifact/YMHhfMyze3Q53HMN5obGYN): «¿Qué quieres saber de tu dinero?» con la barra que escribe preguntas, nombres de fondos y empresas que aparecen y se van, y Hedge con casco sentado en un cohete que dibuja la línea de los setos y sube hasta la luna (14 s, en bucle). Las clases y animaciones del inicio llevan el prefijo `k-`; los setos van reflejados a los lados para las pantallas anchas; en el móvil se ve la mitad derecha del horizonte, sin los nombres.
 
 ## 7t. El informe del banco, entero (paso 5r, hecho)
 

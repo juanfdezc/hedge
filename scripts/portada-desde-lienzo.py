@@ -167,10 +167,11 @@ html = html.replace('<div style="width:1440px;box-sizing:border-box;background:v
                     '<div class="landing-raiz">', 1)
 assert 'landing-raiz' in html
 
-# el seto y los datos del inicio llegan hasta el borde en pantallas anchas
+# el seto del inicio llega hasta el borde en pantallas anchas (si el lienzo lo tiene; el cohete ya lleva los setos reflejados)
 m = re.search(r'(<svg class="seto hz"[^>]*?)style="([^"]*)">(.*?)</svg>', html, re.S)
-dentro = m.group(3)
-html = html[:m.start()] + f'{m.group(1)}style="{m.group(2)};overflow:visible"><g transform="translate(-1440 0)">{dentro}</g>{dentro}<g transform="translate(1440 0)">{dentro}</g></svg>' + html[m.end():]
+if m:
+    dentro = m.group(3)
+    html = html[:m.start()] + f'{m.group(1)}style="{m.group(2)};overflow:visible"><g transform="translate(-1440 0)">{dentro}</g>{dentro}<g transform="translate(1440 0)">{dentro}</g></svg>' + html[m.end():]
 html = html.replace('<section style="position:relative;padding:0 64px;overflow:hidden;background:var(--l-hero);color:#fff">',
                     '<section style="position:relative;padding:0 64px;background:var(--l-hero);color:#fff">', 1)
 
@@ -271,7 +272,6 @@ RESPONSIVO = """
 /* En pantallas anchas, los fondos de cada sección llegan hasta el borde. */
 .landing section[style*="background:var(--l-hero)"]{box-shadow:0 0 0 100vmax var(--l-hero);clip-path:inset(0 -100vmax)}
 .landing section[style*="background:#fff"]{box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax)}
-.landing .datos{left:-480px;right:-480px}
 .landing footer{box-shadow:0 0 0 100vmax #0e1020;clip-path:inset(0 -100vmax)}
 """ + '\n'.join(pasos) + """
 @media (max-width:899px){
@@ -293,10 +293,19 @@ RESPONSIVO = """
   .landing nav > div:first-child svg{width:34px;height:33px}
   .landing nav > div:nth-child(4) button{font-size:0!important;padding:7px!important;gap:0!important}
   .landing nav > a:last-child{padding:9px 14px!important;font-size:14px!important;white-space:nowrap}
-  /* inicio */
-  .landing #inicio > div[style*="padding:64px 0 230px"]{padding:40px 0 200px!important}
+  /* inicio: el titular, la barra y debajo el horizonte con la luna; sin los nombres del fondo */
   .landing #inicio a{white-space:nowrap}
-  .landing #inicio [style*="right:120px;bottom:14px"]{right:8px!important;zoom:.55}
+  .landing #inicio .k-titular{height:auto!important;padding:44px 0 250px!important}
+  .landing #inicio .k-titular > .mono{font-size:11px!important}
+  .landing #inicio .k-titular > div:has(.k-barra){width:100%;margin-top:26px!important}
+  .landing #inicio .k-barra{width:100%!important;height:60px!important;gap:10px!important;padding:0 6px 0 18px!important}
+  .landing #inicio .k-barra > div{font-size:14px!important;height:20px!important;overflow:hidden}
+  .landing #inicio .k-barra > span:first-of-type{height:18px!important;flex:none}
+  .landing #inicio .k-barra > span:last-child{font-size:13px!important;padding:10px 14px!important}
+  .landing #inicio .k-barra > svg{display:none}
+  .landing #inicio .k-titular > p{font-size:15px!important;max-width:320px}
+  .landing #inicio .k-estrella{display:none}
+  .landing #inicio .k-horizonte{width:170%!important;height:auto!important;left:-66%!important}
   /* el escaparate de cada tipo de cliente */
   .landing #para-ti [style*="height:640px"]{height:auto!important}
   .landing #para-ti .tel2{zoom:.8}
