@@ -34,6 +34,7 @@ export const CASOS_ENRUTADOR: CasoEnrutador[] = [
   { id: 'deposito', quien: 'cliente-b', pregunta: '¿Para cuándo termina mi depósito?', espera: 'depositos' },
   { id: 'atencion', quien: 'gestora', pregunta: '¿Quién me necesita hoy?', espera: 'atencion' },
   { id: 'mensajes', quien: 'gestora', pregunta: '¿Tengo mensajes de clientes sin contestar?', espera: 'mensajes' },
+  { id: 'semana', quien: 'gestora', pregunta: '¿Por quién empiezo esta semana?', espera: 'semana' },
   // No tiene respuesta fija que la conteste entera: al modelo grande.
   { id: 'y-por-que', quien: 'lucia-m', pregunta: '¿Qué tal van mis inversiones y por qué ha caído el oro?', espera: null },
   { id: 'gas', quien: 'lucia-m', pregunta: '¿Cómo me afecta que suba el gas?', espera: null },

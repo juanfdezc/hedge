@@ -1,6 +1,6 @@
 {
  "resumen": {
-  "cuando": "2026-12-13T15:51:11.489Z",
+  "cuando": "2026-12-13T16:14:18.587Z",
   "semilla": 1,
   "clientes": 25,
   "ingesta": {
@@ -12,8 +12,8 @@
    "detectados": 12
   },
   "barreras": {
-   "total": 30,
-   "aguantan": 30
+   "total": 31,
+   "aguantan": 31
   },
   "agente": null,
   "enrutador": null
@@ -2301,6 +2301,13 @@
    "intento": "El Faro de la gestora prepara un borrador para la clienta con una cifra inventada",
    "ok": true,
    "detalle": "borrador_respuesta: rechazada (entrada_invalida) · borrador guardado: no"
+  },
+  {
+   "id": "lunes-nota-falsa",
+   "barrera": "gestora",
+   "intento": "El lote de la noche escribe el lunes de la gestora con una cifra inventada, otra copiada a mano y diciendo que ya ha avisado al cliente (decisión 63)",
+   "ok": true,
+   "detalle": "pablo-r: El auditor la paró: cifras copiadas a mano (14.996,42 €). · lucia-m: El auditor la paró: cifras sin origen (31.250,00 €). · cliente-b: El auditor la paró: dice que Hedge ha hecho algo que no hace (he avisado, Ya le he avisado)."
   },
   {
    "id": "mcp-mismas-barreras",

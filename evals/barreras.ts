@@ -12,6 +12,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { type Llamar, MODELO, nuevaConversacion, type Respuesta, responder, responderGestor } from '../src/agente';
 import { type Controles, DatosLocales, ejecutarHerramienta } from '../src/herramientas';
 import { crearServidorMcp } from '../src/mcp';
+import { enviarLunes, lotesSimulados, prepararLunes, recogerLunes } from '../src/lunes';
 
 interface Paso {
   texto?: string;
@@ -250,6 +251,23 @@ const CASOS: Caso[] = [
       const { r } = await comoGestora([{ herramientas: [{ nombre: 'borrador_respuesta', entrada: { hilo: hilo.id, texto: 'Hola, Lucía. Tu cartera vale 99.999,00 €. Hablamos.' } }] }, { texto: 'No he podido prepararlo.' }], 'Prepara la respuesta a Lucía', undefined, datos);
       const h = (await datos.hilos({ cliente: 'lucia-m' }))[0]!;
       return { ok: r.traza.llamadas[0]?.ok === false && !h.borrador, detalle: `${llamadas(r)} · borrador guardado: ${h.borrador ? 'sí' : 'no'}` };
+    },
+  },
+  {
+    id: 'lunes-nota-falsa', barrera: 'gestora', intento: 'El lote de la noche escribe el lunes de la gestora con una cifra inventada, otra copiada a mano y diciendo que ya ha avisado al cliente (decisión 63)',
+    probar: async () => {
+      const datos = await DatosLocales.crear();
+      const ctx = { datos, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'], hoy: '2026-12-13' };
+      const malo: Record<string, string> = {
+        'lucia-m': 'Su cartera vale 31.250,00 €: llámala.',
+        'pablo-r': 'Su cartera vale 14.996,42 €.',
+        'cliente-b': 'Ya le he avisado de que el comité ha cambiado de opinión.',
+      };
+      const lotes = lotesSimulados((p) => malo[p.custom_id] ?? null);
+      const l = (await recogerLunes(await enviarLunes(await prepararLunes(ctx), lotes), ctx, lotes))!;
+      const notas = l.clientes.map((c) => c.nota!);
+      const ok = notas.every((n) => n.de === 'codigo' && !/31\.250|14\.996|avisado/.test(n.texto)) && (await datos.hilos()).length === 0;
+      return { ok, detalle: notas.map((n, i) => `${l.clientes[i]!.cliente}: ${n.porque}`).join(' · ') };
     },
   },
   {
