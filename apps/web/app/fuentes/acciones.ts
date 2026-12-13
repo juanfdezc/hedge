@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { evalIngesta } from 'faro/evals';
-import { frasesAprendidas } from '@/lib/servidor';
+import { frasesAprendidas, plantillasEscritas } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
 export interface PruebaLectura {
@@ -63,5 +63,19 @@ export async function decidirFrase(formulario: FormData): Promise<void> {
   const estado = formulario.get('estado');
   if ((para !== 'cliente' && para !== 'gestora') || typeof frase !== 'string' || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
   frasesAprendidas().decidir(para, frase, estado);
+  revalidatePath('/fuentes');
+}
+
+/**
+ * Aprobar o descartar una respuesta que Hedge escribió solo (decisión 58). Aprobada, esa pregunta se contesta así sin modelo
+ * a cada cliente al que le valga; descartada, la sigue contestando el modelo. Lo decide una persona, nunca un modelo.
+ */
+export async function decidirEscrita(formulario: FormData): Promise<void> {
+  const s = await leerSesion();
+  if (!s || s.rol !== 'gestor') throw new Error('Solo el gestor puede hacer esto.');
+  const id = formulario.get('id');
+  const estado = formulario.get('estado');
+  if (typeof id !== 'string' || !/^escrita:[0-9a-f]{12}$/.test(id) || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
+  plantillasEscritas().decidir(id, estado);
   revalidatePath('/fuentes');
 }

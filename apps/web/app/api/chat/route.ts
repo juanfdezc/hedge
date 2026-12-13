@@ -1,11 +1,11 @@
 import {
-  enrutarConClaude, llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
+  enrutarConClaude, escribirConClaude, llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
   responderCliente, responderPlantilla, responderPlantillaGestor, textoOferta,
 } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
-import { conversaciones, controlesDe, datos, frasesAprendidas, novedadesPara, guardarRecibo } from '@/lib/servidor';
+import { conversaciones, controlesDe, datos, frasesAprendidas, guardarRecibo, novedadesPara, plantillasEscritas } from '@/lib/servidor';
 import { clientesDe, leerSesion } from '@/lib/sesion';
-import { enrutarSimulado, llamarSimulado } from '@/lib/simulado';
+import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,6 +71,9 @@ export async function POST(req: Request) {
           // El carril barato: un modelo pequeño elige una respuesta fija para lo escrito; FARO_ENRUTADOR=no lo apaga.
           ...(process.env.FARO_ENRUTADOR === 'no' ? {} : { enrutar: simulado() ? enrutarSimulado : enrutarConClaude() }),
           frases: frasesAprendidas(),
+          // Lo que el modelo contesta dos veces se escribe como fijo; si el código no sabe generalizarlo, lo intenta un modelo.
+          escritas: plantillasEscritas(),
+          escribir: simulado() ? escribirSimulado : escribirConClaude(),
           alEvento(e: Parameters<NonNullable<Parameters<typeof responder>[2]['alEvento']>>[0]) {
             if (e.tipo === 'texto') enviar('texto', { delta: e.delta });
             else if (e.tipo === 'herramienta') enviar('herramienta', { id: e.id, nombre: e.nombre, entrada: e.entrada });

@@ -119,6 +119,9 @@ describe('plantillas que se escriben solas (decisión 58)', () => {
     expect(g).toEqual({ ok: false, motivo: 'nombra «Vanguard U.S. 500 Stock Index Fund», que es de este cliente: para otro sería falso' });
     // El perfil también es del cliente.
     expect(generalizar({ para: 'cliente', pregunta: 'x', borrador: 'Con tu perfil Moderado, vas bien.', resultados: [], ficha })).toMatchObject({ ok: false, motivo: expect.stringMatching(/«moderado»/i) });
+    // Las fechas de sus datos, también.
+    expect(generalizar({ para: 'cliente', pregunta: 'x', borrador: 'Con datos a 30/10/2026, vale {resumen.lucia.valor}.', resultados: [{ nombre: 'resumen_cartera', entrada: {}, datos: { fechaDatos: '2026-10-30' } }], ficha }))
+      .toMatchObject({ ok: false, motivo: expect.stringContaining('«30/10/2026»') });
     // El nombre de la cartera se cambia por $nombre.
     expect(generalizar({ para: 'cliente', pregunta: 'x', borrador: `${ficha!.carteras[0]!.nombre} vale {resumen.lucia.valor}.`, resultados: [], ficha }))
       .toMatchObject({ ok: true, formato: { texto: '$nombre vale {resumen.$cartera.valor}.' } });

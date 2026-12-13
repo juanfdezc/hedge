@@ -1,5 +1,5 @@
 import { comprobarRecibo, type Recibo, rehacerFija } from 'faro/agente';
-import { datos, reciboDe } from '@/lib/servidor';
+import { datos, plantillasEscritas, reciboDe } from '@/lib/servidor';
 import { leerSesion, usuario } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ async function suyo(r: Recibo) {
 /** Repite la cuenta: las mismas consultas al motor, los mismos ficheros y el texto, sin modelo. */
 async function comprobar(r: Recibo) {
   const d = await datos();
-  return comprobarRecibo(r, d, rehacerFija(d));
+  return comprobarRecibo(r, d, rehacerFija(d, plantillasEscritas()));
 }
 
 /**

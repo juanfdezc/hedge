@@ -4,10 +4,11 @@ import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
-import { type FraseAprendida, preguntaFija } from 'faro/agente';
-import { datos, frasesAprendidas, fuentes, RAIZ } from '@/lib/servidor';
-import { decidirFrase } from './acciones';
-import { leerSesion, usuario } from '@/lib/sesion';
+import { type FraseAprendida, type PlantillaEscrita, preguntaFija, probarEscrita } from 'faro/agente';
+import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ } from '@/lib/servidor';
+import { decidirEscrita, decidirFrase } from './acciones';
+import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+import { Fragment } from 'react';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,8 @@ export default async function Fuentes() {
         <PruebaLectura ultimo={ultimoInforme()} />
 
         <Aprendidas frases={frasesAprendidas().todas()} />
+
+        <Escritas gestor={s.usuario} />
 
         {f.errorFichas && <div className="tarjeta" style={{ background: '#FDECEE', color: 'var(--rojo)', fontSize: 14 }}>{f.errorFichas}</div>}
         {!ficheros.length && <div className="tarjeta" style={{ color: 'var(--gris)', fontSize: 14 }}>La carpeta está vacía. Cuando la entidad deje un extracto, aparecerá aquí.</div>}
@@ -189,6 +192,91 @@ function Aprendidas({ frases }: { frases: FraseAprendida[] }) {
           <ul className="frases-aprendidas">{descartadas.map((f) => fila(f, <Decidir f={f} estado="aprobada" texto="Aprobar" />))}</ul>
         </details>
       )}
+    </section>
+  );
+}
+
+/** Un botón que aprueba o descarta una respuesta escrita por Hedge. */
+function DecidirEscrita({ e, estado, texto, oscuro }: { e: PlantillaEscrita; estado: 'aprobada' | 'descartada'; texto: string; oscuro?: boolean }) {
+  return (
+    <form action={decidirEscrita}>
+      <input type="hidden" name="id" value={e.id} />
+      <input type="hidden" name="estado" value={estado} />
+      <button className={oscuro ? 'boton oscuro' : 'boton'} type="submit">{texto}</button>
+    </form>
+  );
+}
+
+/** El texto de la plantilla como lo ve la gestora: las cifras, como huecos que rellena el motor; las carteras, en palabras. */
+function Molde({ texto }: { texto: string }) {
+  const partes = texto.split(/(\{[^}\s]+\}|\$nombre|\[\[cada cartera\]\]|\[\[\/cada\]\])/g);
+  return (
+    <p className="molde">
+      {partes.map((p, i) => {
+        if (/^\{.+\}$/.test(p)) return <span key={i} className="hueco" title={p.slice(1, -1)}>{p.slice(1, -1).replace(/\|.*$/, '').split('.').slice(-2).join(' ').replaceAll('_', ' ').replace('$cartera', '').trim() || 'cifra'}</span>;
+        if (p === '$nombre') return <span key={i} className="hueco texto">nombre de su cartera</span>;
+        if (p === '[[cada cartera]]') return <span key={i} className="hueco texto">por cada cartera:</span>;
+        if (p === '[[/cada]]') return null;
+        return <Fragment key={i}>{p}</Fragment>;
+      })}
+    </p>
+  );
+}
+
+const QUIEN = (q: string) => usuario(q)?.nombre ?? q;
+
+/**
+ * Lo que Hedge ha escrito solo (decisión 58): preguntas que el modelo grande ha contestado varias veces, convertidas en
+ * respuestas fijas. Cada una, probada con cada cliente de la gestora antes de aprobarla.
+ */
+async function Escritas({ gestor }: { gestor: string }) {
+  const todas = plantillasEscritas().paraRevisar();
+  const d = await datos();
+  const hoy = new Date().toISOString().slice(0, 10);
+  const pruebas = await Promise.all(todas.map((e) => probarEscrita(e, { datos: d, hoy, gestor, clientes: clientesDe(gestor) })));
+  const orden = { propuesta: 0, aprobada: 1, descartada: 2 } as Record<string, number>;
+  const lista = todas.map((e, i) => ({ e, prueba: pruebas[i]! })).sort((a, b) => orden[a.e.estado]! - orden[b.e.estado]!);
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <h2 style={{ fontSize: 19, fontWeight: 700 }}>Respuestas que Hedge ha escrito</h2>
+        <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 760 }}>
+          Cuando el modelo grande contesta dos veces la misma pregunta, Hedge convierte su respuesta en una fija: qué consulta al motor y qué
+          texto escribe, con los huecos de las cifras. Aquí la ves probada con cada cliente. Si la apruebas, esa pregunta se contestará así,
+          sin modelo, a quien le valga; a los demás, como hasta ahora.
+        </p>
+      </div>
+      {!lista.length && <p style={{ fontSize: 14, color: 'var(--gris)' }}>Todavía nada: aparecerán aquí cuando el modelo grande conteste dos veces la misma pregunta.</p>}
+      <ul className="frases-aprendidas">
+        {lista.map(({ e, prueba }) => (
+          <li key={e.id} className="escrita">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '10px 16px' }}>
+              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                <p style={{ fontSize: 15, fontWeight: 600 }}>«{e.ejemplo}»</p>
+                <p style={{ marginTop: 3, fontSize: 13, color: 'var(--gris)' }}>
+                  {PARA[e.para]} · {e.veces === 1 ? 'una vez' : `${e.veces} veces`} · escrita por {e.escritaPor === 'modelo' ? 'un modelo y comprobada por el código' : 'el código'}
+                  {e.estado !== 'propuesta' && ` · ${e.estado === 'aprobada' ? 'aprobada: se contesta sin modelo' : 'descartada: la contesta el modelo'}`}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {e.estado === 'propuesta' && <><DecidirEscrita e={e} estado="aprobada" texto="Aprobar" oscuro /><DecidirEscrita e={e} estado="descartada" texto="Descartar" /></>}
+                {e.estado === 'aprobada' && <DecidirEscrita e={e} estado="descartada" texto="Quitar" />}
+                {e.estado === 'descartada' && <DecidirEscrita e={e} estado="aprobada" texto="Aprobar" />}
+              </div>
+            </div>
+            {e.formato && <Molde texto={e.formato.texto} />}
+            <ul className="prueba-escrita">
+              {prueba.map((p) => (
+                <li key={p.quien} className={p.vale ? 'vale' : 'no-vale'}>
+                  <span className="punto" />
+                  <strong>{QUIEN(p.quien)}</strong>
+                  {p.vale ? <details><summary>le vale; ver lo que le diría</summary><p>{p.texto}</p></details> : <span>no le vale: {p.motivo?.replace(/\.$/, '')}. Le contesta el modelo.</span>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

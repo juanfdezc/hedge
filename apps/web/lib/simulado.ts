@@ -1,5 +1,5 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { type Enrutar, escribirCifra, type Llamar, normalizar } from 'faro/agente';
+import { type Enrutar, type Escribir, escribirCifra, type Llamar, normalizar } from 'faro/agente';
 import { CLASE, eur, fecha, pct, perfil } from './formato';
 
 /**
@@ -340,3 +340,11 @@ export const enrutarSimulado: Enrutar = async (pregunta, menu) => {
   const id = PISTAS.find(([re, p]) => re.test(q) && menu.some((o) => o.id === p))?.[1] ?? null;
   return { plantilla: id, cubre: id ? 'toda' : 'nada', modelo: 'simulado', uso: { entrada: 0, salida: 0 }, ms: 0 };
 };
+
+/**
+ * El escritor de respuestas fijas simulado (decisión 58): cambia las fechas de los datos por palabras generales, que es lo
+ * que haría el modelo. Lo que devuelve pasa la misma comprobación que lo del modelo de verdad.
+ */
+export const escribirSimulado: Escribir = async (m) => ({
+  texto: m.borrador.replace(/ con datos a \d{2}\/\d{2}\/\d{4}/g, ' con los últimos datos de tu banco').replace(/\d{2}\/\d{2}\/\d{4}/g, 'la fecha de tus últimos datos'),
+});

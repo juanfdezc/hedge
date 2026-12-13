@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Conversacion, FrasesAprendidas, type Novedades, type Recibo } from 'faro/agente';
+import { type Conversacion, FrasesAprendidas, type Novedades, PlantillasEscritas, type Recibo } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, type Novedad, porSuCuenta } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { registrarCliente } from './sesion';
@@ -16,6 +16,8 @@ interface Estado {
   controles: Map<string, Controles>;
   /** «Pausar Faro»: el gestor lo para con todos sus clientes de un toque. */
   pausaGeneral?: boolean;
+  /** Las respuestas que Hedge escribe como fijas (decisión 58). */
+  escritas?: PlantillasEscritas;
   /** Los recibos de las respuestas (decisión 57), por su huella: para repetir la cuenta desde el chat. */
   recibos?: Map<string, Recibo>;
   /** Última vez que cada cliente abrió su página, para «Mientras no mirabas». */
@@ -51,6 +53,9 @@ estado.novedades ??= [];
 // FARO_FRASES cambia el fichero (por defecto datos/frases/aprendidas.json).
 estado.frases ??= new FrasesAprendidas(resolve(RAIZ, process.env.FARO_FRASES ?? 'datos/frases/aprendidas.json'));
 export const frasesAprendidas = () => estado.frases!;
+// FARO_ESCRITAS cambia el fichero (por defecto datos/plantillas/escritas.json).
+estado.escritas ??= new PlantillasEscritas(resolve(RAIZ, process.env.FARO_ESCRITAS ?? 'datos/plantillas/escritas.json'));
+export const plantillasEscritas = () => estado.escritas!;
 export const fuentes = () => estado.fuentes!;
 export const novedades = () => estado.novedades!;
 

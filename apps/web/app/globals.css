@@ -145,6 +145,16 @@ button { font-family: inherit; }
 .boton.oscuro { background: var(--tinta); color: #fff; }
 /* Fuentes: preguntas que Hedge aprende */
 .frases-aprendidas { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
+.escrita { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--linea); }
+.molde { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--suave); font-size: 14px; line-height: 1.7; max-width: 820px; }
+.hueco { display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: 6px; background: var(--cian-claro); color: var(--cian-osc); font-family: var(--fuente-mono); font-size: 12px; line-height: 1.6; }
+.hueco.texto { background: var(--naranja-claro); color: #7A2E0A; }
+.prueba-escrita { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.prueba-escrita li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--gris); }
+.prueba-escrita li strong { color: var(--tinta); font-weight: 600; }
+.prueba-escrita li.no-vale .punto { background: var(--naranja); }
+.prueba-escrita details summary { cursor: pointer; }
+.prueba-escrita details p { margin: 6px 0 0; color: var(--tinta); line-height: 1.5; max-width: 760px; }
 .frase-aprendida { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 0; border-top: 1px solid var(--linea, #E8ECEF); }
 .frase-aprendida:first-child { border-top: 0; }
 .boton:disabled { opacity: 0.5; cursor: default; }

@@ -79,6 +79,12 @@ export function palabrasPropias(datos: unknown[], ficha?: FichaCliente | null): 
   const ver = (x: unknown, clave?: string) => {
     if (typeof x === 'string') {
       const v = x.trim();
+      // Una fecha de los datos (la de su extracto, la de una operación) es de este cliente: escrita como la lee él.
+      const f = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+      if (f) {
+        out.add(`${f[3]}/${f[2]}/${f[1]}`);
+        out.add(`${f[3]}/${f[2]}`);
+      }
       if (clave && CLAVES_PROPIAS.has(clave.toLowerCase()) && v.length >= 3 && !COMUNES.has(v.toLowerCase())) out.add(v);
       return;
     }
@@ -175,6 +181,9 @@ export type Rellenada =
   | { ok: true; texto: string; llamadas: [string, Record<string, unknown>][] }
   | { ok: false; motivo: string };
 
+/** La primera frase de un mensaje del guardián, sin el punto: lo que se enseña a la gestora. */
+const primeraFrase = (m: string) => (m.split(/(?<=[.:])\s/)[0] ?? m).replace(/[.:]$/, '');
+
 const conCartera = (x: unknown) => JSON.stringify(x).includes('$cartera');
 const ponerEn = (entrada: Record<string, unknown>, c: CarteraInfo) => JSON.parse(JSON.stringify(entrada).replaceAll('$cartera', c.id)) as Record<string, unknown>;
 
@@ -191,7 +200,7 @@ export async function rellenarEscrita(f: FormatoEscrito, ejecutar: Ejecutar, car
   const ev: Evidencias = { cifras: [], datos: [], usuario: [], refs: {} };
   for (const [nombre, entrada] of llamadas) {
     const r = await ejecutar(nombre, entrada);
-    if (!r.ok) return { ok: false, motivo: `${nombre}: ${r.mensaje}` };
+    if (!r.ok) return { ok: false, motivo: primeraFrase(r.mensaje) };
     const desde = ev.cifras.length;
     ev.cifras.push(...r.cifras);
     nombrarCifras(ev, desde);
