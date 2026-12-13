@@ -37,6 +37,8 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (propuesta) return usar([['crear_propuesta', propuesta]]);
   // «¿Cómo me afecta…?» un tema de mercado: cuánto tiene expuesto.
   if (!resultados && /(c[oó]mo )?me afecta|mi exposici[oó]n|estoy expuest|\bsi (el|la|los|las) [a-zé-úñ. ]{2,20} (sube|baja|cae)/.test(pregunta)) return usar([['como_me_afecta', { tema: ultimaPregunta(params.messages).slice(0, 300) }]]);
+  // Datos de fuera y en el tiempo (decisión 67): inflación del INE, divisas con el BCE, cobros, costes en años y fondos subidos.
+  if (!resultados && /rentabilidad real|poder de compra|descontando (la )?inflaci|quitando (la )?inflaci|gano de verdad|me come la inflaci|despu[eé]s de (la )?inflaci/.test(pregunta)) return usar([['rentabilidad_real', {}]]);
   // Lo que dice el banco de un tema concreto: búsqueda en sus informes, con la página.
   if (!resultados && /informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(params.messages).slice(0, 200) }]]);
   if (!resultados && /comit[eé]|qu[eé] (piensa|opina|dice) (el|mi) banco|visi[oó]n del banco|matriz/.test(pregunta)) return usar([['vision_comite', {}]]);
@@ -54,6 +56,8 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (!resultados && /objetivo|\bmetas?\b|recuerdas|qu[eé] sabes de m[ií]|promet|compromis/.test(pregunta)) return usar([['objetivos', {}]]);
   // Fondos (decisión 65): el que ha subido, o el estilo de uno («¿Fundsmith es quality?»).
   // Algo concreto del fondo subido («¿el fondo que he subido usa derivados?»): se busca dentro; si no, el análisis entero.
+  if (!resultados && /(frente|contra) (a )?su [ií]ndice|bat(e|ido) (a|al) (su )?[ií]ndice|que su [ií]ndice/.test(pregunta)) return usar([['fondo_frente_indice', {}]]);
+  if (!resultados && /se pisan|se solapan|solapamiento|en com[uú]n|se parecen/.test(pregunta)) return usar([['solapamiento_fondos', /mi cartera|lo que (ya )?tengo/.test(pregunta) ? { con_mi_cartera: true } : {}]]);
   if (!resultados && /he subido|que te he (pasado|subido)|el (pdf|documento)|ese fondo|este fondo|la ficha/.test(pregunta) && /derivad|china|emergent|divisa|cubr|reembols|sacar|vender|quiebr|no puede pagar|depositari|sostenib|sfdr|apalanc|liquidez|gestor del|qui[eé]n lo gestiona|benchmark|[ií]ndice/.test(pregunta)) {
     return usar([['buscar_en_fondo', { consulta: ultimaPregunta(params.messages).replace(/[¿?]/g, '').slice(0, 200) }]]);
   }
@@ -66,7 +70,11 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (!resultados && compara) return usar([['comparar_productos', { productos: [compara[1]!, compara[2]!] }]]);
   const deUno = /(?:ficha|kid|riesgo|comisiones|costes)\s+(?:de |del |tiene )(?:el |la |los |las )?(.{3,60}?)[?.!]*$/.exec(pregunta);
   if (!resultados && deUno && !/^mis? |^tus? |^la cartera/.test(deUno[1]!)) return usar([['ficha_producto', { producto: deUno[1]! }]]);
+  const enAnios = /(?:comisi|costes?\b|me cuesta|me costar|me cobra|gastos).*?(?:en (\d{1,2}) a[ñn]os|largo plazo|a la larga)/.exec(pregunta);
+  if (!resultados && enAnios) return usar([['costes_en_el_tiempo', enAnios[1] ? { anios: Number(enAnios[1]) } : {}]]);
   if (!resultados && /comisi|costes?\b|me cuesta|me cobra|gastos/.test(pregunta)) return usar([['costes_cartera', {}]]);
+  if (!resultados && /d[oó]lar|divisa|monedas?\b|fuera del euro|tipo de cambio|yenes|libras/.test(pregunta)) return usar([['exposicion_divisas', {}]]);
+  if (!resultados && /dividend|cup[oó]n|cupones|me llega|cu[aá]ndo cobro|reparte|acumula|intereses/.test(pregunta)) return usar([['calendario_rentas', {}]]);
   // La Renta y lo que aún cuenta antes del 31/12, con todas las carteras juntas.
   if (!resultados && /fin de a[ñn]o|acabe el a[ñn]o|31 de diciembre|plan(es)? de pensiones|pagar menos/.test(pregunta)) return usar([['cierre_fiscal', {}]]);
   if (!resultados && /la renta|declaraci[oó]n/.test(pregunta)) return usar([['borrador_renta', {}]]);
@@ -345,6 +353,27 @@ function redactar(rs: Resultado[]): string {
       partes.push(`[Abrir el KID](${d.kid.url})`);
     } else if (Array.isArray(d.productos) && d.diferencia) {
       partes.push(`Para ${eur(d.importe)}, de menos a más coste: ${d.productos.map((p: any) => `${p.nombre}, ${eur(p.costeAnual)} al año (riesgo ${p.riesgo.nivel} de 7)`).join('; ')}. La diferencia es de ${eur(d.diferencia)} al año. No es una recomendación: el riesgo y el plazo también cuentan.`);
+    } else if (d.ipc && Array.isArray(d.carteras)) {
+      for (const k of d.carteras) {
+        if (k.sinDato) partes.push(`${k.nombre}: ${k.sinDato}`);
+        else if (k.fuente) partes.push(`${k.nombre}: ${pct(k.nominal)} en el año según el banco y ${pct(k.real)} después de la inflación (los precios subieron un ${pct(k.inflacion)}, según el INE).`);
+        else partes.push(`${k.nombre}: los precios han subido un ${pct(k.inflacion)} (INE).${k.suDinero ? ` Tu dinero, ${pct(k.suDinero.nominal)}; después de la inflación, ${pct(k.suDinero.real)}.` : ''}${k.enEuros ? ` La inflación se ha comido ${eur(k.enEuros.seComioLaInflacion)} de lo que has ganado.` : ''}`);
+      }
+    } else if (d.fueraDelEuro && Array.isArray(d.porDivisa)) {
+      const fuera = d.porDivisa.filter((x: any) => !['EUR', 'Varias', 'Sin dato'].includes(x.divisa));
+      partes.push(`Fuera del euro tienes ${eur(d.fueraDelEuro.euros)}, el ${pct(d.fueraDelEuro.peso)}${fuera[0] ? `, sobre todo en ${fuera[0].nombre} (${eur(fuera[0].euros)})` : ''}. Los tipos de cambio son los del BCE. No hago previsiones.`);
+    } else if (Array.isArray(d.proximos) && Array.isArray(d.productos)) {
+      const p0 = d.proximos[0];
+      partes.push(p0 ? `Lo próximo que te llega: el ${fecha(p0.fecha)}, ${p0.que === 'intereses' ? `${eur(p0.neto)} de intereses de ${p0.producto}` : `${eur(p0.devuelve)} al vencer ${p0.producto}`}.` : d.sinFechas);
+      const acumulan = d.productos.filter((x: any) => x.reparte === 'acumula');
+      if (acumulan.length) partes.push(`Acumulan (no te pagan nada): ${acumulan.map((x: any) => x.nombre).join(', ')}.`);
+    } else if (d.anios && d.total?.enNAnios) {
+      partes.push(`En ${d.anios} años, si tus productos valieran siempre lo de hoy, sus costes se llevarían ${eur(d.total.enNAnios)}.`);
+    } else if (d.nombre && (d.porAnio || d.porPlazo) && !d.documento?.queEs) {
+      partes.push(d.porAnio ? `${d.nombre} batió a su índice ${d.porAnio.aniosBatido} de ${d.porAnio.aniosComparados} años, según su ficha (p. ${d.porAnio.pagina}). Son rentabilidades pasadas.` : `${d.nombre}: su ficha compara con su índice por plazos (p. ${d.porPlazo.pagina}).`);
+    } else if (Array.isArray(d.comparacion) && Array.isArray(d.fondos)) {
+      for (const par of d.pares ?? []) if (par.posiciones?.enComun !== undefined) partes.push(`${par.entre.join(' y ')} tienen ${par.posiciones.enComun} empresas en común entre las que publican: se pisan en un ${pct(par.posiciones.solapamiento)} como mínimo.`);
+      for (const t of d.conTuCartera ?? []) if (t.coinciden?.length) partes.push(`De ${t.fondo} ya tienes directamente: ${t.coinciden.map((x: any) => x.empresa).join(', ')}.`);
     } else if (Array.isArray(d.carteras) && /^fichas/.test(d.fuente ?? '')) {
       for (const k of d.carteras) partes.push(k.sinDetalle ? `${k.nombre}: ${k.sinDetalle}` : k.total ? `Los productos de ${k.nombre} te cuestan ${eur(k.total)} al año, un ${pct(k.sobreLoInvertido)} de lo que tienes en ellos. Ya van descontados de su precio.` : `De ${k.nombre} no hay fichas.`);
     } else if (Array.isArray(d.carteras)) {
@@ -411,6 +440,8 @@ const PISTAS: [RegExp, string][] = [
   [/^(quien|que cliente|a quien) (me necesita|necesita algo|tengo que llamar hoy)/, 'atencion'],
   [/(que tengo|como tengo|mi semana|por quien empiezo).*(esta semana|semana|el lunes)|^por quien empiezo/, 'semana'],
   [/^(cuanto|que) tengo en (dolares|otras monedas|otras divisas)$/, 'divisas'],
+  [/^(cuanto|que) (gano|he ganado|rindo) (de verdad|en realidad)/, 'real'],
+  [/^(cuando|que) (cobro|me pagan|me ingresan)/, 'rentas'],
   [/^(acerte|me equivoque|lo hice bien|lo hice mal) (al meter|metiendo|al poner|poniendo) (el|mi) dinero/, 'momento'],
 ];
 export const enrutarSimulado: Enrutar = async (pregunta, menu) => {

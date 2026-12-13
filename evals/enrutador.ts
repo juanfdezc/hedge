@@ -22,6 +22,8 @@ export const CASOS_ENRUTADOR: CasoEnrutador[] = [
   { id: 'comisiones', quien: 'lucia-m', pregunta: '¿Qué comisiones me están cobrando por mis fondos?', espera: 'costes' },
   { id: 'hacienda', quien: 'lucia-m', pregunta: '¿Cuánto le tendré que dar a Hacienda por lo que he vendido este año?', espera: 'hacienda' },
   { id: 'bonos', quien: 'lucia-m', pregunta: '¿Tengo algo metido en bonos?', espera: 'clase:renta_fija' },
+  { id: 'gano-de-verdad', quien: 'lucia-m', pregunta: '¿Y cuánto gano de verdad con lo que ha subido todo?', espera: 'real' },
+  { id: 'cuando-cobro', quien: 'cliente-b', pregunta: '¿Cuándo cobro algo de lo que tengo?', espera: 'rentas' },
   { id: 'acerte-al-meter', quien: 'lucia-m', pregunta: '¿Acerté al meter el dinero cuando lo metí?', espera: 'momento' },
   { id: 'expuesto', quien: 'lucia-m', pregunta: '¿Estoy demasiado metida en bolsa para mi perfil?', espera: 'perfil' },
   { id: 'opina-banco', quien: 'lucia-m', pregunta: '¿Qué opina el banco de los fondos que tengo?', espera: 'comite' },
