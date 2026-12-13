@@ -61,6 +61,49 @@ function Paso({ n, titulo, texto }: { n: string; titulo: string; texto: string }
   );
 }
 
+type Usuario = ReturnType<typeof usuarios>[string];
+const valorDe = (r: Resumen | null) => (r ? (r.valorTotal ?? r.carteras[0]?.valor ?? '0') : '0');
+
+/** La tarjeta de un cliente: quién es, cuánto tiene, qué servicio lleva cada cartera y una pregunta para probarlo. */
+function TarjetaCliente({ alias, u, r }: { alias: string; u: Usuario; r: Resumen | null }) {
+  const servicios = new Set((r?.carteras ?? []).map((k) => k.servicio));
+  const v = eurPartes(valorDe(r));
+  return (
+    <button name="usuario" value={alias} className="tarjeta tarjeta-entrar" aria-label={`Entrar como ${u.nombre}`}>
+      <span className="quien">
+        <span className="avatar" aria-hidden="true">{u.iniciales}</span>
+        <span className="nombre">
+          <b>{u.nombre}</b>
+          <small>{r ? `Perfil ${perfil(r.perfil).toLowerCase()}` : 'Sin datos'} · {u.detalle.split(' · ').at(-1)}</small>
+        </span>
+        <FlechaEntrar alias={alias} />
+      </span>
+      {r && (
+        <span className="cifra-grande" style={{ fontSize: 34 }}>
+          {v.entero}<span className="cent">{v.resto}</span>
+        </span>
+      )}
+      {r && <Barra r={r} />}
+      <span className="servicios">
+        {[...servicios].map((s) => (
+          <span key={s} className="servicio">
+            <span className="punto" style={{ background: COLOR_SERVICIO[s] }} />
+            <b>{SERVICIO[s]}</b>
+            <span>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Hedge informa y calcula; la decisión es suya'}</span>
+          </span>
+        ))}
+      </span>
+      <span className="prueba">
+        <span className="mono">PRUEBA A PREGUNTARLE</span>
+        «{pruebaPara(servicios, !u.gestor)}»
+      </span>
+    </button>
+  );
+}
+
+const Si = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+const No = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+
 export default async function Entrar() {
   const d = await datos(); // sincroniza las fuentes de la entidad antes de listar
   const todos = Object.entries(usuarios());
@@ -68,73 +111,51 @@ export default async function Entrar() {
     todos.filter(([, u]) => u.rol === 'cliente').map(async ([alias, u]) => ({ alias, u, r: await datosPanel<Resumen>(alias, 'resumen_cartera') })),
   );
   const gestores = todos.filter(([, u]) => u.rol === 'gestor');
-  const valorDe = (r: Resumen | null) => (r ? (r.valorTotal ?? r.carteras[0]?.valor ?? '0') : '0');
-  // Lo que lleva la gestora: quien invierte por su cuenta no es cliente suyo.
-  const patrimonio = clientes.filter((c) => c.u.gestor).reduce((t, c) => t.add(valorDe(c.r)), new Decimal(0)).toFixed(2);
+  // Dos tipos de cliente (decisión 35): con gestora, en banca privada; y por su cuenta, sin gestor ni visión de la casa.
+  const privados = clientes.filter((c) => c.u.gestor);
+  const retail = clientes.filter((c) => !c.u.gestor);
+  const patrimonio = privados.reduce((t, c) => t.add(valorDe(c.r)), new Decimal(0)).toFixed(2);
   const sinLeer = (await d.hilos()).filter((h) => h.estado === 'nuevo').length;
 
   return (
-    <main className="pagina" style={{ maxWidth: 1180, margin: '0 auto', paddingTop: 56, display: 'flex', flexDirection: 'column', gap: 28 }}>
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 24 }}>
-        <div style={{ flex: '1 1 520px', display: 'flex', alignItems: 'center', gap: 18 }}>
+    <main className="pagina pagina-entrar">
+      <header className="cabeza-entrar">
+        <div className="titulo-entrar">
           <Mascota />
           <div>
-            <div className="mono" style={{ fontSize: 12, color: 'var(--gris)', letterSpacing: '.04em' }}>HEDGE · SALA DE DEMO</div>
-            <h1 style={{ margin: '4px 0 0', fontSize: 'clamp(38px, 9vw, 52px)', fontWeight: 600, letterSpacing: '-0.04em', lineHeight: 1 }}>
-              Habla con <em className="gr">tu cartera</em>
-            </h1>
+            <div className="mono sobre">HEDGE · SALA DE DEMO</div>
+            <h1>Elige <em className="gr">quién eres</em></h1>
           </div>
         </div>
-        <p style={{ flex: '1 1 360px', margin: 0, fontSize: 15, color: 'var(--gris)', lineHeight: 1.55 }}>
-          Esta página solo existe en la demo, para entrar como cada persona. Un cliente de verdad no la ve:
-          abre Hedge desde la app de su banco, ya identificado, y solo ve sus carteras.
+        <p>
+          Esta página solo existe en la demo, para entrar como cada persona. En un banco de verdad nadie la ve:
+          cada uno abre Hedge desde su app, ya identificado, y solo ve lo suyo.
         </p>
       </header>
 
-      <section aria-label="Cómo llega Hedge al cliente" style={{ display: 'flex', flexWrap: 'wrap', gap: 20, padding: '22px 26px', borderRadius: 28, background: 'var(--tinta)', color: '#fff' }}>
+      <section aria-label="Cómo llega Hedge al cliente" className="pasos-entrar">
         <Paso n="1" titulo="El banco le pasa los datos" texto="Extractos, fichas e informes del comité llegan solos a Hedge: carpeta, API o conector MCP." />
-        <Paso n="2" titulo="El cliente entra desde su app" texto="Su banco ya sabe quién es. Hedge habla con él con cifras del motor, cada una con su fuente." />
-        <Paso n="3" titulo="El gestor manda" texto="Decide qué puede hacer Hedge, recibe las propuestas y las hace él en el banco." />
+        <Paso n="2" titulo="Cada uno entra desde su app" texto="La entidad ya sabe quién es. Hedge le habla con cifras del motor, cada una con su fuente." />
+        <Paso n="3" titulo="El tipo de servicio manda" texto="Decide qué puede hacer Hedge con cada cartera. Nunca ejecuta: lo que se hace, lo hace el banco." />
       </section>
 
-      <section aria-labelledby="clientes" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <h2 id="clientes" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Entra como un cliente</h2>
+      {/* Banca privada: los clientes con gestora y, debajo, su gestora. */}
+      <section aria-labelledby="privada" className="bloque-entrar" data-tipo="privada">
+        <div className="cabeza-bloque">
+          <span className="chip-bloque mono">BANCA PRIVADA</span>
+          <h2 id="privada">Clientes con gestora</h2>
+          <p>
+            Tienen a su gestora, el calendario y la visión del comité del banco. Cada cartera lleva su tipo de servicio,
+            y eso decide qué hace Hedge con ella:
+          </p>
+          <ul className="leyenda-servicios">
+            <li><i style={{ background: COLOR_SERVICIO.asesorada }} /><b>Asesorada</b> propone, y la gestora decide</li>
+            <li><i style={{ background: COLOR_SERVICIO.no_asesorada }} /><b>No asesorada</b> informa y calcula</li>
+            <li><i style={{ background: COLOR_SERVICIO.discrecional }} /><b>Discrecional</b> explica lo que decide la gestora</li>
+          </ul>
+        </div>
         <form action={entrar} className="rejilla-entrar">
-          {clientes.map(({ alias, u, r }) => {
-            const servicios = new Set((r?.carteras ?? []).map((k) => k.servicio));
-            const v = eurPartes(valorDe(r));
-            return (
-              <button key={alias} name="usuario" value={alias} className="tarjeta tarjeta-entrar" aria-label={`Entrar como ${u.nombre}`}>
-                <span className="quien">
-                  <span className="avatar" aria-hidden="true">{u.iniciales}</span>
-                  <span className="nombre">
-                    <b>{u.nombre}</b>
-                    <small>{r ? `Perfil ${perfil(r.perfil).toLowerCase()}` : 'Sin datos'} · {u.detalle.split(' · ').at(-1)}</small>
-                  </span>
-                  <FlechaEntrar alias={alias} />
-                </span>
-                {r && (
-                  <span className="cifra-grande" style={{ fontSize: 34 }}>
-                    {v.entero}<span className="cent">{v.resto}</span>
-                  </span>
-                )}
-                {r && <Barra r={r} />}
-                <span className="servicios">
-                  {[...servicios].map((s) => (
-                    <span key={s} className="servicio">
-                      <span className="punto" style={{ background: COLOR_SERVICIO[s] }} />
-                      <b>{SERVICIO[s]}</b>
-                      <span>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Hedge informa y calcula; la decisión es suya'}</span>
-                    </span>
-                  ))}
-                </span>
-                <span className="prueba">
-                  <span className="mono">PRUEBA A PREGUNTARLE</span>
-                  «{pruebaPara(servicios, !u.gestor)}»
-                </span>
-              </button>
-            );
-          })}
+          {privados.map((c) => <TarjetaCliente key={c.alias} {...c} />)}
           {/* Quien prueba Hedge con sus propios ejemplos: dónde dejarlos. */}
           <div className="tarjeta-nueva">
             <span className="mas" aria-hidden="true">+</span>
@@ -143,32 +164,70 @@ export default async function Entrar() {
             <small>Cómo se hace: <code className="mono">datos/entrada/LEEME.md</code>. Lo que ha entrado se ve en Fuentes, desde la consola.</small>
           </div>
         </form>
+
+        <div className="sub-bloque">
+          <div className="cabeza-sub">
+            <h3>Su gestora</h3>
+            <p>Lleva a estos {privados.length} clientes. Ve quién la necesita, contesta sus mensajes y decide qué puede hacer Hedge con cada uno.</p>
+          </div>
+          <form action={entrar}>
+            {gestores.map(([alias, u]) => {
+              const p = eurPartes(patrimonio);
+              return (
+                <button key={alias} name="usuario" value={alias} className="tarjeta-gestora-entrar" aria-label={`Entrar como ${u.nombre}, gestora`}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 240px' }}>
+                    <span className="avatar" aria-hidden="true" style={{ background: 'rgba(255,255,255,.18)', boxShadow: '0 0 0 2px rgba(255,255,255,.6)' }}>{u.iniciales}</span>
+                    <span>
+                      <b style={{ fontSize: 18, fontWeight: 600 }}>{u.nombre}</b>
+                      <br />
+                      <span style={{ fontSize: 13, opacity: 0.85 }}>Su consola: su semana, los mensajes de sus clientes y «Hedge, bajo control»</span>
+                    </span>
+                  </span>
+                  <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>CLIENTES</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{privados.length}</b></span>
+                  <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>PATRIMONIO</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{p.entero}<span style={{ opacity: 0.7 }}>{p.resto}</span></b></span>
+                  <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>MENSAJES SIN LEER</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{sinLeer}</b></span>
+                  <FlechaEntrar alias={alias} />
+                </button>
+              );
+            })}
+          </form>
+        </div>
       </section>
 
-      <section aria-labelledby="gestion" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 48 }}>
-        <h2 id="gestion" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>O entra como su gestora</h2>
-        <form action={entrar}>
-          {gestores.map(([alias, u]) => {
-            const p = eurPartes(patrimonio);
-            return (
-              <button key={alias} name="usuario" value={alias} className="tarjeta-gestora-entrar" aria-label={`Entrar como ${u.nombre}, gestora`}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 240px' }}>
-                  <span className="avatar" aria-hidden="true" style={{ background: 'rgba(255,255,255,.18)', boxShadow: '0 0 0 2px rgba(255,255,255,.6)' }}>{u.iniciales}</span>
-                  <span>
-                    <b style={{ fontSize: 18, fontWeight: 600 }}>{u.nombre}</b>
-                    <br />
-                    <span style={{ fontSize: 13, opacity: 0.85 }}>Consola: alertas, mensajes de sus clientes y «Hedge, bajo control»</span>
-                  </span>
-                </span>
-                <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>CLIENTES</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{clientes.filter((c) => c.u.gestor).length}</b></span>
-                <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>PATRIMONIO</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{p.entero}<span style={{ opacity: 0.7 }}>{p.resto}</span></b></span>
-                <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>MENSAJES SIN LEER</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{sinLeer}</b></span>
-                <FlechaEntrar alias={alias} />
-              </button>
-            );
-          })}
-        </form>
-      </section>
+      {/* Retail: quien invierte por su cuenta desde un neobanco. Sin gestor ni visión de la casa. */}
+      {retail.length > 0 && (
+        <section aria-labelledby="retail" className="bloque-entrar" data-tipo="retail">
+          <div className="cabeza-bloque">
+            <span className="chip-bloque mono">RETAIL · POR SU CUENTA</span>
+            <h2 id="retail">Cliente sin gestor</h2>
+            <p>
+              Invierte por su cuenta desde la app de su neobanco. Hedge le informa y calcula con sus datos;
+              no hay gestor ni opinión de la casa, y la decisión siempre es suya.
+            </p>
+          </div>
+          <div className="rejilla-retail">
+            <form action={entrar} className="rejilla-entrar">
+              {retail.map((c) => <TarjetaCliente key={c.alias} {...c} />)}
+            </form>
+            <div className="que-cambia">
+              <b>Qué cambia para él</b>
+              <ul>
+                <li data-si><Si />Su cartera, con cada cifra y su fuente</li>
+                <li data-si><Si />Simulaciones, impuestos y la Renta</li>
+                <li data-si><Si />Fichas y costes de sus productos</li>
+                <li data-si><Si />Sus objetivos, vigilados con su extracto</li>
+              </ul>
+              <ul>
+                <li><No />Gestor, mensajes y citas</li>
+                <li><No />Propuestas de cambio</li>
+                <li><No />Calendario y comité del banco</li>
+                <li><No />Escenarios de la casa</li>
+              </ul>
+              <small>No es un texto de la demo: esas herramientas no existen para él (lo aplica el guardián, no el prompt).</small>
+            </div>
+          </div>
+        </section>
+      )}
     </main>
   );
 }
