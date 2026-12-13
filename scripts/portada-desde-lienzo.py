@@ -176,7 +176,7 @@ html = html.replace('<section style="position:relative;padding:0 64px;overflow:h
                     '<section style="position:relative;padding:0 64px;background:var(--l-hero);color:#fff">', 1)
 
 # secciones con id
-ids = ['inicio', 'para-ti', 'como-funciona', 'permisos', 'seguridad', 'movil', 'informe', 'funciones', 'asistentes', 'entidades', 'demo']
+ids = ['inicio', 'para-ti', 'como-funciona', 'permisos', 'seguridad', 'fondos', 'movil', 'informe', 'funciones', 'asistentes', 'noche', 'entidades', 'demo']
 k = iter(ids)
 html = re.sub(r'<section\b', lambda m: f'<section id="{next(k)}"', html)
 
@@ -324,6 +324,24 @@ RESPONSIVO = """
   .landing #permisos [style*="grid-template-columns:minmax(0,1.6fr)"] > div:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:1px 0 0 #ececf4}
   .landing #permisos [style*="grid-template-columns:minmax(0,1.6fr)"][style*="background:#f6f6fa"] > div:first-child{background:#f6f6fa}
   .landing #demo [style*="display:flex"]{justify-content:center}
+  /* la ficha de un fondo: primero el texto, después la conversación */
+  .landing #fondos > .fz-chat{order:2}
+  .landing #fondos [style*="grid-template-columns:repeat(2"]{grid-template-columns:minmax(0,1fr)!important}
+  /* la noche: el panel arriba, quieto, y los pasos pasan por debajo */
+  .landing .noche-rejilla{display:flex!important;flex-direction:column;margin-top:40px!important}
+  .landing .noche-panel{order:-1;top:76px;height:330px;z-index:2;margin-bottom:28px}
+  .landing .noche-capa{padding:22px 22px;gap:6px}
+  .landing .nc-grande{font-size:26px}
+  .landing .nc-fila{padding:8px 0;font-size:15px}
+  .landing .nc-txt,.landing .nc-lista{font-size:15px!important}
+  .landing .noche-capa .nc-pie{font-size:13px!important}
+  .landing .noche-paso{min-height:300px}
+  .landing .noche-paso b{font-size:26px}
+  .landing .noche-paso p{font-size:16px!important}
+  /* las cifras que cuentan, de dos en dos */
+  .landing .cuentas{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .landing .cuentas > div{padding:18px}
+  .landing .cuentas b{font-size:36px}
   /* el informe */
   .landing #informe > div:first-child{zoom:.6;height:560px}
   /* los móviles: un carrusel que se desliza */

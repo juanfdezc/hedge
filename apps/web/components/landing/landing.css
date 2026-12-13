@@ -188,6 +188,63 @@ html[data-tema="gptadvisor"] .landing {--l-color:#6a4ff0;--l-fondo:#f6f6fa;--l-a
 @media (prefers-reduced-motion:reduce){.landing .k-inicio *{animation:none!important}
 .landing .k-estrella{opacity:1}
 .landing .k-l3{stroke-dasharray:none}}
+.landing /* Al bajar, .landing cada bloque aparece (la web pone .revela en la raíz; el lienzo lo enseña todo). */
+.revela [data-r]{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--rd,0s)}
+.landing .revela [data-r].visto{opacity:1;transform:none}
+.landing .revela .func[data-r]{transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1),box-shadow .25s;transition-delay:var(--rd,0s)}
+@media (prefers-reduced-motion:reduce){.landing .revela [data-r]{opacity:1;transform:none;transition:none}}
+.landing /* La ficha de un fondo */
+.fz-chat{background:#f6f6fa;border-radius:30px;padding:22px;box-shadow:0 0 0 1px #ececf4,0 30px 60px rgba(14,16,32,.08);display:flex;flex-direction:column;gap:14px}
+.landing .fz-cab{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#575c7a}
+.landing .fz-vivo{width:8px;height:8px;border-radius:50%}
+.landing .fz-yo{align-self:flex-end;display:flex;align-items:center;gap:12px;background:#0e1020;color:#fff;border-radius:18px 18px 4px 18px;padding:12px 16px 12px 12px}
+.landing .fz-yo b{display:block;font-size:14px}
+.landing .fz-yo span{font-size:12px;color:#b6b9cc}
+.landing .fz-pdf{flex:none;width:38px;height:44px;border-radius:8px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.landing .fz-hedge{background:#fff;border-radius:4px 18px 18px 18px;padding:18px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.5;box-shadow:0 0 0 1px #ececf4}
+.landing .fz-estilo{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#3b3f5c}
+.landing .fz-estilo i{color:#8a8ea8;font-style:normal;font-size:12px}
+.landing .fz-sello{flex:none;font-family:var(--fuente-mono),monospace;font-size:12px;font-weight:700;letter-spacing:1px;padding:5px 9px;border-radius:8px}
+.landing .fz-tabla{display:grid;grid-template-columns:1fr auto;gap:7px 16px;font-size:14px;padding:12px 14px;background:#f6f6fa;border-radius:12px}
+.landing .fz-tabla span{color:#575c7a}
+.landing .fz-tabla b{text-align:right}
+.landing .fz-nota{font-size:12px;color:#8a8ea8}
+.landing .fz-punto{display:flex;gap:12px;align-items:flex-start}
+.landing .fz-punto b{display:block;font-size:16px}
+.landing .fz-punto span{font-size:14px;color:#575c7a;line-height:1.45}
+.landing .fz-ok{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.landing .fz-chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding:10px 16px;border-radius:999px;background:#f6f6fa;box-shadow:0 0 0 1px #ececf4}
+.landing /* Las cifras que cuentan */
+.cuentas > div{background:#f6f6fa;border-radius:22px;padding:22px 24px;display:flex;flex-direction:column;gap:6px}
+.landing .cuentas b{font-size:48px;line-height:1;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+.landing .cuentas span{font-size:15px;color:#575c7a;line-height:1.4}
+.landing /* La noche: los pasos avanzan al bajar y el panel se queda quieto */
+.noche-pasos{list-style:none;margin:0;padding:0 0 0 28px;border-left:2px solid rgba(255,255,255,.12)}
+.landing .noche-paso{min-height:380px;position:relative;opacity:.32;transition:opacity .45s}
+.landing .noche-paso:last-child{min-height:260px}
+.landing .noche-paso::before{content:'';position:absolute;left:-36px;top:6px;width:14px;height:14px;border-radius:50%;background:#2a2f45;box-shadow:0 0 0 4px rgba(255,255,255,.06);transition:background .45s}
+.landing .noche-hora{display:block;font-size:13px;letter-spacing:1px}
+.landing .noche-paso b{display:block;font-size:34px;letter-spacing:-1px;margin-top:8px}
+.landing .noche-paso p{margin:12px 0 0;max-width:420px;font-size:18px;line-height:1.5;color:rgba(255,255,255,.72)}
+.landing .noche-panel{position:sticky;top:120px;height:430px;border-radius:30px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px rgba(0,0,0,.35);overflow:hidden}
+.landing .noche-capa{position:absolute;inset:0;padding:30px 32px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(18px) scale(.985);transition:opacity .5s,transform .5s;pointer-events:none}
+.landing .noche:not([data-paso]) .noche-capa:first-child, .landing .noche[data-paso="0"] .noche-capa:nth-child(1), .landing .noche[data-paso="1"] .noche-capa:nth-child(2), .landing .noche[data-paso="2"] .noche-capa:nth-child(3), .landing .noche[data-paso="3"] .noche-capa:nth-child(4), .landing .noche[data-paso="4"] .noche-capa:nth-child(5){opacity:1;transform:none;pointer-events:auto}
+.landing .noche:not([data-paso]) .noche-paso:first-child, .landing .noche[data-paso="0"] .noche-paso:nth-child(1), .landing .noche[data-paso="1"] .noche-paso:nth-child(2), .landing .noche[data-paso="2"] .noche-paso:nth-child(3), .landing .noche[data-paso="3"] .noche-paso:nth-child(4), .landing .noche[data-paso="4"] .noche-paso:nth-child(5){opacity:1}
+.landing .noche:not([data-paso]) .noche-paso:first-child::before, .landing .noche[data-paso="0"] .noche-paso:nth-child(1)::before, .landing .noche[data-paso="1"] .noche-paso:nth-child(-n+2)::before, .landing .noche[data-paso="2"] .noche-paso:nth-child(-n+3)::before, .landing .noche[data-paso="3"] .noche-paso:nth-child(-n+4)::before, .landing .noche[data-paso="4"] .noche-paso::before{background:#fff}
+.landing .nc-tit{font-size:12px;letter-spacing:1.2px;color:rgba(255,255,255,.55);margin-bottom:6px}
+.landing .nc-grande{font-size:34px;font-weight:700;letter-spacing:-1px}
+.landing .nc-txt{margin:0;font-size:17px;line-height:1.55;color:rgba(255,255,255,.82)}
+.landing .nc-fila{display:flex;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:16px}
+.landing .nc-fila span{flex:1;color:rgba(255,255,255,.75)}
+.landing .nc-ok{font-size:13px;font-weight:600;margin:-4px 0 4px}
+.landing .nc-caja{margin-top:6px;background:rgba(255,255,255,.06);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:4px;font-size:16px}
+.landing .nc-caja b{font-size:20px}
+.landing .nc-dato{font-size:24px;font-weight:700}
+.landing .nc-lista{margin:0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:14px;font-size:16px}
+.landing .nc-lista b{display:block;font-size:19px}
+.landing .nc-lista span{color:rgba(255,255,255,.75)}
+.landing .nc-pie{margin:auto 0 0;font-size:14px;color:rgba(255,255,255,.55)}
+@media (prefers-reduced-motion:reduce){.landing .noche-capa, .landing .noche-paso{transition:none}}
 
 .landing-raiz{width:1440px;max-width:none;overflow:visible}
 @media (max-width:1439px){.landing-raiz{margin:0}}
@@ -263,6 +320,24 @@ html[data-tema="gptadvisor"] .landing {--l-color:#6a4ff0;--l-fondo:#f6f6fa;--l-a
   .landing #permisos [style*="grid-template-columns:minmax(0,1.6fr)"] > div:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:1px 0 0 #ececf4}
   .landing #permisos [style*="grid-template-columns:minmax(0,1.6fr)"][style*="background:#f6f6fa"] > div:first-child{background:#f6f6fa}
   .landing #demo [style*="display:flex"]{justify-content:center}
+  /* la ficha de un fondo: primero el texto, después la conversación */
+  .landing #fondos > .fz-chat{order:2}
+  .landing #fondos [style*="grid-template-columns:repeat(2"]{grid-template-columns:minmax(0,1fr)!important}
+  /* la noche: el panel arriba, quieto, y los pasos pasan por debajo */
+  .landing .noche-rejilla{display:flex!important;flex-direction:column;margin-top:40px!important}
+  .landing .noche-panel{order:-1;top:76px;height:330px;z-index:2;margin-bottom:28px}
+  .landing .noche-capa{padding:22px 22px;gap:6px}
+  .landing .nc-grande{font-size:26px}
+  .landing .nc-fila{padding:8px 0;font-size:15px}
+  .landing .nc-txt,.landing .nc-lista{font-size:15px!important}
+  .landing .noche-capa .nc-pie{font-size:13px!important}
+  .landing .noche-paso{min-height:300px}
+  .landing .noche-paso b{font-size:26px}
+  .landing .noche-paso p{font-size:16px!important}
+  /* las cifras que cuentan, de dos en dos */
+  .landing .cuentas{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .landing .cuentas > div{padding:18px}
+  .landing .cuentas b{font-size:36px}
   /* el informe */
   .landing #informe > div:first-child{zoom:.6;height:560px}
   /* los móviles: un carrusel que se desliza */
