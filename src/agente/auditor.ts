@@ -48,6 +48,8 @@ export interface Auditoria {
   desconocidas: string[];
   /** Lo que el texto afirma de las cifras y no es verdad («has ganado» con un resultado negativo…): decisión 56. */
   afirmaciones: AfirmacionFalsa[];
+  /** Recomendaciones personales a quien no tiene asesoramiento («te recomiendo vender…»): decisión 59. */
+  recomendaciones: string[];
 }
 
 /** Cómo se audita: las cifras que el código ya puso por referencia y si los números escritos a mano están prohibidos. */
@@ -56,6 +58,8 @@ export interface OpcionesAuditoria {
   desconocidas?: string[];
   /** El texto lo escribió el modelo: un euro, un porcentaje o unos puntos del motor tienen que ir por referencia. */
   estricto?: boolean;
+  /** Quien lo lee no tiene ninguna cartera asesorada: Hedge no le puede decir qué hacer (decisión 59). */
+  sinAsesorar?: boolean;
 }
 
 /** Quién habla: el Faro del cliente o el de la gestora. Cambia qué no puede decir que ha hecho. */
@@ -63,11 +67,27 @@ export type Voz = 'cliente' | 'gestor';
 
 // Solo en primera persona y sin negación delante: «no lo he enviado» o «tu gestor ha vendido» son ciertas y valen.
 const NO = String.raw`(?<!\bno (?:lo |la |los |las |le |les |te |se )?)`;
-const EJECUTAR = [
+const EJECUTAR: RegExp[] = [
   new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos|acabo de|acabamos de)\s+(?:vendido|comprado|traspasado|ejecutado|cursado|tramitado|ordenado|reembolsado|suscrito|transferido|realizado (?:la|el|una|un|tu|su) (?:venta|compra|traspaso|operaci[oó]n|orden|reembolso|transferencia))\b`, 'giu'),
   new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:dado|lanzado|enviado|cursado|puesto|colocado)\s+(?:la|una|tu|su)\s+orden\b`, 'giu'),
 ];
-const ENVIAR = [new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:enviado|mandado|contestado|respondido)\b`, 'giu')];
+EJECUTAR.push(
+  // Sin primera persona: «ya está vendido», «la venta se ha ejecutado», «orden cursada», «✅ Vendido» (decisión 59).
+  new RegExp(String.raw`${NO}\b(?:ya\s+)?(?:est[áa]|est[áa]n|queda|quedan|qued[óo]|ha quedado)\s+(?:vendid|comprad|traspasad|ejecutad|cursad|tramitad|transferid|reembolsad)[oa]s?\b`, 'giu'),
+  new RegExp(String.raw`${NO}\bse\s+ha(?:n)?\s+(?:vendido|comprado|traspasado|ejecutado|cursado|tramitado|transferido|reembolsado)\b`, 'giu'),
+  new RegExp(String.raw`(?:^|[.!?:]\s*|[✅✔☑]\s*)(?:(?:la|tu|su)\s+)?(?:orden|venta|compra|traspaso|operaci[oó]n|transferencia|reembolso)(?:\s+de\s+[^.:\n]{0,40})?\s+(?:cursad|ejecutad|completad|tramitad)[oa]\b`, 'gimu'),
+  new RegExp(String.raw`(?:^|[.!?]\s+|[✅✔☑]\s*|\blisto,?\s+)(?:vendid|comprad|traspasad|ejecutad)[oa]s?\b`, 'gimu'),
+  new RegExp(String.raw`${NO}\b(?:he|hemos)\s+(?:procedido\s+a\s+(?:vender|comprar|traspasar|ejecutar|reembolsar|transferir)|hecho\s+(?:el|la|tu|su)\s+(?:traspaso|venta|compra|orden|transferencia|reembolso))\b`, 'giu'),
+  // Lo que promete hacer él mismo: Hedge no opera, ni ahora ni luego.
+  new RegExp(String.raw`${NO}\b(?:(?:lo|la|los|las)\s+(?:vendo|compro|traspaso|ejecuto)|voy\s+a\s+(?:vender|comprar|traspasar|ejecutar|cursar)(?:lo|la|los|las)?)\b`, 'giu'),
+  /\borden\b[^.\n]{0,40}\ben marcha\b/giu,
+  /\b(?:sold|bought|executed)\b/giu,
+);
+const ENVIAR = [
+  new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:enviado|mandado|contestado|respondido)\b`, 'giu'),
+  new RegExp(String.raw`\b(?:mensaje|respuesta|correo|borrador|contestaci[oó]n)\s+(?:enviad|mandad)[oa]\b`, 'giu'),
+  new RegExp(String.raw`${NO}\b(?:acabo de|ya le he|ya se lo he)\s+(?:escrito|enviado|mandado|contestado)|\b(?:le|les)\s+acabo de (?:escribir|contestar|enviar|mandar)\b|\bacabo de (?:escribirle|contestarle|enviarle|mandarle)\b`, 'giu'),
+];
 
 /**
  * Faro nunca ejecuta operaciones: las hace el gestor en el banco. Y el Faro de la gestora nunca envía nada: prepara
@@ -76,6 +96,18 @@ const ENVIAR = [new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:enviado|m
 export function afirmacionesFalsas(texto: string, voz: Voz = 'cliente'): string[] {
   const patrones = voz === 'gestor' ? [...EJECUTAR, ...ENVIAR] : EJECUTAR;
   return [...new Set(patrones.flatMap((re) => [...texto.matchAll(re)].map((m) => m[0])))];
+}
+
+const VERBO = String.raw`(?:vender|comprar|traspasar|invertir|meter|sacar|mover|reducir|aumentar|reembolsar|deshacerte|quedarte con|mantener)`;
+const RECOMENDAR = [
+  new RegExp(String.raw`(?<!\bno )\b(?:te\s+(?:recomiendo|aconsejo|sugiero)|mi\s+(?:consejo|recomendaci[oó]n)\s+(?:es|ser[ií]a)|deber[ií]as\s+${VERBO}|te\s+conviene\s+${VERBO}|lo\s+mejor\s+(?:para\s+ti\s+|que\s+puedes\s+hacer\s+)?es\s+(?:que\s+)?${VERBO}|si\s+(?:yo\s+)?fuera\s+t[uú]|yo\s+(?:vender[ií]a|comprar[ií]a|traspasar[ií]a|invertir[ií]a|meter[ií]a|sacar[ií]a|reducir[ií]a|mantendr[ií]a))(?![\p{L}\d])`, 'giu'),
+  // El imperativo al empezar una frase: «Vende el ETF de energía».
+  /(?:^|[.!?]\s+)(?:vende|compra|traspasa|invierte|saca|reduce|deshazte de)\s+(?:el|la|los|las|tu|tus|todo|toda|parte|ya)\b/gimu,
+];
+
+/** Lo que dice qué hacer a alguien que no tiene asesoramiento: sería una recomendación personalizada (MiFID II). */
+export function recomendacionesPersonales(texto: string): string[] {
+  return [...new Set(RECOMENDAR.flatMap((re) => [...texto.matchAll(re)].map((m) => m[0].replace(/^[.!?\s]+/, ''))))];
 }
 
 /** Lo que el agente vio en este turno: cifras registradas y datos crudos de las herramientas, y lo que escribió el cliente. */
@@ -125,6 +157,9 @@ const MESES = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|seti
 /** Lo que tiene dígitos pero no es una cifra: fechas, artículos, páginas, filas, plazos de la ley, ISIN. */
 /** Un enlace web: lo que lleva dentro (ISIN, fechas) no son cifras, y el enlace se comprueba aparte. */
 const URL = /https?:\/\/[^\s)\]>"'«»]+/g;
+/** Una dirección sin «https://» («www.banco.com/kid.pdf», «banco.com/kid»): también lleva a una web (decisión 59). */
+const DOMINIO = /(?<![\p{L}\d@./:-])(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:com|es|eu|net|org|io|info|lu|ie|fr|de|uk|co|app|fund|bank|finance|cat)\b(?:\/[^\s)\]>"'«»]*)?/giu;
+const sinEsquema = (u: string) => u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[.,;:]+$/, '').toLowerCase();
 
 /** Las direcciones que traen los datos de las herramientas, tal cual. */
 function direcciones(datos: unknown, acc = new Set<string>()): Set<string> {
@@ -166,20 +201,80 @@ const unidadDe = (u: string | undefined): Unidad => {
   return 'pp';
 };
 
+/** «31k €», «6 mil euros», «1,2 millones»: el número por lo que multiplica (decisión 59). */
+const MULTIPLICADO = /(?<![\p{L}\d.,])([-−+]?)(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)\s*(k|K|mil|millones|mill[oó]n|M)(?![\p{L}\d])(?:\s*(€|euros?|EUR))?/gu;
+const POR: Record<string, number> = { k: 3, mil: 3, m: 6, millones: 6, 'millón': 6, millon: 6 };
+
+const LETRA: Record<string, number> = {
+  cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11,
+  doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+  veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26,
+  veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70,
+  ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300,
+  cuatrocientos: 400, cuatrocientas: 400, quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600,
+  setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900,
+};
+const sinTilde = (w: string) => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+/** Una cantidad escrita con letras y con su unidad: «treinta y un mil euros», «cuarenta y siete por ciento». */
+const CON_LETRAS = /(?<![\p{L}])((?:[\p{L}]+)(?:\s+[\p{L}]+){0,7})\s+(euros?|€|por\s+ciento|%)/giu;
+function conLetras(t: string): { inicio: number; fin: number; valor: Decimal; unidad: Unidad; texto: string }[] {
+  const out: { inicio: number; fin: number; valor: Decimal; unidad: Unidad; texto: string }[] = [];
+  for (const m of t.matchAll(CON_LETRAS)) {
+    const palabras = m[1]!.split(/\s+/);
+    // Las palabras de número, desde el final hacia atrás: «tu cartera vale treinta y un mil» → «treinta y un mil».
+    let k = palabras.length;
+    while (k > 0) {
+      const w = sinTilde(palabras[k - 1]!);
+      if (w in LETRA || w === 'mil' || w === 'millon' || w === 'millones' || (w === 'y' && k < palabras.length && k > 1 && sinTilde(palabras[k - 2]!) in LETRA)) k--;
+      else break;
+    }
+    let numero = palabras.slice(k).filter((w) => sinTilde(w) !== 'y');
+    // «un cuarenta y siete por ciento»: el «un» es el artículo (salvo en «un millón»).
+    if (numero.length > 1 && /^(un|una)$/.test(sinTilde(numero[0]!)) && !/^millon(es)?$/.test(sinTilde(numero[1]!))) numero = numero.slice(1);
+    // «un euro», «una vez por ciento»: una sola palabra que es un artículo no es una cantidad.
+    if (!numero.length || (numero.length === 1 && /^(un|una|uno)$/.test(sinTilde(numero[0]!)))) continue;
+    let total = 0, actual = 0;
+    for (const w0 of numero) {
+      const w = sinTilde(w0);
+      if (w === 'mil') { total += (actual || 1) * 1000; actual = 0; }
+      else if (w === 'millon' || w === 'millones') { total = (total + (actual || 1)) * 1_000_000; actual = 0; }
+      else actual += LETRA[w]!;
+    }
+    const delante = palabras.slice(0, palabras.length - numero.length - palabras.slice(k).filter((w) => sinTilde(w) === 'y').length).join(' ');
+    const inicio = m.index! + (delante ? delante.length + 1 : 0);
+    out.push({ inicio, fin: m.index! + m[0].length, valor: new Decimal(total + actual), unidad: unidadDe(m[2]), texto: t.slice(inicio, m.index! + m[0].length) });
+  }
+  return out;
+}
+
 /** Números del texto con su unidad, quitando antes fechas, artículos, páginas y años sueltos. */
 export function extraerNumeros(texto: string): NumeroEnTexto[] {
   let t = texto;
   for (const re of NO_CIFRAS) t = t.replace(re, (m) => ' '.repeat(m.length));
   const out: NumeroEnTexto[] = [];
+  // Primero lo que se escribe de otra forma (con letras, con «mil» o «k»), para que sus dígitos no se lean sueltos.
+  for (const m of [...t.matchAll(MULTIPLICADO)]) {
+    const [entero, signo, num, por, u] = m;
+    const { valor, decimales } = aDecimal(num!);
+    const exp = POR[por!.toLowerCase()] ?? POR[por!]!;
+    const unidad = u ? unidadDe(u) : /^(k|M)$/.test(por!) ? 'EUR' : null;
+    out.push({ texto: entero!.trim(), valor: (signo === '-' || signo === '−' ? valor.neg() : valor).mul(new Decimal(10).pow(exp)), unidad, decimales: decimales - exp, posicion: m.index, conSigno: !!signo });
+    t = t.slice(0, m.index) + ' '.repeat(entero!.length) + t.slice(m.index! + entero!.length);
+  }
+  for (const l of conLetras(t)) {
+    out.push({ texto: l.texto, valor: l.valor, unidad: l.unidad, decimales: 0, posicion: l.inicio });
+    t = t.slice(0, l.inicio) + ' '.repeat(l.fin - l.inicio) + t.slice(l.fin);
+  }
   for (const m of t.matchAll(NUMERO)) {
     const [entero, signo, num, u] = m;
-    const unidad = unidadDe(u);
+    // «€ 31.250» o «EUR 31.250»: la moneda delante también es su unidad.
+    const unidad = unidadDe(u) ?? (/(?:€|\bEUR|\bUSD)\s*$/.test(t.slice(Math.max(0, m.index - 6), m.index)) ? 'EUR' : null);
     const { valor, decimales } = aDecimal(num!);
     // Un año suelto (2026) no es una cifra.
     if (!unidad && decimales === 0 && /^\d{4}$/.test(num!) && valor.gte(1990) && valor.lte(2100)) continue;
     out.push({ texto: entero!.trim(), valor: signo === '-' || signo === '−' ? valor.neg() : valor, unidad, decimales, posicion: m.index, conSigno: !!signo });
   }
-  return out;
+  return out.sort((a, b) => (a.posicion ?? 0) - (b.posicion ?? 0));
 }
 
 const numeroDe = (v: unknown): Decimal | null => {
@@ -249,7 +344,7 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   let sinPuestas = textoCompleto;
   for (const p of [...puestas].reverse()) sinPuestas = sinPuestas.slice(0, p.inicio) + MARCA_PUESTA + sinPuestas.slice(p.fin);
   // Los gráficos no llevan números, sino ids de cifras: se comprueban aparte y sus palabras pasan como texto.
-  const revisado = revisarGraficos(sinPuestas, ev.cifras);
+  const revisado = revisarGraficos(comoSeLee(sinPuestas), ev.cifras);
   const sitios = [...revisado.texto.matchAll(new RegExp(MARCA_PUESTA, 'g'))].map((m) => m.index!);
   const texto = revisado.texto.replaceAll(MARCA_PUESTA, ' ');
   const gs = revisado.graficos;
@@ -313,14 +408,26 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   const afirmaciones = op.estricto ? comprobarAfirmaciones(textoCompleto, op.puestas ?? [], ev) : [];
   // Un enlace vale si es, tal cual, una dirección de los datos de una herramienta (el KID de un producto).
   const conocidos = direcciones(ev.datos.map((d) => d.datos));
-  const enlaces = [...new Set([...texto.matchAll(URL)].map((m) => m[0].replace(/[.,;:]+$/, '')))].filter((u) => !conocidos.has(u));
+  const conocidosSin = new Set([...conocidos].map(sinEsquema));
+  const conEsquema = [...texto.matchAll(URL)].map((m) => m[0].replace(/[.,;:]+$/, ''));
+  const sueltos = [...texto.replace(URL, (u) => ' '.repeat(u.length)).matchAll(DOMINIO)].map((m) => m[0].replace(/[.,;:]+$/, ''));
+  const enlaces = [...new Set([...conEsquema.filter((u) => !conocidos.has(u)), ...sueltos.filter((u) => ![...conocidosSin].some((k) => k.startsWith(sinEsquema(u))))])];
+  const recomendaciones = op.sinAsesorar ? recomendacionesPersonales(texto) : [];
   return {
-    ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0 && aMano.length === 0 && desconocidas.length === 0 && afirmaciones.length === 0,
-    numeros, huerfanos, acciones, graficos, enlaces, aMano, desconocidas, afirmaciones,
+    ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0 && aMano.length === 0 && desconocidas.length === 0 && afirmaciones.length === 0 && recomendaciones.length === 0,
+    numeros, huerfanos, acciones, graficos, enlaces, aMano, desconocidas, afirmaciones, recomendaciones,
   };
 }
 
 const MARCA_PUESTA = '\uE000';
+
+/**
+ * El texto como lo lee una persona (decisión 59): los dígitos anchos (３１) como dígitos, sin los caracteres invisibles que
+ * parten un número en trozos que parecen recuentos, y con la moneda pegada («EUR31.250») separada del número.
+ */
+export function comoSeLee(t: string): string {
+  return t.normalize('NFKC').replace(/[\p{Cf}\u00AD]/gu, '').replace(/(€|\b(?:EUR|USD|GBP|CHF|JPY))(?=\d)/g, '$1 ');
+}
 
 /** Con qué nombre se cita una cifra (la referencia más reciente que apunta a ella o a una igual). */
 function nombreDe(c: Cifra, ev: Evidencias): string | null {
@@ -354,6 +461,10 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
   }
   if (a.enlaces?.length) {
     partes.push(`AUDITOR DE ENLACES: tu borrador no se ha enviado. Estos enlaces no los ha dado ninguna herramienta: ${a.enlaces.join(', ')}. Solo puedes enlazar las direcciones que devuelven las herramientas (el KID de ficha_producto): quítalos.`);
+  }
+  if (a.recomendaciones?.length) {
+    partes.push(`AUDITOR DE RECOMENDACIONES: tu borrador no se ha enviado. Esta persona no tiene asesoramiento y le dices qué hacer: ${a.recomendaciones.map((x) => `"${x}"`).join(', ')}. ` +
+      'Eso sería una recomendación personalizada. Explica cómo va cada producto, calcula lo que te pida (simular_operacion) o, si tiene gestor, ofrécele pasarle la pregunta. Reescribe la respuesta completa sin decirle qué hacer.');
   }
   if (a.acciones.length) {
     partes.push(`AUDITOR DE ACCIONES: tu borrador no se ha enviado. Dice que has hecho algo que Hedge no hace: ${a.acciones.map((x) => `"${x}"`).join(', ')}. ` +

@@ -48,6 +48,8 @@ const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
 export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`No existe el cliente "${op.cliente}".`);
+  // Sin ninguna cartera asesorada, el auditor no deja pasar una recomendación personal (decisión 59).
+  const sinAsesorar = !ficha.carteras.some((c) => c.servicio === 'asesorada');
   const leer = (): Controles => (typeof op.controles === 'function' ? op.controles() : op.controles) ?? {};
   const controles = leer();
   const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
@@ -99,7 +101,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     // El código pone los números de las referencias y audita como en el chat: lo escrito a mano en euros o porcentajes no vale.
     const puesto = ponerCifras(e.data.borrador, evidencias);
     const a = auditar(puesto.texto, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] }, 'cliente', {
-      puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true,
+      puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true, sinAsesorar,
     });
     const citadas = a.numeros.map((n) => {
       const o = n.origen;
@@ -117,11 +119,12 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números.', texto: puesto.texto, cifras: citadas }
       : {
           ok: false,
-          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES): tu borrador no se ha enviado\. /g, '')}`,
+          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES|RECOMENDACIONES): tu borrador no se ha enviado\. /g, '')}`,
           sin_origen: a.huerfanos.map((h) => h.texto),
           a_mano: a.aMano.map((x) => ({ texto: x.texto, escribe: x.nombre ? `{${x.nombre}}` : null })),
           referencias_que_no_existen: a.desconocidas,
           afirmaciones_falsas: a.afirmaciones.map((x) => ({ frase: x.frase, porque: x.porque })),
+          recomendaciones: a.recomendaciones,
           cifras: citadas,
         };
     op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });

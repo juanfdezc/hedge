@@ -19,7 +19,7 @@ import { escribirCifra, type Puesta } from './referencias';
  * - dirección: «sube / bajaría / se reduce … del A al B»;
  * - extremo: «el mayor / la que más … A» (o «menor / la que menos»): A tiene que ser la mayor (o la menor) de su familia.
  */
-export const VERSION_AFIRMACIONES = '2026-12-13.a1';
+export const VERSION_AFIRMACIONES = '2026-12-13.a2';
 
 export type TipoAfirmacion = 'signo' | 'comparacion' | 'proporcion' | 'aproximacion' | 'direccion' | 'extremo';
 
@@ -154,7 +154,9 @@ function aproximaciones(frase: string, tokens: Token[], anotar: Anotar, vista: V
   return usados;
 }
 
-const COMPARA = /\b(?:(más|menos|casi)\s+(?:del?|que)\s+(?:el\s+|la\s+)?(doble|triple|cu[áa]druple|mitad)|(m[áa]s|menos|mayor(?:es)?|menor(?:es)?|superior(?:es)?|inferior(?:es)?|por encima|por debajo|supera\w*)|(?:el|la)\s+(doble|triple|cu[áa]druple|mitad))\b/i;
+const COMPARA = /\b(?:(más|menos|casi)\s+(?:del?|que)\s+(?:el\s+|la\s+)?(doble|triple|cu[áa]druple|mitad)|(m[áa]s|menos|mayor(?:es)?|menor(?:es)?|superior(?:es)?|inferior(?:es)?|por encima|por debajo|supera\w*|deja\s+atr[áa]s|le\s+gana|aventaja|adelanta|por\s+detr[áa]s|queda\s+(?:por\s+)?detr[áa]s)|(?:el|la)\s+(doble|triple|cu[áa]druple|mitad)|(dobla|duplica|triplica|cuadruplica))\b/i;
+/** Verbos que ya dicen la proporción: «A dobla a B». */
+const VERBO_MULTIPLO: Record<string, string> = { dobla: 'doble', duplica: 'doble', triplica: 'triple', cuadruplica: 'cuádruple' };
 
 /** «A … más que B», «A, por encima del B», «A, más del doble que B», «A, la mitad que B». */
 function comparaciones(frase: string, tokens: Token[], aprox: Set<Token>, anotar: Anotar, vista: Vista) {
@@ -180,23 +182,24 @@ function comparaciones(frase: string, tokens: Token[], aprox: Set<Token>, anotar
     if (/^\s*$/.test(entre.slice(0, m.index))) continue;
     // Lo que sigue a la palabra tiene que llevar a B: «que», «a», «al», «de», «del», «frente a»…
     const resto = entre.slice(m.index + m[0].length);
-    if (!/^\s*(?:(?:que|a|al|a la|de|del|de la|frente a|frente al)\b[^⟨]{0,40})?$/i.test(resto) && !/^supera/i.test(m[0])) continue;
+    if (!/^\s*(?:(?:que|a|al|a la|de|del|de la|frente a|frente al)\b[^⟨]{0,40})?$/i.test(resto) && !/^(?:supera|aventaja|adelanta|dobla|duplica|triplica|cuadruplica)/i.test(m[0])) continue;
     const va = valor(a.p);
     const vb = valor(b.p);
     const [ta, tb] = [leer(a.p), leer(b.p)];
-    vista(m[1] || m[4] ? 'proporcion' : 'comparacion');
-    if (m[1] || m[4]) {
-      const k = MULTIPLO[(m[2] ?? m[4])!.toLowerCase()]!;
+    const veces = m[2] ?? m[4] ?? (m[5] ? VERBO_MULTIPLO[m[5].toLowerCase()] : undefined);
+    vista(veces ? 'proporcion' : 'comparacion');
+    if (veces) {
+      const k = MULTIPLO[veces.toLowerCase()]!;
       const objetivo = vb.times(k);
       const que = m[1]?.toLowerCase();
       const ok = que === 'más' ? va.gt(objetivo) : que === 'menos' ? va.lt(objetivo)
         : que === 'casi' ? va.lt(objetivo) && va.gte(objetivo.times(0.85))
         : va.minus(objetivo).abs().lte(objetivo.abs().times(0.1));
-      if (!ok) anotar('proporcion', frase, `${ta} no es ${que ? `${que} ` : ''}${k.eq(0.5) ? 'la mitad' : `el ${(m[2] ?? m[4])!.toLowerCase()}`} de ${tb}`);
+      if (!ok) anotar('proporcion', frase, `${ta} no es ${que ? `${que} ` : ''}${k.eq(0.5) ? 'la mitad' : `el ${veces.toLowerCase()}`} de ${tb}`);
       continue;
     }
     const palabra = m[3]!.toLowerCase();
-    const mayor = /^(m[áa]s|mayor|superior|por encima|supera)/.test(palabra);
+    const mayor = /^(m[áa]s|mayor|superior|por encima|supera|deja|le\s+gana|aventaja|adelanta)/.test(palabra);
     if (mayor ? !va.gt(vb) : !va.lt(vb)) anotar('comparacion', frase, `${ta} no es ${mayor ? 'más' : 'menos'} que ${tb}`);
   }
 }
