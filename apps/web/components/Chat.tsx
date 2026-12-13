@@ -3,6 +3,7 @@
 import type { Sugerencia } from 'faro/agente';
 import { eur, nivel, pct } from 'faro/formato';
 import { useRouter } from 'next/navigation';
+import Decimal from 'decimal.js';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { type DefGrafico, Grafico } from './Grafico';
 import { BotonesFaro } from './ConsolaGestora';
@@ -72,11 +73,14 @@ function conNombres(texto: string, nombres: Record<string, string>): string {
  * ("28.910"). Una cifra entera ("25") solo tiene la exacta: así el «25 %» de una probabilidad no se lo lleva un −25,0 %.
  */
 function formas(c: CifraCitada): { f: string; exacta: boolean }[] {
-  const neg = c.valor.startsWith('-');
-  const [ent = '', dec = ''] = (neg ? c.valor.slice(1) : c.valor).split('.');
-  const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const f = dec ? [{ f: `${miles},${dec}`, exacta: true }, { f: miles, exacta: false }] : [{ f: miles, exacta: true }];
-  return f.filter((x) => x.f.length >= 2);
+  const v = new Decimal(c.valor).abs();
+  const dec = c.valor.split('.')[1]?.length ?? 0;
+  // La exacta y después cada redondeo que se puede leer (3,97 → «4,0» y «4»), de la mitad hacia arriba como el formato.
+  const f = Array.from({ length: dec + 1 }, (_, i) => {
+    const [ent = '', d] = v.toFixed(dec - i, Decimal.ROUND_HALF_UP).split('.');
+    return { f: ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d ? `,${d}` : ''), exacta: i === 0 };
+  });
+  return f.filter((x, i) => f.findIndex((y) => y.f === x.f) === i);
 }
 
 /** La cifra como se lee: «28.910,04 €», «79,0 %». */
@@ -121,7 +125,10 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
       if (marcadas.has(c.id)) continue;
       for (const { f } of formas(c).filter((x) => x.exacta === exacta)) {
         // Con su signo delante (+4.710,04 €), para que no se quede suelto al partir la línea.
-        const re = new RegExp(`(?<![\\d.,/])[+−-]?${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))?`);
+        // El signo tiene que cuadrar: una cifra positiva no se lleva un «−4,0 %» ni una negativa un «4,0 %» sin signo.
+        const signo = c.valor.startsWith('-') ? '[−-]?' : '\\+?';
+        // Un solo dígito («2 %») solo con su unidad: suelto podría ser cualquier cosa.
+        const re = new RegExp(`(?<![\\d.,/+−-])${signo}${f.replace(/[.]/g, '\\.')}(?![\\d/]|,\\d)(\\s?(?:€|%|pp))${f.length < 2 ? '' : '?'}`);
         const m = re.exec(t);
         if (!m) continue;
         marcadas.add(c.id);

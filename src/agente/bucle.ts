@@ -8,7 +8,7 @@ import {
   type MensajeHilo, type ResultadoHerramienta,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
-import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from './auditor';
+import { type Auditoria, auditar, avisoAuditor, enOrdenDelTexto, type Evidencias, type Voz } from './auditor';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 
@@ -243,6 +243,7 @@ interface Puesto {
 
 async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void }, p: Puesto): Promise<Respuesta> {
   const t0 = Date.now();
+  conv.evidencias.turno = conv.evidencias.cifras.length;
   const emitir = op.alEvento ?? (() => {});
   const tools: BetaTool[] = p.herramientas.map((h) => ({
     name: h.nombre, description: h.descripcion, input_schema: esquemaEstricto(h.esquema) as BetaTool['input_schema'], strict: true, eager_input_streaming: true,
@@ -261,7 +262,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
     const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
     // Una herramienta repetida en la conversación vuelve a registrar sus cifras: cada una se cita una vez, la más reciente.
     const citadas = new Map(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
-    const respuesta = { texto, cifrasCitadas: [...citadas.values()], auditoria, traza };
+    const respuesta = { texto, cifrasCitadas: enOrdenDelTexto([...citadas.values()], auditoria), auditoria, traza };
     emitir({ tipo: 'fin', respuesta });
     return respuesta;
   };

@@ -4,7 +4,7 @@ import {
   type Canal, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
-import { auditar } from './auditor';
+import { auditar, enOrdenDelTexto } from './auditor';
 import { bloqueDe } from './graficos';
 import type { Conversacion, Evento, Opcion, Respuesta } from './bucle';
 import { APERTURA, type Novedades } from './prompt';
@@ -626,16 +626,16 @@ const IDONEIDAD: Plantilla = {
     const conc = d.concentracion as Obj | undefined;
     const dentro = d.volatilidad.dentro && d.liquidez.dentro && d.todosIdoneos && conc?.cumple !== false;
     const filas: string[][] = [
-      ['Volatilidad (cuánto sube y baja)', `hasta ${pct(d.volatilidad.maxima)}`, pct(d.volatilidad.cartera), d.volatilidad.dentro ? 'Dentro' : 'Por encima'],
+      ['Volatilidad', `hasta ${pct(d.volatilidad.maxima)}`, pct(d.volatilidad.cartera), d.volatilidad.dentro ? 'Dentro' : 'Por encima'],
       ['Liquidez', Number(d.liquidez.minima) === 0 ? 'sin mínimo' : `al menos ${pct(d.liquidez.minima)}`, pct(d.liquidez.cartera), d.liquidez.dentro ? 'Dentro' : 'Por debajo'],
     ];
-    if (d.sostenibilidad) filas.push(['Sostenibilidad (lo que cumple tu preferencia)', `«${d.sostenibilidad.test}»`, pct(d.sostenibilidad.cartera), '—']);
-    if (conc) filas.push(['Peso de un solo emisor', conc.maximoPorEmisor ? `hasta ${pct(conc.maximoPorEmisor)}` : 'con límite', conc.incumplen.length ? `${conc.incumplen.length} lo pasa${conc.incumplen.length > 1 ? 'n' : ''}` : 'ninguno lo pasa', conc.cumple ? 'Dentro' : 'Fuera']);
+    if (d.sostenibilidad) filas.push(['Sostenibilidad', `«${d.sostenibilidad.test}»`, pct(d.sostenibilidad.cartera), '—']);
+    if (conc) filas.push(['Un solo emisor', conc.maximoPorEmisor ? `hasta ${pct(conc.maximoPorEmisor)}` : 'con límite', conc.incumplen.length ? `${conc.incumplen.length} lo pasa${conc.incumplen.length > 1 ? 'n' : ''}` : 'ninguno', conc.cumple ? 'Dentro' : 'Fuera']);
     const partes = [
       `${dentro ? 'Sí.' : 'No del todo.'} Según el informe del banco, tu ${minus(d.cartera)} ${dentro ? 'cumple' : 'no cumple en todo'} tu test de idoneidad${d.fechaTest ? ` del ${fecha(d.fechaTest)}` : ''}${d.perfilRiesgo ? `, con un perfil de riesgo ${String(d.perfilRiesgo).replace('/', ' de ')}` : ''}:`,
       tabla(['', 'Tu test', 'Tu cartera', ''], filas, [1, 2]),
     ];
-    if (d.volatilidad.dentro) partes.push(`Tu cartera se mueve menos de lo que admite tu perfil: le quedan ${puntos(d.volatilidad.margen)} puntos de volatilidad hasta el máximo.`);
+    if (d.volatilidad.dentro) partes.push(`La volatilidad dice cuánto sube y baja tu cartera. La tuya se mueve menos de lo que admite tu perfil: le quedan ${puntos(d.volatilidad.margen)} puntos hasta el máximo.`);
     partes.push(d.todosIdoneos ? 'Y el banco considera idóneos para ti todos los productos que tienes.' : `El banco marca como no idóneos estos productos: ${d.noIdoneos.join('; ')}.`);
     partes.push('Es la evaluación del propio banco con los datos de tu test. Si tu situación ha cambiado (ingresos, plazos, lo que estás dispuesto a perder), conviene repetirlo con tu gestora.');
     return partes.join('\n\n');
@@ -905,6 +905,7 @@ async function turnoFijo(
 ): Promise<Respuesta> {
   const t0 = Date.now();
   const emitir = op.alEvento ?? (() => {});
+  conv.evidencias.turno = conv.evidencias.cifras.length;
   conv.mensajes.push({ role: 'user', content: t.pregunta });
   if (!t.apertura) conv.evidencias.usuario.push(t.pregunta);
   const traza: Respuesta['traza'] = {
@@ -953,7 +954,7 @@ async function turnoFijo(
   traza.ms = Date.now() - t0;
   const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
   const citadas = new Map<string, Cifra>(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
-  const respuesta: Respuesta = { texto, cifrasCitadas: [...citadas.values()], auditoria, traza };
+  const respuesta: Respuesta = { texto, cifrasCitadas: enOrdenDelTexto([...citadas.values()], auditoria), auditoria, traza };
   emitir({ tipo: 'fin', respuesta });
   return respuesta;
 }

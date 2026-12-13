@@ -1,5 +1,5 @@
 import {
-  llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestor,
+  llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
   responderCliente, responderPlantilla, responderPlantillaGestor, textoOferta,
 } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
         if (novedades) await responderApertura(conv, novedades, delCliente);
         // La ficha de un producto se pide desde el panel: en la historia queda con el nombre que vio el cliente.
         else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, { ...delCliente, ...(/^(ficha|cita):/.test(fija) && pregunta && pregunta.length <= 200 ? { pregunta } : {}) }));
-        else if (gestora) await responderGestor(conv, pregunta, deLaGestora);
+        else if (gestora) await responderGestora(conv, pregunta, deLaGestora);
         // Lo escrito: si el código reconoce la pregunta, plantilla sin modelo; si no, Claude.
         else await responderCliente(conv, pregunta, delCliente);
         if (fin) {

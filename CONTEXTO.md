@@ -414,6 +414,11 @@ Decisión §51.
 - Plantillas: `escenarios` (cliente, botón y escrita) y `vigia` (gestora, botón). Cifra nueva con unidad `nivel` y `nivel()` en `faro/formato`.
 - Evals nuevos del agente: `escenarios-crisis` y `gestora-senales`.
 - Las tablas del chat tienen menos aire en el móvil (≤480 px).
+- **Auditoría con Playwright de los bloques 1 y 2** (13/12): ninguna respuesta bloqueada ni error en consola. Arreglado:
+  - el auditor elige entre cifras que encajan por su signo, después por las de este turno (`Evidencias.turno`) y después por la exacta;
+  - el chat las subraya en el orden del texto (`enOrdenDelTexto`), con su signo y con su redondeo (3,97 → «4,0»);
+  - lo que la gestora escribe igual que un botón lo contesta la plantilla (`responderGestora`);
+  - en el móvil caben la tabla de idoneidad y la cabecera con tres servicios (solo los puntos de color).
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 
@@ -481,4 +486,7 @@ Decisión §51.
 - **Una señal definida como «otra caída del 10 %» está a un 10 % por definición:** el umbral de «cerca» tiene que ser menor que eso.
 - **Dos cifras que valen lo mismo sin signo** (una probabilidad del 25 % y una caída del −25,0 %): el auditor cita la del mismo signo, y el chat solo subraya una cifra entera en su forma exacta.
 - **Una tabla de cuatro columnas con euros no cabe en 375 px** si una celda dice «de … a …»: separa lo peor y lo mejor en columnas.
+- **El auditor elegía mal entre cifras de turnos distintos:** «+3,9 %» del escenario se citaba como la rentabilidad del año, que salió en la pregunta anterior. Entre las que encajan, primero el signo escrito, luego las del turno y luego la exacta.
+- **El chat buscaba cada cifra en el texto por su cuenta:** sin signo ni redondeo, un +4,0 % se quedaba con el «−4,0 %» de otra línea. Las cifras van en el orden del texto y el signo tiene que cuadrar.
+- **Un hueco entre elementos de ancho cero también cuenta en un flex:** la cabecera del móvil se salía 13 px por los `gap` de dos elementos vacíos.
 

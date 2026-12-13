@@ -29,7 +29,7 @@ export default async function Cliente() {
     <div className="app">
       <Cabecera titulo="Orvenza Banca Privada" nombre={u.nombre} iniciales={u.iniciales}>
         {ficha.carteras.map((k) => (
-          <span key={k.id} className="pildora mono">
+          <span key={k.id} className="pildora mono" title={k.nombre}>
             <span className="punto" style={{ background: k.servicio === 'asesorada' ? 'var(--acento)' : k.servicio === 'discrecional' ? 'var(--tinta)' : 'var(--cian)' }} />
             {SERVICIO[k.servicio].toUpperCase()}{k.servicioSupuesto ? ' (SUPUESTO)' : ''}
           </span>

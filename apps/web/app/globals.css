@@ -348,8 +348,10 @@ button { font-family: inherit; }
   .linea-hero { height: 90px; }
   /* La cabecera en una línea: la marca, el servicio y quién ha entrado. */
   .titulo-cabecera { display: none; }
-  .app > .cabecera { min-height: 64px; flex-wrap: nowrap; }
+  .app > .cabecera { min-height: 64px; flex-wrap: nowrap; gap: 8px; }
   .app > .cabecera .pildora { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Con varias carteras no caben los nombres de los servicios: queda el punto de color de cada una (el texto sigue para el lector de pantalla). */
+  .app > .cabecera .pildora:has(+ .pildora), .app > .cabecera .pildora + .pildora { flex: none; font-size: 0; gap: 0; padding: 0 10px; }
 }
 
 /* Consola de la gestora: las tres cifras del día y las tarjetas «Para revisar». */

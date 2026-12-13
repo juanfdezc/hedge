@@ -161,4 +161,24 @@ describe('a qué cifra se atribuye un número', () => {
     const a = auditar('Con un 25 % de probabilidad, la bolsa caería un −25,0 %.', ev);
     expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'adverso.probabilidad' }, { tipo: 'cifra', id: 'adverso.rv.desde' }]);
   });
+
+  it('con signo escrito, antes la de su signo que la que vale exactamente eso', () => {
+    const ev = { cifras: [
+      { id: 'central.rf.hasta', etiqueta: 'Renta fija en el central, lo mejor', valor: '4.0', unidad: '%' as const, evidencias: [] },
+      { id: 'asesorada.adverso.hasta', etiqueta: 'La asesorada en el adverso, lo mejor', valor: '-3.97', unidad: '%' as const, evidencias: [] },
+    ], datos: [], usuario: [] };
+    const a = auditar('Adverso, de −6,7 % a −4,0 %. La renta fija, de +3,0 % a +4,0 %.', ev);
+    expect(a.numeros.filter((n) => n.texto.includes('4,0')).map((n) => n.origen)).toEqual([
+      { tipo: 'cifra', id: 'asesorada.adverso.hasta' }, { tipo: 'cifra', id: 'central.rf.hasta' },
+    ]);
+  });
+
+  it('antes la cifra de esta respuesta que una de un turno anterior', () => {
+    const ev = { cifras: [
+      { id: 'anio.rentabilidad', etiqueta: 'Rentabilidad en el año', valor: '3.9', unidad: '%' as const, evidencias: [] },
+      { id: 'asesorada.central.hasta', etiqueta: 'La asesorada en el central, lo mejor', valor: '3.93', unidad: '%' as const, evidencias: [] },
+    ], datos: [], usuario: [], turno: 1 };
+    const a = auditar('Central, hasta un +3,9 %.', ev);
+    expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'asesorada.central.hasta' }]);
+  });
 });

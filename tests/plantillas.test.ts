@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  type Llamar, MODELO_PLANTILLA, nuevaConversacion, plantillaCliente, responder, responderApertura, responderPlantilla, responderPlantillaGestor,
+  type Llamar, MODELO_PLANTILLA, nuevaConversacion, plantillaCliente, responder, responderApertura, responderGestora, responderPlantilla, responderPlantillaGestor,
   sugerenciasCliente, sugerenciasGestora,
 } from '../src/agente';
 import { DatosLocales } from '../src/herramientas';
@@ -230,7 +230,7 @@ describe('respuestas fijas con el informe del banco (decisión 50)', () => {
     expect(anio.texto).toContain('```grafico');
     const t = await responderPlantilla(nuevaConversacion(), 'idoneidad', op('cliente-b'));
     expect(t.texto).toMatch(/^Sí\./);
-    expect(t.texto).toContain('3,6 puntos de volatilidad');
+    expect(t.texto).toContain('le quedan 3,6 puntos hasta el máximo');
     const d = await responderPlantilla(nuevaConversacion(), 'divisas', op('cliente-b'));
     expect(d.texto).toContain('465.891,25 €');
     const m = await responderPlantilla(nuevaConversacion(), 'mercado', op('cliente-b'));
@@ -262,6 +262,14 @@ describe('escenarios y señales sin modelo (decisión 51)', () => {
     expect(r.texto).toContain('cliente-b: 39.245,73 € en yenes');
     expect(r.texto).toContain('| Nueva escalada en Ormuz | 92,92 | 105 | 13,0 % |');
     expect(r.texto).toContain('la señal convoca un comité extraordinario');
+  });
+
+  it('si la gestora escribe tal cual la pregunta de un botón, contesta la respuesta fija, sin modelo', async () => {
+    const llamar: Llamar = async () => { throw new Error('no debería llamar al modelo'); };
+    const conv = nuevaConversacion();
+    const r = await responderGestora(conv, '¿cómo están las señales del comité', { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-13', llamar });
+    expect(r.texto).toContain('**Intervención en el yen** (cerca)');
+    expect(conv.carril).toBe('fijo');
   });
 });
 

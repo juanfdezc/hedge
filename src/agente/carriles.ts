@@ -1,6 +1,6 @@
-import { type Conversacion, type OpcionesAgente, type Respuesta, responder } from './bucle';
+import { type Conversacion, type OpcionesAgente, type OpcionesGestor, type Respuesta, responder, responderGestor } from './bucle';
 import { reconocerBoton, reconocerPregunta } from './intencion';
-import { plantillaValida, responderPlantilla, responderTemaCita, sugerenciasCliente } from './plantillas';
+import { plantillaValida, responderPlantilla, responderPlantillaGestor, responderTemaCita, sugerenciasCliente, sugerenciasGestora } from './plantillas';
 
 /**
  * Lo que el cliente escribe, por el carril que toca. Si el código reconoce la pregunta (ver `intencion.ts`), la responde una
@@ -25,3 +25,16 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
   delete conv.pendiente;
   return r;
 }
+
+/**
+ * Lo que escribe la gestora. Si es, tal cual, la pregunta de uno de sus botones («¿Cómo están las señales del comité?»), la
+ * responde la plantilla, sin modelo, como si lo hubiera pulsado. Lo demás, al modelo.
+ */
+export async function responderGestora(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
+  const boton = reconocerBoton(pregunta, sugerenciasGestora());
+  if (boton) return responderPlantillaGestor(conv, boton, op);
+  const r = await responderGestor(conv, pregunta, op);
+  conv.carril = 'modelo';
+  return r;
+}
+

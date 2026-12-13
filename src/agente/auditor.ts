@@ -14,6 +14,8 @@ export interface NumeroEnTexto {
   decimales: number;
   /** Dónde empieza en el texto. */
   posicion?: number;
+  /** Si el texto le pone signo («+3,9 %», «−4,0 %»): entonces solo encaja con una cifra de ese signo, si la hay. */
+  conSigno?: boolean;
 }
 
 export type Origen =
@@ -66,6 +68,8 @@ export interface Evidencias {
   usuario: string[];
   /** Lo que ha escrito su gestor (Faro puede repetirlo diciendo que lo dice el gestor). */
   gestor?: string[];
+  /** Dónde empiezan las cifras de este turno: entre dos que encajan, gana la de esta respuesta sobre una de antes. */
+  turno?: number;
 }
 
 /** Constantes de la ley que el agente puede citar sin herramienta: tipos y tramos del ahorro, retención. */
@@ -152,7 +156,7 @@ export function extraerNumeros(texto: string): NumeroEnTexto[] {
     const { valor, decimales } = aDecimal(num!);
     // Un año suelto (2026) no es una cifra.
     if (!unidad && decimales === 0 && /^\d{4}$/.test(num!) && valor.gte(1990) && valor.lte(2100)) continue;
-    out.push({ texto: entero!.trim(), valor: signo === '-' || signo === '−' ? valor.neg() : valor, unidad, decimales, posicion: m.index });
+    out.push({ texto: entero!.trim(), valor: signo === '-' || signo === '−' ? valor.neg() : valor, unidad, decimales, posicion: m.index, conSigno: !!signo });
   }
   return out;
 }
@@ -179,6 +183,29 @@ function numerosDeDatos(datos: unknown, acc: Decimal[] = []): Decimal[] {
   return acc;
 }
 
+/**
+ * Entre las cifras que encajan con un número, la que se cita. Por orden:
+ * 1. la de su signo, si el texto lo escribe («−4,0 %» es la caída de la cartera, no el +4 % de la renta fija);
+ * 2. la de esta respuesta, antes que una de un turno anterior (el +3,9 % del escenario, no el del año);
+ * 3. la que vale exactamente eso («1,9 %» con 1,9 y con 1,91);
+ * y, si siguen empatadas, la primera.
+ */
+function elegirCifra(n: NumeroEnTexto, ev: Evidencias): Cifra | undefined {
+  const inicio = ev.turno ?? 0;
+  let mejor: { c: Cifra; r: number[] } | undefined;
+  ev.cifras.forEach((c, i) => {
+    if (!unidadCompatible(n.unidad, c.unidad)) return;
+    const v = new Decimal(c.valor);
+    if (!encaja(n, v)) return;
+    const mismoSigno = !n.conSigno || v.isZero() || v.isNeg() === n.valor.isNeg();
+    const r = [mismoSigno ? 0 : 1, i >= inicio ? 0 : 1, v.eq(n.valor) ? 0 : v.abs().eq(n.valor.abs()) ? 1 : 2];
+    // Orden lexicográfico; en empate se queda la primera, la que la herramienta da como principal.
+    const k = mejor ? r.findIndex((x, j) => x !== mejor!.r[j]) : -1;
+    if (!mejor || (k !== -1 && r[k]! < mejor.r[k]!)) mejor = { c, r };
+  });
+  return mejor?.c;
+}
+
 /** El número del texto representa este valor, con el redondeo que se ve en el texto (y sin importar el signo). */
 function encaja(n: NumeroEnTexto, v: Decimal): boolean {
   const tol = new Decimal(10).pow(-n.decimales).div(2).add(n.unidad === 'EUR' ? '0.005' : '0.0001');
@@ -201,9 +228,7 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   const gestor = (ev.gestor ?? []).flatMap(extraerNumeros);
   const numeros = extraerNumeros(texto).map((n): Comprobacion => {
     // Si varias cifras encajan al redondear («1,9 %» con 1,9 y con 1,91), la que vale exactamente eso: es la que se cita.
-    const encajan = ev.cifras.filter((c) => unidadCompatible(n.unidad, c.unidad) && encaja(n, new Decimal(c.valor)));
-    // Entre varias que encajan, la que vale exactamente eso, y mejor con su signo («−25 %» es la caída, no la probabilidad del 25 %).
-    const cifra = encajan.find((c) => new Decimal(c.valor).eq(n.valor)) ?? encajan.find((c) => new Decimal(c.valor).abs().eq(n.valor.abs())) ?? encajan[0];
+    const cifra = elegirCifra(n, ev);
     if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     const norma = enFraseFiscal(texto, n.posicion) ? NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor)) : undefined;
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
@@ -248,3 +273,11 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
   }
   return partes.join('\n\n');
 };
+
+/** Las cifras citadas en el orden en que salen en el texto (las de los gráficos, al final): el chat las subraya en ese orden. */
+export function enOrdenDelTexto<C extends { id: string }>(cifras: C[], a: Auditoria): C[] {
+  const orden = new Map<string, number>();
+  a.numeros.forEach((n, i) => { if (n.origen?.tipo === 'cifra' && !orden.has(n.origen.id)) orden.set(n.origen.id, i); });
+  return [...cifras].sort((x, y) => (orden.get(x.id) ?? Infinity) - (orden.get(y.id) ?? Infinity));
+}
+
