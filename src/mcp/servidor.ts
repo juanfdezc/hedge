@@ -10,7 +10,7 @@ import { VERSION_MOTOR } from '../motor';
 import { instruccionesFaro, promptFaro } from './instrucciones';
 
 /** Herramientas que no escriben nada: el harness puede llamarlas sin pedir permiso. */
-const SOLO_LECTURA = new Set(['resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'comprobar_cifras']);
+const SOLO_LECTURA = new Set(['resumen_cartera', 'posiciones', 'movimientos', 'rentabilidad', 'fiscalidad', 'comparar_con_modelo', 'simular_operacion', 'objetivos', 'comprobar_cifras']);
 
 /** El auditor del chat, como herramienta: por MCP el bucle es del harness y la auditoría hay que pedirla. */
 const COMPROBAR = {

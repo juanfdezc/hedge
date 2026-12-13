@@ -573,8 +573,8 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
 
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
-      // informe_del_banco, escenarios_banco y las de la Renta van detrás de todas.
-      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal'].includes(n));
+      // informe_del_banco, escenarios_banco, las de la Renta y las de la memoria van detrás de todas.
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal', 'objetivos', 'apuntar_objetivo', 'olvidar_objetivo'].includes(n));
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
       expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
@@ -668,7 +668,7 @@ describe('informe_del_banco: lo que trae el informe más allá de las posiciones
 
 describe('informe_del_banco solo se ofrece a quien tiene informe', () => {
   it('está al final del catálogo del cliente B y no en el de Lucía', async () => {
-    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).slice(-2)).toEqual(['informe_del_banco', 'escenarios_banco']);
+    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).slice(-5, -3)).toEqual(['informe_del_banco', 'escenarios_banco']);
     expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre)).not.toContain('informe_del_banco');
   });
 });
@@ -761,7 +761,107 @@ describe('la Renta, con todas las carteras juntas (LIRPF arts. 49 y 52)', () => 
     expect(b.ok).toBe(false);
     const sin = await llamar('lucia-m', 'cierre_fiscal', {}, { hoy, controles: { fiscalidad: false } });
     expect(sin.ok).toBe(false);
-    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre).slice(-2)).toEqual(['borrador_renta', 'cierre_fiscal']);
+    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre).slice(-5, -3)).toEqual(['borrador_renta', 'cierre_fiscal']);
   });
 });
 
+
+describe('memoria con propósito (decisión 60): objetivos, compromisos y notas', async () => {
+  const { ejecutarHerramientaGestor, catalogoGestor } = await import('../src/herramientas');
+  const HOY = '2026-12-13';
+  // Un DatosLocales propio: estos tests apuntan y olvidan, y no deben verlo los demás.
+  const propio = async () => DatosLocales.crear(undefined, { memoria: null });
+  const de = (d: DatosLocales, cliente: string, nombre: string, entrada: unknown = {}) => ejecutarHerramienta(nombre, entrada, { datos: d, cliente, hoy: HOY });
+  const gestora = (d: DatosLocales, nombre: string, entrada: unknown = {}) =>
+    ejecutarHerramientaGestor(nombre, entrada, { datos: d, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'], hoy: HOY });
+  const datosDe = (r: ResultadoHerramienta) => ok(r).datos as Record<string, any>;
+
+  it('Lucía: la meta va al día, la aportación falló en agosto y la matrícula no la cubre su liquidez', async () => {
+    const d = await propio();
+    const r = await de(d, 'lucia-m', 'objetivos');
+    const [meta, aporta, retira] = datosDe(r).objetivos;
+    expect(meta).toMatchObject({ tipo: 'meta', estado: 'al_dia', valor: '28910.04', falta: '11089.96', alMes: '426.54', meses: '26' });
+    expect(aporta).toMatchObject({ tipo: 'aportacion', cumplidos: '9', incumplidos: '1', total: '5700.00' });
+    expect(aporta.periodos.find((p: any) => p.estado === 'no_cumple')).toMatchObject({ aportado: '300.00' });
+    expect(retira).toMatchObject({ tipo: 'retirada', estado: 'no_cubierta', liquidez: '927.00', falta: '2073.00', atencion: true });
+    // Cada cifra con su fuente: lo apuntado, o las filas del extracto.
+    expect(cifra(r, 'objetivo.obj-1.importe').evidencias[0]).toMatchObject({ tipo: 'apuntado', quien: 'gestora' });
+    expect(cifra(r, 'objetivo.obj-2.periodo.2026-08').evidencias[0]).toMatchObject({ tipo: 'excel' });
+    expect(datosDe(r).compromisos[0]).toMatchObject({ id: 'comp-1', estado: 'pendiente', dias: '38' });
+  });
+
+  it('apuntar y olvidar: el cliente apunta lo suyo, y solo lo suyo', async () => {
+    const d = await propio();
+    const r = await de(d, 'pablo-r', 'apuntar_objetivo', { tipo: 'meta', titulo: 'Vuelta al mundo', importe: 20000, fecha: '2029-06-30' });
+    expect(datosDe(r).apuntado).toMatchObject({ titulo: 'Vuelta al mundo', origen: 'cliente', importe: '20000.00' });
+    const id = datosDe(r).apuntado.id;
+    // Otro cliente no puede olvidarlo: para él no existe.
+    expect(await de(d, 'lucia-m', 'olvidar_objetivo', { id })).toMatchObject({ ok: false, motivo: 'no_encontrada' });
+    ok(await de(d, 'pablo-r', 'olvidar_objetivo', { id }));
+    expect(datosDe(await de(d, 'pablo-r', 'objetivos')).objetivos).toHaveLength(0);
+  });
+
+  it('apuntar comprueba lo que falta: fecha pasada, meta sin fecha, colchón con fecha y el máximo', async () => {
+    const d = await propio();
+    const mal = async (e: unknown) => {
+      const r = await de(d, 'diego-s', 'apuntar_objetivo', e);
+      expect(r.ok).toBe(false);
+      return r.ok ? '' : r.mensaje;
+    };
+    expect(await mal({ tipo: 'meta', titulo: 'Coche', importe: 9000, fecha: '2026-01-01' })).toMatch(/ya ha pasado/);
+    expect(await mal({ tipo: 'meta', titulo: 'Coche', importe: 9000 })).toMatch(/necesita su fecha/);
+    expect(await mal({ tipo: 'colchon', titulo: 'Colchón', importe: 900, fecha: '2027-01-01' })).toMatch(/no tiene fecha/);
+    expect(await mal({ tipo: 'aportacion', titulo: 'Ahorro', importe: 100 })).toMatch(/cada cuánto/);
+    for (let i = 0; i < 7; i++) ok(await de(d, 'diego-s', 'apuntar_objetivo', { tipo: 'colchon', titulo: `Colchón ${i}`, importe: 100 + i }));
+    expect(await mal({ tipo: 'colchon', titulo: 'Uno más', importe: 50 })).toMatch(/Ya tiene 8 objetivos/);
+  });
+
+  it('Diego, por su cuenta: su colchón se cumple con su liquidez y no tiene compromisos', async () => {
+    const r = await de(await propio(), 'diego-s', 'objetivos');
+    expect(datosDe(r).objetivos[0]).toMatchObject({ tipo: 'colchon', estado: 'cumple', liquidez: '1376.65' });
+    expect(datosDe(r).compromisos).toHaveLength(0);
+  });
+
+  it('Cliente B, sin extracto: una meta se vigila con el valor del informe', async () => {
+    const d = await propio();
+    const r = await de(d, 'cliente-b', 'apuntar_objetivo', { tipo: 'meta', titulo: 'Patrimonio familiar', importe: 2500000, fecha: '2030-12-31' });
+    expect(datosDe(r).apuntado).toMatchObject({ valor: '2060258.93', falta: '439741.07' });
+    expect(cifra(r, `objetivo.${datosDe(r).apuntado.id}.valor`).evidencias[0]).toMatchObject({ tipo: 'pdf' });
+  });
+
+  it('un compromiso de una propuesta lo da por hecho el extracto que la trae', async () => {
+    const d = await propio();
+    const { id } = await d.abrirHilo({ cliente: 'lucia-m', cartera: 'lucia', tipo: 'consulta', motivo: 'pide_gestor', texto: 'Quiero traspasar el S&P 500.' });
+    await d.memoria.apuntarCompromiso({ cliente: 'lucia-m', gestor: 'marta-r', texto: 'Hacer el traspaso', vence: '2026-12-20', hilo: id, comprobar: 'extracto' });
+    const antes = datosDe(await de(d, 'lucia-m', 'objetivos')).compromisos.find((c: any) => c.hilo === id);
+    expect(antes).toMatchObject({ estado: 'vence_pronto', atencion: true });
+    await d.confirmarHilo(id, { texto: 'Ya se ve en tu cartera.', fichero: 'Movimientos de la cartera.xlsx', filas: [80] });
+    const despues = datosDe(await de(d, 'lucia-m', 'objetivos')).compromisos.find((c: any) => c.hilo === id);
+    expect(despues).toMatchObject({ estado: 'hecho', como: 'lo trae el extracto del banco' });
+  });
+
+  it('las notas son de la gestora: el cliente no las ve ni tiene sus herramientas', async () => {
+    const d = await propio();
+    const r = await de(d, 'lucia-m', 'objetivos');
+    expect(JSON.stringify(ok(r))).not.toMatch(/por la tarde|nota-/);
+    const nombres = catalogo((await d.cliente('lucia-m'))!).map((h) => h.nombre);
+    expect(nombres).toEqual(expect.arrayContaining(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo']));
+    expect(nombres).not.toEqual(expect.arrayContaining(['memoria_cliente']));
+    expect(nombres.slice(-3)).toEqual(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo']);
+    expect(await de(d, 'lucia-m', 'apuntar_nota', { cliente: 'lucia-m', texto: 'Hola' })).toMatchObject({ ok: false });
+    const m = datosDe(await gestora(d, 'memoria_cliente', { cliente: 'lucia-m' }));
+    expect(m.notas[0].texto).toMatch(/por la tarde/);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-3)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
+  });
+
+  it('la gestora: lo vencido primero, notas sin contraseñas y solo sus clientes', async () => {
+    const d = await propio();
+    const r = datosDe(await gestora(d, 'mis_compromisos'));
+    expect(r.compromisos.map((c: any) => `${c.cliente}:${c.estado}`)).toEqual(['pablo-r:vencido', 'lucia-m:pendiente', 'cliente-b:pendiente']);
+    expect(r.objetivos.map((o: any) => `${o.cliente}:${o.titulo}`)).toEqual(['lucia-m:Matrícula del máster']);
+    expect(await gestora(d, 'apuntar_nota', { cliente: 'lucia-m', texto: 'Su contraseña es 1234' })).toMatchObject({ ok: false, motivo: 'entrada_invalida' });
+    expect((await gestora(d, 'apuntar_nota', { cliente: 'diego-s', texto: 'No es suyo' })).ok).toBe(false);
+    ok(await gestora(d, 'apuntar_nota', { cliente: 'pablo-r', texto: 'Prefiere el correo al teléfono.' }));
+    expect(datosDe(await gestora(d, 'memoria_cliente', { cliente: 'pablo-r' })).notas.map((n: any) => n.texto)).toContain('Prefiere el correo al teléfono.');
+  });
+});

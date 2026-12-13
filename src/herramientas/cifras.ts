@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { r2 } from '../motor';
-import type { Cifra, Evidencia } from './tipos';
+import type { Cifra, Evidencia, OrigenMemoria } from './tipos';
 
 /**
  * Apunta cada cifra en el momento de calcularla, con su evidencia, y devuelve el texto
@@ -61,6 +61,7 @@ export function textoEvidencia(e: Evidencia): string {
     return `${e.fichero} · fila${e.filas.length > 1 ? 's' : ''} ${f}`;
   }
   if (e.tipo === 'pdf') return `${e.fichero} · p. ${e.pagina}`;
+  if (e.tipo === 'apuntado') return `apuntado por ${e.quien === 'cliente' ? 'el cliente' : e.quien === 'gestora' ? 'su gestora' : 'la entidad'}: ${e.texto}`;
   return e.tipo === 'norma' ? e.texto : e.tipo === 'entidad' ? `dato de la entidad: ${e.texto}` : `supuesto: ${e.texto}`;
 }
 
@@ -69,3 +70,4 @@ export const pdf = (fichero: string, pagina: number): Evidencia => ({ tipo: 'pdf
 export const norma = (texto: string): Evidencia => ({ tipo: 'norma', texto });
 export const supuesto = (texto: string): Evidencia => ({ tipo: 'supuesto', texto });
 export const entidad = (texto: string): Evidencia => ({ tipo: 'entidad', texto });
+export const apuntado = (quien: OrigenMemoria, texto: string): Evidencia => ({ tipo: 'apuntado', quien, texto });

@@ -1,7 +1,7 @@
 export * from './tipos';
 export * from './cifras';
 export { catalogo, ejecutarHerramienta, HERRAMIENTAS } from './guardian';
-export { type AltaCliente, DatosLocales } from './datos-locales';
+export { type AltaCliente, DatosLocales, type OpcionesDatosLocales } from './datos-locales';
 export { esquemaOperacion, type OperacionSimulada } from './simulacion';
 export { importarCliente, type InformeImportacion, type OpcionesImportar } from './importar';
 export { CarpetaEntidad, type EstadoFichero, FICHAS, type FichaEntidad, type Novedad, type OpcionesFuentes } from './fuentes';
@@ -18,3 +18,4 @@ export { nombreTrimestre, trimestreDe } from './consulta';
 export { informeDelBanco, SECCIONES_INFORME, type SeccionInforme } from './informe-banco';
 export * from './escenarios';
 export * from './renta';
+export * from './memoria';

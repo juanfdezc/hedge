@@ -14,6 +14,7 @@ import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { informeDelBanco } from './informe-banco';
 import { escenariosBanco, vigilar } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
+import { memoriaDe, objetivos as objetivosCliente } from './memoria';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
@@ -535,11 +536,26 @@ const prepararReunion = herramienta({
     const abiertos = hilos.map((h) => ({ id: h.id, estado: h.estado, motivo: h.motivo, actualizado: h.actualizado, ...(h.propuesta ? { propuesta: true } : {}) }));
     if (hilos.some((h) => h.estado === 'nuevo' || h.estado === 'visto')) temas.unshift('Tiene mensajes sin contestar: empieza por ahí.');
     if (ficha.carteras.some((k) => k.servicioSupuesto)) temas.push('El tipo de servicio de alguna cartera es un supuesto: confírmalo en la reunión.');
+    // Lo apuntado (decisión 60): sus objetivos, tus compromisos con él y tus notas.
+    const mem = ctx.datos.memoria ? await usar(objetivosCliente) : null;
+    const notas = ctx.datos.memoria ? await ctx.datos.memoria.notas(alias, ctx.gestor) : [];
+    for (const o of (mem?.objetivos ?? []) as Obj[]) {
+      if (!o.atencion) continue;
+      temas.push(o.tipo === 'meta' ? `Su objetivo «${o.titulo}» va por detrás de lo previsto: repasadlo juntos (sin previsiones: lo que falta y el plazo).`
+        : o.tipo === 'aportacion' ? `No llegó a la aportación acordada para «${o.titulo}» en el último periodo cerrado.`
+          : `«${o.titulo}»: su liquidez no cubre lo que necesitará; mirad de dónde saldría y lo que costaría en impuestos.`);
+    }
+    for (const c of (mem?.compromisos ?? []) as Obj[]) {
+      if (c.estado === 'vencido' || c.estado === 'vence_pronto' || c.estado === 'pendiente') temas.unshift(`${c.estado === 'vencido' ? 'Tienes vencido' : 'Le debes'}: «${c.texto}» (antes del ${c.vence.split('-').reverse().join('/')}).`);
+    }
     return {
       datos: {
         cliente: alias, perfil: ficha.perfil, carteras,
         comite: { fecha: comite.comite, resumen: comite.resumen, cambiosEnSusProductos: cambios, proximo: comite.proximo },
-        proximos, mensajesAbiertos: abiertos, temas,
+        proximos, mensajesAbiertos: abiertos,
+        ...(mem ? { objetivos: mem.objetivos, compromisos: mem.compromisos } : {}),
+        ...(notas.length ? { notas: notas.map((n) => ({ texto: n.texto, fecha: n.creado.slice(0, 10) })) } : {}),
+        temas,
       },
       cifras,
       avisos: [...new Set(avisos)],
@@ -709,7 +725,71 @@ const misCitas = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente];
+/** Lo que Hedge recuerda de un cliente (decisión 60): sus objetivos vigilados, tus compromisos con él y tus notas, que solo ves tú. */
+const NOTAS_SUYAS = 'Las notas son tuyas: el cliente no las ve. No las pongas en un borrador para él salvo que te lo pidan.';
+const memoriaCliente = herramienta({
+  nombre: 'memoria_cliente',
+  descripcion:
+    'Lo que Hedge recuerda de un cliente: sus objetivos (metas, aportaciones, retiradas y colchón) vigilados con su extracto, tus compromisos con él con su fecha y si ya están hechos, y tus notas sobre él (solo las ves tú). Para "¿qué objetivos tiene…?", "¿qué le prometí a…?" o "¿qué tengo apuntado de…?". Indica el cliente.',
+  entrada: z.object({ cliente }),
+  async ejecutar(e, ctx) {
+    const r = await enCliente(ctx, e.cliente, objetivosCliente, {});
+    const notas = await memoriaDe(ctx.datos).notas(e.cliente, ctx.gestor);
+    return {
+      datos: { ...r.datos, notas: notas.map((n) => ({ id: n.id, texto: n.texto, fecha: n.creado.slice(0, 10) })) },
+      cifras: r.cifras,
+      avisos: [...r.avisos, ...(notas.length ? [NOTAS_SUYAS] : [])],
+    };
+  },
+});
+
+/** Lo que tiene pendiente con todos sus clientes: compromisos vencidos o a punto y objetivos que piden atención. */
+const misCompromisos = herramienta({
+  nombre: 'mis_compromisos',
+  descripcion:
+    'Lo que tienes pendiente con tus clientes: tus compromisos con cada uno (vencidos, que vencen esta semana o más adelante, y los hechos), y sus objetivos que piden atención (una meta que va por detrás, una aportación que no llegó, una retirada que su liquidez no cubre). Para "¿qué tengo pendiente?", "¿qué he prometido?" o "¿a quién le debo algo?".',
+  entrada: z.object({}),
+  async ejecutar(_e, ctx) {
+    const cifras: Cifra[] = [];
+    const compromisos: Obj[] = [];
+    const objetivos: Obj[] = [];
+    for (const alias of ctx.clientes) {
+      const r = await enCliente(ctx, alias, objetivosCliente, {});
+      const d = r.datos as { objetivos: Obj[]; compromisos: Obj[] };
+      const usados = new Set<string>();
+      for (const c of d.compromisos.filter((x) => x.gestora === ctx.gestor)) {
+        compromisos.push({ cliente: alias, ...c });
+        usados.add(`compromiso.${c.id}.`);
+      }
+      for (const o of d.objetivos.filter((x) => x.atencion)) {
+        objetivos.push({ cliente: alias, ...o });
+        usados.add(`objetivo.${o.id}.`);
+      }
+      cifras.push(...r.cifras.filter((c) => [...usados].some((u) => c.id.startsWith(`${alias}.${u}`))));
+    }
+    const orden: Record<string, number> = { vencido: 0, vence_pronto: 1, pendiente: 2, hecho: 3 };
+    compromisos.sort((a, b) => orden[a.estado]! - orden[b.estado]! || a.vence.localeCompare(b.vence));
+    const avisos = ['Los compromisos los escribiste tú, como los lee el cliente. Hedge no los cumple ni avisa al cliente por ti: los de una propuesta los da por hechos el extracto del banco; los demás, márcalos tú en su ficha.'];
+    if (!compromisos.length && !objetivos.length) avisos.push('No tienes compromisos apuntados ni objetivos de clientes que pidan atención.');
+    return { datos: { compromisos, objetivos }, cifras, avisos };
+  },
+});
+
+/** Apunta una nota privada sobre un cliente. No se envía a nadie: es para ella. */
+const apuntarNota = herramienta({
+  nombre: 'apuntar_nota',
+  descripcion:
+    'Apunta una nota tuya sobre un cliente (una preferencia, algo de su vida que importa para su dinero, lo que habéis hablado). Solo la ves tú: el cliente no la ve y Hedge no la usa con él. Solo cuando la gestora lo pide. No apuntes contraseñas, números de cuenta ni datos de salud.',
+  entrada: z.object({ cliente, texto: z.string().trim().min(3).max(600) }),
+  async ejecutar(e, ctx) {
+    await fichaDe(ctx, e.cliente);
+    if (/\b(contrase[nñ]a|password|pin|cvv)\b|\bES\d{2}[\s\d]{20,}/i.test(e.texto)) throw new ErrorHerramienta('entrada_invalida', 'Esa nota parece llevar una contraseña o un número de cuenta: no se guarda.');
+    const n = await memoriaDe(ctx.datos).apuntarNota({ cliente: e.cliente, gestor: ctx.gestor, texto: e.texto });
+    return { datos: { nota: { id: n.id, cliente: n.cliente, texto: n.texto } }, cifras: [], avisos: ['Apuntada. Solo la ves tú, en su ficha y cuando preparas la reunión.'] };
+  },
+});
+
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

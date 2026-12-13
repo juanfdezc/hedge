@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "nota": "Memoria de partida de la demo (inventada, como Pablo R. y Diego S.): lo que hay apuntado antes de que nadie toque nada. La de cada instalación va en datos/memoria/memoria.json (FARO_MEMORIA), fuera de git.",
+  "objetivos": [
+    {
+      "id": "obj-1",
+      "cliente": "lucia-m",
+      "cartera": null,
+      "tipo": "meta",
+      "titulo": "Entrada de un piso",
+      "importe": "40000.00",
+      "fecha": "2028-12-31",
+      "desde": "2026-01-01",
+      "origen": "gestora",
+      "quien": "marta-r",
+      "creado": "2026-01-08T10:00:00.000Z"
+    },
+    {
+      "id": "obj-2",
+      "cliente": "lucia-m",
+      "cartera": null,
+      "tipo": "aportacion",
+      "titulo": "Ahorro de cada mes",
+      "importe": "600.00",
+      "cada": "mes",
+      "desde": "2026-01-01",
+      "origen": "gestora",
+      "quien": "marta-r",
+      "creado": "2026-01-08T10:05:00.000Z"
+    },
+    {
+      "id": "obj-3",
+      "cliente": "lucia-m",
+      "cartera": null,
+      "tipo": "retirada",
+      "titulo": "Matrícula del máster",
+      "importe": "3000.00",
+      "fecha": "2027-01-15",
+      "desde": "2026-11-20",
+      "origen": "cliente",
+      "quien": "lucia-m",
+      "creado": "2026-11-20T19:12:00.000Z"
+    },
+    {
+      "id": "obj-4",
+      "cliente": "diego-s",
+      "cartera": null,
+      "tipo": "colchon",
+      "titulo": "Colchón para imprevistos",
+      "importe": "1000.00",
+      "desde": "2026-09-01",
+      "origen": "cliente",
+      "quien": "diego-s",
+      "creado": "2026-09-01T08:30:00.000Z"
+    }
+  ],
+  "compromisos": [
+    {
+      "id": "comp-1",
+      "cliente": "lucia-m",
+      "gestor": "marta-r",
+      "texto": "Revisar contigo el fondo de deuda antes del comité de enero",
+      "vence": "2027-01-20",
+      "comprobar": "manual",
+      "creado": "2026-12-02T12:00:00.000Z"
+    },
+    {
+      "id": "comp-2",
+      "cliente": "pablo-r",
+      "gestor": "marta-r",
+      "texto": "Mandarte la comparativa de fondos monetarios que me pediste",
+      "vence": "2026-12-11",
+      "comprobar": "manual",
+      "creado": "2026-12-01T16:40:00.000Z"
+    },
+    {
+      "id": "comp-3",
+      "cliente": "cliente-b",
+      "gestor": "marta-r",
+      "texto": "Proponerte qué hacer con el depósito antes de que venza",
+      "vence": "2027-09-01",
+      "comprobar": "manual",
+      "creado": "2026-11-26T09:15:00.000Z"
+    }
+  ],
+  "notas": [
+    {
+      "id": "nota-1",
+      "cliente": "lucia-m",
+      "gestor": "marta-r",
+      "texto": "Prefiere que la llamen por la tarde. Ahorra para comprar piso con su pareja y le preocupa no llegar.",
+      "creado": "2026-12-02T12:05:00.000Z"
+    },
+    {
+      "id": "nota-2",
+      "cliente": "pablo-r",
+      "gestor": "marta-r",
+      "texto": "Quiere aprender: agradece que le expliquen el porqué de cada cosa, sin prisa.",
+      "creado": "2026-12-01T16:45:00.000Z"
+    },
+    {
+      "id": "nota-3",
+      "cliente": "cliente-b",
+      "gestor": "marta-r",
+      "texto": "Patrimonio familiar: decide con su hermano. Muy sensible a las comisiones.",
+      "creado": "2026-11-26T09:20:00.000Z"
+    }
+  ]
+}

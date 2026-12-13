@@ -16,7 +16,9 @@ export type Evidencia =
   | { tipo: 'norma'; texto: string }
   | { tipo: 'supuesto'; texto: string }
   /** Un dato que pasa la entidad sin documento que enseñar (lo pendiente de la última declaración del cliente). */
-  | { tipo: 'entidad'; texto: string };
+  | { tipo: 'entidad'; texto: string }
+  /** Lo apuntó alguien en la memoria de Hedge (decisión 60): la meta de un objetivo, que la fija quien la apunta. */
+  | { tipo: 'apuntado'; quien: OrigenMemoria; texto: string };
 
 /** Una cifra que el agente puede decir. El auditor rechaza cualquier número del texto que no esté aquí. */
 export interface Cifra {
@@ -366,6 +368,84 @@ export interface AgendaGestor {
   ocupado(desde: string, hasta: string): Promise<Franja[]>;
 }
 
+/**
+ * La memoria de Hedge, con propósito (decisión 60). Hedge no guarda lo que se habla: solo lo que alguien apunta para que se
+ * vigile. Tres cosas, cada una con su dueño:
+ * - objetivos del cliente (los apunta él o su gestora): el motor los compara con su extracto;
+ * - compromisos de la gestora con un cliente, con fecha: los cumple el extracto (si van con una propuesta) o ella;
+ * - notas de la gestora sobre un cliente: solo las ve ella.
+ */
+export type OrigenMemoria = 'cliente' | 'gestora' | 'entidad';
+export type TipoObjetivo = 'meta' | 'aportacion' | 'retirada' | 'colchon';
+
+export interface ObjetivoNuevo {
+  cliente: string;
+  /** Cartera que vigila; null: todas las del cliente juntas. */
+  cartera: string | null;
+  tipo: TipoObjetivo;
+  /** Para qué, con sus palabras («Entrada de un piso»). */
+  titulo: string;
+  /** Euros, como texto («40000.00»). meta: a cuánto llegar; aportacion: cuánto cada vez; retirada: cuánto sacar; colchon: cuánto tener en liquidez. */
+  importe: string;
+  /** meta: para cuándo; retirada: cuándo; aportacion: hasta cuándo (opcional; en una_vez, obligatoria). */
+  fecha?: string;
+  /** aportacion: cada cuánto. */
+  cada?: 'mes' | 'trimestre' | 'una_vez';
+  /** Desde cuándo cuenta: el punto de partida de una meta o el primer periodo de una aportación. */
+  desde: string;
+  origen: OrigenMemoria;
+  /** Alias de quien lo apuntó. */
+  quien: string;
+}
+export interface Objetivo extends ObjetivoNuevo {
+  id: string;
+  creado: string;
+}
+
+export interface CompromisoNuevo {
+  cliente: string;
+  gestor: string;
+  /** Lo que la gestora se compromete a hacer, como lo leerá el cliente. */
+  texto: string;
+  /** Antes de cuándo (AAAA-MM-DD). */
+  vence: string;
+  /** El hilo del que sale, si sale de uno. */
+  hilo?: string;
+  /** extracto: lo da por hecho el extracto que confirma la propuesta del hilo; manual: lo marca la gestora. */
+  comprobar: 'extracto' | 'manual';
+}
+export interface Compromiso extends CompromisoNuevo {
+  id: string;
+  creado: string;
+  /** Lo marcó la gestora como hecho (los de extracto los da por hechos el extracto, no se marcan). */
+  hecho?: string;
+  /** Lo retiró la gestora: ya no se vigila. */
+  retirado?: string;
+}
+
+export interface Nota {
+  id: string;
+  cliente: string;
+  gestor: string;
+  texto: string;
+  creado: string;
+}
+
+/** Dónde vive la memoria. Hoy, en memoria del proceso o en un fichero; mañana, en `agent.*` de Supabase con la misma interfaz. */
+export interface Memoria {
+  objetivos(cliente: string): Promise<Objetivo[]>;
+  apuntarObjetivo(o: ObjetivoNuevo): Promise<Objetivo>;
+  /** Solo los del cliente: el id de otro responde igual que uno que no existe. */
+  olvidarObjetivo(cliente: string, id: string): Promise<Objetivo | null>;
+  compromisos(filtro?: { cliente?: string; gestor?: string }): Promise<Compromiso[]>;
+  apuntarCompromiso(c: CompromisoNuevo): Promise<Compromiso>;
+  /** La gestora lo marca como hecho o lo retira. Solo los suyos. */
+  cerrarCompromiso(gestor: string, id: string, como: 'hecho' | 'retirado'): Promise<Compromiso | null>;
+  notas(cliente: string, gestor: string): Promise<Nota[]>;
+  apuntarNota(n: Omit<Nota, 'id' | 'creado'>): Promise<Nota>;
+  borrarNota(gestor: string, id: string): Promise<Nota | null>;
+}
+
 /** Acceso a datos. Hay una versión local (ficheros del repo) y habrá otra contra Supabase. */
 export interface Datos {
   cliente(alias: string): Promise<FichaCliente | null>;
@@ -394,6 +474,8 @@ export interface Datos {
   agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */
   decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }): Promise<Hilo | null>;
+  /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */
+  memoria?: Memoria;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
   /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */

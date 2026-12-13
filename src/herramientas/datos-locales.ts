@@ -12,11 +12,19 @@ import { tipoDeFichero } from '../ingesta/tabla';
 import { type AgendaFichero, agendaDeFichero } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
-import type { Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import { MemoriaLocal } from './memoria';
+import type { Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
 const AGENDA_GESTORA = 'datos/ref/agenda-gestora.json';
+/** Lo apuntado de partida en la demo (decisión 60): objetivos, compromisos y notas inventados. */
+const MEMORIA_DEMO = 'datos/memoria/demo.json';
+
+export interface OpcionesDatosLocales {
+  /** Fichero donde guardar la memoria (objetivos, compromisos y notas). Sin él, solo en el proceso. */
+  memoria?: string | null;
+}
 
 interface CarteraJson {
   id: string;
@@ -90,6 +98,8 @@ export class DatosLocales implements Datos {
   /** Ficheros originales por nombre: la ruta en datos/ o los bytes de lo que ha llegado después. */
   private readonly docs = new Map<string, string | Uint8Array>();
   private readonly estrategia = new Set<string>();
+  /** Lo apuntado para vigilar (decisión 60). */
+  memoria: Memoria = new MemoriaLocal();
 
   private constructor(
     private clientes: ClienteJson[],
@@ -101,7 +111,7 @@ export class DatosLocales implements Datos {
     private decisiones: Comite | null = null,
   ) {}
 
-  static async crear(raiz = process.cwd()): Promise<DatosLocales> {
+  static async crear(raiz = process.cwd(), op: OpcionesDatosLocales = {}): Promise<DatosLocales> {
     const leer = (ruta: string) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
     const clientes = (leer('datos/clientes.json') as { clientes: ClienteJson[] }).clientes;
     // Quien invierte por su cuenta no tiene a nadie que le asesore: todas sus carteras son no asesoradas.
@@ -129,6 +139,7 @@ export class DatosLocales implements Datos {
     const agenda = existsSync(join(raiz, 'datos/ref/calendario.json')) ? (leer('datos/ref/calendario.json') as Calendario) : null;
     const decisiones = existsSync(join(raiz, 'datos/ref/comite.json')) ? (leer('datos/ref/comite.json') as Comite) : null;
     const d = new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda, decisiones);
+    d.memoria = new MemoriaLocal(op.memoria ?? null, existsSync(join(raiz, MEMORIA_DEMO)) ? leer(MEMORIA_DEMO) : undefined);
     for (const k of clientes.flatMap((c) => c.carteras)) {
       for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
     }
