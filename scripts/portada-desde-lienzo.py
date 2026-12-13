@@ -304,7 +304,7 @@ RESPONSIVO = """
   .landing nav > div:first-child svg{width:34px;height:33px}
   .landing nav > div:nth-child(4) button{font-size:0!important;padding:7px!important;gap:0!important}
   .landing nav > a:last-child{padding:9px 14px!important;font-size:14px!important;white-space:nowrap}
-  /* inicio: el titular, la barra y debajo el horizonte con la luna; sin los nombres del fondo */
+  /* inicio: el titular, la barra y debajo el horizonte con la luna; los nombres del fondo, la mitad de las filas */
   .landing #inicio a{white-space:nowrap}
   .landing #inicio .k-titular{height:auto!important;padding:44px 0 250px!important}
   .landing #inicio .k-titular > .mono{font-size:11px!important}
@@ -315,7 +315,9 @@ RESPONSIVO = """
   .landing #inicio .k-barra > span:last-child{font-size:13px!important;padding:10px 14px!important}
   .landing #inicio .k-barra > svg{display:none}
   .landing #inicio .k-titular > p{font-size:15px!important;max-width:320px}
-  .landing #inicio .k-estrella{display:none}
+  .landing #inicio .k-cinta{font-size:12px!important}
+  .landing #inicio .k-cinta:nth-child(even){display:none}
+  .landing #inicio .k-cintas{-webkit-mask-image:linear-gradient(#000,rgba(0,0,0,.35) 30%,rgba(0,0,0,.35) 70%,#000);mask-image:linear-gradient(#000,rgba(0,0,0,.35) 30%,rgba(0,0,0,.35) 70%,#000)}
   .landing #inicio .k-horizonte{width:170%!important;height:auto!important;left:-66%!important}
   /* el escaparate de cada tipo de cliente */
   .landing #para-ti [style*="height:640px"]{height:auto!important;padding:14px!important}
