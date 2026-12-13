@@ -1,0 +1,1240 @@
+{
+  "descripcion": "Las empresas que Hedge reconoce sin modelo (decisión 68). `pnpm empresas` las comprueba con OpenFIGI y escribe datos/ref/empresas.json. Los alias son nombres con que los documentos llaman a la misma empresa, revisados a mano.",
+  "listas": [
+    {
+      "id": "ibex35",
+      "fuente": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+      "url": "https://es.wikipedia.org/wiki/IBEX_35",
+      "consultado": "2026-12-13",
+      "empresas": [
+        {
+          "nombre": "Acciona",
+          "ticker": "ANA",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Construcción",
+          "isin": "ES0125220311"
+        },
+        {
+          "nombre": "Acciona Energía",
+          "ticker": "ANE",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Energías renovables",
+          "isin": "ES0105563003",
+          "alias": [
+            "Corporación Acciona Energías Renovables"
+          ]
+        },
+        {
+          "nombre": "Acerinox",
+          "ticker": "ACX",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Mineral, metales y transformación",
+          "isin": "ES0132105018"
+        },
+        {
+          "nombre": "ACS",
+          "ticker": "ACS",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Construcción",
+          "isin": "ES0167050915",
+          "alias": [
+            "Actividades de Construcción y Servicios"
+          ]
+        },
+        {
+          "nombre": "Aena",
+          "ticker": "AENA",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Transporte y distribución",
+          "isin": "ES0105046009",
+          "alias": [
+            "Aena SME"
+          ]
+        },
+        {
+          "nombre": "Amadeus IT Group",
+          "ticker": "AMS",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electrónica y software",
+          "isin": "ES0109067019",
+          "alias": [
+            "Amadeus",
+            "Amadeus IT"
+          ]
+        },
+        {
+          "nombre": "ArcelorMittal",
+          "ticker": "MTS",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Mineral, metales y transformación",
+          "isin": "LU1598757687"
+        },
+        {
+          "nombre": "Banco Sabadell",
+          "ticker": "SAB",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Bancos y cajas de ahorro",
+          "isin": "ES0113860A34",
+          "alias": [
+            "Banco de Sabadell",
+            "Sabadell"
+          ]
+        },
+        {
+          "nombre": "Bankinter",
+          "ticker": "BKT",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Bancos y cajas de ahorro",
+          "isin": "ES0113679I37"
+        },
+        {
+          "nombre": "BBVA",
+          "ticker": "BBVA",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Bancos y cajas de ahorro",
+          "isin": "ES0113211835",
+          "alias": [
+            "Banco Bilbao Vizcaya Argentaria"
+          ]
+        },
+        {
+          "nombre": "CaixaBank",
+          "ticker": "CABK",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Bancos y cajas de ahorro",
+          "isin": "ES0140609019"
+        },
+        {
+          "nombre": "Cellnex Telecom",
+          "ticker": "CLNX",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Telecomunicaciones y otros",
+          "isin": "ES0105066007",
+          "alias": [
+            "Cellnex"
+          ]
+        },
+        {
+          "nombre": "Enagás",
+          "ticker": "ENG",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electricidad y gas",
+          "isin": "ES0130960018"
+        },
+        {
+          "nombre": "Endesa",
+          "ticker": "ELE",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electricidad y gas",
+          "isin": "ES0130670112"
+        },
+        {
+          "nombre": "Ferrovial",
+          "ticker": "FER",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Construcción",
+          "isin": "ES0118900010",
+          "alias": [
+            "Ferrovial SE"
+          ]
+        },
+        {
+          "nombre": "Fluidra",
+          "ticker": "FDR",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Ingeniería y otros",
+          "isin": "ES0137650018"
+        },
+        {
+          "nombre": "Grifols",
+          "ticker": "GRF",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Productos farmacéuticos y biotecnología",
+          "isin": "ES0171996087"
+        },
+        {
+          "nombre": "International Airlines Group",
+          "ticker": "IAG",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Transporte y distribución",
+          "isin": "ES0177542018",
+          "alias": [
+            "International Consolidated Airlines Group",
+            "IAG"
+          ]
+        },
+        {
+          "nombre": "Iberdrola",
+          "ticker": "IBE",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electricidad y gas",
+          "isin": "ES0144580Y14"
+        },
+        {
+          "nombre": "Inditex",
+          "ticker": "ITX",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Textil, vestido y calzado",
+          "isin": "ES0148396007",
+          "alias": [
+            "Industria de Diseño Textil"
+          ]
+        },
+        {
+          "nombre": "Indra",
+          "ticker": "IDR",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electrónica y software",
+          "isin": "ES0118594417"
+        },
+        {
+          "nombre": "Inmobiliaria Colonial",
+          "ticker": "COL",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "SOCIMI",
+          "isin": "ES0139140174",
+          "alias": [
+            "Colonial",
+            "Inmobiliaria Colonial Socimi"
+          ]
+        },
+        {
+          "nombre": "Logista",
+          "ticker": "LOG",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Transporte y Distribución",
+          "isin": "ES0105027009",
+          "alias": [
+            "Compañía de Distribución Integral Logista",
+            "Logista Integral"
+          ]
+        },
+        {
+          "nombre": "MAPFRE",
+          "ticker": "MAP",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Seguros",
+          "isin": "ES0124244E34"
+        },
+        {
+          "nombre": "Meliá Hotels International",
+          "ticker": "MEL",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Ocio, turismo y hostelería",
+          "isin": "ES0176252718",
+          "alias": [
+            "Meliá Hotels",
+            "Meliá"
+          ]
+        },
+        {
+          "nombre": "Merlin Properties",
+          "ticker": "MRL",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "SOCIMI",
+          "isin": "ES0105025003",
+          "alias": [
+            "Merlin Properties Socimi"
+          ]
+        },
+        {
+          "nombre": "Naturgy",
+          "ticker": "NTGY",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electricidad y gas",
+          "isin": "ES0116870314",
+          "alias": [
+            "Naturgy Energy Group",
+            "Gas Natural"
+          ]
+        },
+        {
+          "nombre": "Redeia",
+          "ticker": "RED",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Electricidad y gas",
+          "isin": "ES0173093024",
+          "alias": [
+            "Red Eléctrica",
+            "Red Eléctrica Corporación",
+            "Redeia Corporación"
+          ]
+        },
+        {
+          "nombre": "Repsol",
+          "ticker": "REP",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Petróleo",
+          "isin": "ES0173516115"
+        },
+        {
+          "nombre": "Laboratorios Rovi",
+          "ticker": "ROVI",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Productos farmacéuticos y biotecnología",
+          "isin": "ES0157261019",
+          "alias": [
+            "Laboratorios Farmacéuticos Rovi",
+            "Rovi"
+          ]
+        },
+        {
+          "nombre": "Sacyr",
+          "ticker": "SCYR",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Construcción",
+          "isin": "ES0182870214"
+        },
+        {
+          "nombre": "Santander",
+          "ticker": "SAN",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Bancos y cajas de ahorro",
+          "isin": "ES0113900J37",
+          "alias": [
+            "Banco Santander"
+          ]
+        },
+        {
+          "nombre": "Solaria",
+          "ticker": "SLR",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Energías renovables",
+          "isin": "ES0165386014",
+          "alias": [
+            "Solaria Energía y Medio Ambiente"
+          ]
+        },
+        {
+          "nombre": "Telefónica",
+          "ticker": "TEF",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Telecomunicaciones y otros",
+          "isin": "ES0178430E18"
+        },
+        {
+          "nombre": "Unicaja",
+          "ticker": "UNI",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Bancos y cajas de ahorro",
+          "isin": "ES0180907000",
+          "alias": [
+            "Unicaja Banco"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eurostoxx50",
+      "fuente": "Wikipedia, «EURO STOXX 50» (composición)",
+      "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50",
+      "consultado": "2026-12-13",
+      "empresas": [
+        {
+          "nombre": "Adidas",
+          "ticker": "ADS",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Consumer Discretionary"
+        },
+        {
+          "nombre": "Adyen",
+          "ticker": "ADYEN",
+          "mercado": "NA",
+          "pais": "Países Bajos",
+          "sector": "Financials",
+          "isin": "NL0012969182"
+        },
+        {
+          "nombre": "Ahold Delhaize",
+          "ticker": "AD",
+          "mercado": "NA",
+          "pais": "Países Bajos",
+          "sector": "Consumer Staples",
+          "isin": "NL0011794037",
+          "alias": [
+            "Koninklijke Ahold Delhaize"
+          ]
+        },
+        {
+          "nombre": "Air Liquide",
+          "ticker": "AI",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Materials",
+          "isin": "FR0000120073"
+        },
+        {
+          "nombre": "Airbus",
+          "ticker": "AIR",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Industrials",
+          "isin": "NL0000235190",
+          "alias": [
+            "Airbus Group"
+          ]
+        },
+        {
+          "nombre": "Allianz",
+          "ticker": "ALV",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Financials"
+        },
+        {
+          "nombre": "Anheuser-Busch InBev",
+          "ticker": "ABI",
+          "mercado": "BB",
+          "pais": "Bélgica",
+          "sector": "Consumer Staples",
+          "isin": "BE0974293251",
+          "alias": [
+            "AB InBev"
+          ]
+        },
+        {
+          "nombre": "Argenx",
+          "ticker": "ARGX",
+          "mercado": "BB",
+          "pais": "Bélgica",
+          "sector": "Health Care",
+          "isin": "NL0010832176"
+        },
+        {
+          "nombre": "ASML Holding",
+          "ticker": "ASML",
+          "mercado": "NA",
+          "pais": "Países Bajos",
+          "sector": "Information Technology",
+          "isin": "NL0010273215",
+          "alias": [
+            "ASML"
+          ]
+        },
+        {
+          "nombre": "Axa",
+          "ticker": "CS",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Financials",
+          "isin": "FR0000120628"
+        },
+        {
+          "nombre": "BASF",
+          "ticker": "BAS",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Materials"
+        },
+        {
+          "nombre": "Bayer",
+          "ticker": "BAYN",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Health Care"
+        },
+        {
+          "nombre": "BBVA",
+          "ticker": "BBVA",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Financials",
+          "isin": "ES0113211835",
+          "alias": [
+            "Banco Bilbao Vizcaya Argentaria"
+          ]
+        },
+        {
+          "nombre": "Banco Santander",
+          "ticker": "SAN",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Financials",
+          "isin": "ES0113900J37",
+          "alias": [
+            "Santander"
+          ]
+        },
+        {
+          "nombre": "BMW",
+          "ticker": "BMW",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Consumer Discretionary",
+          "alias": [
+            "Bayerische Motoren Werke"
+          ]
+        },
+        {
+          "nombre": "BNP Paribas",
+          "ticker": "BNP",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Financials",
+          "isin": "FR0000131104"
+        },
+        {
+          "nombre": "Danone",
+          "ticker": "BN",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Consumer Staples",
+          "isin": "FR0000120644"
+        },
+        {
+          "nombre": "Deutsche Bank",
+          "ticker": "DBK",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Financials"
+        },
+        {
+          "nombre": "Deutsche Börse",
+          "ticker": "DB1",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Financials",
+          "alias": [
+            "Deutsche Boerse"
+          ]
+        },
+        {
+          "nombre": "Deutsche Post",
+          "ticker": "DHL",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Industrials",
+          "alias": [
+            "DHL Group"
+          ]
+        },
+        {
+          "nombre": "Deutsche Telekom",
+          "ticker": "DTE",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Communication"
+        },
+        {
+          "nombre": "Enel",
+          "ticker": "ENEL",
+          "mercado": "IM",
+          "pais": "Italia",
+          "sector": "Utilities",
+          "isin": "IT0003128367"
+        },
+        {
+          "nombre": "Engie",
+          "ticker": "ENGI",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Utilities",
+          "isin": "FR0010208488"
+        },
+        {
+          "nombre": "Eni",
+          "ticker": "ENI",
+          "mercado": "IM",
+          "pais": "Italia",
+          "sector": "Energy",
+          "isin": "IT0003132476"
+        },
+        {
+          "nombre": "EssilorLuxottica",
+          "ticker": "EL",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Health Care",
+          "isin": "FR0000121667"
+        },
+        {
+          "nombre": "Ferrari",
+          "ticker": "RACE",
+          "mercado": "IM",
+          "pais": "Italia",
+          "sector": "Consumer Discretionary",
+          "isin": "NL0011585146"
+        },
+        {
+          "nombre": "Hermès",
+          "ticker": "RMS",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Consumer Discretionary",
+          "isin": "FR0000052292",
+          "alias": [
+            "Hermès International"
+          ]
+        },
+        {
+          "nombre": "Iberdrola",
+          "ticker": "IBE",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Utilities",
+          "isin": "ES0144580Y14"
+        },
+        {
+          "nombre": "Inditex",
+          "ticker": "ITX",
+          "mercado": "SM",
+          "pais": "España",
+          "sector": "Consumer Discretionary",
+          "isin": "ES0148396007",
+          "alias": [
+            "Industria de Diseño Textil"
+          ]
+        },
+        {
+          "nombre": "Infineon Technologies",
+          "ticker": "IFX",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Information Technology",
+          "alias": [
+            "Infineon"
+          ]
+        },
+        {
+          "nombre": "ING Group",
+          "ticker": "INGA",
+          "mercado": "NA",
+          "pais": "Países Bajos",
+          "sector": "Financials",
+          "isin": "NL0011821202",
+          "alias": [
+            "ING Groep",
+            "ING"
+          ]
+        },
+        {
+          "nombre": "Intesa Sanpaolo",
+          "ticker": "ISP",
+          "mercado": "IM",
+          "pais": "Italia",
+          "sector": "Financials",
+          "isin": "IT0000072618"
+        },
+        {
+          "nombre": "L'Oréal",
+          "ticker": "OR",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Consumer Staples",
+          "isin": "FR0000120321"
+        },
+        {
+          "nombre": "LVMH Moët Hennessy Louis Vuitton",
+          "ticker": "MC",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Consumer Discretionary",
+          "isin": "FR0000121014",
+          "alias": [
+            "LVMH"
+          ]
+        },
+        {
+          "nombre": "Mercedes-Benz Group",
+          "ticker": "MBG",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Consumer Discretionary",
+          "alias": [
+            "Mercedes-Benz"
+          ]
+        },
+        {
+          "nombre": "Munich Re",
+          "ticker": "MUV2",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Financials",
+          "alias": [
+            "Münchener Rückversicherungs-Gesellschaft",
+            "Muenchener Rueckversicherungs-Gesellschaft"
+          ]
+        },
+        {
+          "nombre": "Nokia",
+          "ticker": "NOKIA",
+          "mercado": "FH",
+          "pais": "Finlandia",
+          "sector": "Information Technology"
+        },
+        {
+          "nombre": "Nordea",
+          "ticker": "NDA",
+          "isin": "FI4000297767",
+          "mercado": "FH",
+          "pais": "Finlandia",
+          "sector": "Financials",
+          "alias": [
+            "Nordea Bank"
+          ]
+        },
+        {
+          "nombre": "Prosus",
+          "ticker": "PRX",
+          "mercado": "NA",
+          "pais": "Países Bajos",
+          "sector": "Consumer Discretionary",
+          "isin": "NL0013654783"
+        },
+        {
+          "nombre": "Rheinmetall",
+          "ticker": "RHM",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Industrials"
+        },
+        {
+          "nombre": "Safran",
+          "ticker": "SAF",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Industrials",
+          "isin": "FR0000073272"
+        },
+        {
+          "nombre": "Saint-Gobain",
+          "ticker": "SGO",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Industrials",
+          "isin": "FR0000125007",
+          "alias": [
+            "Compagnie de Saint-Gobain"
+          ]
+        },
+        {
+          "nombre": "Sanofi",
+          "ticker": "SAN",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Health Care",
+          "isin": "FR0000120578"
+        },
+        {
+          "nombre": "SAP",
+          "ticker": "SAP",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Information Technology"
+        },
+        {
+          "nombre": "Schneider Electric",
+          "ticker": "SU",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Industrials",
+          "isin": "FR0000121972"
+        },
+        {
+          "nombre": "Siemens",
+          "ticker": "SIE",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Industrials"
+        },
+        {
+          "nombre": "Siemens Energy",
+          "ticker": "ENR",
+          "mercado": "GY",
+          "pais": "Alemania",
+          "sector": "Industrials"
+        },
+        {
+          "nombre": "TotalEnergies",
+          "ticker": "TTE",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Energy",
+          "isin": "FR0000120271",
+          "alias": [
+            "Total"
+          ]
+        },
+        {
+          "nombre": "Vinci SA",
+          "ticker": "DG",
+          "mercado": "FP",
+          "pais": "Francia",
+          "sector": "Industrials",
+          "isin": "FR0000125486",
+          "alias": [
+            "Vinci"
+          ]
+        },
+        {
+          "nombre": "UniCredit",
+          "ticker": "UCG",
+          "mercado": "IM",
+          "pais": "Italia",
+          "sector": "Financials",
+          "isin": "IT0005239360"
+        }
+      ]
+    },
+    {
+      "id": "mundo",
+      "fuente": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+      "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb",
+      "consultado": "2026-12-13",
+      "empresas": [
+        {
+          "nombre": "Apple",
+          "ticker": "AAPL",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US0378331005"
+        },
+        {
+          "nombre": "Microsoft",
+          "ticker": "MSFT",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US5949181045"
+        },
+        {
+          "nombre": "NVIDIA",
+          "ticker": "NVDA",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US67066G1040"
+        },
+        {
+          "nombre": "Amazon",
+          "ticker": "AMZN",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo cíclico",
+          "isin": "US0231351067",
+          "alias": [
+            "Amazon.com"
+          ]
+        },
+        {
+          "nombre": "Alphabet",
+          "ticker": "GOOGL",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Comunicación",
+          "isin": "US02079K3059",
+          "alias": [
+            "Google"
+          ]
+        },
+        {
+          "nombre": "Alphabet",
+          "ticker": "GOOG",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Comunicación",
+          "isin": "US02079K1079",
+          "alias": [
+            "Google"
+          ]
+        },
+        {
+          "nombre": "Meta Platforms",
+          "ticker": "META",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Comunicación",
+          "isin": "US30303M1027",
+          "alias": [
+            "Meta",
+            "Facebook"
+          ]
+        },
+        {
+          "nombre": "Broadcom",
+          "ticker": "AVGO",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US11135F1012"
+        },
+        {
+          "nombre": "Tesla",
+          "ticker": "TSLA",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo cíclico",
+          "isin": "US88160R1014"
+        },
+        {
+          "nombre": "JPMorgan Chase",
+          "ticker": "JPM",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Financiero",
+          "isin": "US46625H1005",
+          "alias": [
+            "JPMorgan",
+            "JP Morgan Chase",
+            "J P Morgan Chase"
+          ]
+        },
+        {
+          "nombre": "Berkshire Hathaway",
+          "ticker": "BRK/B",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Financiero",
+          "isin": "US0846707026"
+        },
+        {
+          "nombre": "Eli Lilly",
+          "ticker": "LLY",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Salud",
+          "isin": "US5324571083",
+          "alias": [
+            "Lilly"
+          ]
+        },
+        {
+          "nombre": "Visa",
+          "ticker": "V",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Financiero",
+          "isin": "US92826C8394"
+        },
+        {
+          "nombre": "UnitedHealth Group",
+          "ticker": "UNH",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Salud",
+          "isin": "US91324P1021",
+          "alias": [
+            "UnitedHealth"
+          ]
+        },
+        {
+          "nombre": "Exxon Mobil",
+          "ticker": "XOM",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Energía",
+          "isin": "US30231G1022",
+          "alias": [
+            "ExxonMobil"
+          ]
+        },
+        {
+          "nombre": "Mastercard",
+          "ticker": "MA",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Financiero",
+          "isin": "US57636Q1040"
+        },
+        {
+          "nombre": "Johnson & Johnson",
+          "ticker": "JNJ",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Salud",
+          "isin": "US4781601046",
+          "alias": [
+            "Johnson and Johnson"
+          ]
+        },
+        {
+          "nombre": "Walmart",
+          "ticker": "WMT",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo básico",
+          "isin": "US9311421039"
+        },
+        {
+          "nombre": "Procter & Gamble",
+          "ticker": "PG",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo básico",
+          "isin": "US7427181091",
+          "alias": [
+            "Procter and Gamble"
+          ]
+        },
+        {
+          "nombre": "Costco",
+          "ticker": "COST",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo básico",
+          "isin": "US22160K1051",
+          "alias": [
+            "Costco Wholesale"
+          ]
+        },
+        {
+          "nombre": "Home Depot",
+          "ticker": "HD",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo cíclico",
+          "isin": "US4370761029"
+        },
+        {
+          "nombre": "Netflix",
+          "ticker": "NFLX",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Comunicación",
+          "isin": "US64110L1061"
+        },
+        {
+          "nombre": "Oracle",
+          "ticker": "ORCL",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US68389X1054"
+        },
+        {
+          "nombre": "AbbVie",
+          "ticker": "ABBV",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Salud",
+          "isin": "US00287Y1091"
+        },
+        {
+          "nombre": "Bank of America",
+          "ticker": "BAC",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Financiero",
+          "isin": "US0605051046"
+        },
+        {
+          "nombre": "Coca-Cola",
+          "ticker": "KO",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo básico",
+          "isin": "US1912161007",
+          "alias": [
+            "Coca Cola"
+          ]
+        },
+        {
+          "nombre": "Chevron",
+          "ticker": "CVX",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Energía",
+          "isin": "US1667641005"
+        },
+        {
+          "nombre": "Advanced Micro Devices",
+          "ticker": "AMD",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US0079031078",
+          "alias": [
+            "AMD"
+          ]
+        },
+        {
+          "nombre": "Salesforce",
+          "ticker": "CRM",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US79466L3024"
+        },
+        {
+          "nombre": "PepsiCo",
+          "ticker": "PEP",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Consumo básico",
+          "isin": "US7134481081"
+        },
+        {
+          "nombre": "Palantir Technologies",
+          "ticker": "PLTR",
+          "mercado": "US",
+          "pais": "Estados Unidos",
+          "sector": "Tecnología",
+          "isin": "US69608A1088",
+          "alias": [
+            "Palantir"
+          ]
+        },
+        {
+          "nombre": "Nestlé",
+          "ticker": "NESN",
+          "mercado": "SE",
+          "pais": "Suiza",
+          "sector": "Consumo básico",
+          "isin": "CH0038863350"
+        },
+        {
+          "nombre": "Novartis",
+          "ticker": "NOVN",
+          "mercado": "SE",
+          "pais": "Suiza",
+          "sector": "Salud",
+          "isin": "CH0012005267"
+        },
+        {
+          "nombre": "Roche",
+          "ticker": "ROG",
+          "mercado": "SE",
+          "pais": "Suiza",
+          "sector": "Salud",
+          "isin": "CH0012032048",
+          "alias": [
+            "Roche Holding"
+          ]
+        },
+        {
+          "nombre": "Novo Nordisk",
+          "ticker": "NOVOB",
+          "mercado": "DC",
+          "pais": "Dinamarca",
+          "sector": "Salud",
+          "isin": "DK0062498333"
+        },
+        {
+          "nombre": "Taiwan Semiconductor Manufacturing",
+          "ticker": "2330",
+          "mercado": "TT",
+          "pais": "Taiwán",
+          "sector": "Tecnología",
+          "isin": "TW0002330008",
+          "alias": [
+            "TSMC",
+            "Taiwan Semiconductor"
+          ]
+        },
+        {
+          "nombre": "Samsung Electronics",
+          "ticker": "005930",
+          "mercado": "KS",
+          "pais": "Corea del Sur",
+          "sector": "Tecnología",
+          "isin": "KR7005930003",
+          "alias": [
+            "Samsung"
+          ]
+        },
+        {
+          "nombre": "Toyota Motor",
+          "ticker": "7203",
+          "mercado": "JT",
+          "pais": "Japón",
+          "sector": "Consumo cíclico",
+          "isin": "JP3633400001",
+          "alias": [
+            "Toyota"
+          ]
+        },
+        {
+          "nombre": "Sony Group",
+          "ticker": "6758",
+          "mercado": "JT",
+          "pais": "Japón",
+          "sector": "Consumo cíclico",
+          "isin": "JP3435000009",
+          "alias": [
+            "Sony"
+          ]
+        },
+        {
+          "nombre": "Shell",
+          "ticker": "SHEL",
+          "mercado": "LN",
+          "pais": "Reino Unido",
+          "sector": "Energía",
+          "isin": "GB00BP6MXD84"
+        },
+        {
+          "nombre": "AstraZeneca",
+          "ticker": "AZN",
+          "mercado": "LN",
+          "pais": "Reino Unido",
+          "sector": "Salud",
+          "isin": "GB0009895292"
+        },
+        {
+          "nombre": "HSBC Holdings",
+          "ticker": "HSBA",
+          "mercado": "LN",
+          "pais": "Reino Unido",
+          "sector": "Financiero",
+          "isin": "GB0005405286",
+          "alias": [
+            "HSBC"
+          ]
+        },
+        {
+          "nombre": "Unilever",
+          "ticker": "ULVR",
+          "mercado": "LN",
+          "pais": "Reino Unido",
+          "sector": "Consumo básico",
+          "isin": "GB00BVZK7T90"
+        },
+        {
+          "nombre": "BP",
+          "ticker": "BP/",
+          "mercado": "LN",
+          "pais": "Reino Unido",
+          "sector": "Energía",
+          "isin": "GB0007980591"
+        }
+      ]
+    }
+  ]
+}

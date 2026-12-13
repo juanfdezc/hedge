@@ -1,0 +1,3083 @@
+{
+  "descripcion": "Las empresas que Hedge reconoce sin modelo (decisión 68). `pnpm empresas` las comprueba con OpenFIGI y escribe datos/ref/empresas.json. Los alias son nombres con que los documentos llaman a la misma empresa, revisados a mano. Comprobada con OpenFIGI (https://www.openfigi.com).",
+  "generado": "2026-12-13",
+  "empresas": [
+    {
+      "id": "abbvie",
+      "nombre": "AbbVie",
+      "alias": [],
+      "isins": [
+        "US00287Y1091"
+      ],
+      "tickers": [
+        {
+          "ticker": "ABBV",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG0025Y4RY4"
+      ],
+      "oficial": "ABBVIE INC",
+      "pais": "Estados Unidos",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "acciona",
+      "nombre": "Acciona",
+      "alias": [],
+      "isins": [
+        "ES0125220311"
+      ],
+      "tickers": [
+        {
+          "ticker": "ANA",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BMJCK9"
+      ],
+      "oficial": "ACCIONA SA",
+      "pais": "España",
+      "sector": "Construcción",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "acciona_energia",
+      "nombre": "Acciona Energía",
+      "alias": [
+        "Corporación Acciona Energías Renovables"
+      ],
+      "isins": [
+        "ES0105563003"
+      ],
+      "tickers": [
+        {
+          "ticker": "ANE",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG003QR20L9"
+      ],
+      "oficial": "CORP ACCIONA ENERGIAS RENOVA",
+      "pais": "España",
+      "sector": "Energías renovables",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "acerinox",
+      "nombre": "Acerinox",
+      "alias": [],
+      "isins": [
+        "ES0132105018"
+      ],
+      "tickers": [
+        {
+          "ticker": "ACX",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BB7ZC4"
+      ],
+      "oficial": "ACERINOX SA",
+      "pais": "España",
+      "sector": "Mineral, metales y transformación",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "acs",
+      "nombre": "ACS",
+      "alias": [
+        "Actividades de Construcción y Servicios"
+      ],
+      "isins": [
+        "ES0167050915"
+      ],
+      "tickers": [
+        {
+          "ticker": "ACS",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BMW3R7"
+      ],
+      "oficial": "ACS ACTIVIDADES CONS Y SERV",
+      "pais": "España",
+      "sector": "Construcción",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "adidas",
+      "nombre": "Adidas",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "ADS",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000FR1Q22"
+      ],
+      "oficial": "ADIDAS AG",
+      "pais": "Alemania",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "advanced_micro_devices",
+      "nombre": "Advanced Micro Devices",
+      "alias": [
+        "AMD"
+      ],
+      "isins": [
+        "US0079031078"
+      ],
+      "tickers": [
+        {
+          "ticker": "AMD",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BBQCY0"
+      ],
+      "oficial": "ADVANCED MICRO DEVICES",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "adyen",
+      "nombre": "Adyen",
+      "alias": [],
+      "isins": [
+        "NL0012969182"
+      ],
+      "tickers": [
+        {
+          "ticker": "ADYEN",
+          "mercado": "NA"
+        }
+      ],
+      "figis": [
+        "BBG00389H4J8"
+      ],
+      "oficial": "ADYEN NV",
+      "pais": "Países Bajos",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "aena",
+      "nombre": "Aena",
+      "alias": [
+        "Aena SME"
+      ],
+      "isins": [
+        "ES0105046009"
+      ],
+      "tickers": [
+        {
+          "ticker": "AENA",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG003T4Y470"
+      ],
+      "oficial": "AENA SME SA",
+      "pais": "España",
+      "sector": "Transporte y distribución",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "ahold_delhaize",
+      "nombre": "Ahold Delhaize",
+      "alias": [
+        "Koninklijke Ahold Delhaize"
+      ],
+      "isins": [
+        "NL0011794037"
+      ],
+      "tickers": [
+        {
+          "ticker": "AD",
+          "mercado": "NA"
+        }
+      ],
+      "figis": [
+        "BBG000BBBBR6"
+      ],
+      "oficial": "KONINKLIJKE AHOLD DELHAIZE N",
+      "pais": "Países Bajos",
+      "sector": "Consumer Staples",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "air_liquide",
+      "nombre": "Air Liquide",
+      "alias": [],
+      "isins": [
+        "FR0000120073"
+      ],
+      "tickers": [
+        {
+          "ticker": "AI",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BLGLP9"
+      ],
+      "oficial": "AIR LIQUIDE SA",
+      "pais": "Francia",
+      "sector": "Materials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "airbus",
+      "nombre": "Airbus",
+      "alias": [
+        "Airbus Group"
+      ],
+      "isins": [
+        "NL0000235190"
+      ],
+      "tickers": [
+        {
+          "ticker": "AIR",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000CSHL18"
+      ],
+      "oficial": "AIRBUS SE",
+      "pais": "Francia",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "allianz",
+      "nombre": "Allianz",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "ALV",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BBF8T7"
+      ],
+      "oficial": "ALLIANZ SE-REG",
+      "pais": "Alemania",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "alphabet",
+      "nombre": "Alphabet",
+      "alias": [
+        "Google"
+      ],
+      "isins": [
+        "US02079K3059",
+        "US02079K1079"
+      ],
+      "tickers": [
+        {
+          "ticker": "GOOGL",
+          "mercado": "US"
+        },
+        {
+          "ticker": "GOOG",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG009S39JX6",
+        "BBG009S3NB30"
+      ],
+      "oficial": "ALPHABET INC-CL A",
+      "pais": "Estados Unidos",
+      "sector": "Comunicación",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "amadeus_it",
+      "nombre": "Amadeus IT Group",
+      "alias": [
+        "Amadeus",
+        "Amadeus IT"
+      ],
+      "isins": [
+        "ES0109067019"
+      ],
+      "tickers": [
+        {
+          "ticker": "AMS",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000QSDXN7"
+      ],
+      "oficial": "AMADEUS IT GROUP SA",
+      "pais": "España",
+      "sector": "Electrónica y software",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "amazon",
+      "nombre": "Amazon",
+      "alias": [
+        "Amazon.com"
+      ],
+      "isins": [
+        "US0231351067"
+      ],
+      "tickers": [
+        {
+          "ticker": "AMZN",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BVPV84"
+      ],
+      "oficial": "AMAZON.COM INC",
+      "pais": "Estados Unidos",
+      "sector": "Consumo cíclico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "anheuser_busch_inbev",
+      "nombre": "Anheuser-Busch InBev",
+      "alias": [
+        "AB InBev"
+      ],
+      "isins": [
+        "BE0974293251"
+      ],
+      "tickers": [
+        {
+          "ticker": "ABI",
+          "mercado": "BB"
+        }
+      ],
+      "figis": [
+        "BBG00DQ4YZ36"
+      ],
+      "oficial": "ANHEUSER-BUSCH INBEV SA/NV",
+      "pais": "Bélgica",
+      "sector": "Consumer Staples",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "apple",
+      "nombre": "Apple",
+      "alias": [],
+      "isins": [
+        "US0378331005"
+      ],
+      "tickers": [
+        {
+          "ticker": "AAPL",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000B9XRY4"
+      ],
+      "oficial": "APPLE INC",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "arcelormittal",
+      "nombre": "ArcelorMittal",
+      "alias": [],
+      "isins": [
+        "LU1598757687"
+      ],
+      "tickers": [
+        {
+          "ticker": "MTS",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000F1HBR8"
+      ],
+      "oficial": "ARCELORMITTAL",
+      "pais": "España",
+      "sector": "Mineral, metales y transformación",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "argenx",
+      "nombre": "Argenx",
+      "alias": [],
+      "isins": [
+        "NL0010832176"
+      ],
+      "tickers": [
+        {
+          "ticker": "ARGX",
+          "mercado": "BB"
+        }
+      ],
+      "figis": [
+        "BBG001J2PBK8"
+      ],
+      "oficial": "ARGENX SE",
+      "pais": "Bélgica",
+      "sector": "Health Care",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "asml",
+      "nombre": "ASML Holding",
+      "alias": [
+        "ASML"
+      ],
+      "isins": [
+        "NL0010273215"
+      ],
+      "tickers": [
+        {
+          "ticker": "ASML",
+          "mercado": "NA"
+        }
+      ],
+      "figis": [
+        "BBG000C1HSN8"
+      ],
+      "oficial": "ASML HOLDING NV",
+      "pais": "Países Bajos",
+      "sector": "Information Technology",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "astrazeneca",
+      "nombre": "AstraZeneca",
+      "alias": [],
+      "isins": [
+        "GB0009895292"
+      ],
+      "tickers": [
+        {
+          "ticker": "AZN",
+          "mercado": "LN"
+        }
+      ],
+      "figis": [
+        "BBG000C0YGB0"
+      ],
+      "oficial": "ASTRAZENECA PLC",
+      "pais": "Reino Unido",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "axa",
+      "nombre": "Axa",
+      "alias": [],
+      "isins": [
+        "FR0000120628"
+      ],
+      "tickers": [
+        {
+          "ticker": "CS",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BC7ZT4"
+      ],
+      "oficial": "AXA SA",
+      "pais": "Francia",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "banco_sabadell",
+      "nombre": "Banco Sabadell",
+      "alias": [
+        "Banco de Sabadell",
+        "Sabadell"
+      ],
+      "isins": [
+        "ES0113860A34"
+      ],
+      "tickers": [
+        {
+          "ticker": "SAB",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BC1543"
+      ],
+      "oficial": "BANCO DE SABADELL SA",
+      "pais": "España",
+      "sector": "Bancos y cajas de ahorro",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "bank_of_america",
+      "nombre": "Bank of America",
+      "alias": [],
+      "isins": [
+        "US0605051046"
+      ],
+      "tickers": [
+        {
+          "ticker": "BAC",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BCTLF6"
+      ],
+      "oficial": "BANK OF AMERICA CORP",
+      "pais": "Estados Unidos",
+      "sector": "Financiero",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "bankinter",
+      "nombre": "Bankinter",
+      "alias": [],
+      "isins": [
+        "ES0113679I37"
+      ],
+      "tickers": [
+        {
+          "ticker": "BKT",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BCN0T3"
+      ],
+      "oficial": "BANKINTER SA",
+      "pais": "España",
+      "sector": "Bancos y cajas de ahorro",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "basf",
+      "nombre": "BASF",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "BAS",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BBVT77"
+      ],
+      "oficial": "BASF SE",
+      "pais": "Alemania",
+      "sector": "Materials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "bayer",
+      "nombre": "Bayer",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "BAYN",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BBWDG1"
+      ],
+      "oficial": "BAYER AG-REG",
+      "pais": "Alemania",
+      "sector": "Health Care",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "bbva",
+      "nombre": "BBVA",
+      "alias": [
+        "Banco Bilbao Vizcaya Argentaria"
+      ],
+      "isins": [
+        "ES0113211835"
+      ],
+      "tickers": [
+        {
+          "ticker": "BBVA",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000H90QG6"
+      ],
+      "oficial": "BANCO BILBAO VIZCAYA ARGENTA",
+      "pais": "España",
+      "sector": "Bancos y cajas de ahorro",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "berkshire_hathaway",
+      "nombre": "Berkshire Hathaway",
+      "alias": [],
+      "isins": [
+        "US0846707026"
+      ],
+      "tickers": [
+        {
+          "ticker": "BRK/B",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000DWG505"
+      ],
+      "oficial": "BERKSHIRE HATHAWAY INC-CL B",
+      "pais": "Estados Unidos",
+      "sector": "Financiero",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "bmw",
+      "nombre": "BMW",
+      "alias": [
+        "Bayerische Motoren Werke"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "BMW",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BBX8Q0"
+      ],
+      "oficial": "BAYERISCHE MOTOREN WERKE AG",
+      "pais": "Alemania",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "bnp_paribas",
+      "nombre": "BNP Paribas",
+      "alias": [],
+      "isins": [
+        "FR0000131104"
+      ],
+      "tickers": [
+        {
+          "ticker": "BNP",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BBXJ04"
+      ],
+      "oficial": "BNP PARIBAS",
+      "pais": "Francia",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "bp",
+      "nombre": "BP",
+      "alias": [],
+      "isins": [
+        "GB0007980591"
+      ],
+      "tickers": [
+        {
+          "ticker": "BP/",
+          "mercado": "LN"
+        }
+      ],
+      "figis": [
+        "BBG000C059M6"
+      ],
+      "oficial": "BP PLC",
+      "pais": "Reino Unido",
+      "sector": "Energía",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "broadcom",
+      "nombre": "Broadcom",
+      "alias": [],
+      "isins": [
+        "US11135F1012"
+      ],
+      "tickers": [
+        {
+          "ticker": "AVGO",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG00KHY5S69"
+      ],
+      "oficial": "BROADCOM INC",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "caixabank",
+      "nombre": "CaixaBank",
+      "alias": [],
+      "isins": [
+        "ES0140609019"
+      ],
+      "tickers": [
+        {
+          "ticker": "CABK",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000TFZP37"
+      ],
+      "oficial": "CAIXABANK SA",
+      "pais": "España",
+      "sector": "Bancos y cajas de ahorro",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "cellnex_telecom",
+      "nombre": "Cellnex Telecom",
+      "alias": [
+        "Cellnex"
+      ],
+      "isins": [
+        "ES0105066007"
+      ],
+      "tickers": [
+        {
+          "ticker": "CLNX",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG008G74Z89"
+      ],
+      "oficial": "CELLNEX TELECOM SA",
+      "pais": "España",
+      "sector": "Telecomunicaciones y otros",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "chevron",
+      "nombre": "Chevron",
+      "alias": [],
+      "isins": [
+        "US1667641005"
+      ],
+      "tickers": [
+        {
+          "ticker": "CVX",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000K4ND22"
+      ],
+      "oficial": "CHEVRON CORP",
+      "pais": "Estados Unidos",
+      "sector": "Energía",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "coca_cola",
+      "nombre": "Coca-Cola",
+      "alias": [
+        "Coca Cola"
+      ],
+      "isins": [
+        "US1912161007"
+      ],
+      "tickers": [
+        {
+          "ticker": "KO",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BMX289"
+      ],
+      "oficial": "COCA-COLA CO/THE",
+      "pais": "Estados Unidos",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "costco",
+      "nombre": "Costco",
+      "alias": [
+        "Costco Wholesale"
+      ],
+      "isins": [
+        "US22160K1051"
+      ],
+      "tickers": [
+        {
+          "ticker": "COST",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000F6H8W8"
+      ],
+      "oficial": "COSTCO WHOLESALE CORP",
+      "pais": "Estados Unidos",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "danone",
+      "nombre": "Danone",
+      "alias": [],
+      "isins": [
+        "FR0000120644"
+      ],
+      "tickers": [
+        {
+          "ticker": "BN",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BBY0W9"
+      ],
+      "oficial": "DANONE",
+      "pais": "Francia",
+      "sector": "Consumer Staples",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "deutsche_bank",
+      "nombre": "Deutsche Bank",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "DBK",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BBZTH2"
+      ],
+      "oficial": "DEUTSCHE BANK AG-REGISTERED",
+      "pais": "Alemania",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "deutsche_borse",
+      "nombre": "Deutsche Börse",
+      "alias": [
+        "Deutsche Boerse"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "DB1",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000D54HT0"
+      ],
+      "oficial": "DEUTSCHE BOERSE AG",
+      "pais": "Alemania",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "deutsche_post",
+      "nombre": "Deutsche Post",
+      "alias": [
+        "DHL Group"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "DHL",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000LW3MC0"
+      ],
+      "oficial": "DHL AG",
+      "pais": "Alemania",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "deutsche_telekom",
+      "nombre": "Deutsche Telekom",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "DTE",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000HJTKL0"
+      ],
+      "oficial": "DEUTSCHE TELEKOM AG-REG",
+      "pais": "Alemania",
+      "sector": "Communication",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "eli_lilly",
+      "nombre": "Eli Lilly",
+      "alias": [
+        "Lilly"
+      ],
+      "isins": [
+        "US5324571083"
+      ],
+      "tickers": [
+        {
+          "ticker": "LLY",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BNBDC2"
+      ],
+      "oficial": "ELI LILLY & CO",
+      "pais": "Estados Unidos",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "enagas",
+      "nombre": "Enagás",
+      "alias": [],
+      "isins": [
+        "ES0130960018"
+      ],
+      "tickers": [
+        {
+          "ticker": "ENG",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BD5B99"
+      ],
+      "oficial": "ENAGAS SA",
+      "pais": "España",
+      "sector": "Electricidad y gas",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "endesa",
+      "nombre": "Endesa",
+      "alias": [],
+      "isins": [
+        "ES0130670112"
+      ],
+      "tickers": [
+        {
+          "ticker": "ELE",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000C1Q594"
+      ],
+      "oficial": "ENDESA SA",
+      "pais": "España",
+      "sector": "Electricidad y gas",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "enel",
+      "nombre": "Enel",
+      "alias": [],
+      "isins": [
+        "IT0003128367"
+      ],
+      "tickers": [
+        {
+          "ticker": "ENEL",
+          "mercado": "IM"
+        }
+      ],
+      "figis": [
+        "BBG000BK4338"
+      ],
+      "oficial": "ENEL SPA",
+      "pais": "Italia",
+      "sector": "Utilities",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "engie",
+      "nombre": "Engie",
+      "alias": [],
+      "isins": [
+        "FR0010208488"
+      ],
+      "tickers": [
+        {
+          "ticker": "ENGI",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BJNP59"
+      ],
+      "oficial": "ENGIE",
+      "pais": "Francia",
+      "sector": "Utilities",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "eni",
+      "nombre": "Eni",
+      "alias": [],
+      "isins": [
+        "IT0003132476"
+      ],
+      "tickers": [
+        {
+          "ticker": "ENI",
+          "mercado": "IM"
+        }
+      ],
+      "figis": [
+        "BBG000FVRTJ1"
+      ],
+      "oficial": "ENI SPA",
+      "pais": "Italia",
+      "sector": "Energy",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "essilorluxottica",
+      "nombre": "EssilorLuxottica",
+      "alias": [],
+      "isins": [
+        "FR0000121667"
+      ],
+      "tickers": [
+        {
+          "ticker": "EL",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BC15X1"
+      ],
+      "oficial": "ESSILORLUXOTTICA",
+      "pais": "Francia",
+      "sector": "Health Care",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "exxon_mobil",
+      "nombre": "Exxon Mobil",
+      "alias": [
+        "ExxonMobil"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "XOM",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG023CY9MM1"
+      ],
+      "oficial": "EXXONMOBIL HOLDINGS CORP",
+      "pais": "Estados Unidos",
+      "sector": "Energía",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "ferrari",
+      "nombre": "Ferrari",
+      "alias": [],
+      "isins": [
+        "NL0011585146"
+      ],
+      "tickers": [
+        {
+          "ticker": "RACE",
+          "mercado": "IM"
+        }
+      ],
+      "figis": [
+        "BBG00BS9K4K2"
+      ],
+      "oficial": "FERRARI NV",
+      "pais": "Italia",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "ferrovial",
+      "nombre": "Ferrovial",
+      "alias": [
+        "Ferrovial SE"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "FER",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG01H0DF657"
+      ],
+      "oficial": "FERROVIAL NV",
+      "pais": "España",
+      "sector": "Construcción",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "fluidra",
+      "nombre": "Fluidra",
+      "alias": [],
+      "isins": [
+        "ES0137650018"
+      ],
+      "tickers": [
+        {
+          "ticker": "FDR",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000TKCRG3"
+      ],
+      "oficial": "FLUIDRA SA",
+      "pais": "España",
+      "sector": "Ingeniería y otros",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "grifols",
+      "nombre": "Grifols",
+      "alias": [],
+      "isins": [
+        "ES0171996087"
+      ],
+      "tickers": [
+        {
+          "ticker": "GRF",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000KXQMX1"
+      ],
+      "oficial": "GRIFOLS SA",
+      "pais": "España",
+      "sector": "Productos farmacéuticos y biotecnología",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "hermes",
+      "nombre": "Hermès",
+      "alias": [
+        "Hermès International"
+      ],
+      "isins": [
+        "FR0000052292"
+      ],
+      "tickers": [
+        {
+          "ticker": "RMS",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BDYXR9"
+      ],
+      "oficial": "HERMES INTERNATIONAL",
+      "pais": "Francia",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "home_depot",
+      "nombre": "Home Depot",
+      "alias": [],
+      "isins": [
+        "US4370761029"
+      ],
+      "tickers": [
+        {
+          "ticker": "HD",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BKZB36"
+      ],
+      "oficial": "HOME DEPOT INC",
+      "pais": "Estados Unidos",
+      "sector": "Consumo cíclico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "hsbc",
+      "nombre": "HSBC Holdings",
+      "alias": [
+        "HSBC"
+      ],
+      "isins": [
+        "GB0005405286"
+      ],
+      "tickers": [
+        {
+          "ticker": "HSBA",
+          "mercado": "LN"
+        }
+      ],
+      "figis": [
+        "BBG000BS1MT4"
+      ],
+      "oficial": "HSBC HOLDINGS PLC",
+      "pais": "Reino Unido",
+      "sector": "Financiero",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "iberdrola",
+      "nombre": "Iberdrola",
+      "alias": [],
+      "isins": [
+        "ES0144580Y14"
+      ],
+      "tickers": [
+        {
+          "ticker": "IBE",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BC49N1"
+      ],
+      "oficial": "IBERDROLA SA",
+      "pais": "España",
+      "sector": "Electricidad y gas",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "inditex",
+      "nombre": "Inditex",
+      "alias": [
+        "Industria de Diseño Textil"
+      ],
+      "isins": [
+        "ES0148396007"
+      ],
+      "tickers": [
+        {
+          "ticker": "ITX",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000C1W6R5"
+      ],
+      "oficial": "INDUSTRIA DE DISENO TEXTIL",
+      "pais": "España",
+      "sector": "Textil, vestido y calzado",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "indra",
+      "nombre": "Indra",
+      "alias": [],
+      "isins": [
+        "ES0118594417"
+      ],
+      "tickers": [
+        {
+          "ticker": "IDR",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BN71Y9"
+      ],
+      "oficial": "INDRA SISTEMAS SA",
+      "pais": "España",
+      "sector": "Electrónica y software",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "infineon_technologies",
+      "nombre": "Infineon Technologies",
+      "alias": [
+        "Infineon"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "IFX",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000C8L0S4"
+      ],
+      "oficial": "INFINEON TECHNOLOGIES AG",
+      "pais": "Alemania",
+      "sector": "Information Technology",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "ing",
+      "nombre": "ING Group",
+      "alias": [
+        "ING Groep",
+        "ING"
+      ],
+      "isins": [
+        "NL0011821202"
+      ],
+      "tickers": [
+        {
+          "ticker": "INGA",
+          "mercado": "NA"
+        }
+      ],
+      "figis": [
+        "BBG000BW4SH2"
+      ],
+      "oficial": "ING GROEP NV",
+      "pais": "Países Bajos",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "inmobiliaria_colonial",
+      "nombre": "Inmobiliaria Colonial",
+      "alias": [
+        "Colonial",
+        "Inmobiliaria Colonial Socimi"
+      ],
+      "isins": [
+        "ES0139140174"
+      ],
+      "tickers": [
+        {
+          "ticker": "COL",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BR8552"
+      ],
+      "oficial": "COLONIAL SFL SOCIMI SA",
+      "pais": "España",
+      "sector": "SOCIMI",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "international_airlines",
+      "nombre": "International Airlines Group",
+      "alias": [
+        "International Consolidated Airlines Group",
+        "IAG"
+      ],
+      "isins": [
+        "ES0177542018"
+      ],
+      "tickers": [
+        {
+          "ticker": "IAG",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG001DNWP10"
+      ],
+      "oficial": "INTL CONSOLIDATED AIRLINE-DI",
+      "pais": "España",
+      "sector": "Transporte y distribución",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "intesa_sanpaolo",
+      "nombre": "Intesa Sanpaolo",
+      "alias": [],
+      "isins": [
+        "IT0000072618"
+      ],
+      "tickers": [
+        {
+          "ticker": "ISP",
+          "mercado": "IM"
+        }
+      ],
+      "figis": [
+        "BBG000BNSF20"
+      ],
+      "oficial": "INTESA SANPAOLO",
+      "pais": "Italia",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "johnson_johnson",
+      "nombre": "Johnson & Johnson",
+      "alias": [
+        "Johnson and Johnson"
+      ],
+      "isins": [
+        "US4781601046"
+      ],
+      "tickers": [
+        {
+          "ticker": "JNJ",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BMHYD1"
+      ],
+      "oficial": "JOHNSON & JOHNSON",
+      "pais": "Estados Unidos",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "jpmorgan_chase",
+      "nombre": "JPMorgan Chase",
+      "alias": [
+        "JPMorgan",
+        "JP Morgan Chase",
+        "J P Morgan Chase"
+      ],
+      "isins": [
+        "US46625H1005"
+      ],
+      "tickers": [
+        {
+          "ticker": "JPM",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000DMBXR2"
+      ],
+      "oficial": "JPMORGAN CHASE & CO",
+      "pais": "Estados Unidos",
+      "sector": "Financiero",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "l_oreal",
+      "nombre": "L'Oréal",
+      "alias": [],
+      "isins": [
+        "FR0000120321"
+      ],
+      "tickers": [
+        {
+          "ticker": "OR",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BC9821"
+      ],
+      "oficial": "L'OREAL",
+      "pais": "Francia",
+      "sector": "Consumer Staples",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "laboratorios_rovi",
+      "nombre": "Laboratorios Rovi",
+      "alias": [
+        "Laboratorios Farmacéuticos Rovi",
+        "Rovi"
+      ],
+      "isins": [
+        "ES0157261019"
+      ],
+      "tickers": [
+        {
+          "ticker": "ROVI",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000QP0656"
+      ],
+      "oficial": "LABORATORIOS FARMACEUTICOS R",
+      "pais": "España",
+      "sector": "Productos farmacéuticos y biotecnología",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "logista",
+      "nombre": "Logista",
+      "alias": [
+        "Compañía de Distribución Integral Logista",
+        "Logista Integral"
+      ],
+      "isins": [
+        "ES0105027009"
+      ],
+      "tickers": [
+        {
+          "ticker": "LOG",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG006MFN039"
+      ],
+      "oficial": "LOGISTA INTEGRAL SA",
+      "pais": "España",
+      "sector": "Transporte y Distribución",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "lvmh_moet_hennessy_louis_vuitton",
+      "nombre": "LVMH Moët Hennessy Louis Vuitton",
+      "alias": [
+        "LVMH"
+      ],
+      "isins": [
+        "FR0000121014"
+      ],
+      "tickers": [
+        {
+          "ticker": "MC",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BC7PK5"
+      ],
+      "oficial": "LVMH MOET HENNESSY LOUIS VUI",
+      "pais": "Francia",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "mapfre",
+      "nombre": "MAPFRE",
+      "alias": [],
+      "isins": [
+        "ES0124244E34"
+      ],
+      "tickers": [
+        {
+          "ticker": "MAP",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BCQ2W2"
+      ],
+      "oficial": "MAPFRE SA",
+      "pais": "España",
+      "sector": "Seguros",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "mastercard",
+      "nombre": "Mastercard",
+      "alias": [],
+      "isins": [
+        "US57636Q1040"
+      ],
+      "tickers": [
+        {
+          "ticker": "MA",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000F1ZSQ2"
+      ],
+      "oficial": "MASTERCARD INC - A",
+      "pais": "Estados Unidos",
+      "sector": "Financiero",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "melia_hotels_international",
+      "nombre": "Meliá Hotels International",
+      "alias": [
+        "Meliá Hotels",
+        "Meliá"
+      ],
+      "isins": [
+        "ES0176252718"
+      ],
+      "tickers": [
+        {
+          "ticker": "MEL",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000GZ0GF2"
+      ],
+      "oficial": "MELIA HOTELS INTERNATIONAL",
+      "pais": "España",
+      "sector": "Ocio, turismo y hostelería",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "mercedes_benz",
+      "nombre": "Mercedes-Benz Group",
+      "alias": [
+        "Mercedes-Benz"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "MBG",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000CCVZZ9"
+      ],
+      "oficial": "MERCEDES-BENZ GROUP AG",
+      "pais": "Alemania",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "merlin_properties",
+      "nombre": "Merlin Properties",
+      "alias": [
+        "Merlin Properties Socimi"
+      ],
+      "isins": [
+        "ES0105025003"
+      ],
+      "tickers": [
+        {
+          "ticker": "MRL",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG006N6P036"
+      ],
+      "oficial": "MERLIN PROPERTIES SOCIMI SA",
+      "pais": "España",
+      "sector": "SOCIMI",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "meta_platforms",
+      "nombre": "Meta Platforms",
+      "alias": [
+        "Meta",
+        "Facebook"
+      ],
+      "isins": [
+        "US30303M1027"
+      ],
+      "tickers": [
+        {
+          "ticker": "META",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000MM2P62"
+      ],
+      "oficial": "META PLATFORMS INC-CLASS A",
+      "pais": "Estados Unidos",
+      "sector": "Comunicación",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "microsoft",
+      "nombre": "Microsoft",
+      "alias": [],
+      "isins": [
+        "US5949181045"
+      ],
+      "tickers": [
+        {
+          "ticker": "MSFT",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BPH459"
+      ],
+      "oficial": "MICROSOFT CORP",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "munich_re",
+      "nombre": "Munich Re",
+      "alias": [
+        "Münchener Rückversicherungs-Gesellschaft",
+        "Muenchener Rueckversicherungs-Gesellschaft"
+      ],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "MUV2",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BD9DM6"
+      ],
+      "oficial": "MUENCHENER RUECKVER AG-REG",
+      "pais": "Alemania",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "naturgy",
+      "nombre": "Naturgy",
+      "alias": [
+        "Naturgy Energy Group",
+        "Gas Natural"
+      ],
+      "isins": [
+        "ES0116870314"
+      ],
+      "tickers": [
+        {
+          "ticker": "NTGY",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BWYKD0"
+      ],
+      "oficial": "NATURGY ENERGY GROUP SA",
+      "pais": "España",
+      "sector": "Electricidad y gas",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "nestle",
+      "nombre": "Nestlé",
+      "alias": [],
+      "isins": [
+        "CH0038863350"
+      ],
+      "tickers": [
+        {
+          "ticker": "NESN",
+          "mercado": "SE"
+        }
+      ],
+      "figis": [
+        "BBG000CPBD63"
+      ],
+      "oficial": "NESTLE SA-REG",
+      "pais": "Suiza",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "netflix",
+      "nombre": "Netflix",
+      "alias": [],
+      "isins": [
+        "US64110L1061"
+      ],
+      "tickers": [
+        {
+          "ticker": "NFLX",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000CL9VN6"
+      ],
+      "oficial": "NETFLIX INC",
+      "pais": "Estados Unidos",
+      "sector": "Comunicación",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "nokia",
+      "nombre": "Nokia",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "NOKIA",
+          "mercado": "FH"
+        }
+      ],
+      "figis": [
+        "BBG000BBWYN7"
+      ],
+      "oficial": "NOKIA OYJ",
+      "pais": "Finlandia",
+      "sector": "Information Technology",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "nordea",
+      "nombre": "Nordea",
+      "alias": [
+        "Nordea Bank"
+      ],
+      "isins": [
+        "FI4000297767"
+      ],
+      "tickers": [
+        {
+          "ticker": "NDA",
+          "mercado": "FH"
+        }
+      ],
+      "figis": [
+        "BBG00LWMJDK8"
+      ],
+      "oficial": "NORDEA BANK ABP",
+      "pais": "Finlandia",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "novartis",
+      "nombre": "Novartis",
+      "alias": [],
+      "isins": [
+        "CH0012005267"
+      ],
+      "tickers": [
+        {
+          "ticker": "NOVN",
+          "mercado": "SE"
+        }
+      ],
+      "figis": [
+        "BBG000NQV2C4"
+      ],
+      "oficial": "NOVARTIS AG-REG",
+      "pais": "Suiza",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "novo_nordisk",
+      "nombre": "Novo Nordisk",
+      "alias": [],
+      "isins": [
+        "DK0062498333"
+      ],
+      "tickers": [
+        {
+          "ticker": "NOVOB",
+          "mercado": "DC"
+        }
+      ],
+      "figis": [
+        "BBG000F8TYC6"
+      ],
+      "oficial": "NOVO NORDISK A/S-B",
+      "pais": "Dinamarca",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "nvidia",
+      "nombre": "NVIDIA",
+      "alias": [],
+      "isins": [
+        "US67066G1040"
+      ],
+      "tickers": [
+        {
+          "ticker": "NVDA",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BBJQV0"
+      ],
+      "oficial": "NVIDIA CORP",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "oracle",
+      "nombre": "Oracle",
+      "alias": [],
+      "isins": [
+        "US68389X1054"
+      ],
+      "tickers": [
+        {
+          "ticker": "ORCL",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BQLTW7"
+      ],
+      "oficial": "ORACLE CORP",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "palantir_technologies",
+      "nombre": "Palantir Technologies",
+      "alias": [
+        "Palantir"
+      ],
+      "isins": [
+        "US69608A1088"
+      ],
+      "tickers": [
+        {
+          "ticker": "PLTR",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000N7QR55"
+      ],
+      "oficial": "PALANTIR TECHNOLOGIES INC-A",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "pepsico",
+      "nombre": "PepsiCo",
+      "alias": [],
+      "isins": [
+        "US7134481081"
+      ],
+      "tickers": [
+        {
+          "ticker": "PEP",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000DH7JK6"
+      ],
+      "oficial": "PEPSICO INC",
+      "pais": "Estados Unidos",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "procter_gamble",
+      "nombre": "Procter & Gamble",
+      "alias": [
+        "Procter and Gamble"
+      ],
+      "isins": [
+        "US7427181091"
+      ],
+      "tickers": [
+        {
+          "ticker": "PG",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BR2TH3"
+      ],
+      "oficial": "PROCTER & GAMBLE CO/THE",
+      "pais": "Estados Unidos",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "prosus",
+      "nombre": "Prosus",
+      "alias": [],
+      "isins": [
+        "NL0013654783"
+      ],
+      "tickers": [
+        {
+          "ticker": "PRX",
+          "mercado": "NA"
+        }
+      ],
+      "figis": [
+        "BBG00NQKSQ26"
+      ],
+      "oficial": "PROSUS NV",
+      "pais": "Países Bajos",
+      "sector": "Consumer Discretionary",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "redeia",
+      "nombre": "Redeia",
+      "alias": [
+        "Red Eléctrica",
+        "Red Eléctrica Corporación",
+        "Redeia Corporación"
+      ],
+      "isins": [
+        "ES0173093024"
+      ],
+      "tickers": [
+        {
+          "ticker": "RED",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000C2V319"
+      ],
+      "oficial": "REDEIA CORP SA",
+      "pais": "España",
+      "sector": "Electricidad y gas",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "repsol",
+      "nombre": "Repsol",
+      "alias": [],
+      "isins": [
+        "ES0173516115"
+      ],
+      "tickers": [
+        {
+          "ticker": "REP",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000C2V6W8"
+      ],
+      "oficial": "REPSOL SA",
+      "pais": "España",
+      "sector": "Petróleo",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "rheinmetall",
+      "nombre": "Rheinmetall",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "RHM",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BC7QR6"
+      ],
+      "oficial": "RHEINMETALL AG",
+      "pais": "Alemania",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "roche",
+      "nombre": "Roche",
+      "alias": [
+        "Roche Holding"
+      ],
+      "isins": [
+        "CH0012032048"
+      ],
+      "tickers": [
+        {
+          "ticker": "ROG",
+          "mercado": "SE"
+        }
+      ],
+      "figis": [
+        "BBG000DJMYB2",
+        "BBG0261FMQZ9",
+        "BBG0261FP5P3",
+        "BBG0261FPBY0",
+        "BBG0261FR615"
+      ],
+      "oficial": "ROCHE HOLDING AG-BON DE JOUI",
+      "pais": "Suiza",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "sacyr",
+      "nombre": "Sacyr",
+      "alias": [],
+      "isins": [
+        "ES0182870214"
+      ],
+      "tickers": [
+        {
+          "ticker": "SCYR",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000BCGSR2"
+      ],
+      "oficial": "SACYR SA",
+      "pais": "España",
+      "sector": "Construcción",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "safran",
+      "nombre": "Safran",
+      "alias": [],
+      "isins": [
+        "FR0000073272"
+      ],
+      "tickers": [
+        {
+          "ticker": "SAF",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BP01L5"
+      ],
+      "oficial": "SAFRAN SA",
+      "pais": "Francia",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "saint_gobain",
+      "nombre": "Saint-Gobain",
+      "alias": [
+        "Compagnie de Saint-Gobain"
+      ],
+      "isins": [
+        "FR0000125007"
+      ],
+      "tickers": [
+        {
+          "ticker": "SGO",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BCCNC3"
+      ],
+      "oficial": "COMPAGNIE DE SAINT GOBAIN",
+      "pais": "Francia",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "salesforce",
+      "nombre": "Salesforce",
+      "alias": [],
+      "isins": [
+        "US79466L3024"
+      ],
+      "tickers": [
+        {
+          "ticker": "CRM",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BN2DC2"
+      ],
+      "oficial": "SALESFORCE INC",
+      "pais": "Estados Unidos",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "samsung_electronics",
+      "nombre": "Samsung Electronics",
+      "alias": [
+        "Samsung"
+      ],
+      "isins": [
+        "KR7005930003"
+      ],
+      "tickers": [
+        {
+          "ticker": "005930",
+          "mercado": "KS"
+        }
+      ],
+      "figis": [
+        "BBG000BCY2S8"
+      ],
+      "oficial": "SAMSUNG ELECTRONICS CO LTD",
+      "pais": "Corea del Sur",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "sanofi",
+      "nombre": "Sanofi",
+      "alias": [],
+      "isins": [
+        "FR0000120578"
+      ],
+      "tickers": [
+        {
+          "ticker": "SAN",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BWBBF3"
+      ],
+      "oficial": "SANOFI",
+      "pais": "Francia",
+      "sector": "Health Care",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "santander",
+      "nombre": "Santander",
+      "alias": [
+        "Banco Santander",
+        "Santander"
+      ],
+      "isins": [
+        "ES0113900J37"
+      ],
+      "tickers": [
+        {
+          "ticker": "SAN",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000K65GY5"
+      ],
+      "oficial": "BANCO SANTANDER SA",
+      "pais": "España",
+      "sector": "Bancos y cajas de ahorro",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "sap",
+      "nombre": "SAP",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "SAP",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BG7DY8"
+      ],
+      "oficial": "SAP SE",
+      "pais": "Alemania",
+      "sector": "Information Technology",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "schneider_electric",
+      "nombre": "Schneider Electric",
+      "alias": [],
+      "isins": [
+        "FR0000121972"
+      ],
+      "tickers": [
+        {
+          "ticker": "SU",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BBWBV8"
+      ],
+      "oficial": "SCHNEIDER ELECTRIC SE",
+      "pais": "Francia",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "shell",
+      "nombre": "Shell",
+      "alias": [],
+      "isins": [
+        "GB00BP6MXD84"
+      ],
+      "tickers": [
+        {
+          "ticker": "SHEL",
+          "mercado": "LN"
+        }
+      ],
+      "figis": [
+        "BBG0149N4YB9"
+      ],
+      "oficial": "SHELL PLC",
+      "pais": "Reino Unido",
+      "sector": "Energía",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "siemens",
+      "nombre": "Siemens",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "SIE",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG000BCCRV3"
+      ],
+      "oficial": "SIEMENS AG-REG",
+      "pais": "Alemania",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "siemens_energy",
+      "nombre": "Siemens Energy",
+      "alias": [],
+      "isins": [],
+      "tickers": [
+        {
+          "ticker": "ENR",
+          "mercado": "GY"
+        }
+      ],
+      "figis": [
+        "BBG00XLWSW57"
+      ],
+      "oficial": "SIEMENS ENERGY AG",
+      "pais": "Alemania",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "solaria",
+      "nombre": "Solaria",
+      "alias": [
+        "Solaria Energía y Medio Ambiente"
+      ],
+      "isins": [
+        "ES0165386014"
+      ],
+      "tickers": [
+        {
+          "ticker": "SLR",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000PN0WF4"
+      ],
+      "oficial": "SOLARIA ENERGIA Y MEDIO AMBI",
+      "pais": "España",
+      "sector": "Energías renovables",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "sony",
+      "nombre": "Sony Group",
+      "alias": [
+        "Sony"
+      ],
+      "isins": [
+        "JP3435000009"
+      ],
+      "tickers": [
+        {
+          "ticker": "6758",
+          "mercado": "JT"
+        }
+      ],
+      "figis": [
+        "BBG000C26F38"
+      ],
+      "oficial": "SONY GROUP CORP",
+      "pais": "Japón",
+      "sector": "Consumo cíclico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "taiwan_semiconductor_manufacturing",
+      "nombre": "Taiwan Semiconductor Manufacturing",
+      "alias": [
+        "TSMC",
+        "Taiwan Semiconductor"
+      ],
+      "isins": [
+        "TW0002330008"
+      ],
+      "tickers": [
+        {
+          "ticker": "2330",
+          "mercado": "TT"
+        }
+      ],
+      "figis": [
+        "BBG000BN2HR7"
+      ],
+      "oficial": "TAIWAN SEMICONDUCTOR MANUFAC",
+      "pais": "Taiwán",
+      "sector": "Tecnología",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "telefonica",
+      "nombre": "Telefónica",
+      "alias": [],
+      "isins": [
+        "ES0178430E18"
+      ],
+      "tickers": [
+        {
+          "ticker": "TEF",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG000C20331"
+      ],
+      "oficial": "TELEFONICA SA",
+      "pais": "España",
+      "sector": "Telecomunicaciones y otros",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "tesla",
+      "nombre": "Tesla",
+      "alias": [],
+      "isins": [
+        "US88160R1014"
+      ],
+      "tickers": [
+        {
+          "ticker": "TSLA",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000N9MNX3"
+      ],
+      "oficial": "TESLA INC",
+      "pais": "Estados Unidos",
+      "sector": "Consumo cíclico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "totalenergies",
+      "nombre": "TotalEnergies",
+      "alias": [
+        "Total"
+      ],
+      "isins": [
+        "FR0000120271"
+      ],
+      "tickers": [
+        {
+          "ticker": "TTE",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000C1M473"
+      ],
+      "oficial": "TOTALENERGIES SE",
+      "pais": "Francia",
+      "sector": "Energy",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "toyota_motor",
+      "nombre": "Toyota Motor",
+      "alias": [
+        "Toyota"
+      ],
+      "isins": [
+        "JP3633400001"
+      ],
+      "tickers": [
+        {
+          "ticker": "7203",
+          "mercado": "JT"
+        }
+      ],
+      "figis": [
+        "BBG000BCM915"
+      ],
+      "oficial": "TOYOTA MOTOR CORP",
+      "pais": "Japón",
+      "sector": "Consumo cíclico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "unicaja",
+      "nombre": "Unicaja",
+      "alias": [
+        "Unicaja Banco"
+      ],
+      "isins": [
+        "ES0180907000"
+      ],
+      "tickers": [
+        {
+          "ticker": "UNI",
+          "mercado": "SM"
+        }
+      ],
+      "figis": [
+        "BBG003258B24"
+      ],
+      "oficial": "UNICAJA BANCO SA",
+      "pais": "España",
+      "sector": "Bancos y cajas de ahorro",
+      "fuente": {
+        "texto": "Wikipedia, «IBEX 35» (composición, con su ISIN)",
+        "url": "https://es.wikipedia.org/wiki/IBEX_35"
+      }
+    },
+    {
+      "id": "unicredit",
+      "nombre": "UniCredit",
+      "alias": [],
+      "isins": [
+        "IT0005239360"
+      ],
+      "tickers": [
+        {
+          "ticker": "UCG",
+          "mercado": "IM"
+        }
+      ],
+      "figis": [
+        "BBG000BN0KY4"
+      ],
+      "oficial": "UNICREDIT SPA",
+      "pais": "Italia",
+      "sector": "Financials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "unilever",
+      "nombre": "Unilever",
+      "alias": [],
+      "isins": [
+        "GB00BVZK7T90"
+      ],
+      "tickers": [
+        {
+          "ticker": "ULVR",
+          "mercado": "LN"
+        }
+      ],
+      "figis": [
+        "BBG000C0M876"
+      ],
+      "oficial": "UNILEVER PLC",
+      "pais": "Reino Unido",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "unitedhealth",
+      "nombre": "UnitedHealth Group",
+      "alias": [
+        "UnitedHealth"
+      ],
+      "isins": [
+        "US91324P1021"
+      ],
+      "tickers": [
+        {
+          "ticker": "UNH",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000CH5208"
+      ],
+      "oficial": "UNITEDHEALTH GROUP INC",
+      "pais": "Estados Unidos",
+      "sector": "Salud",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "vinci",
+      "nombre": "Vinci SA",
+      "alias": [
+        "Vinci"
+      ],
+      "isins": [
+        "FR0000125486"
+      ],
+      "tickers": [
+        {
+          "ticker": "DG",
+          "mercado": "FP"
+        }
+      ],
+      "figis": [
+        "BBG000BDXB89"
+      ],
+      "oficial": "VINCI SA",
+      "pais": "Francia",
+      "sector": "Industrials",
+      "fuente": {
+        "texto": "Wikipedia, «EURO STOXX 50» (composición)",
+        "url": "https://en.wikipedia.org/wiki/EURO_STOXX_50"
+      }
+    },
+    {
+      "id": "visa",
+      "nombre": "Visa",
+      "alias": [],
+      "isins": [
+        "US92826C8394"
+      ],
+      "tickers": [
+        {
+          "ticker": "V",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000PSKYX7"
+      ],
+      "oficial": "VISA INC-CLASS A SHARES",
+      "pais": "Estados Unidos",
+      "sector": "Financiero",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    },
+    {
+      "id": "walmart",
+      "nombre": "Walmart",
+      "alias": [],
+      "isins": [
+        "US9311421039"
+      ],
+      "tickers": [
+        {
+          "ticker": "WMT",
+          "mercado": "US"
+        }
+      ],
+      "figis": [
+        "BBG000BWXBC2"
+      ],
+      "oficial": "WALMART INC",
+      "pais": "Estados Unidos",
+      "sector": "Consumo básico",
+      "fuente": {
+        "texto": "Las mayores empresas del MSCI World y otras grandes cotizadas fuera de la zona euro; cada código, comprobado con OpenFIGI",
+        "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb"
+      }
+    }
+  ]
+}
