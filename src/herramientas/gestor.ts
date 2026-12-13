@@ -16,7 +16,8 @@ import { escenariosBanco, vigilar } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
 import { memoriaDe, objetivos as objetivosCliente } from './memoria';
 import { glosarioDe } from './glosario';
-import { analizarFondo, buscarEnFondo, estiloFondo } from './fondos';
+import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamientoFondos } from './fondos';
+import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
 import { dudasRecientes } from './dudas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
@@ -92,6 +93,8 @@ const informeDelBancoCliente = envolver(informeDelBanco);
 const escenariosCliente = envolver(escenariosBanco);
 const rentaCliente = envolver(borradorRenta);
 const cierreCliente = envolver(cierreFiscal);
+/** Datos de fuera y en el tiempo (decisión 67), de un cliente. */
+const DE_FUERA = [rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo].map(envolver);
 
 const misClientes = herramienta({
   nombre: 'mis_clientes',
@@ -898,10 +901,11 @@ const miSemana = herramienta({
 });
 
 /** Los fondos que sube la gestora en su Faro y el estilo de cualquier fondo (decisión 65). Con cliente, junto a lo que él tiene. */
-const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo].map((h) => herramienta({
+const conClienteOpcional = ['analizar_fondo', 'solapamiento_fondos'];
+const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo, fondoFrenteIndice, solapamientoFondos].map((h) => herramienta({
   nombre: h.nombre,
-  descripcion: `${h.descripcion} Los documentos son los que has subido tú.${h.nombre === 'analizar_fondo' ? ' Con cliente, también cómo queda junto a lo que él tiene.' : ''}`,
-  entrada: h.nombre === 'analizar_fondo' ? (h.entrada as unknown as z.ZodObject).extend({ cliente: cliente.optional() }) : (h.entrada as unknown as z.ZodObject),
+  descripcion: `${h.descripcion} Los documentos son los que has subido tú.${conClienteOpcional.includes(h.nombre) ? ' Con cliente, también cómo queda junto a lo que él tiene.' : ''}`,
+  entrada: conClienteOpcional.includes(h.nombre) ? (h.entrada as unknown as z.ZodObject).extend({ cliente: cliente.optional() }) : (h.entrada as unknown as z.ZodObject),
   async ejecutar(e, ctx) {
     const { cliente: alias, ...resto } = e as { cliente?: string } & Record<string, unknown>;
     const ficha: FichaCliente = alias ? await fichaDe(ctx, alias) : { alias: '', perfil: 'moderado', carteras: [] };
@@ -910,7 +914,7 @@ const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo].map((h) => herramient
   },
 }));
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

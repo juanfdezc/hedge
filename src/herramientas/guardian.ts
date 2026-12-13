@@ -14,7 +14,8 @@ import { escenariosBanco } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
 import { apuntarObjetivo, objetivos, olvidarObjetivo } from './memoria';
 import { queSignifica } from './glosario';
-import { analizarFondo, buscarEnFondo, estiloFondo } from './fondos';
+import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamientoFondos } from './fondos';
+import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from './tipos';
@@ -24,6 +25,7 @@ export const HERRAMIENTAS: HerramientaAlguna[] = [
   resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor, mensajesGestor, eventos, visionComite, buscarInformes, comoMeAfecta, planAlModeloHerramienta, evolucion,
   fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo, informeDelBanco, escenariosBanco, borradorRenta, cierreFiscal,
   objetivos, apuntarObjetivo, olvidarObjetivo, queSignifica, analizarFondo, estiloFondo, buscarEnFondo,
+  fondoFrenteIndice, solapamientoFondos, rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };

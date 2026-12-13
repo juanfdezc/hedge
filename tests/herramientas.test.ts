@@ -20,6 +20,9 @@ const cifra = (r: ResultadoHerramienta, id: string): Cifra => {
 };
 const valor = (r: ResultadoHerramienta, id: string) => cifra(r, id).valor;
 
+/** Las herramientas de la decisión 67, al final de los catálogos. */
+const NUEVAS_67 = ['fondo_frente_indice', 'solapamiento_fondos', 'rentabilidad_real', 'exposicion_divisas', 'calendario_rentas', 'costes_en_el_tiempo'];
+
 describe('consulta: Lucía (cuadra con el motor y con el Excel)', () => {
   it('resumen_cartera', async () => {
     const r = await llamar('lucia-m', 'resumen_cartera');
@@ -574,7 +577,7 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
       // informe_del_banco, escenarios_banco, las de la Renta y las de la memoria van detrás de todas.
-      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal', 'objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa', 'analizar_fondo', 'estilo_fondo', 'buscar_en_fondo'].includes(n));
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal', 'objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa', 'analizar_fondo', 'estilo_fondo', 'buscar_en_fondo', ...NUEVAS_67].includes(n));
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
       expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
@@ -668,7 +671,7 @@ describe('informe_del_banco: lo que trae el informe más allá de las posiciones
 
 describe('informe_del_banco solo se ofrece a quien tiene informe', () => {
   it('está al final del catálogo del cliente B y no en el de Lucía', async () => {
-    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).slice(-9, -7)).toEqual(['informe_del_banco', 'escenarios_banco']);
+    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).slice(-15, -13)).toEqual(['informe_del_banco', 'escenarios_banco']);
     expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre)).not.toContain('informe_del_banco');
   });
 });
@@ -761,7 +764,7 @@ describe('la Renta, con todas las carteras juntas (LIRPF arts. 49 y 52)', () => 
     expect(b.ok).toBe(false);
     const sin = await llamar('lucia-m', 'cierre_fiscal', {}, { hoy, controles: { fiscalidad: false } });
     expect(sin.ok).toBe(false);
-    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre).slice(-9, -7)).toEqual(['borrador_renta', 'cierre_fiscal']);
+    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre).slice(-15, -13)).toEqual(['borrador_renta', 'cierre_fiscal']);
   });
 });
 
@@ -847,11 +850,11 @@ describe('memoria con propósito (decisión 60): objetivos, compromisos y notas'
     const nombres = catalogo((await d.cliente('lucia-m'))!).map((h) => h.nombre);
     expect(nombres).toEqual(expect.arrayContaining(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo']));
     expect(nombres).not.toEqual(expect.arrayContaining(['memoria_cliente']));
-    expect(nombres.slice(-7, -3)).toEqual(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa']);
+    expect(nombres.slice(-13, -9)).toEqual(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa']);
     expect(await de(d, 'lucia-m', 'apuntar_nota', { cliente: 'lucia-m', texto: 'Hola' })).toMatchObject({ ok: false });
     const m = datosDe(await gestora(d, 'memoria_cliente', { cliente: 'lucia-m' }));
     expect(m.notas[0].texto).toMatch(/por la tarde/);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-7, -4)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-13, -10)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
   });
 
   it('la gestora: lo vencido primero, notas sin contraseñas y solo sus clientes', async () => {

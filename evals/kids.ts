@@ -187,6 +187,21 @@ export const DETALLE_ATALAYA: DetalleInventado = {
   activos: [['Renta variable', '95,8'], ['Liquidez', '3,7'], ['Renta fija', '0,5']],
 };
 
+/** Otro fondo value con empresas en común con Atalaya (Repsol, Samsung y Bayer), para el solapamiento (decisión 67). */
+export const MIRADOR_INVENTADO: KidInventado = {
+  nombre: 'Mirador Valor Global FI', isin: 'ES0000000044', gestora: 'Mirador Gestión SGIIC', riesgo: 5, plazo: 5,
+  corrientes: '1,40', operacion: '0,10', entrada: null, salida: null, rendimiento: null, fecha: '31/10/2026', divisa: 'EUR',
+  objetivo: 'El fondo invierte en acciones de todo el mundo con una filosofía de inversión en valor, buscando compañías infravaloradas.',
+};
+export const DETALLE_MIRADOR: DetalleInventado = {
+  ...DETALLE_ATALAYA,
+  porAnio: [[2026, '11,20', '9,40'], [2025, '17,60', '18,02'], [2024, '10,05', '12,10'], [2023, '13,90', '15,64'], [2022, '-6,30', '-12,78']],
+  acumuladas: [['1 año', '13,10', '12,05'], ['3 años', '41,02', '40,12'], ['5 años', '55,80', '52,80'], ['Desde inicio', '101,30', '98,40']],
+  posiciones: [['Repsol, S.A.', '5,2'], ['Samsung Electronics Co Ltd', '3,9'], ['Shell plc', '3,6'], ['TotalEnergies SE', '3,1'], ['Bayer AG', '2,4']],
+  sectores: [['Energía', '26,0'], ['Materiales', '10,2'], ['Industria', '11,5'], ['Consumo cíclico', '9,8'], ['Salud', '12,1'], ['Tecnología', '10,4'], ['Otros', '17,3'], ['Liquidez', '2,7']],
+  paises: [['Reino Unido', '21,5'], ['Estados Unidos', '12,0'], ['Corea del Sur', '8,2'], ['España', '12,4'], ['Francia', '9,7'], ['Otros', '36,2']],
+};
+
 export function kidCompleto(k: KidInventado, d: DetalleInventado): Promise<Uint8Array> {
   const fila = (nombre: string, e: [string[], string[]]) => [
     `${nombre}  Lo que podría recibir tras deducir los costes  ${e[0].join('  ')}`,

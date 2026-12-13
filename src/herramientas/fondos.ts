@@ -457,3 +457,220 @@ export const buscarEnFondo = definir({
     };
   },
 });
+
+// ——— El fondo frente a su índice y el solapamiento entre fondos (decisión 67) ———
+
+/** Un documento subido que tiene que existir: si no, qué subir. */
+function subidoOError(ctx: ContextoResuelto, q?: string): FondoSubido {
+  const f = ctx.datos.fondosSubidos?.uno(dueno(ctx), q);
+  if (!f) throw new ErrorHerramienta('no_encontrada', q ? `No encuentro «${q}» entre los documentos que has subido. Súbelo con el clip del chat (KID o ficha comercial, en PDF).` : 'Aún no has subido ninguna ficha de fondo. Súbela con el clip del chat (KID o ficha comercial, en PDF).');
+  return f;
+}
+
+const nombreDe = (f: FondoSubido) => f.doc.nombre?.valor ?? f.doc.isin?.valor ?? f.original;
+
+export const fondoFrenteIndice = definir({
+  nombre: 'fondo_frente_indice',
+  descripcion:
+    'Cómo le ha ido a un fondo subido frente a su índice de referencia, con lo que publica su propia ficha: año a año (diferencia en puntos y si lo batió), por plazos (1, 3, 5 años, desde el inicio), cuántos años lo batió, la diferencia media y el tracking error si lo da. ' +
+    'Lo pone junto a lo que cuesta el fondo cada año, porque un fondo de gestión activa cobra por intentar batir al índice. Rentabilidades pasadas: no dicen nada del futuro. Informa: no recomienda.',
+  entrada: z.object({ documento: z.string().optional().describe('Id, nombre del fichero o del fondo de un documento subido. Sin él, el último.') }),
+  servicios: [...TODOS],
+  porCartera: 'opcional',
+  async ejecutar(e, ctx) {
+    const f = subidoOError(ctx, e.documento);
+    const d = f.doc.detalle;
+    const nombre = nombreDe(f);
+    const anios = (d.porAnio?.filas ?? []).filter((x) => x.indice);
+    const plazos = (d.acumuladas?.filas ?? []).filter((x) => x.indice);
+    if (!anios.length && !plazos.length) {
+      throw new ErrorHerramienta('no_encontrada', `La ficha de ${nombre} no trae la rentabilidad de su índice de referencia, así que no puedo compararlos. Suele venir en la ficha comercial mensual de la gestora (no en el KID): si la subes, lo miro.`);
+    }
+    const r = new Registro(`subido.${f.id}.frente`);
+    const ev = (p: number) => [pdf(f.fichero, p)];
+    const filas = anios.map((x) => {
+      const dif = D(x.fondo).sub(D(x.indice!));
+      return {
+        anio: x.anio,
+        fondo: r.pctDec(`${x.anio}.fondo`, `Rentabilidad de ${nombre} en ${x.anio}`, x.fondo, decimales(x.fondo), ev(d.porAnio!.pagina), 'leído tal cual del documento'),
+        indice: r.pctDec(`${x.anio}.indice`, `Rentabilidad de su índice en ${x.anio}`, x.indice!, decimales(x.indice!), ev(d.porAnio!.pagina), 'leído tal cual del documento'),
+        diferencia: r.pp(`${x.anio}.diferencia`, `Diferencia entre ${nombre} y su índice en ${x.anio}`, dif, ev(d.porAnio!.pagina), 'rentabilidad del fondo − la del índice, en puntos'),
+        batio: dif.gt(0),
+      };
+    });
+    const datos: Record<string, unknown> = { documento: f.original, nombre, isin: f.doc.isin?.valor ?? null };
+    if (filas.length) {
+      const batidos = filas.filter((x) => x.batio).length;
+      const media = anios.reduce((s, x) => s.add(D(x.fondo).sub(D(x.indice!))), CERO).div(anios.length);
+      datos.porAnio = {
+        filas, pagina: d.porAnio!.pagina,
+        aniosBatido: r.nivel('anios_batido', `Años en que ${nombre} batió a su índice`, batidos, ev(d.porAnio!.pagina), 'años con diferencia positiva'),
+        aniosComparados: r.nivel('anios_comparados', 'Años comparados', filas.length, ev(d.porAnio!.pagina)),
+        diferenciaMedia: r.pp('diferencia_media', `Diferencia media de cada año entre ${nombre} y su índice`, media, ev(d.porAnio!.pagina), 'media simple de las diferencias de cada año'),
+      };
+    }
+    if (plazos.length) {
+      datos.porPlazo = {
+        pagina: d.acumuladas!.pagina,
+        filas: plazos.map((x) => ({
+          plazo: x.plazo, anualizada: x.anualizada,
+          fondo: r.pctDec(`plazo.${x.id}.fondo`, `Rentabilidad de ${nombre}: ${x.plazo}`, x.fondo, decimales(x.fondo), ev(d.acumuladas!.pagina), 'leído tal cual del documento'),
+          indice: r.pctDec(`plazo.${x.id}.indice`, `Rentabilidad de su índice: ${x.plazo}`, x.indice!, decimales(x.indice!), ev(d.acumuladas!.pagina), 'leído tal cual del documento'),
+          diferencia: r.pp(`plazo.${x.id}.diferencia`, `Diferencia entre ${nombre} y su índice: ${x.plazo}`, D(x.fondo).sub(D(x.indice!)), ev(d.acumuladas!.pagina), 'rentabilidad del fondo − la del índice, en puntos'),
+        })),
+      };
+    }
+    const te = d.datos.find((x) => x.id === 'tracking_error');
+    if (te) datos.trackingError = { valor: r.pctDec('tracking_error', `Tracking error de ${nombre}`, te.valor, decimales(te.valor), ev(te.pagina), 'leído tal cual del documento'), pagina: te.pagina, queEs: 'Cuánto se separa el fondo de su índice de un año a otro: cuanto más alto, más distinto se comporta.' };
+    const coste = f.doc.costes.corrientes;
+    if (coste) datos.costeAnual = { valor: r.pctDec('coste', `Costes corrientes de ${nombre}, cada año`, coste.valor, decimales(coste.valor), ev(coste.pagina), 'leído tal cual del documento'), pagina: coste.pagina, nota: 'Las rentabilidades de la ficha ya van después de este coste: el índice no paga costes.' };
+    return {
+      datos, cifras: r.cifras,
+      avisos: ['Es lo que publica la propia gestora en su ficha, con su índice de referencia. Son rentabilidades pasadas: no dicen cómo le irá. No es una recomendación.'],
+    };
+  },
+});
+
+/** Las palabras que no distinguen una empresa: «S.A.», «Inc», «Class A», «ADR»… */
+const RUIDO_NOMBRE = new Set(['sa', 's', 'a', 'b', 'c', 'inc', 'corp', 'corporation', 'plc', 'ag', 'nv', 'se', 'ltd', 'limited', 'co', 'class', 'cl', 'adr', 'acc', 'the', 'group', 'holding', 'holdings', 'spa', 'asa', 'ab', 'oyj', 'reg', 'ord', 'shs', 'de', 'y', 'and', 'cia']);
+export const claveEmpresa = (s: string) => sinTildes(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w && !RUIDO_NOMBRE.has(w)).join(' ');
+/** Dos nombres de empresa son la misma si sus claves coinciden o una empieza por la otra (palabra entera). */
+export const mismaEmpresa = (a: string, b: string) => !!a && !!b && (a === b || (a.length >= 4 && b.startsWith(`${a} `)) || (b.length >= 4 && a.startsWith(`${b} `)));
+
+/** Pesos por clave (dos clases de la misma empresa, como Alphabet A y C, suman). */
+function porClave(filas: { nombre: string; peso: string }[]): Map<string, { nombres: string[]; peso: Decimal }> {
+  const m = new Map<string, { nombres: string[]; peso: Decimal }>();
+  for (const x of filas) {
+    const k = claveEmpresa(x.nombre);
+    if (!k) continue;
+    const ya = [...m.keys()].find((y) => mismaEmpresa(y, k)) ?? k;
+    const v = m.get(ya) ?? { nombres: [], peso: CERO };
+    v.nombres.push(x.nombre);
+    v.peso = v.peso.add(D(x.peso));
+    m.set(ya, v);
+  }
+  return m;
+}
+
+const CLAVES_COMPARAR = ['1_anio', '3_anios', '5_anios', 'en_el_anio', 'desde_inicio'];
+const DATOS_COMPARAR = ['volatilidad', 'sharpe', 'patrimonio', 'num_posiciones', 'duracion', 'tir_cartera'];
+
+export const solapamientoFondos = definir({
+  nombre: 'solapamiento_fondos',
+  descripcion:
+    'Si dos o más fondos subidos se pisan: qué empresas tienen en común entre las posiciones que publica cada ficha y cuánto pesan en los dos (la suma de los pesos mínimos), y cuánto se parecen por sectores y por países. ' +
+    'Con con_mi_cartera, además, qué empresas del fondo ya tiene el cliente directamente. Pone al lado los datos de cada ficha (riesgo, coste, volatilidad, rentabilidad a 1, 3 y 5 años) para compararlos. ' +
+    'Las fichas solo publican las principales posiciones: el solapamiento de verdad puede ser mayor, y se dice. Informa: no recomienda.',
+  entrada: z.object({
+    documentos: z.array(z.string()).max(4).optional().describe('Ids, ficheros o nombres de los fondos subidos a comparar. Sin ellos, los dos últimos.'),
+    con_mi_cartera: z.boolean().optional().describe('Comparar también con las acciones que el cliente tiene directamente.'),
+  }),
+  servicios: [...TODOS],
+  porCartera: 'opcional',
+  async ejecutar(e, ctx) {
+    const subidos = ctx.datos.fondosSubidos?.de(dueno(ctx)) ?? [];
+    const docs = e.documentos?.length ? [...new Set(e.documentos.map((q) => subidoOError(ctx, q)))] : subidos.slice(0, 2);
+    if (docs.length < (e.con_mi_cartera ? 1 : 2)) {
+      throw new ErrorHerramienta('no_encontrada', docs.length ? 'Para ver si se pisan necesito la ficha de otro fondo: súbela con el clip del chat. O pídeme compararlo con lo que ya tienes.' : 'Aún no has subido ninguna ficha de fondo. Súbelas con el clip del chat (la ficha comercial trae las principales posiciones).');
+    }
+    const r = new Registro('solapamiento');
+    const nombres = docs.map(nombreDe);
+    const lista = (f: FondoSubido, id: 'posiciones' | 'sectores' | 'paises') => f.doc.detalle.listas.find((l) => l.id === id) ?? null;
+    const datos: Record<string, unknown> = { fondos: docs.map((f, i) => ({ documento: f.original, nombre: nombres[i], isin: f.doc.isin?.valor ?? null })) };
+    const avisos: string[] = [];
+
+    const pares: Record<string, unknown>[] = [];
+    for (let i = 0; i < docs.length; i++) {
+      for (let j = i + 1; j < docs.length; j++) {
+        const [a, b] = [docs[i]!, docs[j]!];
+        const par: Record<string, unknown> = { entre: [nombres[i], nombres[j]] };
+        const pid = `${a.id}.${b.id}`;
+        const pa = lista(a, 'posiciones');
+        const pb = lista(b, 'posiciones');
+        if (pa && pb) {
+          const ma = porClave(pa.filas);
+          const mb = porClave(pb.filas);
+          const comunes: Record<string, unknown>[] = [];
+          let suma = CERO;
+          for (const [ka, va] of ma) {
+            const kb = [...mb.keys()].find((k) => mismaEmpresa(ka, k));
+            if (!kb) continue;
+            const vb = mb.get(kb)!;
+            const min = Decimal.min(va.peso, vb.peso);
+            suma = suma.add(min);
+            const ev = [pdf(a.fichero, pa.pagina), pdf(b.fichero, pb.pagina)];
+            comunes.push({
+              empresa: va.nombres[0],
+              enUno: r.pctDec(`${pid}.${comunes.length + 1}.a`, `Peso de ${va.nombres[0]} en ${nombres[i]}`, va.peso, 2, [ev[0]!], 'leído de la ficha'),
+              enOtro: r.pctDec(`${pid}.${comunes.length + 1}.b`, `Peso de ${vb.nombres[0]} en ${nombres[j]}`, vb.peso, 2, [ev[1]!], 'leído de la ficha'),
+            });
+          }
+          const cubre = (m: Map<string, { peso: Decimal }>) => [...m.values()].reduce((s, x) => s.add(x.peso), CERO);
+          const evs = [pdf(a.fichero, pa.pagina), pdf(b.fichero, pb.pagina)];
+          par.posiciones = {
+            comunes,
+            enComun: r.nivel(`${pid}.comunes`, `Empresas en común entre ${nombres[i]} y ${nombres[j]} (de las que publican)`, comunes.length, evs),
+            publicaUno: r.nivel(`${pid}.publica_a`, `Posiciones que publica la ficha de ${nombres[i]}`, pa.filas.length, [evs[0]!]),
+            publicaOtro: r.nivel(`${pid}.publica_b`, `Posiciones que publica la ficha de ${nombres[j]}`, pb.filas.length, [evs[1]!]),
+            solapamiento: r.pctDec(`${pid}.solapamiento`, `Solapamiento entre ${nombres[i]} y ${nombres[j]} por las posiciones publicadas`, suma, 1, evs, 'suma, en cada empresa común, del menor de sus dos pesos'),
+            cubreUno: r.pctDec(`${pid}.cubre_a`, `Parte de ${nombres[i]} que enseña su ficha`, cubre(ma), 1, [evs[0]!], 'suma de los pesos de las posiciones publicadas'),
+            cubreOtro: r.pctDec(`${pid}.cubre_b`, `Parte de ${nombres[j]} que enseña su ficha`, cubre(mb), 1, [evs[1]!], 'suma de los pesos de las posiciones publicadas'),
+            nota: 'Es un mínimo: las fichas solo enseñan las principales posiciones, y lo que no publican también puede coincidir.',
+          };
+        } else {
+          par.posiciones = { sinDato: `${!pa ? nombres[i] : nombres[j]} no publica sus principales posiciones en la ficha que has subido.` };
+        }
+        for (const id of ['sectores', 'paises'] as const) {
+          const la = lista(a, id);
+          const lb = lista(b, id);
+          if (!la || !lb) continue;
+          const ma = new Map(la.filas.map((x) => [claveEmpresa(x.nombre), D(x.peso)]));
+          let suma = CERO;
+          for (const x of lb.filas) {
+            const v = ma.get(claveEmpresa(x.nombre));
+            if (v) suma = suma.add(Decimal.min(v, D(x.peso)));
+          }
+          par[id] = { parecido: r.pctDec(`${pid}.${id}`, `Cuánto se parecen ${nombres[i]} y ${nombres[j]} por ${id === 'sectores' ? 'sectores' : 'países'}`, suma, 1, [pdf(a.fichero, la.pagina), pdf(b.fichero, lb.pagina)], 'suma, en cada fila común, del menor de sus dos pesos (100 % = mismo reparto)') };
+        }
+        pares.push(par);
+      }
+    }
+    if (pares.length) datos.pares = pares;
+
+    if (e.con_mi_cartera) {
+      const mias: { nombre: string; clave: string; valor: Decimal; ev: Evidencia[] }[] = [];
+      for (const k of ctx.ficha.carteras) {
+        const v = (await ctx.datos.valoraciones(k.id)).at(-1);
+        for (const p of v?.posiciones ?? []) {
+          if (/renta variable|acciones/i.test(p.grupo ?? '')) mias.push({ nombre: p.producto, clave: claveEmpresa(p.producto), valor: D(p.valor), ev: [pdf(v!.fichero, p.pagina)] });
+        }
+      }
+      datos.conTuCartera = docs.map((f, i) => {
+        const pos = lista(f, 'posiciones');
+        if (!pos) return { fondo: nombres[i], sinDato: 'La ficha no publica sus principales posiciones.' };
+        const coinciden = pos.filas.flatMap((x) => {
+          const m = mias.find((y) => mismaEmpresa(claveEmpresa(x.nombre), y.clave));
+          return m ? [{
+            empresa: x.nombre,
+            enElFondo: r.pctDec(`${f.id}.mia.${claveEmpresa(x.nombre).replace(/\s+/g, '_')}.peso`, `Peso de ${x.nombre} en ${nombres[i]}`, x.peso, 2, [pdf(f.fichero, pos.pagina)], 'leído de la ficha'),
+            loTienes: r.eur(`${f.id}.mia.${claveEmpresa(x.nombre).replace(/\s+/g, '_')}.tuyo`, `Lo que tienes directamente en ${m.nombre}`, m.valor, m.ev),
+          }] : [];
+        });
+        return { fondo: nombres[i], coinciden, ...(mias.length ? {} : { nota: 'No tienes acciones directamente: solo fondos, y de tus fondos no tengo sus posiciones.' }) };
+      });
+    }
+
+    datos.comparacion = docs.map((f, i) => {
+      const d = f.doc.detalle;
+      const ev = (p: number) => [pdf(f.fichero, p)];
+      const fila: Record<string, unknown> = { fondo: nombres[i] };
+      if (f.doc.riesgo) fila.riesgo = `${f.doc.riesgo.valor} de 7`;
+      if (f.doc.costes.corrientes) fila.coste = r.pctDec(`${f.id}.coste`, `Costes corrientes de ${nombres[i]}`, f.doc.costes.corrientes.valor, decimales(f.doc.costes.corrientes.valor), ev(f.doc.costes.corrientes.pagina), 'leído tal cual del documento');
+      for (const x of d.acumuladas?.filas ?? []) if (CLAVES_COMPARAR.includes(x.id)) fila[`rentabilidad_${x.id}`] = r.pctDec(`${f.id}.${x.id}`, `Rentabilidad de ${nombres[i]}: ${x.plazo}`, x.fondo, decimales(x.fondo), ev(d.acumuladas!.pagina), 'leído tal cual del documento');
+      for (const x of d.datos) if (DATOS_COMPARAR.includes(x.id)) fila[x.id] = x.unidad === '%' ? r.pctDec(`${f.id}.${x.id}`, `${x.etiqueta} de ${nombres[i]}`, x.valor, decimales(x.valor), ev(x.pagina), 'leído tal cual del documento') : r.nivel(`${f.id}.${x.id}`, `${x.etiqueta} de ${nombres[i]}`, x.valor, ev(x.pagina), 'leído tal cual del documento');
+      return fila;
+    });
+    avisos.push('Sale de las fichas que has subido, leídas tal cual. Que dos fondos se pisen quiere decir que tener los dos diversifica menos de lo que parece; no dice cuál es mejor. No es una recomendación.');
+    return { datos, cifras: r.cifras, avisos };
+  },
+});
