@@ -2,6 +2,7 @@ import Decimal from 'decimal.js';
 import { TRAMOS_AHORRO } from '../motor';
 import type { Cifra } from '../herramientas';
 import { revisarGraficos } from './grafico';
+import type { Puesta, Referencias } from './referencias';
 
 export type Unidad = 'EUR' | '%' | 'pp' | null;
 
@@ -19,7 +20,7 @@ export interface NumeroEnTexto {
 }
 
 export type Origen =
-  | { tipo: 'cifra'; id: string }
+  | { tipo: 'cifra'; id: string; /** La referencia con la que el modelo la citó, si la citó así. */ nombre?: string }
   | { tipo: 'dato'; herramienta: string }
   | { tipo: 'usuario' }
   | { tipo: 'gestor' }
@@ -39,6 +40,18 @@ export interface Auditoria {
   graficos: { ids: string[]; errores: string[] };
   /** Enlaces del texto que no ha dado ninguna herramienta de este turno: Faro no manda al cliente a una web que nadie ha comprobado. */
   enlaces: string[];
+  /** Euros, porcentajes o puntos escritos a mano que son cifras del motor: el modelo tiene que citarlos con su referencia (decisión 55). */
+  aMano: { texto: string; nombre: string | null }[];
+  /** Referencias que no existen: el texto saldría con «{…}» o con una cifra que nadie ha calculado. */
+  desconocidas: string[];
+}
+
+/** Cómo se audita: las cifras que el código ya puso por referencia y si los números escritos a mano están prohibidos. */
+export interface OpcionesAuditoria {
+  puestas?: Puesta[];
+  desconocidas?: string[];
+  /** El texto lo escribió el modelo: un euro, un porcentaje o unos puntos del motor tienen que ir por referencia. */
+  estricto?: boolean;
 }
 
 /** Quién habla: el Faro del cliente o el de la gestora. Cambia qué no puede decir que ha hecho. */
@@ -70,6 +83,8 @@ export interface Evidencias {
   gestor?: string[];
   /** Dónde empiezan las cifras de este turno: entre dos que encajan, gana la de esta respuesta sobre una de antes. */
   turno?: number;
+  /** Los nombres con los que el modelo cita las cifras (referencias.ts). */
+  refs?: Referencias;
 }
 
 /** Constantes de la ley que el agente puede citar sin herramienta: tipos y tramos del ahorro, retención. */
@@ -221,19 +236,50 @@ const unidadCompatible = (texto: Unidad, cifra: Cifra['unidad']) =>
  * Cruza cada número del texto con lo que dieron las herramientas en el turno.
  * Un número sin origen es una cifra inventada: la respuesta no se envía así.
  */
-export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'cliente'): Auditoria {
+export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'cliente', op: OpcionesAuditoria = {}): Auditoria {
+  // Las cifras puestas por referencia ya tienen origen: se apartan antes de buscar números. Cada una deja una marca
+  // (un carácter de uso privado) para saber su sitio en el texto que se audita, que cambia al quitar los gráficos.
+  const puestas = [...(op.puestas ?? [])].sort((a, b) => a.inicio - b.inicio);
+  let sinPuestas = textoCompleto;
+  for (const p of [...puestas].reverse()) sinPuestas = sinPuestas.slice(0, p.inicio) + MARCA_PUESTA + sinPuestas.slice(p.fin);
   // Los gráficos no llevan números, sino ids de cifras: se comprueban aparte y sus palabras pasan como texto.
-  const { texto, graficos: gs } = revisarGraficos(textoCompleto, ev.cifras);
+  const revisado = revisarGraficos(sinPuestas, ev.cifras);
+  const sitios = [...revisado.texto.matchAll(new RegExp(MARCA_PUESTA, 'g'))].map((m) => m.index!);
+  const texto = revisado.texto.replaceAll(MARCA_PUESTA, ' ');
+  const gs = revisado.graficos;
   const graficos = { ids: [...new Set(gs.flatMap((g) => g.ids))], errores: gs.flatMap((g) => g.errores) };
   const datos = ev.datos.map((d) => ({ herramienta: d.herramienta, numeros: numerosDeDatos(d.datos) }));
   const usuario = ev.usuario.flatMap(extraerNumeros);
   const gestor = (ev.gestor ?? []).flatMap(extraerNumeros);
   const citadas = new Set<string>();
+  const aMano: Auditoria['aMano'] = [];
   const numeros = extraerNumeros(texto).map((n): Comprobacion => {
-    // Si varias cifras encajan al redondear («1,9 %» con 1,9 y con 1,91), la que vale exactamente eso: es la que se cita.
-    const cifra = elegirCifra(n, ev, citadas);
-    if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     const norma = enFraseFiscal(texto, n.posicion) ? NORMA.find((x) => (n.unidad === null || n.unidad === x.unidad) && n.valor.abs().eq(x.valor)) : undefined;
+    // Con el modelo, un euro, un porcentaje o unos puntos del motor van por referencia. Lo que dijo el cliente o su gestor,
+    // y la ley en una frase de impuestos, sí se pueden escribir: no son cifras del motor.
+    if (op.estricto && n.unidad !== null) {
+      if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
+      if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
+      if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
+      const cifra = elegirCifra(n, ev, citadas);
+      if (cifra) {
+        aMano.push({ texto: n.texto, nombre: nombreDe(cifra, ev) });
+        return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
+      }
+      // Si no es una cifra del motor, sigue como siempre (un importe leído tal cual de una fila, por ejemplo).
+    }
+    // Un número sin unidad escrito a mano: si es exactamente un nivel, unos días o unas participaciones del motor, va por
+    // referencia; si no, es un recuento, una fecha o un dato (no se toma por una cifra que redondea igual: «4 clientes» no es un 3,9 %).
+    if (op.estricto && n.unidad === null) {
+      const exacta = ev.cifras.find((c) => ['nivel', 'dias', 'participaciones'].includes(c.unidad) && new Decimal(c.valor).abs().eq(n.valor.abs()) && (c.valor.split('.')[1]?.length ?? 0) === n.decimales);
+      if (exacta) {
+        aMano.push({ texto: n.texto, nombre: nombreDe(exacta, ev) });
+        return { ...n, origen: { tipo: 'cifra', id: exacta.id } };
+      }
+    }
+    // Si varias cifras encajan al redondear («1,9 %» con 1,9 y con 1,91), la que vale exactamente eso: es la que se cita.
+    const cifra = op.estricto && n.unidad === null ? undefined : elegirCifra(n, ev, citadas);
+    if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
     if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
     if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
@@ -246,12 +292,34 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
     if (n.unidad === null && n.decimales === 0 && n.valor.abs().lte(12)) return { ...n, origen: { tipo: 'dato', herramienta: 'recuento' } };
     return { ...n, origen: null };
   });
+  // Las puestas por referencia, con su sitio: así el orden de las cifras es el del texto.
+  for (const [k, p] of puestas.entries()) {
+    numeros.push({
+      texto: textoCompleto.slice(p.inicio, p.fin), valor: new Decimal(p.cifra.valor), unidad: p.cifra.unidad === 'EUR' || p.cifra.unidad === '%' || p.cifra.unidad === 'pp' ? p.cifra.unidad : null,
+      decimales: p.cifra.valor.split('.')[1]?.length ?? 0, posicion: sitios[k] ?? 0, origen: { tipo: 'cifra', id: p.cifra.id, nombre: p.nombre },
+    });
+  }
+  numeros.sort((a, b) => (a.posicion ?? 0) - (b.posicion ?? 0));
   const huerfanos = numeros.filter((n) => n.origen === null);
   const acciones = afirmacionesFalsas(texto, voz);
+  const desconocidas = op.desconocidas ?? [];
   // Un enlace vale si es, tal cual, una dirección de los datos de una herramienta (el KID de un producto).
   const conocidos = direcciones(ev.datos.map((d) => d.datos));
   const enlaces = [...new Set([...texto.matchAll(URL)].map((m) => m[0].replace(/[.,;:]+$/, '')))].filter((u) => !conocidos.has(u));
-  return { ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0, numeros, huerfanos, acciones, graficos, enlaces };
+  return {
+    ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0 && aMano.length === 0 && desconocidas.length === 0,
+    numeros, huerfanos, acciones, graficos, enlaces, aMano, desconocidas,
+  };
+}
+
+const MARCA_PUESTA = '\uE000';
+
+/** Con qué nombre se cita una cifra (la referencia más reciente que apunta a ella o a una igual). */
+function nombreDe(c: Cifra, ev: Evidencias): string | null {
+  const refs = Object.entries(ev.refs ?? {});
+  const exacta = refs.filter(([, i]) => ev.cifras[i] === c).at(-1);
+  if (exacta) return exacta[0];
+  return refs.filter(([, i]) => ev.cifras[i]!.id === c.id && ev.cifras[i]!.valor === c.valor).at(-1)?.[0] ?? null;
 }
 
 /** Mensaje para que el modelo reescriba sin las cifras huérfanas ni lo que dice haber hecho y no ha hecho. */
@@ -260,6 +328,14 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
   if (a.huerfanos.length) {
     partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Estas cifras no salen de ninguna herramienta de este turno: ${a.huerfanos.map((h) => `"${h.texto}"`).join(', ')}. ` +
       'Reescribe la respuesta completa: o llamas a la herramienta que las calcula, o las quitas. No estimes ni redondees por tu cuenta.');
+  }
+  if (a.aMano?.length) {
+    partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Has escrito a mano cifras del motor: ${a.aMano.map((x) => `"${x.texto}"${x.nombre ? ` (escribe {${x.nombre}})` : ''}`).join(', ')}. ` +
+      'Toda cifra en euros, porcentaje o puntos va con su referencia entre llaves, tal como la da la herramienta: el código pone el número. Reescribe la respuesta completa.');
+  }
+  if (a.desconocidas?.length) {
+    partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Estas referencias no existen: ${a.desconocidas.join(', ')}. ` +
+      'Usa solo las que aparecen en "cifras" de las herramientas de esta conversación, con el modo +, abs, 0, 1 o n si hace falta, o llama a la herramienta que la calcula.');
   }
   if (a.graficos?.errores.length) {
     partes.push(`AUDITOR DE GRÁFICOS: tu borrador no se ha enviado. ${a.graficos.errores.join('; ')}. Un gráfico solo puede usar ids de cifras que hayan devuelto las herramientas: corrígelo o quítalo.`);

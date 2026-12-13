@@ -4,6 +4,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { auditar, avisoAuditor, type Evidencias } from '../agente/auditor';
+import { nombrarCifras, ponerCifras } from '../agente/referencias';
 import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { instruccionesFaro, promptFaro } from './instrucciones';
@@ -15,9 +16,9 @@ const SOLO_LECTURA = new Set(['resumen_cartera', 'posiciones', 'movimientos', 'r
 const COMPROBAR = {
   nombre: 'comprobar_cifras',
   descripcion:
-    'Comprueba un borrador de respuesta antes de enviarlo al cliente: cada número tiene que salir de una herramienta de esta sesión, de la ley (tramos del IRPF del ahorro, retención del 19 %) o de lo que escribió el cliente. Devuelve las cifras sin origen, que hay que quitar o calcular con una herramienta.',
+    'Pone los números y comprueba un borrador antes de enviarlo al cliente. El borrador cita cada cifra por su referencia entre llaves ({resumen.principal.valor}, como viene en "cifras"); los euros, porcentajes y puntos del motor no se escriben a mano. Lo demás tiene que salir de la ley (tramos del IRPF del ahorro, retención del 19 %) o de lo que escribió el cliente. Si está bien, devuelve el "texto" con los números puestos: envía ese. Si no, dice qué corregir.',
   entrada: z.object({
-    borrador: z.string().min(1).max(8000).describe('La respuesta que vas a enviar, tal cual'),
+    borrador: z.string().min(1).max(8000).describe('La respuesta que vas a enviar, con las cifras por referencia ({id})'),
     mensaje_cliente: z.string().max(4000).optional().describe('El último mensaje del cliente, literal: sus propios números también valen'),
   }),
 };
@@ -80,12 +81,14 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, { datos: op.datos, cliente: op.cliente, controles });
     op.alLlamar?.(req.params.name, req.params.arguments, r);
     if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.mensaje }] };
+    const desde = evidencias.cifras.length;
     evidencias.cifras.push(...r.cifras);
+    const nombres = nombrarCifras(evidencias, desde);
     evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
-    // Cada cifra va con su fuente para que el harness la cite.
+    // Cada cifra va con su referencia (la que se escribe en el borrador) y su fuente.
     return resultado({
       datos: r.datos,
-      cifras: r.cifras.map((c) => ({ id: c.id, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, fuente: fuente(c) })),
+      cifras: r.cifras.map((c, i) => ({ ref: `{${nombres[i]}}`, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, fuente: fuente(c) })),
       avisos: r.avisos,
     });
   });
@@ -93,13 +96,17 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   function comprobar(entrada: unknown): CallToolResult {
     const e = COMPROBAR.entrada.safeParse(entrada ?? {});
     if (!e.success) return { isError: true, content: [{ type: 'text', text: e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ') }] };
-    const a = auditar(e.data.borrador, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] });
+    // El código pone los números de las referencias y audita como en el chat: lo escrito a mano en euros o porcentajes no vale.
+    const puesto = ponerCifras(e.data.borrador, evidencias);
+    const a = auditar(puesto.texto, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] }, 'cliente', {
+      puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true,
+    });
     const citadas = a.numeros.map((n) => {
       const o = n.origen;
       const de = (() => {
         if (!o) return 'sin origen';
         if (o.tipo === 'cifra') {
-          const c = evidencias.cifras.find((x) => x.id === o.id)!;
+          const c = o.nombre !== undefined ? evidencias.cifras[evidencias.refs![o.nombre]!]! : [...evidencias.cifras].reverse().find((x) => x.id === o.id)!;
           return `${c.etiqueta} (${fuente(c)})`;
         }
         return o.tipo === 'norma' ? o.texto : o.tipo === 'usuario' ? 'lo dijo el cliente' : o.tipo === 'gestor' ? 'lo dijo su gestor' : `datos de ${o.herramienta}`;
@@ -107,11 +114,13 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       return { texto: n.texto, origen: de };
     });
     const salida = a.ok
-      ? { ok: true, mensaje: 'Todas las cifras tienen origen. Puedes enviar la respuesta.', cifras: citadas }
+      ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números.', texto: puesto.texto, cifras: citadas }
       : {
           ok: false,
-          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES): tu borrador no se ha enviado\. /g, '')}`,
+          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES): tu borrador no se ha enviado\. /g, '')}`,
           sin_origen: a.huerfanos.map((h) => h.texto),
+          a_mano: a.aMano.map((x) => ({ texto: x.texto, escribe: x.nombre ? `{${x.nombre}}` : null })),
+          referencias_que_no_existen: a.desconocidas,
           cifras: citadas,
         };
     op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });

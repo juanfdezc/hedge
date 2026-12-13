@@ -8,10 +8,10 @@ El servidor MCP da a cualquier harness (Claude Desktop, Claude Code, claude.ai�
 | MCP | De dónde sale |
 |---|---|
 | `tools/list` | `catalogo(ficha, controles)`: solo las herramientas que permite el tipo de servicio de alguna cartera del cliente, más `comprobar_cifras` |
-| `tools/call` | `ejecutarHerramienta()`, la misma puerta que el chat. Devuelve `{datos, cifras[{valor, etiqueta, fuente}], avisos}`. Si el guardián dice que no, `isError` con el motivo |
+| `tools/call` | `ejecutarHerramienta()`, la misma puerta que el chat. Devuelve `{datos, cifras[{ref, valor, etiqueta, fuente}], avisos}`: el borrador cita cada cifra por su `ref` (`{resumen.lucia.valor}`), no copia el número (decisión 55). Si el guardián dice que no, `isError` con el motivo |
 | `instructions` | Reglas cortas y la ficha del cliente (alias, perfil, carteras y servicios) |
 | prompt `faro` | El sistema completo de Faro (`src/agente/prompt.ts`), adaptado al MCP, con la ficha. Argumento opcional `pregunta` |
-| `comprobar_cifras` | El auditor del chat (`src/agente/auditor.ts`) como herramienta, contra lo que han devuelto las herramientas en la sesión |
+| `comprobar_cifras` | Pone los números de las referencias y pasa el auditor del chat (`src/agente/auditor.ts`), contra lo que han devuelto las herramientas en la sesión. Si está bien, devuelve el `texto` listo para enviar |
 
 **El cliente no lo elige el modelo.** Por stdio se fija al arrancar (`--cliente`); por HTTP sale del token. Una cartera de otro cliente responde igual que una que no existe.
 

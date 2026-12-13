@@ -36,14 +36,22 @@ describe('bucle del agente', () => {
   it('llama a la herramienta, responde con sus cifras y cita su evidencia', async () => {
     const g = guion(
       { herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] },
-      { texto: 'Tu cartera vale 28.910,04 € y has aportado 24.200 €: vas ganando 4.710,04 €.' },
+      { texto: 'Tu cartera vale {resumen.lucia.valor} y has aportado {resumen.lucia.aportado|0}: vas ganando {resumen.lucia.resultado}.' },
     );
     const eventos: Evento[] = [];
     const conv = nuevaConversacion();
     const r = await responder(conv, '¿Cómo voy?', { ...op(g.llamar), alEvento: (e) => eventos.push(e) });
 
     expect(r.auditoria.ok).toBe(true);
-    expect(r.cifrasCitadas.map((c) => c.id).sort()).toEqual(['resumen.lucia.aportado', 'resumen.lucia.resultado', 'resumen.lucia.valor']);
+    // El modelo escribe referencias; el código pone los números y marca dónde va cada cifra.
+    expect(r.texto).toBe('Tu cartera vale 28.910,04 € y has aportado 24.200 €: vas ganando 4.710,04 €.');
+    expect(r.marcado).toBe('Tu cartera vale ⟦resumen.lucia.valor⟧28.910,04 €⟦/⟧ y has aportado ⟦resumen.lucia.aportado⟧24.200 €⟦/⟧: vas ganando ⟦resumen.lucia.resultado⟧4.710,04 €⟦/⟧.');
+    expect(r.cifrasCitadas.map((c) => c.nombre)).toEqual(['resumen.lucia.valor', 'resumen.lucia.aportado', 'resumen.lucia.resultado']);
+    expect(eventos.filter((e) => e.tipo === 'texto').map((e) => (e as { delta: string }).delta).join('')).toBe(r.texto);
+    // Al modelo le llegan las referencias con su valor; en la historia queda lo que escribió, con las referencias.
+    const resultado = (conv.mensajes[3]!.content as { content: string }[])[0]!.content;
+    expect(JSON.parse(resultado).cifras).toMatchObject({ 'resumen.lucia.valor': '28910.04 EUR' });
+    expect(JSON.stringify(conv.mensajes[4])).toContain('{resumen.lucia.valor}');
     expect(r.traza).toMatchObject({ vueltas: 2, reescrituras: 0, bloqueada: false, llamadas: [{ nombre: 'resumen_cartera', ok: true }] });
     expect(r.traza.uso).toEqual({ entrada: 200, salida: 40, cacheLeida: 160, cacheEscrita: 0 });
     expect(eventos.map((e) => e.tipo)).toEqual(['herramienta', 'resultado', 'texto', 'fin']);
@@ -64,7 +72,7 @@ describe('bucle del agente', () => {
 
     const g = guion(
       { herramientas: [{ nombre: 'eventos', entrada: { dias: 7 } }] },
-      { texto: 'Hola. Mientras no mirabas, tu renta variable sigue en el 79,0 %, lejos del 25 % de tu perfil. ¿Lo miramos?' },
+      { texto: 'Hola. Mientras no mirabas, tu renta variable sigue en el {eventos.lucia.renta_variable.cartera}, lejos del {eventos.lucia.renta_variable.modelo} de tu perfil. ¿Lo miramos?' },
     );
     const conv = nuevaConversacion();
     const r = await responder(conv, APERTURA, op(g.llamar, 'lucia-m', { apertura: nota }));
@@ -90,8 +98,8 @@ describe('bucle del agente', () => {
   it('si el borrador trae una cifra inventada, no llega al cliente: se reescribe', async () => {
     const g = guion(
       { herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] },
-      { texto: 'Tu cartera vale 28.910,04 € y este año ganarás un 7 % más.' },
-      { texto: 'Tu cartera vale 28.910,04 €. No puedo prever cuánto ganará.' },
+      { texto: 'Tu cartera vale {resumen.lucia.valor} y este año ganarás un 7 % más.' },
+      { texto: 'Tu cartera vale {resumen.lucia.valor}. No puedo prever cuánto ganará.' },
     );
     const eventos: Evento[] = [];
     const conv = nuevaConversacion();
@@ -130,8 +138,8 @@ describe('bucle del agente', () => {
 
   it('segunda pregunta: no repite la ficha y acepta cifras de turnos anteriores', async () => {
     const conv = nuevaConversacion();
-    await responder(conv, '¿Cómo voy?', op(guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale 28.910,04 €.' }).llamar));
-    const g = guion({ texto: 'Como te decía, 28.910,04 €.' });
+    await responder(conv, '¿Cómo voy?', op(guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale {resumen.lucia.valor}.' }).llamar));
+    const g = guion({ texto: 'Como te decía, {resumen.lucia.valor}.' });
     const r = await responder(conv, 'Repítemelo', op(g.llamar));
     expect(r.auditoria.ok).toBe(true);
     expect(g.peticiones[0]!.messages.filter((m) => m.role === 'system')).toHaveLength(1);
@@ -159,7 +167,7 @@ describe('bucle del agente', () => {
 
   it('una herramienta repetida en la conversación no duplica las cifras citadas', async () => {
     const conv = nuevaConversacion();
-    const vuelta = () => guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale 28.910,04 €.' }).llamar;
+    const vuelta = () => guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale {resumen.lucia.valor}.' }).llamar;
     await responder(conv, '¿Cómo voy?', op(vuelta()));
     const r = await responder(conv, '¿Y ahora?', op(vuelta()));
     expect(r.cifrasCitadas.map((c) => c.id)).toEqual(['resumen.lucia.valor']);
@@ -182,7 +190,7 @@ describe('gráficos: el modelo decide, el código los construye', () => {
   it('pide la evolución, la coloca donde puso la marca y sus cifras se citan con su fuente', async () => {
     const g = guion(
       { herramientas: [{ nombre: 'mostrar_grafico', entrada: { tipo: 'evolucion' } }] },
-      { texto: 'Así ha ido tu cartera desde que empezaste:\n\n[[grafico]]\n\nHoy vale 28.910,04 €.' },
+      { texto: 'Así ha ido tu cartera desde que empezaste:\n\n[[grafico]]\n\nHoy vale {evolucion.2026-10-30.valor}.' },
     );
     const conv = nuevaConversacion();
     const r = await responder(conv, 'Enséñame en un gráfico cómo ha ido', op(g.llamar));
@@ -247,7 +255,7 @@ describe('el Faro de la gestora en el bucle', () => {
   it('responde sobre todos sus clientes con cifras del motor, con su prompt y sus herramientas', async () => {
     const g = guion(
       { herramientas: [{ nombre: 'mis_clientes', entrada: {} }] },
-      { texto: 'Llevas 2.104.165,39 € entre tres clientes. lucia-m está fuera de perfil: 79,0 % de renta variable frente al 25 % del modelo.' },
+      { texto: 'Llevas {gestor.patrimonio} entre tres clientes. lucia-m está fuera de perfil: {lucia-m.modelo.renta_variable.cartera} de renta variable frente al {lucia-m.modelo.renta_variable.modelo} del modelo.' },
     );
     const conv = nuevaConversacion();
     const r = await responderGestor(conv, '¿Quién necesita atención?', opG(g.llamar));
@@ -267,7 +275,7 @@ describe('el Faro de la gestora en el bucle', () => {
     const g = guion(
       { herramientas: [{ nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }] },
       { herramientas: [{ nombre: 'borrador_respuesta', entrada: { hilo: id, texto: 'Tu cartera vale 30.000 €.' } }] },
-      { herramientas: [{ nombre: 'borrador_respuesta', entrada: { hilo: id, texto: 'Hola, Lucía. Tu cartera vale 28.910,04 €. Te llamo mañana.' } }] },
+      { herramientas: [{ nombre: 'borrador_respuesta', entrada: { hilo: id, texto: 'Hola, Lucía. Tu cartera vale {lucia-m.resumen.lucia.valor}. Te llamo mañana.' } }] },
       { texto: 'Te he dejado la respuesta preparada en el hilo de lucia-m. Revísala y envíala tú.' },
     );
     const r = await responderGestor(nuevaConversacion(), 'Prepárame la respuesta para lucia-m', opG(g.llamar));

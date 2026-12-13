@@ -48,7 +48,7 @@ describe('servidor MCP por HTTP', () => {
   it('el token decide el cliente y sus herramientas', async () => {
     const { c } = await conectar(LUCIA);
     const r = await c.callTool({ name: 'resumen_cartera', arguments: {} });
-    expect((r.structuredContent as { cifras: { id: string; valor: string }[] }).cifras.find((x) => x.id === 'resumen.lucia.valor')!.valor).toBe('28910.04');
+    expect((r.structuredContent as { cifras: { ref: string; valor: string }[] }).cifras.find((x) => x.ref === '{resumen.lucia.valor}')!.valor).toBe('28910.04');
     expect(c.getInstructions()).toMatch(/alias lucia-m/);
 
     const pablo = (await (await conectar(PABLO)).c.listTools()).tools.map((t) => t.name);

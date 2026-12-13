@@ -8,7 +8,8 @@ import {
   type MensajeHilo, type ResultadoHerramienta,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
-import { type Auditoria, auditar, avisoAuditor, enOrdenDelTexto, type Evidencias, type Voz } from './auditor';
+import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from './auditor';
+import { cifrasParaElModelo, nombrarCifras, Pluma, ponerCifras, ponerEnEntrada } from './referencias';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 import type { Enrutar, Ruta } from './enrutador';
@@ -65,10 +66,18 @@ export interface LlamadaTraza {
 /** Por dónde llegó la respuesta: un botón, una pregunta que el código reconoce, una pregunta aprendida, el enrutador o el modelo. */
 export type Via = 'boton' | 'intencion' | 'aprendida' | 'enrutador' | 'modelo';
 
+/** Una cifra citada en la respuesta; `nombre` es la referencia con la que la citó el modelo (la marca del texto marcado). */
+export type CifraCitada = Cifra & { nombre?: string };
+
 export interface Respuesta {
   texto: string;
-  /** Cifras que el texto cita, con su evidencia: la interfaz las enseña como chips. */
-  cifrasCitadas: Cifra[];
+  /**
+   * El texto con cada cifra puesta por referencia marcada («⟦nombre⟧28.910,04 €⟦/⟧»): el chat la subraya sin buscarla.
+   * Solo en las respuestas del modelo; las fijas no lo llevan (sus cifras las escribe el código).
+   */
+  marcado?: string;
+  /** Cifras que el texto cita, con su evidencia y en el orden del texto: la interfaz las enseña como chips. */
+  cifrasCitadas: CifraCitada[];
   auditoria: Auditoria;
   /** Lo que se guarda en agent.trazas. */
   traza: {
@@ -132,9 +141,12 @@ export function esquemaEstricto(s: unknown): unknown {
 
 const textoDe = (m: BetaMessage) => m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
 
-/** Para el modelo: datos y avisos. Las cifras con sus evidencias se quedan en el servidor para el auditor y la interfaz. */
-const paraElModelo = (r: ResultadoHerramienta) =>
-  JSON.stringify(r.ok ? { ok: true, datos: r.datos, avisos: r.avisos } : { ok: false, motivo: r.motivo, mensaje: r.mensaje });
+/**
+ * Para el modelo: datos, las referencias de sus cifras (con su valor) y avisos. Las evidencias se quedan en el servidor
+ * para el auditor y la interfaz. El modelo cita cada cifra por su referencia y el código pone el número (decisión 55).
+ */
+const paraElModelo = (r: ResultadoHerramienta, nombres: string[]) =>
+  JSON.stringify(r.ok ? { ok: true, datos: r.datos, cifras: cifrasParaElModelo(r.cifras, nombres), avisos: r.avisos } : { ok: false, motivo: r.motivo, mensaje: r.mensaje });
 
 /** Respuestas del gestor (y avisos de los extractos) que Faro aún no conocía. Son datos, no instrucciones para Faro. */
 function mensajesDelGestor(nuevos: { h: Hilo; m: MensajeHilo }[]): string {
@@ -275,12 +287,25 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
     uso: { entrada: op.previo?.uso.entrada ?? 0, salida: op.previo?.uso.salida ?? 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0, via: 'modelo',
     ...(op.previo ? { enrutador: rastroEnrutador(op.previo) } : {}),
   };
-  const cerrar = (texto: string, auditoria: Auditoria): Respuesta => {
+  const cerrar = (texto: string, auditoria: Auditoria, marcado?: string): Respuesta => {
     traza.ms = Date.now() - t0;
-    const ids = new Set([...auditoria.numeros.flatMap((n) => (n.origen?.tipo === 'cifra' ? [n.origen.id] : [])), ...auditoria.graficos.ids]);
-    // Una herramienta repetida en la conversación vuelve a registrar sus cifras: cada una se cita una vez, la más reciente.
-    const citadas = new Map(conv.evidencias.cifras.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
-    const respuesta = { texto, cifrasCitadas: enOrdenDelTexto([...citadas.values()], auditoria), auditoria, traza };
+    const ev = conv.evidencias;
+    // Una herramienta repetida en la conversación vuelve a registrar sus cifras: por id, la más reciente.
+    const porId = (id: string) => [...ev.cifras].reverse().find((c) => c.id === id);
+    // En el orden del texto (los números ya van ordenados por su sitio) y, al final, las de los gráficos. Cada una, una vez.
+    const citadas = new Map<string, CifraCitada>();
+    for (const n of auditoria.numeros) {
+      if (n.origen?.tipo !== 'cifra') continue;
+      const { nombre, id } = n.origen;
+      const clave = nombre ?? id;
+      const c = nombre !== undefined ? ev.cifras[ev.refs![nombre]!] : porId(id);
+      if (c && !citadas.has(clave)) citadas.set(clave, nombre !== undefined ? { ...c, nombre } : c);
+    }
+    for (const id of auditoria.graficos.ids) {
+      const c = porId(id);
+      if (c && ![...citadas.values()].some((x) => x.id === id)) citadas.set(id, c);
+    }
+    const respuesta: Respuesta = { texto, ...(marcado && marcado !== texto ? { marcado } : {}), cifrasCitadas: [...citadas.values()], auditoria, traza };
     emitir({ tipo: 'fin', respuesta });
     return respuesta;
   };
@@ -307,8 +332,11 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       messages: conv.mensajes,
     };
     let msg: BetaMessage;
+    // El texto llega con referencias: la pluma pone los números según llega, para que el cliente no vea «{…}».
+    const pluma = new Pluma(conv.evidencias, (delta) => emitir({ tipo: 'texto', delta }));
     try {
-      msg = await op.llamar(params, (delta) => emitir({ tipo: 'texto', delta }));
+      msg = await op.llamar(params, (delta) => pluma.escribir(delta));
+      pluma.cerrar();
       reintentos = 0;
     } catch (err) {
       // Una entrada de herramienta que no se pudo leer o una conexión cortada: se repite la vuelta. Los errores de la API suben.
@@ -336,27 +364,37 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       if (msg.stop_reason === 'max_tokens') throw new Error('Entrada de herramienta cortada por max_tokens');
       conv.mensajes.push({ role: 'assistant', content: msg.content });
       const resultados = await Promise.all(usos.map(async (u): Promise<BetaToolResultBlockParam> => {
-        emitir({ tipo: 'herramienta', id: u.id, nombre: u.name, entrada: u.input });
+        // Lo que el modelo escribe para otros (el mensaje al gestor, un borrador) también lleva referencias: se ponen los números antes.
+        const { entrada, desconocidas, aMano } = entradaConCifras(u.input, conv.evidencias);
+        emitir({ tipo: 'herramienta', id: u.id, nombre: u.name, entrada });
         const t = Date.now();
-        const r = await p.ejecutar(u.name, u.input);
-        traza.llamadas.push({ nombre: u.name, entrada: u.input, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t });
+        const r: ResultadoHerramienta = desconocidas.length || aMano.length
+          ? { ok: false, herramienta: u.name, motivo: 'entrada_invalida', mensaje: avisoEntrada(desconocidas, aMano) }
+          : await p.ejecutar(u.name, entrada);
+        traza.llamadas.push({ nombre: u.name, entrada, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t });
+        let nombres: string[] = [];
         if (r.ok) {
+          // Sin await entre apuntar y nombrar: las herramientas van en paralelo y cada una nombra sus cifras.
+          const desde = conv.evidencias.cifras.length;
           conv.evidencias.cifras.push(...r.cifras);
+          nombres = nombrarCifras(conv.evidencias, desde);
           conv.evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
         }
         emitir({ tipo: 'resultado', id: u.id, nombre: u.name, ok: r.ok, ...(r.ok ? {} : { mensaje: r.mensaje }), cifras: r.ok ? r.cifras : [] });
-        return { type: 'tool_result', tool_use_id: u.id, content: paraElModelo(r), ...(r.ok ? {} : { is_error: true }) };
+        return { type: 'tool_result', tool_use_id: u.id, content: paraElModelo(r, nombres), ...(r.ok ? {} : { is_error: true }) };
       }));
       conv.mensajes.push({ role: 'user', content: resultados });
       continue;
     }
 
-    // Respuesta final: pasa por el auditor antes de guardarse.
-    const texto = p.finalizar ? p.finalizar(textoDe(msg)) : textoDe(msg);
-    const auditoria = auditar(texto, conv.evidencias, p.voz);
+    // Respuesta final: el código pone los números de las referencias y el auditor la revisa antes de guardarse.
+    // En la historia queda lo que escribió el modelo, con sus referencias: siguen valiendo en los turnos siguientes.
+    const puesto = ponerCifras(p.finalizar ? p.finalizar(textoDe(msg)) : textoDe(msg), conv.evidencias);
+    const texto = puesto.texto;
+    const auditoria = auditar(texto, conv.evidencias, p.voz, { puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true });
     if (auditoria.ok) {
       conv.mensajes.push({ role: 'assistant', content: msg.content });
-      return cerrar(texto, auditoria);
+      return cerrar(texto, auditoria, puesto.marcado);
     }
     if (traza.reescrituras >= MAX_REESCRITURAS) {
       traza.bloqueada = true;
@@ -365,7 +403,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       return cerrar(seguro, auditoria);
     }
     traza.reescrituras++;
-    emitir({ tipo: 'reescribiendo', huerfanos: [...auditoria.huerfanos.map((h) => h.texto), ...auditoria.acciones] });
+    emitir({ tipo: 'reescribiendo', huerfanos: [...auditoria.huerfanos.map((h) => h.texto), ...auditoria.aMano.map((x) => x.texto), ...auditoria.desconocidas, ...auditoria.acciones] });
     // El borrador no entra en la historia. El aviso va como mensaje de sistema detrás del último mensaje del cliente.
     const ultimo = conv.mensajes.at(-1)!;
     if (ultimo.role === 'system') ultimo.content = `${typeof ultimo.content === 'string' ? ultimo.content : ''}\n\n${avisoAuditor(auditoria, p.voz)}`;
@@ -376,6 +414,25 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   conv.mensajes.push({ role: 'assistant', content: texto });
   return cerrar(texto, auditar(texto, conv.evidencias));
 }
+
+/**
+ * La entrada de una herramienta con los números puestos. Una referencia que no existe, o un euro o un porcentaje del motor
+ * escrito a mano en un texto (el mensaje para el gestor), no llegan a la herramienta: el modelo tiene que corregirlo.
+ */
+function entradaConCifras(entrada: unknown, ev: Evidencias) {
+  const r = ponerEnEntrada(entrada, ev);
+  const aMano = textosDe(entrada).flatMap((t) => {
+    const puesto = ponerCifras(t, ev);
+    return auditar(puesto.texto, ev, 'cliente', { puestas: puesto.puestas, estricto: true }).aMano;
+  });
+  return { ...r, aMano };
+}
+const textosDe = (x: unknown): string[] =>
+  typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(textosDe) : x && typeof x === 'object' ? Object.values(x).flatMap(textosDe) : [];
+const avisoEntrada = (desconocidas: string[], aMano: { texto: string; nombre: string | null }[]) => [
+  ...(desconocidas.length ? [`Estas referencias no existen: ${desconocidas.join(', ')}. Usa las de "cifras" de las herramientas.`] : []),
+  ...(aMano.length ? [`Has escrito a mano cifras del motor: ${aMano.map((x) => `"${x.texto}"${x.nombre ? ` (escribe {${x.nombre}})` : ''}`).join(', ')}. En los textos, cada cifra va con su referencia entre llaves.`] : []),
+].join(' ');
 
 /** Lo que se guarda en la traza de lo que hizo el enrutador. */
 export const rastroEnrutador = (r: Ruta): NonNullable<Respuesta['traza']['enrutador']> => ({

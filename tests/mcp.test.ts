@@ -38,8 +38,9 @@ describe('servidor MCP', () => {
   it('tools/call devuelve las cifras del motor con su fuente', async () => {
     const r = await (await conectar('lucia-m')).callTool({ name: 'resumen_cartera', arguments: {} });
     expect(r.isError).toBeFalsy();
-    const s = r.structuredContent as { cifras: { id: string; valor: string; fuente: string }[]; avisos: string[] };
-    const valor = s.cifras.find((c) => c.id === 'resumen.lucia.valor')!;
+    const s = r.structuredContent as { cifras: { ref: string; valor: string; fuente: string }[]; avisos: string[] };
+    // Cada cifra trae la referencia que el harness escribe en su borrador.
+    const valor = s.cifras.find((c) => c.ref === '{resumen.lucia.valor}')!;
     expect(valor.valor).toBe('28910.04');
     expect(valor.fuente).toMatch(/Movimientos de la cartera\.xlsx · filas/);
     expect(s.avisos.join(' ')).toMatch(/supuesto/);
@@ -89,8 +90,8 @@ describe('servidor MCP', () => {
     const p = await c.getPrompt({ name: 'faro', arguments: { pregunta: '¿Cuánto vale mi cartera?' } });
     const t = (p.messages[0]!.content as { text: string }).text;
     expect(t).toMatch(/^Eres Hedge/);
-    expect(t).toMatch(/pasa el borrador por comprobar_cifras/);
-    expect(t).not.toMatch(/Un auditor comprueba cada número/);
+    expect(t).toMatch(/pasa el borrador, con sus referencias, por comprobar_cifras/);
+    expect(t).not.toMatch(/Un auditor revisa cada respuesta/);
     expect(t).toMatch(/Primera pregunta del cliente: ¿Cuánto vale mi cartera\?$/);
   });
 
@@ -98,15 +99,22 @@ describe('servidor MCP', () => {
     const c = await conectar('lucia-m');
     const comprobar = async (borrador: string, mensaje_cliente?: string) =>
       (await c.callTool({ name: 'comprobar_cifras', arguments: { borrador, ...(mensaje_cliente ? { mensaje_cliente } : {}) } })).structuredContent as {
-        ok: boolean; sin_origen?: string[]; cifras: { texto: string; origen: string }[];
+        ok: boolean; texto?: string; sin_origen?: string[]; a_mano?: { texto: string; escribe: string | null }[]; referencias_que_no_existen?: string[];
+        cifras: { texto: string; origen: string }[];
       };
-    // Antes de llamar a ninguna herramienta, ninguna cifra tiene origen.
-    expect((await comprobar('Tu cartera vale 28.910,04 €.')).ok).toBe(false);
+    // Antes de llamar a ninguna herramienta, ninguna referencia existe.
+    expect((await comprobar('Tu cartera vale {resumen.lucia.valor}.')).referencias_que_no_existen).toEqual(['{resumen.lucia.valor}']);
     await c.callTool({ name: 'resumen_cartera', arguments: {} });
-    const bien = await comprobar('Tu cartera vale 28.910,04 € y has ganado 4.710,04 €. La retención es del 19 %.');
+    // Bien: con referencias, y devuelve el texto con los números puestos para enviarlo tal cual.
+    const bien = await comprobar('Tu cartera vale {resumen.lucia.valor} y has ganado {resumen.lucia.resultado}. La retención es del 19 %.');
     expect(bien.ok).toBe(true);
+    expect(bien.texto).toBe('Tu cartera vale 28.910,04 € y has ganado 4.710,04 €. La retención es del 19 %.');
     expect(bien.cifras[0]!.origen).toMatch(/Movimientos de la cartera\.xlsx/);
-    const mal = await comprobar('Tu cartera vale 28.910,04 € y el año que viene ganará unos 1.500 €.');
+    // Copiar el número no vale: dice qué referencia escribir.
+    const copiado = await comprobar('Tu cartera vale 28.910,04 €.');
+    expect(copiado.ok).toBe(false);
+    expect(copiado.a_mano).toEqual([{ texto: '28.910,04 €', escribe: '{resumen.lucia.valor}' }]);
+    const mal = await comprobar('Tu cartera vale {resumen.lucia.valor} y el año que viene ganará unos 1.500 €.');
     expect(mal.ok).toBe(false);
     expect(mal.sin_origen).toEqual(['1.500 €']);
     // Los números que escribió el cliente sí valen.

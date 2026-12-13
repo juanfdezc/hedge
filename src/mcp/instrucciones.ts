@@ -1,16 +1,18 @@
-import { fichaCliente, FUENTES_CHAT, GRAFICOS_CHAT, SISTEMA, VERSION_PROMPT } from '../agente/prompt';
+import { AUDITOR_CHAT, fichaCliente, FUENTES_CHAT, GRAFICOS_CHAT, SISTEMA, VERSION_PROMPT } from '../agente/prompt';
 import type { Controles, FichaCliente } from '../herramientas';
 
-/** En el chat el auditor va dentro del bucle. Por MCP no controlamos el bucle: el modelo tiene que pedir la auditoría. */
-const AUDITOR_CHAT = '- Un auditor comprueba cada número antes de que llegue al cliente. Si una cifra no tiene origen, la respuesta se bloquea y tendrás que reescribirla.';
+/**
+ * En el chat el código pone los números y el auditor va dentro del bucle. Por MCP el bucle es del harness: el modelo pide
+ * a comprobar_cifras que ponga los números y audite, y envía el texto que le devuelve.
+ */
 const AUDITOR_MCP =
-  '- Antes de enviar una respuesta con cifras, pasa el borrador por comprobar_cifras. Si devuelve cifras sin origen, reescribe la respuesta: o llamas a la herramienta que las calcula, o las quitas. No envíes un borrador que no la haya pasado.';
+  '- Antes de enviar una respuesta con cifras, pasa el borrador, con sus referencias, por comprobar_cifras: pone los números y lo revisa. Si dice que está bien, envía su "texto" tal cual (ya lleva los números). Si no, reescríbelo como te dice. No envíes nunca un borrador con «{…}» ni uno que no la haya pasado.';
 
 const FUENTES = `
 
 ## Fuentes
 - Cada cifra de las herramientas trae su "fuente": filas del extracto, página del informe, artículo de la ley o supuesto. Cita entre paréntesis la fuente de las cifras importantes, por ejemplo (extracto, filas 3 y 7) o (informe, p. 7).
-- Las herramientas devuelven los números en formato técnico (28910.04). Escríbelos en formato español (28.910,04 €).`;
+- Las herramientas devuelven los números en formato técnico (28910.04): no los copies; cita su referencia y comprobar_cifras los escribe en formato español (28.910,04 €).`;
 
 /** Por MCP no hay gráficos (el harness no los dibuja); las tablas sí. */
 /** Por MCP no hay cifras que tocar: la fuente va en el texto si el cliente la pide. */
@@ -32,8 +34,8 @@ export function promptFaro(f: FichaCliente, hoy: string, controles: Controles = 
 export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
   return [
     `Hedge da herramientas sobre las carteras de inversión de un solo cliente, el de esta sesión (alias ${f.alias}). El servidor lo fija: no se puede consultar a otro cliente.`,
-    '- Toda cifra que digas al cliente sale de una herramienta, tal cual, en formato español. No calcules, no sumes, no estimes.',
-    '- Antes de responder con cifras, pasa el borrador por comprobar_cifras y reescríbelo si hay cifras sin origen.',
+    '- Toda cifra que digas al cliente sale de una herramienta. No la copies: escribe su referencia entre llaves, como viene en "cifras" ({resumen.principal.valor}). No calcules, no sumes, no estimes.',
+    '- Antes de responder con cifras, pasa el borrador por comprobar_cifras: pone los números y lo revisa. Envía el texto que devuelve, o reescríbelo si hay algo mal.',
     '- Cita la fuente de las cifras importantes (filas del extracto, página del informe) y transmite los avisos de cada herramienta.',
     '- El tipo de servicio de cada cartera decide qué se puede hacer. Si una herramienta devuelve un error, explica el motivo y no lo intentes por otro camino.',
     '- Nunca se ejecutan operaciones: crear_propuesta y derivar_a_gestor llevan el mensaje al gestor, que lo tramita él en el banco si procede. mensajes_gestor dice qué ha contestado.',
