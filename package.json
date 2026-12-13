@@ -11,7 +11,8 @@
     "./ingesta": "./src/ingesta/index.ts",
     "./formato": "./src/formato.ts",
     "./evals": "./evals/index.ts",
-    "./informe": "./src/informe/index.ts"
+    "./informe": "./src/informe/index.ts",
+    "./lunes": "./src/lunes/index.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -29,7 +30,8 @@
     "evals": "tsx evals/ejecutar.ts",
     "informe": "tsx scripts/informe.ts",
     "recibo": "tsx scripts/comprobar-recibo.ts",
-    "ataque": "tsx evals/ataque.ts"
+    "ataque": "tsx evals/ataque.ts",
+    "lunes": "tsx scripts/lunes.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
