@@ -1,11 +1,12 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { type Enrutar, type Llamar, normalizar } from 'faro/agente';
+import { type Enrutar, escribirCifra, type Llamar, normalizar } from 'faro/agente';
 import { CLASE, eur, fecha, pct, perfil } from './formato';
 
 /**
  * Claude simulado (FARO_CLAUDE=simulado): para ver la web funcionando sin API.
  * No entiende nada: elige herramientas por palabras clave y escribe con lo que devuelven.
  * Pasa por el mismo bucle, guardián y auditor que el Claude de verdad, y la interfaz lo dice en pantalla.
+ * Como el de verdad, no escribe números: los redacta con el formato de la web y `citar` los cambia por sus referencias.
  */
 export const llamarSimulado: Llamar = async (params, alTexto) => {
   if ((params.system as { text: string }[] | undefined)?.[0]?.text.startsWith('Eres Hedge, el asistente de una gestora')) return gestora(params.messages, alTexto);
@@ -59,12 +60,18 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     return usar(herramientas.map((h) => [h, {}]));
   }
   const texto = apertura ? redactar(resultados).replace('sin API.)', 'sin API.) Hola. Mientras no mirabas:') + ' ¿Quieres que lo miremos con calma?' : redactar(resultados);
-  return escribir(texto, alTexto);
+  return escribir(citar(texto, params.messages), alTexto);
 };
 
 /** Como el de verdad: el texto llega a trozos. */
 async function escribir(texto: string, alTexto: (d: string) => void): Promise<BetaMessage> {
-  for (const trozo of texto.match(/.{1,24}(\s|$)/gs) ?? [texto]) {
+  // Por palabras, de unos 24 caracteres: una referencia larga ({modelo.renta_variable.cartera}) no se parte ni se pierde.
+  const trozos: string[] = [];
+  for (const palabra of texto.split(/(?<=\s)/)) {
+    if (trozos.length && trozos.at(-1)!.length + palabra.length <= 24) trozos[trozos.length - 1] += palabra;
+    else trozos.push(palabra);
+  }
+  for (const trozo of trozos) {
     alTexto(trozo);
     await new Promise((r) => setTimeout(r, 25));
   }
@@ -107,9 +114,9 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
     const texto = op
       ? `Hola. He visto tu propuesta de traspasar ${eur(op.importe)} de ${op.origen} a ${op.destino}. ${h.propuesta.idoneidad?.idonea === false ? 'Tal como está no encaja con tu perfil, así que prefiero que lo hablemos antes.' : 'Encaja con tu perfil y no tendría impuestos al ser un traspaso.'} La reviso y, si seguimos adelante, la hago yo en el banco. Te aviso aquí.`
       : 'Hola. He recibido tu mensaje. Te llamo esta semana y lo vemos con calma.';
-    return usar([['borrador_respuesta', { hilo: h.hilo, texto }]]);
+    return usar([['borrador_respuesta', { hilo: h.hilo, texto: citar(texto, mensajes) }]]);
   }
-  return escribir(redactarGestora(resultados), alTexto);
+  return escribir(citar(redactarGestora(resultados), mensajes), alTexto);
 }
 
 function redactarGestora(rs: Resultado[]): string {
@@ -187,7 +194,47 @@ function ultimaPregunta(m: BetaMessageParam[]): string {
   return '';
 }
 
-type Resultado = { ok: boolean; datos?: Record<string, any>; mensaje?: string };
+type Resultado = { ok: boolean; datos?: Record<string, any>; cifras?: Record<string, string>; mensaje?: string };
+
+/**
+ * Cambia cada número que sea una cifra de las herramientas por su referencia, como la escribiría el modelo de verdad.
+ * Si varias cifras se escriben igual («79,0 %» de dos clientes), la primera vez que sale va a la primera que dio la
+ * herramienta, la segunda a la segunda…: el simulado redacta en el orden de los datos. Un número que no es una cifra
+ * (un importe tal cual de una fila) se queda como está.
+ */
+function citar(texto: string, mensajes: BetaMessageParam[]): string {
+  const formas = new Map<string, string[]>();
+  const anotar = (forma: string, ref: string) => {
+    const refs = formas.get(forma) ?? [];
+    if (!refs.includes(ref)) refs.push(ref);
+    formas.set(forma, refs);
+  };
+  // Las de esta vuelta primero (los mensajes del final), cada herramienta en su orden.
+  for (const m of [...mensajes].reverse()) {
+    for (const r of resultadosDe(m) ?? []) {
+      for (const [nombre, v] of Object.entries(r.cifras ?? {})) {
+        const [valor, unidad] = v.split(' ') as [string, 'EUR'];
+        anotar(escribirCifra({ valor, unidad }), `{${nombre}}`);
+        anotar(escribirCifra({ valor, unidad }, '+'), `{${nombre}|+}`);
+      }
+    }
+  }
+  if (!formas.size) return texto;
+  const vistas = new Map<string, number>();
+  // Si justo antes se nombra a un cliente («ana-p, con un 79,0 %»), primero las cifras de ese cliente.
+  const siguiente = (f: string, en: number, todo: string) => {
+    const alias = [...todo.slice(Math.max(0, en - 100), en).matchAll(/\b([a-z]+-[a-z])\b/g)].at(-1)?.[1];
+    const suyas = alias ? formas.get(f)!.filter((r) => r.startsWith(`{${alias}.`)) : [];
+    const refs = suyas.length ? suyas : formas.get(f)!;
+    const clave = `${f}|${suyas.length ? alias : ''}`;
+    const n = vistas.get(clave) ?? 0;
+    vistas.set(clave, n + 1);
+    return refs[Math.min(n, refs.length - 1)]!;
+  };
+  const escapar = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const todas = [...formas.keys()].sort((a, b) => b.length - a.length).map(escapar).join('|');
+  return texto.replace(new RegExp(`(?<![\\d.,])(?:${todas})(?![\\d]|[.,]\\d)`, 'g'), siguiente);
+}
 
 function resultadosDe(m: BetaMessageParam): Resultado[] | null {
   if (m.role !== 'user' || typeof m.content === 'string') return null;

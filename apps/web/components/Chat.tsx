@@ -12,7 +12,7 @@ import { BotonFuente } from './VisorFuente';
 
 type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
-interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
+interface CifraCitada { id: string; nombre?: string | null; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string; via?: string; enrutador?: string | null }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
@@ -65,8 +65,14 @@ const NOMBRES: Record<string, string> = {
 
 /** Faro de la gestora: habla de sus clientes por alias (el modelo no ve nombres) y la pantalla pone el nombre. */
 function conNombres(texto: string, nombres: Record<string, string>): string {
-  return Object.entries(nombres).reduce((t, [alias, nombre]) => t.replace(new RegExp(`\\b${alias.replace(/[-]/g, '\\-')}\\b`, 'g'), nombre), texto);
+  // Las marcas de las cifras llevan el alias en su nombre («⟦lucia-m.resumen…⟧»): esas no se tocan.
+  return texto.split(/(⟦[^⟧]*⟧)/).map((trozo) => (trozo.startsWith('⟦') ? trozo : Object.entries(nombres).reduce(
+    (t, [alias, nombre]) => t.replace(new RegExp(`\\b${alias.replace(/[-]/g, '\\-')}\\b`, 'g'), nombre), trozo,
+  ))).join('');
 }
+
+/** Una cifra que el código puso en el texto, con su marca: «⟦nombre⟧28.910,04 €⟦/⟧». */
+const MARCA = /⟦([^⟧/][^⟧]*)⟧(.*?)⟦\/⟧/;
 
 /**
  * Las formas en que una cifra del motor ("28910.04") puede aparecer en el texto: la exacta ("28.910,04") y la redondeada
@@ -119,10 +125,27 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
       return negrita ? <b key={`${k}-${i}`}>{nodos}</b> : <Fragment key={`${k}-${i}`}>{nodos}</Fragment>;
     });
   };
+  const boton = (c: CifraCitada, texto: string, k: string) => (
+    <button key={`${k}-${c.nombre ?? c.id}`} className="cifra-citada" onClick={() => alCitar(c)} title={`${c.etiqueta} · ${c.fuente}`}>
+      {texto}
+    </button>
+  );
   const cifrar = (t: string, k: string): React.ReactNode[] => {
+    // Las cifras que puso el código llegan marcadas: se subrayan tal cual, sin buscarlas.
+    const marca = MARCA.exec(t);
+    if (marca) {
+      const c = cifras.find((x) => x.nombre === marca[1]);
+      if (c) marcadas.add(c.nombre!);
+      return [
+        ...cifrar(t.slice(0, marca.index), `${k}m`),
+        c ? boton(c, marca[2]!, `${k}-m`) : <Fragment key={`${k}-m`}>{marca[2]}</Fragment>,
+        ...cifrar(t.slice(marca.index + marca[0].length), `${k}n`),
+      ];
+    }
+    // Las demás (las respuestas fijas, que escribe el código sin marcas), por su forma.
     // Primero la forma exacta de cada cifra (con decimales) y después la redondeada: así «20/10» no se toma por 20,84 €.
     for (const exacta of [true, false]) for (const c of cifras) {
-      if (marcadas.has(c.id)) continue;
+      if (c.nombre || marcadas.has(c.id)) continue;
       for (const { f } of formas(c).filter((x) => x.exacta === exacta)) {
         // Con su signo delante (+4.710,04 €), para que no se quede suelto al partir la línea.
         // El signo tiene que cuadrar: una cifra positiva no se lleva un «−4,0 %» ni una negativa un «4,0 %» sin signo.
@@ -135,9 +158,7 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
         marcadas.add(c.id);
         return [
           ...cifrar(t.slice(0, m.index), `${k}a`),
-          <button key={`${k}-${c.id}`} className="cifra-citada" onClick={() => alCitar(c)} title={`${c.etiqueta} · ${c.fuente}`}>
-            {m[0]}
-          </button>,
+          boton(c, m[0], k),
           ...cifrar(t.slice(m.index + m[0].length), `${k}b`),
         ];
       }
@@ -396,7 +417,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
         else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
         else if (evento === 'fin') {
-          actualizar((t) => ({ ...t, texto: datos.texto, cifras: datos.cifras, traza: datos.traza, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], hecho: true }));
+          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], hecho: true }));
           // Ha dejado un borrador en un hilo: la consola lo enseña en el cuadro de respuesta.
           if (gestor && (datos.traza?.llamadas as { nombre: string; ok: boolean }[] | undefined)?.some((l) => l.nombre === 'borrador_respuesta' && l.ok)) router.refresh();
         }

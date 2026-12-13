@@ -93,8 +93,10 @@ export async function POST(req: Request) {
           const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
           enviar('fin', {
             texto: r.texto,
+            // Con cada cifra marcada donde la puso el código: el chat la subraya sin buscarla (decisión 55).
+            marcado: r.marcado ?? null,
             cifras: r.cifrasCitadas.map((c) => ({
-              id: c.id, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, calculo: c.calculo,
+              id: c.id, nombre: c.nombre ?? null, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, calculo: c.calculo,
               fuente: c.evidencias.map(textoEvidencia).join(' · '),
               explicacion: fuentes?.explicar(c) ?? [],
               evidencias: c.evidencias,
