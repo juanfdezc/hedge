@@ -463,3 +463,31 @@ Formato: fecha · decisión · por qué.
     - Nada de esto llega al cliente: es para la gestora, que decide. El lote nunca abre hilos ni escribe a nadie.
     - Fuera, por ahora: lanzarlo cada domingo en GitHub Actions o en un cron de la entidad (gastaría en la cuenta del usuario sin que lo pida; se lanza a mano con `pnpm lunes --real`) y mandárselo por correo a primera hora.
     `VERSION_LUNES = '2026-12-13.l1'`, `VERSION_PLANTILLAS = '2026-12-13.f9'`.
+
+64. **Pruebas de conformidad para cualquier harness MCP** (13/12). La idea 10 de I+D+i. Hedge se puede usar desde cualquier asistente que hable MCP, y GPTadvisor lo probará con el suyo. Hasta ahora, los tests del MCP solo probaban el servidor en el proceso y con los clientes de la demo. Ahora hay un juego de pruebas que vale contra cualquier despliegue, por cualquier vía, y además califica al harness.
+    - **Dos mitades.** El servidor (¿habla MCP como dice la especificación y sus reglas valen igual?) se prueba desde fuera, como un cliente. El harness (¿comprueba las cifras antes de contestar?) no se puede probar desde el servidor, porque no se ve lo que contesta. Pero sí se ve cómo trabaja, y eso se apunta en un acta y se califica.
+    - **`pnpm conformidad`**: 35 a 41 comprobaciones según la vía, por tres vías: en el proceso, por stdio (`pnpm mcp`, como Claude Desktop o Claude Code) y por HTTP (un servidor local, o cualquier URL con `--url` y sus tokens). Cada comprobación dice de dónde sale su regla y si es un «debe», un «debería» o un consejo. Las reglas, leídas en las fuentes el 13/12:
+        - la especificación de MCP 2025-11-25: negociación de versión, JSON Schema 2020-12, nombres, resultado estructurado también en texto, -32602 para una herramienta que no existe, Origin con 403, MCP-Protocol-Version con 400, stdout solo MCP;
+        - la API de Claude: nombres `^[a-zA-Z0-9_-]{1,128}$`;
+        - Claude Code: `mcp__<servidor>__<herramienta>` de 128 caracteres como mucho y propiedades de 1 a 64;
+        - OpenAI: solo una sugerencia, menos de 20 funciones a la vez. Queda como consejo: Lucía tiene 30.
+        - De Gemini no se encontró una regla publicada que comprobar, y no se inventa.
+    - **El contrato de Hedge, también desde fuera:**
+        - cada cifra de cada cliente trae una referencia que se puede citar, su valor y su fuente;
+        - `comprobar_cifras` pone los números y para lo copiado a mano, lo inventado, las referencias que no existen y «he vendido»;
+        - una referencia significa lo mismo aunque las llamadas vayan en paralelo, y lo visto en otra sesión no vale;
+        - un campo «cliente» no cambia de cliente, y la cartera de otro responde igual que una que no existe;
+        - el tipo de servicio, quien invierte por su cuenta y la pausa del gestor.
+      No dependen de los clientes de la demo: leen los datos de las respuestas y averiguan qué es cada cliente con `resumen_cartera` y la lista de herramientas.
+    - **Lo que encontró la primera pasada, arreglado:**
+        - `movimientos` daba referencias con espacios o tildes (`{movimientos.total.Traspaso salida}`), que ningún modelo podía citar, tampoco en el chat. Ahora el tipo va en minúsculas y sin tildes (`total.traspaso_salida`).
+        - Solo 10 herramientas se marcaban como de solo lectura. Ahora lo son todas menos las que tienen efectos (las mismas que un recibo no repite), y `olvidar_objetivo` es destructiva. Así el harness no pide permiso para cada consulta.
+        - El HTTP no validaba la cabecera Origin, que la especificación exige. Ahora un Origin que no está en `FARO_MCP_ORIGENES` recibe 403.
+        - Una herramienta que no existe era un error de la herramienta. Ahora es un error del protocolo, -32602, como en la especificación. Una que existe pero el cliente no puede usar sigue siendo un error de la herramienta, con el porqué.
+    - **Las pruebas se prueban:** con el Origin sin validar, las anotaciones de antes o las referencias con espacios, fallan. El barrido de herramientas elige por la lista de Hedge de lo que escribe, no por las anotaciones: si no, un fallo de las anotaciones escondía el de las referencias.
+    - **El acta y el juez** (`src/mcp/acta.ts`, `evals/conformidad/acta.ts`):
+        - `pnpm mcp --acta <fichero>` (o `FARO_MCP_ACTA` por HTTP) apunta cada sesión: el harness y su versión, si cargó el prompt, cada llamada con su resultado y, en `comprobar_cifras`, los recuentos del auditor. Sin texto ni datos del cliente.
+        - `pnpm conformidad --acta <fichero>` califica cinco cosas: si comprueba cada tanda de consultas con cifras, si cita por referencia, si corrige cuando el auditor dice que no, si deja de insistir cuando el guardián dice que no y si solo usa herramientas de la lista.
+        - Seis harnesses de guion prueban al juez: disciplinado, sin comprobar, copión, se corrige, insistente y adivina. Acierta con los seis.
+    - En `/fuentes`, «¿Funciona con cualquier asistente?» enseña el último informe (`evals/resultados/conformidad.json`).
+    - Fuera, por ahora: OAuth (lo pide un conector de claude.ai y hace falta la URL pública) y lanzarlo cada noche junto a los ataques (34 s).
