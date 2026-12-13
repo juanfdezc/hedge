@@ -53,8 +53,9 @@ src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e
                   (posiciones y el resto de secciones, cada tabla cuadrada), preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
                   consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts y renta.ts; cifras.ts apunta cada cifra con su evidencia
-src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → frase
-                  aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande), plantillas.ts y aprendidas.ts
+src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
+                  escrita y aprobada → frase aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande),
+                  plantillas.ts, aprendidas.ts y escritas.ts (lo que el modelo contesta dos veces, escrito como fijo; lo aprueba la gestora)
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita) y pdf.ts (lo dibuja con pdfkit)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)
 apps/web/         Next.js 16: app/cliente y app/gestor, app/api/chat (SSE) y app/api/mcp; lib/servidor.ts (estado en memoria),

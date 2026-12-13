@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (cada respuesta se puede repetir, §7aa, la idea 3 de I+D+i; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): la 1, la 2 y la 3 están hechas. Siguiente, la idea 4; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (plantillas que se escriben solas, §7ab, la idea 4 de I+D+i; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 4 están hechas. Siguiente, la idea 5 y las demás, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -54,6 +54,7 @@
 | 5w | **El modelo nunca escribe un número** (§7y): cita cada cifra por su referencia (`{resumen.lucia.valor}`) y el código pone el número, también en el streaming y en lo que escribe para otros; el auditor bloquea las cifras copiadas a mano; el chat subraya por marcas; MCP con `ref` y `comprobar_cifras` que devuelve el texto; 326 tests | ✅ con Claude simulado · ⏳ probarlo con Claude real (lo lanza el usuario) |
 | 5x | **El auditor comprueba lo que se afirma** (§7z): signo, comparaciones, proporciones, aproximaciones, dirección y «la mayor» sobre las cifras citadas; ninguna de las 74 respuestas fijas sale falsa; 334 tests | ✅ con Claude simulado · ⏳ con Claude real |
 | 5y | **Cada respuesta se puede repetir** (§7aa): recibo con la huella de los ficheros, las consultas al motor y las cifras; «Repetir la cuenta» en el chat, `/api/recibo` y `pnpm recibo`; las 74 respuestas fijas se repiten igual; 340 tests | ✅ con Claude simulado |
+| 5z | **Plantillas que se escriben solas** (§7ab): lo que el modelo contesta dos veces se escribe como fijo declarativo, probado con cada cliente; la gestora lo aprueba en Fuentes y desde entonces va sin modelo; 347 tests | ✅ con Claude simulado y el escritor simulado |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -222,7 +223,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 1. ~~El modelo nunca escribe un número: cita referencias y el código pone las cifras~~ hecho (§7y).
 2. ~~El auditor también comprueba afirmaciones («ha subido», «más que», «la mayor»), con predicados sobre las cifras citadas~~ hecho (§7z).
 3. ~~Cada respuesta se puede repetir: hash de las fuentes, las versiones y las cifras, y un recibo que se puede verificar~~ hecho (§7aa).
-4. Plantillas que se escriben solas: un formato declarativo que propone el modelo con las preguntas repetidas y aprueba la gestora.
+4. ~~Plantillas que se escriben solas: un formato declarativo que propone el modelo con las preguntas repetidas y aprueba la gestora~~ hecho (§7ab).
 5. Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals.
 6. Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora.
 7. ¿Lo ha entendido? Señales de la conversación que dicen si el cliente se ha perdido.
@@ -506,6 +507,15 @@ Decisión §57.
 - Tests: `tests/recibo.test.ts` (modelo, turnos anteriores, recibo tocado o falsificado, fichero cambiado, efectos que no se repiten y las 74 respuestas fijas).
 - Revisado en la web con el simulado: Lucía (saludo y pregunta escrita) y la gestora (fija por el enrutador y escrita), descarga y POST de un recibo guardado y de uno tocado.
 
+## 7ab. Plantillas que se escriben solas (paso 5z, hecho con Claude simulado)
+
+Decisión §58.
+- `src/agente/escritas.ts`: `PlantillasEscritas` (observada → propuesta o sin_formato → aprobada o descartada; `observar`, `esperar`, `decidir`, `aprobada`, `paraRevisar`), `generalizar` y `escribirFija` (el código primero; `Escribir`/`escribirConClaude` si no puede), `rellenarEscrita` (`$cartera`, `$nombre`, `[[cada cartera]]`; audita con afirmaciones) y `autonoma`.
+- `plantillas.ts`: `responderEscrita` (`via: 'escrita'`), `probarEscrita` (cada cliente: vale o por qué no) y `rehacerFija(datos, escritas)`. `carriles.ts`: la escrita aprobada va antes de las frases aprendidas y del enrutador; tras el modelo, `observar`.
+- Web: `plantillasEscritas()` en `lib/servidor.ts` (`datos/plantillas/escritas.json`, `FARO_ESCRITAS`, fuera de git), la ruta del chat la usa y escribe (`escribirSimulado` en modo de prueba), `/api/recibo` las repite, y «Respuestas que Hedge ha escrito» en `/fuentes` con `decidirEscrita`.
+- Tests: `tests/escritas.test.ts`.
+- Revisado en la web con el simulado: Lucía pregunta dos veces lo mismo, el código ve la fecha de sus datos y el escritor la cambia; en Fuentes vale para Lucía y Ana, no para Pablo (no asesorada) ni el Cliente B (tres carteras); aprobada, Lucía la recibe sin modelo y «Repetir la cuenta» sale igual.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -585,3 +595,5 @@ Decisión §57.
 - **Las respuestas fijas son un corpus de frases verdaderas:** pasarlas por un comprobador nuevo encuentra sus falsos positivos en segundos («Más de 300.000,00 €» era un tramo, no una afirmación).
 - **Listas de palabras sobre etiquetas:** «Resultado (valor − aportado neto)» contiene «valor»; una lista de etiquetas sin signo que incluía «valor» dejaba sin comprobar el resultado. Las palabras de una lista así tienen que ser específicas.
 - **Un modelo que elige de un menú:** que diga también si la opción cubre **toda** la pregunta. Sin eso, «¿qué tal van mis inversiones y por qué ha caído el oro?» se quedaba con la mitad.
+- **Una respuesta del modelo hecha plantilla puede llevar datos del cliente sin cifras:** la fecha de su extracto («con datos a 30/10/2026») parecía texto general. Lo que sale de los datos (fechas, productos, perfil, nombres) cuenta como del cliente.
+- **Una plantilla aprendida se prueba con cada cliente, no con el que preguntó:** el guardián (no asesorada), las carteras (tres) y el auditor de afirmaciones («más del triple») dicen a quién no le vale; a esos, el modelo.
