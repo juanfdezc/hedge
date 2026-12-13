@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Conversacion, FrasesAprendidas, type Novedades, PlantillasEscritas, type Recibo } from 'faro/agente';
-import { CarpetaEntidad, type Controles, DatosLocales, type Novedad, porSuCuenta } from 'faro/herramientas';
+import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo } from 'faro/agente';
+import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { registrarCliente } from './sesion';
 
@@ -41,7 +41,12 @@ if (existsSync(resolve(RAIZ, '.env'))) process.loadEnvFile(resolve(RAIZ, '.env')
 
 // En desarrollo Next recarga los módulos: el estado vive en globalThis para no perderlo en cada cambio.
 const g = globalThis as typeof globalThis & { __faro?: Estado };
-const estado: Estado = (g.__faro ??= { datos: DatosLocales.crear(RAIZ), conversaciones: new Map(), controles: new Map() });
+// Lo que Hedge recuerda (decisión 60): FARO_MEMORIA cambia el fichero (por defecto datos/memoria/memoria.json, fuera de git);
+// si aún no existe, parte de la demo (datos/memoria/demo.json).
+const estado: Estado = (g.__faro ??= {
+  datos: DatosLocales.crear(RAIZ, { memoria: resolve(RAIZ, process.env.FARO_MEMORIA ?? 'datos/memoria/memoria.json') }),
+  conversaciones: new Map(), controles: new Map(),
+});
 
 // Fuentes de la entidad: FARO_ENTRADA cambia la carpeta (por defecto datos/entrada).
 estado.fuentes ??= new CarpetaEntidad(resolve(RAIZ, process.env.FARO_ENTRADA ?? 'datos/entrada'), {
@@ -137,8 +142,12 @@ export async function novedadesPara(sesion: string, cliente: string): Promise<No
     const hasta = new Date(Date.now() + DIAS_APERTURA * 864e5).toISOString().slice(0, 10);
     citas = ((await (await datos()).calendario())?.eventos ?? []).filter((e) => e.fecha >= hoy && e.fecha <= hasta).length;
   }
-  if (!extractos.length && !citas) return null;
-  return { ultimaVisita: desde, extractos, citas, dias: DIAS_APERTURA };
+  // Lo apuntado que pide atención (decisión 60): un objetivo que se tuerce o algo que prometió su gestora.
+  const vigilado = await ejecutarHerramienta('objetivos', {}, { datos: await datos(), cliente, controles: c });
+  const atencion = pideAtencion(vigilado.ok ? vigilado.datos : null, desde);
+  const memoria = atencion.objetivos.length + atencion.compromisos.length;
+  if (!extractos.length && !citas && !memoria) return null;
+  return { ultimaVisita: desde, extractos, citas, dias: DIAS_APERTURA, ...(memoria ? { memoria } : {}) };
 }
 export const ponerPausaGeneral = (v: boolean) => void (estado.pausaGeneral = v);
 export const ponerControles = (cliente: string, c: Controles) => void estado.controles.set(cliente, c);

@@ -542,3 +542,55 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .tema-marca.compacto button[aria-checked='true'] { background: var(--acento-claro); box-shadow: inset 0 0 0 1.5px var(--acento); }
 /* Con tres colores, en el móvil el selector se estrecha para dejar sitio al servicio de la cabecera. */
 @media (max-width: 480px) { .tema-marca.compacto { gap: 0; padding: 2px; } .tema-marca.compacto button { padding: 6px; } }
+
+/* «Tus objetivos» (decisión 60): lo que Hedge recuerda del cliente, con lo que dicen sus datos. */
+.objetivos { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; }
+.objetivos-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.objetivos-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.objetivos-cabeza .boton { min-height: 36px; font-size: 13.5px; }
+.objetivos-nota, .objetivos-vacio { margin: 0; font-size: 13px; line-height: 1.45; color: var(--gris); }
+.objetivos-vacio { padding: 12px 14px; border-radius: 14px; background: var(--suave); color: var(--tinta); }
+.lista-objetivos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lista-objetivos > li { display: flex; flex-direction: column; gap: 5px; padding: 12px 0; border-top: 1px solid var(--linea); position: relative; }
+.lista-objetivos > li > small { font-size: 13px; line-height: 1.4; color: var(--gris); }
+.lista-objetivos > li > small.que { color: var(--tinta); }
+.fila-objetivo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fila-objetivo > b { font-size: 15px; font-weight: 600; }
+.estado-objetivo { flex: none; font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 9px; background: var(--suave); color: var(--gris); }
+.estado-objetivo[data-tono='bien'] { background: var(--acento-claro); color: var(--acento-osc); }
+.estado-objetivo[data-tono='ojo'] { background: #fdecee; color: #a32335; }
+.barra-objetivo { display: block; height: 6px; border-radius: 3px; background: var(--suave); overflow: hidden; }
+.barra-objetivo > span { display: block; height: 100%; border-radius: 3px; background: var(--gris-claro); transition: width 0.6s ease; }
+.barra-objetivo[data-tono='bien'] > span { background: var(--acento); }
+.barra-objetivo[data-tono='ojo'] > span { background: var(--rojo); }
+.enlace-olvidar { align-self: flex-start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 12.5px; color: var(--gris); text-decoration: underline; cursor: pointer; }
+.enlace-olvidar:hover, .enlace-olvidar:focus-visible { color: var(--tinta); }
+.anadir-objetivo { align-self: flex-start; min-height: 38px; font-size: 14px; }
+.nuevo-objetivo { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--suave); }
+.nuevo-objetivo label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--gris); }
+.nuevo-objetivo input, .nuevo-objetivo select { font: inherit; font-size: 15px; font-weight: 400; color: var(--tinta); min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--linea); background: #fff; }
+.nuevo-objetivo input:focus-visible, .nuevo-objetivo select:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+.aviso-objetivo { margin: 0; font-size: 13px; line-height: 1.4; color: #a32335; }
+.aviso-objetivo[data-ok='true'] { color: var(--acento-osc); }
+.compromisos-cliente { padding-top: 12px; border-top: 1px solid var(--linea); font-size: 14px; }
+.compromisos-cliente ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.compromisos-cliente li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--cian-claro); }
+.compromisos-cliente li small { font-size: 12.5px; color: var(--cian-osc); }
+
+/* La gestora: lo que Hedge recuerda de cada cliente, en su ficha. */
+.memoria-gestora { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--linea); font-size: 14px; }
+.memoria-gestora h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.memoria-gestora ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.memoria-gestora li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-radius: 12px; background: var(--suave); }
+.memoria-gestora li > span { flex: 1 1 220px; line-height: 1.4; }
+.memoria-gestora li small { color: var(--gris); font-size: 12.5px; }
+.memoria-gestora li[data-tono='ojo'] { background: #fdecee; }
+.memoria-gestora .nota { background: #fffbe8; }
+.memoria-gestora form.en-linea { display: flex; flex-wrap: wrap; gap: 8px; }
+.memoria-gestora form.en-linea input, .memoria-gestora form.en-linea select, .memoria-gestora form.en-linea textarea { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--linea); background: #fff; flex: 1 1 160px; }
+.memoria-gestora form.en-linea textarea { flex-basis: 100%; min-height: 54px; resize: vertical; }
+.memoria-gestora .boton { min-height: 34px; font-size: 13px; padding: 0 12px; }
+.memoria-gestora .vacio { color: var(--gris); font-size: 13px; margin: 0; }
+.compromiso-hilo { display: flex; flex-wrap: wrap; gap: 8px; }
+.compromiso-hilo input { font: inherit; font-size: 13.5px; min-height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--linea); background: #fff; flex: 1 1 240px; }
+.compromiso-hilo input[type='date'] { flex: 0 1 170px; }

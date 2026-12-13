@@ -3,6 +3,7 @@ import { eur, eurPartes, fecha, pct, SERVICIO } from '@/lib/formato';
 import { nombreTrimestre, trimestreDe } from 'faro/herramientas';
 import type { Posicion, Resumen } from '@/lib/tipos';
 import { type Capsula, type Mov, type Producto, TuCartera } from './TuCartera';
+import { TusObjetivos } from './TusObjetivos';
 
 type Obj = Record<string, any>;
 const CLASES = ['renta_variable', 'renta_fija', 'liquidez', 'alternativos', 'oro'];
@@ -105,7 +106,10 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
     }));
   const movimientos: Mov[] = (movs?.movimientos ?? []).slice(-8).reverse()
     .map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, producto: m.producto, importe: m.importe }));
+  // Lo que Hedge recuerda (decisión 60): sus objetivos vigilados y lo que le ha prometido su gestora.
+  const memoria = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[]; comparten?: string }>(cliente, 'objetivos');
   return (
+    <>
     <TuCartera
       capsulas={capsulas} productos={productos} movimientos={movimientos} gestora={gestora} porSuCuenta={porSuCuenta}
       carteras={resumen.carteras.map((c) => ({ id: c.id, nombre: c.nombre, servicio: SERVICIO[c.servicio], valor: c.valor, ...(c.rentabilidadAnioPct ? { rentabilidadAnioPct: c.rentabilidadAnioPct } : {}) }))}
@@ -114,5 +118,7 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
         ? { titulo: `Informe del ${nombreTrimestre(trimestreDe(k.fechaDatos))}`, detalle: 'En PDF: el trimestre, tu reparto, tus productos y lo que te cuestan, con cada cifra y de dónde sale.' }
         : { titulo: varias ? 'Informe de tus carteras' : 'Informe de tu cartera', detalle: `En PDF: la foto a ${fecha(k.fechaDatos)}, con cada cifra y de dónde sale.` }) : null}
     />
+    {memoria && <TusObjetivos objetivos={memoria.objetivos} compromisos={memoria.compromisos} porSuCuenta={porSuCuenta} fechaDatos={k.fechaDatos ?? null} {...(memoria.comparten ? { comparten: memoria.comparten } : {})} />}
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { type Enrutar, type Escribir, escribirCifra, type Llamar, normalizar } from 'faro/agente';
+import { type Enrutar, type Escribir, escribirCifra, lineaCompromiso, lineaObjetivo, type Llamar, normalizar } from 'faro/agente';
 import { CLASE, eur, fecha, pct, perfil } from './formato';
 
 /**
@@ -41,6 +41,10 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   if (!resultados && /d[ií]selo|dile|av[ií]sa|pregunta(le)? a mi gest|habla con mi gest|quiero hablar con|p[aá]sale/.test(pregunta)) {
     return usar([['derivar_a_gestor', { motivo: 'pide_gestor', resumen: ultimaPregunta(params.messages).slice(0, 1200).padEnd(10, '.') }]]);
   }
+  // Lo que Hedge recuerda (decisión 60): «apúntame…» apunta un objetivo si trae su importe; «¿cómo van mis objetivos?» los mira.
+  const nuevo = !resultados ? objetivoDe(ultimaPregunta(params.messages)) : null;
+  if (nuevo) return usar([['apuntar_objetivo', nuevo]]);
+  if (!resultados && /objetivo|\bmetas?\b|recuerdas|qu[eé] sabes de m[ií]|promet|compromis/.test(pregunta)) return usar([['objetivos', {}]]);
   // Un gráfico lo pide el modelo y lo construye el código (mostrar_grafico).
   // Fichas y costes: comparar dos productos, la ficha de uno («la ficha del Carmignac», «¿qué comisiones tiene el…?») o lo que cuesta la cartera.
   const compara = /compar\w*\s+(?:el |la |los |las )?(.+?)\s+(?:con|y|frente a)\s+(?:el |la |los |las )?(.+?)[?.!]*$/.exec(pregunta);
@@ -97,6 +101,10 @@ async function gestora(mensajes: BetaMessageParam[], alTexto: (d: string) => voi
       return usar([['clientes_para_producto', { producto }]]);
     }
     if (alias && /reuni[oó]n|cita con|visita/.test(pregunta)) return usar([['preparar_reunion', { cliente: alias }]]);
+    const nota = /ap[uú]nta(?:me)?(?: una nota)?(?: (?:de|sobre|que|a) (?:lucia-m|pablo-r|cliente-b|luc[ií]a|pablo|cliente b))?[:,]?\s*(?:que\s+)?(.{3,})$/i.exec(ultimaPregunta(mensajes));
+    if (alias && nota && /ap[uú]nta/.test(pregunta)) return usar([['apuntar_nota', { cliente: alias, texto: nota[1]!.trim() }]]);
+    if (/qu[eé] (tengo|le debo|he prometido)|compromis|promet/.test(pregunta) && !alias) return usar([['mis_compromisos', {}]]);
+    if (alias && /objetivo|recuerdas|apuntado|notas?\b|promet|compromis/.test(pregunta)) return usar([['memoria_cliente', { cliente: alias }]]);
     if (/a qui[eé]n (llamo|llamar|aviso|le afecta)|qui[eé]n est[aá] expuest|afecta a mis clientes/.test(pregunta)) return usar([['a_quien_llamar', { tema: ultimaPregunta(mensajes).slice(0, 300) }]]);
     if (/informe|seg[uú]n el banco|(dice|opina|piensa|espera) el banco (de|del|sobre)|petr[oó]leo|\byen\b|anthropic|inflaci[oó]n/.test(pregunta)) return usar([['buscar_informes', { consulta: ultimaPregunta(mensajes).slice(0, 200) }]]);
     if (/ee\.? ?uu|estados unidos|eeuu|am[eé]rica/.test(pregunta)) return usar([['quien_tiene', { busca: 'EE.UU.' }], ['vision_comite', { cliente: alias ?? 'lucia-m' }]]);
@@ -127,6 +135,17 @@ function redactarGestora(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
+    if (d.nota) {
+      partes.push(`Apuntado en las notas de ${d.nota.cliente}. Solo las ves tú.`);
+      continue;
+    }
+    if (Array.isArray(d.compromisos) && Array.isArray(d.objetivos)) {
+      const quien = (x: any) => (x.cliente ? `${x.cliente}: ` : '');
+      partes.push(d.compromisos.length ? `Compromisos: ${d.compromisos.map((c: any) => `${quien(c)}${lineaCompromiso(c, 'gestora').replace(/^- /, '')}`).join(' ')}` : 'No tienes compromisos apuntados.');
+      if (d.objetivos.length) partes.push(`Objetivos: ${d.objetivos.map((o: any) => `${quien(o)}${lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '')}`).join(' ')}`);
+      if (d.notas?.length) partes.push(`Tus notas: ${d.notas.map((n: any) => `«${n.texto}»`).join(' ')}`);
+      continue;
+    }
     if (d.producto && Array.isArray(d.soloInformar)) {
       const si = d.clientes.filter((c: any) => c.encaja === 'si');
       partes.push(si.length ? `${d.producto.nombre} encaja con: ${si.map((c: any) => `${c.cliente} (${c.motivos.join(' ')})`).join('; ')}.` : `${d.producto.nombre} no encaja claramente con ningún cliente.`);
@@ -251,6 +270,17 @@ function redactar(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
+    if (d.apuntado) {
+      partes.push(`Apuntado. Lo vigilaré con tu extracto y lo verás en «Tus objetivos»; puedes olvidarlo cuando quieras. ${lineaObjetivo(d.apuntado, false).replace(/\*\*/g, '')}`);
+      continue;
+    }
+    if (Array.isArray(d.objetivos) && Array.isArray(d.compromisos)) {
+      partes.push(d.objetivos.length ? d.objetivos.map((o: any) => lineaObjetivo(o).replace(/\*\*/g, '')).join(' ') : 'No tienes objetivos apuntados.');
+      const vivos = d.compromisos.filter((c: any) => c.estado !== 'retirado');
+      if (vivos.length) partes.push(`Tu gestora se comprometió a: ${vivos.map((c: any) => lineaCompromiso(c).replace(/^- /, '')).join(' ')}`);
+      partes.push('Solo recuerdo lo que está apuntado: no guardo lo que hablamos.');
+      continue;
+    }
     if (typeof d.marca === 'string') {
       partes.push(`Aquí lo tienes: ${String(d.titulo).toLowerCase()}. Toca una barra o un punto para ver de dónde sale cada cifra.\n\n${d.marca}`);
       continue;
@@ -348,3 +378,26 @@ export const enrutarSimulado: Enrutar = async (pregunta, menu) => {
 export const escribirSimulado: Escribir = async (m) => ({
   texto: m.borrador.replace(/ con datos a \d{2}\/\d{2}\/\d{4}/g, ' con los últimos datos de tu banco').replace(/\d{2}\/\d{2}\/\d{4}/g, 'la fecha de tus últimos datos'),
 });
+
+/**
+ * «Apúntame que quiero tener 40.000 € para 2030», «quiero ahorrar 300 € al mes», «necesito sacar 2.000 € el 01/06/2027»:
+ * lo que entiende el simulado. Sin importe no apunta nada (como el de verdad, preguntaría).
+ */
+function objetivoDe(texto: string): Record<string, unknown> | null {
+  const t = texto.toLowerCase();
+  if (!/ap[uú]nta|vig[ií]la|quiero (ahorrar|tener|juntar|aportar|sacar|retirar)|necesito (sacar|retirar|tener)|mi objetivo es/.test(t)) return null;
+  const imp = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:€|euros)/.exec(t);
+  if (!imp) return null;
+  const importe = Number(`${imp[1]!.replace(/\./g, '')}.${imp[2] ?? '0'}`);
+  const dia = /(\d{2})\/(\d{2})\/(\d{4})/.exec(t);
+  const anio = /\b(?:para|en|antes de)\s+(?:el\s+)?(20\d{2})\b/.exec(t);
+  const fecha = dia ? `${dia[3]}-${dia[2]}-${dia[1]}` : anio ? `${anio[1]}-12-31` : undefined;
+  const para = /\bpara (?:la |el |un |una |mi |mis )?([a-zá-úñ ]{3,40}?)(?:\s+(?:en|para|antes|el|de)\s+\d|[.,!?]|$)/.exec(t)?.[1]?.trim();
+  if (/colch[oó]n|siempre/.test(t)) return { tipo: 'colchon', titulo: 'Colchón para imprevistos', importe };
+  if (/al mes|cada mes|mensual/.test(t)) return { tipo: 'aportacion', cada: 'mes', titulo: para ? mayus(para) : 'Ahorro de cada mes', importe };
+  if (/trimestre/.test(t)) return { tipo: 'aportacion', cada: 'trimestre', titulo: para ? mayus(para) : 'Ahorro de cada trimestre', importe };
+  if (!fecha) return null;
+  if (/sacar|retirar|gastar|pagar/.test(t)) return { tipo: 'retirada', titulo: para ? mayus(para) : 'Dinero que voy a necesitar', importe, fecha };
+  return { tipo: 'meta', titulo: para ? mayus(para) : 'Mi meta', importe, fecha };
+}
+const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

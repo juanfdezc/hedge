@@ -20,3 +20,4 @@ evals/resultados/enrutador-simulado.*
 # Preguntas que Hedge aprende (cada instalación las suyas; en producción irán a Supabase)
 datos/frases/
 datos/plantillas/
+datos/memoria/memoria.json

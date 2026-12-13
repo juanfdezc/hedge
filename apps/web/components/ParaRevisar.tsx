@@ -5,7 +5,7 @@ import { useState } from 'react';
 export interface Tarjeta {
   id: string;
   cliente: string;
-  etiquetas: { texto: string; tono: 'perfil' | 'extracto' | 'nuevo' }[];
+  etiquetas: { texto: string; tono: 'perfil' | 'extracto' | 'nuevo' | 'memoria' }[];
   motivos: string[];
   cifras?: string;
   propone: string;
@@ -17,6 +17,7 @@ const TONO = {
   perfil: { fondo: '#fde8f1', tinta: '#a3245f' },
   extracto: { fondo: 'var(--cian-claro)', tinta: 'var(--cian-osc)' },
   nuevo: { fondo: 'var(--acento-claro)', tinta: 'var(--acento-osc)' },
+  memoria: { fondo: '#fdecee', tinta: '#a32335' },
 };
 
 /**

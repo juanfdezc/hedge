@@ -15,7 +15,9 @@ import { controlesPropios, datos, fuentes, novedades, pausaGeneral } from '@/lib
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
-import { cambiarControl, cambiarPausaGeneral, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
+import { apuntarCompromiso, apuntarNota, borrarNota, cambiarControl, cambiarPausaGeneral, cerrarCompromiso, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
+import { ObjetivoParaCliente } from '@/components/ObjetivoParaCliente';
+import { lineaObjetivo } from 'faro/agente';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +52,14 @@ export default async function Gestor() {
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
     const eventos = await datosPanel<DatosEventos>(alias, 'eventos');
-    return { alias, resumen, rv, eventos, controles: controlesPropios(alias) };
+    // Lo que Hedge recuerda de él (decisión 60): sus objetivos vigilados, tus compromisos y tus notas, que solo ves tú.
+    const vigilado = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[] }>(alias, 'objetivos');
+    const memoria: MemoriaCliente = {
+      objetivos: vigilado?.objetivos ?? [],
+      compromisos: (vigilado?.compromisos ?? []).filter((c) => c.gestora === s.usuario),
+      notas: d.memoria ? await d.memoria.notas(alias, s.usuario) : [],
+    };
+    return { alias, resumen, rv, eventos, memoria, controles: controlesPropios(alias) };
   }));
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
@@ -61,7 +70,7 @@ export default async function Gestor() {
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
   const tarjetas = paraRevisar(clientes);
-  const bienvenida = await resumenDeEntrada({ carteras, revisar: tarjetas.length, sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias) });
+  const bienvenida = await resumenDeEntrada({ carteras, revisar: tarjetas.length, sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias), memoria: clientes.map((c) => ({ alias: c.alias, ...c.memoria })) });
 
   const nombreDe = (a: string) => usuario(a)?.nombre ?? a;
   const conMensaje = new Set(abiertos.map((h) => h.cliente));
@@ -94,8 +103,8 @@ export default async function Gestor() {
         <span>Los que te ha pasado la entidad. Abre uno para decidir qué puede hacer Hedge con él: vale al momento en el chat y en el MCP.</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {clientes.map(({ alias, resumen, rv, controles }) => (
-          <FichaCliente key={alias} alias={alias} resumen={resumen} rv={rv} pausado={general || !!controles.pausado} mensaje={conMensaje.has(alias)} />
+        {clientes.map(({ alias, resumen, rv, controles, memoria }) => (
+          <FichaCliente key={alias} alias={alias} resumen={resumen} rv={rv} pausado={general || !!controles.pausado} mensaje={conMensaje.has(alias)} memoria={memoria} />
         ))}
       </div>
       <ResumenFuentes />
@@ -149,7 +158,72 @@ export default async function Gestor() {
 }
 
 /** Un cliente en la lista: patrimonio, servicio, renta variable frente al modelo y, al abrirlo, lo que Faro puede hacer con él. */
-function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean }) {
+type Obj = Record<string, any>;
+interface MemoriaCliente { objetivos: Obj[]; compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[] }
+const ESTADO_COMPROMISO: Record<string, string> = { vencido: 'Vencido', vence_pronto: 'Vence pronto', pendiente: 'Pendiente', hecho: 'Hecho' };
+
+/**
+ * Lo que Hedge recuerda de un cliente (decisión 60), en su ficha: sus objetivos con lo que dicen los datos, tus compromisos con
+ * él (los lee el cliente) y tus notas (solo tú).
+ */
+function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
+  const cu = usuario(alias)!;
+  const manana = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const vivos = m.compromisos.filter((c) => c.estado !== 'retirado');
+  return (
+    <div className="memoria-gestora">
+      <h3>Sus objetivos</h3>
+      {m.objetivos.length ? (
+        <ul>{m.objetivos.map((o) => (
+          <li key={o.id} data-tono={o.atencion ? 'ojo' : undefined}>
+            <span>{lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '')}</span>
+            <small>{o.origen === 'cliente' ? 'Lo apuntó él' : o.origen === 'gestora' ? 'Lo apuntaste tú' : 'De la entidad'}</small>
+          </li>
+        ))}</ul>
+      ) : <p className="vacio">No tiene objetivos apuntados.</p>}
+      <ObjetivoParaCliente cliente={alias} nombre={cu.nombre} />
+
+      <h3>Lo que le has prometido</h3>
+      {vivos.length ? (
+        <ul>{vivos.map((c) => (
+          <li key={c.id} data-tono={c.estado === 'vencido' || c.estado === 'vence_pronto' ? 'ojo' : undefined}>
+            <span>«{c.texto}»<br /><small>{ESTADO_COMPROMISO[c.estado] ?? c.estado} · antes del {fecha(c.vence)}{c.estado === 'hecho' && c.como ? ` · ${c.como}` : ''}{c.comprobar === 'extracto' && c.estado !== 'hecho' ? ' · lo confirmará el extracto' : ''}</small></span>
+            {c.estado !== 'hecho' && (
+              <form action={cerrarCompromiso} style={{ display: 'flex', gap: 6 }}>
+                <input type="hidden" name="id" value={c.id} />
+                <button className="boton" name="como" value="hecho">Hecho</button>
+                <button className="boton" name="como" value="retirado" style={{ color: 'var(--gris)' }}>Retirar</button>
+              </form>
+            )}
+          </li>
+        ))}</ul>
+      ) : <p className="vacio">Ningún compromiso apuntado.</p>}
+      <form className="en-linea" action={apuntarCompromiso} aria-label={`Apuntar un compromiso con ${cu.nombre}`}>
+        <input type="hidden" name="cliente" value={alias} />
+        <input name="texto" required minLength={3} maxLength={200} placeholder={`Me comprometo a… (lo leerá ${cu.nombre.split(' ')[0]})`} aria-label="Compromiso" />
+        <input type="date" name="vence" required min={manana} aria-label="Antes del" />
+        <button className="boton">Apuntar</button>
+      </form>
+
+      <h3>Tus notas <small style={{ fontWeight: 400, color: 'var(--gris)' }}>· solo las ves tú</small></h3>
+      {m.notas.length ? (
+        <ul>{m.notas.map((n) => (
+          <li key={n.id} className="nota">
+            <span>{n.texto}<br /><small>{fecha(n.creado.slice(0, 10))}</small></span>
+            <form action={borrarNota}><input type="hidden" name="id" value={n.id} /><button className="boton" style={{ color: 'var(--gris)' }}>Borrar</button></form>
+          </li>
+        ))}</ul>
+      ) : <p className="vacio">Sin notas.</p>}
+      <form className="en-linea" action={apuntarNota} aria-label={`Apuntar una nota sobre ${cu.nombre}`}>
+        <input type="hidden" name="cliente" value={alias} />
+        <textarea name="texto" required minLength={3} maxLength={600} placeholder="Una preferencia, algo que importa para su dinero… (sin contraseñas ni números de cuenta)" aria-label="Nota" />
+        <button className="boton">Guardar nota</button>
+      </form>
+    </div>
+  );
+}
+
+function FichaCliente({ alias, resumen, rv, pausado, mensaje, memoria }: { alias: string; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean; memoria: MemoriaCliente }) {
   const cu = usuario(alias)!;
   const general = pausaGeneral();
   const c = controlesPropios(alias);
@@ -205,6 +279,7 @@ function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string;
             <a className="boton oscuro" href={`/api/informe?cliente=${encodeURIComponent(alias)}`} download>Descargar</a>
           </div>
         )}
+        <MemoriaFicha alias={alias} m={memoria} />
       </div>
     </details>
   );
@@ -214,7 +289,7 @@ function FichaCliente({ alias, resumen, rv, pausado, mensaje }: { alias: string;
  * Lo que Faro le cuenta a la gestora al entrar. Son recuentos y fechas de sus datos: se calcula aquí, sin modelo,
  * así que sale al momento, no cuesta nada y siempre dice lo mismo con los mismos datos.
  */
-async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer: number; porContestar: number; fuera: string[] }): Promise<string[]> {
+async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer: number; porContestar: number; fuera: string[]; memoria: (MemoriaCliente & { alias: string })[] }): Promise<string[]> {
   const nombre = (a: string) => usuario(a)?.nombre ?? a;
   const lineas: string[] = [];
   if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
@@ -223,6 +298,12 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
   if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${[...new Set(extractos.map((x) => nombre(x.alias)))].join(', ')}.`);
   lineas.push(`He repasado tus ${n.carteras} carteras con el motor${n.revisar ? `: te dejo ${n.revisar === 1 ? 'un cliente' : `${n.revisar} clientes`} en «Para revisar»` : ' y no hay nada que revisar'}.`);
   if (n.fuera.length) lineas.push(`${n.fuera.map(nombre).join(', ')} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
+  // Lo que prometió y lo que piden los objetivos de sus clientes (decisión 60). Sin cifras: el detalle, en el botón.
+  const vencidos = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vencido').map(() => m.alias));
+  const pronto = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vence_pronto').map(() => m.alias));
+  const objetivos = n.memoria.filter((m) => m.objetivos.some((o) => o.atencion)).map((m) => m.alias);
+  if (vencidos.length || pronto.length) lineas.push(`Lo que prometiste: ${[vencidos.length ? `${vencidos.length === 1 ? 'uno ha pasado' : `${vencidos.length} han pasado`} de fecha (${[...new Set(vencidos)].map(nombre).join(', ')})` : '', pronto.length ? `${pronto.length === 1 ? 'uno vence' : `${pronto.length} vencen`} esta semana (${[...new Set(pronto)].map(nombre).join(', ')})` : ''].filter(Boolean).join(' y ')}. Te lo cuento con «¿Qué tengo pendiente con mis clientes?».`);
+  if (objetivos.length) lineas.push(`${objetivos.length === 1 ? `Un objetivo de ${nombre(objetivos[0]!)} pide` : `Objetivos de ${objetivos.map(nombre).join(', ')} piden`} atención: está en «Para revisar».`);
   const cal = await (await datos()).calendario();
   const hoy = new Date().toISOString().slice(0, 10);
   const prox = cal?.eventos.find((e) => e.fecha >= hoy);
@@ -244,7 +325,7 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
  * «Para revisar»: una tarjeta por cliente con lo que Faro ha visto. Carteras que se alejan del perfil (motor) y extractos
  * nuevos de la entidad, con lo que confirman. Todo sale de las herramientas y de las fuentes, no del modelo.
  */
-function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; resumen: Resumen | null }[]): Tarjeta[] {
+function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; resumen: Resumen | null; memoria: MemoriaCliente }[]): Tarjeta[] {
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const extractos = novedades().filter((n) => n.cuando >= semana && (n.movimientos.length || n.confirmados.length || n.nuevo));
   const tarjetas: Tarjeta[] = [];
@@ -252,9 +333,19 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
     const nombre = usuario(c.alias)?.nombre ?? c.alias;
     const desvios = c.eventos?.desvios ?? [];
     const suyos = extractos.filter((n) => n.alias === c.alias);
-    if (!desvios.length && !suyos.length) continue;
+    const prometido = c.memoria.compromisos.filter((x) => x.estado === 'vencido' || x.estado === 'vence_pronto');
+    const objetivos = c.memoria.objetivos.filter((o) => o.atencion);
+    if (!desvios.length && !suyos.length && !prometido.length && !objetivos.length) continue;
     const etiquetas: Tarjeta['etiquetas'] = [];
     const motivos: string[] = [];
+    for (const x of prometido) {
+      etiquetas.push({ texto: x.estado === 'vencido' ? 'COMPROMISO VENCIDO' : 'COMPROMISO', tono: 'memoria' });
+      motivos.push(`Le prometiste «${x.texto}» antes del ${fecha(x.vence)}${x.estado === 'vencido' ? ', y ya ha pasado' : ''}.`);
+    }
+    for (const o of objetivos) {
+      if (!etiquetas.some((e) => e.texto === 'OBJETIVO')) etiquetas.push({ texto: 'OBJETIVO', tono: 'memoria' });
+      motivos.push(`${lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '').replace(/ Sacarlo de un producto.*$/, '')}`);
+    }
     for (const n of suyos) {
       if (n.nuevo) {
         etiquetas.push({ texto: 'CLIENTE NUEVO', tono: 'nuevo' });
@@ -277,7 +368,9 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
       // Dos extractos iguales (el mismo fichero puesto dos veces) dicen lo mismo: una vez basta.
       motivos: [...new Set(motivos)],
       cifras: valor ? `Patrimonio de ${eur(valor)} a ${fecha(c.resumen!.carteras[0]!.fechaDatos)}.` : undefined,
-      propone: desvios.length
+      propone: !desvios.length && !suyos.length
+        ? 'Repasarlo en su reunión: la hoja ya trae sus objetivos y lo que le prometiste.'
+        : desvios.length
         ? discrecional ? 'Repasar el desvío dentro del mandato antes de la próxima revisión.' : 'Prepararte la reunión: cómo volvería a su perfil, con los traspasos primero y lo que costaría en impuestos.'
         : 'Repasar con su hoja lo que ha cambiado.',
       accion: { texto: 'Prepárame la reunión', pregunta: `Prepárame la reunión con ${nombre}`, plantilla: `reunion:${c.alias}` },
@@ -409,6 +502,12 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
               </span>
             )}
             <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={h.cita?.estado === 'pedida' ? `Confirma sin escribir nada, o escribe la hora que propones a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}` : `Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Hedge`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
+            {h.cita?.estado !== 'pedida' && (
+              <div className="compromiso-hilo">
+                <input name="compromiso" maxLength={200} placeholder={`Si te comprometes a algo, escríbelo (lo leerá ${cu?.nombre.split(' ')[0] ?? 'tu cliente'} y Hedge lo vigila)`} aria-label="Compromiso (opcional)" />
+                <input type="date" name="vence" min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)} aria-label="Antes del" />
+              </div>
+            )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               {h.cita?.estado === 'pedida' ? (
                 <>

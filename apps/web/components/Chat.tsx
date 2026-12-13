@@ -10,7 +10,7 @@ import { BotonesFaro } from './ConsolaGestora';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
 
-type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string };
+type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string } | { tipo: 'apuntado'; quien: string; texto: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
 interface CifraCitada { id: string; nombre?: string | null; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
@@ -96,6 +96,7 @@ function valorDe(c: CifraCitada): string {
   if (c.unidad === 'EUR') return eur(c.valor);
   if (c.unidad === '%') return pct(c.valor);
   if (c.unidad === 'nivel') return nivel(c.valor);
+  if (c.unidad === 'dias') return `${c.valor} ${c.valor === '1' ? 'día' : 'días'}`;
   return `${c.valor.replace('.', ',')} ${c.unidad}`;
 }
 
@@ -533,7 +534,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             </dl>
             {!gestor && (
               <p className="pie"><span className="punto" />
-                {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Hedge solo la cita.' : 'La calcula el motor con tus datos del banco, no la escribe Hedge.'}
+                {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Hedge solo la cita.'
+                  : fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'apuntado') ? 'Es lo que se apuntó como objetivo o compromiso: Hedge no lo cambia.'
+                  : 'La calcula el motor con tus datos del banco, no la escribe Hedge.'}
               </p>
             )}
             {gestor && (fuente.evidencias ?? []).some((e) => e.tipo === 'excel' || e.tipo === 'pdf') && (
