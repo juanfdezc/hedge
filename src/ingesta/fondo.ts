@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import Decimal from 'decimal.js';
 import { isinValido } from './comun';
+import { type DetalleFondo, leerDetalle } from './fondo-detalle';
 import { leerPdf, type PaginaPdf } from './pdf';
 
 /**
@@ -65,6 +66,10 @@ export interface DocumentoFondo {
   clase: Dato<ClaseFondo> | null;
   indexado: Dato<true> | null;
   estilo: EstiloLeido | null;
+  /** Escenarios, rentabilidades, posiciones, repartos y datos sueltos (decisión 66). */
+  detalle: DetalleFondo;
+  /** El texto de cada página, para buscar en él (`buscar_en_fondo`). */
+  textos: string[];
   /** Lo que no está en el documento (o no se ha sabido leer), en palabras. */
   faltan: string[];
   avisos: string[];
@@ -123,7 +128,7 @@ function buscar(paginas: PaginaPdf[], re: RegExp): Hallazgo | null {
 // ——— Etiquetas de los costes (las del Reglamento Delegado 2017/653 de PRIIPs, las del KIID y las de las fichas) ———
 
 const ETIQUETAS_COSTE: Record<keyof CostesFondo, RegExp> = {
-  corrientes: /comisi[oó]n(?:es)? de gesti[oó]n y otros costes administrativos o de funcionamiento|gastos corrientes|costes corrientes|management fees and other administrative or operating costs|ongoing charges?(?: figure)?|ongoing costs/i,
+  corrientes: /comisi[oó]n(?:es)? de gesti[oó]n y otros costes administrativos o de funcionamiento|(?<!otros )gastos corrientes|(?<!otros )costes corrientes|management fees and other administrative or operating costs|ongoing charges?(?: figure)?|ongoing costs/i,
   operacion: /costes de operaci[oó]n|costes de transacci[oó]n|transaction costs/i,
   entrada: /costes de entrada|gastos de entrada|comisi[oó]n de suscripci[oó]n|entry costs?|entry charges?/i,
   salida: /costes de salida|gastos de salida|comisi[oó]n de reembolso|exit costs?|exit charges?/i,
@@ -135,7 +140,7 @@ const NINGUNO = /\b(no (?:cobramos|cobra|hay|se (?:cobra|aplica)|aplica|existe)|
 const OTRA_ETIQUETA = new RegExp(Object.values(ETIQUETAS_COSTE).map((r) => r.source).join('|') + '|costes? totales|total costs|incidencia anual|annual cost impact|costes accesorios|incidental costs|costes [uú]nicos|one-off costs', 'i');
 
 /** Si no están los costes corrientes del KID, los de una ficha comercial: la comisión de gestión o el TER. */
-const CORRIENTES_FICHA = /comisi[oó]n de gesti[oó]n(?! (?:sobre|de) (?:resultados|rendimiento))|\bTER\b|total expense ratio|management fee/i;
+const CORRIENTES_FICHA = /comisi[oó]n (?:de )?gesti[oó]n(?! (?:sobre|de) (?:resultados|rendimiento))|\bTER\b|total expense ratio|management fee/i;
 
 function coste(paginas: PaginaPdf[], clave: keyof CostesFondo, etiqueta = ETIQUETAS_COSTE[clave]): Dato<string> | null {
   const g = new RegExp(etiqueta.source, 'gi');
@@ -155,6 +160,23 @@ function coste(paginas: PaginaPdf[], clave: keyof CostesFondo, etiqueta = ETIQUE
         const v = porcentaje(pct[1]!);
         if (v) return { valor: v, pagina: p.pagina, frase: fraseEn(p.texto, m.index, desde + pct.index + pct[0].length) };
       }
+    }
+  }
+  return null;
+}
+
+/**
+ * En una ficha comercial el nombre no lleva etiqueta: es el título de la primera página («Cobas Internacional FI · Ficha
+ * mensual»). Se toma la primera línea con forma de nombre de fondo (FI, SICAV, Fund, ETF…), sin lo que dice qué documento es.
+ */
+function nombreDelTitulo(paginas: { pagina: number; texto: string }[]): Dato<string> | null {
+  const p = paginas[0];
+  if (!p) return null;
+  for (const linea of p.texto.split('\n').slice(0, 6)) {
+    const x = linea.replace(/^#\s*/, '').split(/\s+[·|–—-]\s+|\s+(?:ficha (?:mensual|comercial|trimestral)|factsheet|monthly report|informe mensual)\b/i)[0]!.trim();
+    if (x.length >= 6 && x.length <= 90 && /\b(FI|FIL|FIM|FIAMM|SICAV|ICAV|Fund|Fondo|ETF|UCITS|OEIC|Clase|Class)\b/.test(x) && !/[%€$]|\d{2}[.,]\d/.test(x)) {
+      const i = p.texto.indexOf(x);
+      return { valor: x, pagina: p.pagina, frase: fraseEn(p.texto, i, i + x.length) };
     }
   }
   return null;
@@ -330,7 +352,8 @@ export async function leerDocumentoFondo(fichero: string, bytes: Uint8Array): Pr
   }
 
   const nombre = trasEtiqueta(paginas, /nombre del (?:producto|fondo)|denominaci[oó]n del (?:producto|fondo)|name of (?:the )?product|product name|fund name|^\s*producto\s*:|\bproduct\s*:/im)
-    ?? trasEtiqueta(paginas, /\bfondo\s*:/i);
+    ?? trasEtiqueta(paginas, /\bfondo\s*:/i)
+    ?? nombreDelTitulo(paginas);
   const gestora = trasEtiqueta(paginas, /productor(?: del (?:PRIIP|producto))?|sociedad gestora|entidad gestora|\bgestora\s*:|manufacturer(?: of the product)?|management company|fund manager\s*:/i);
 
   let riesgo: Dato<number> | null = null;
@@ -370,7 +393,9 @@ export async function leerDocumentoFondo(fichero: string, bytes: Uint8Array): Pr
   const doc: DocumentoFondo = {
     fichero, huella: createHash('sha256').update(bytes).digest('hex'), tipo: tipoDe(todo), idioma: ingles ? 'en' : 'es', paginas: pdf.paginas.length,
     isin, otrosIsin: isins.filter((x) => x !== isin?.valor), nombre, gestora, fecha, riesgo, plazoAnios, costes, divisa, indice, objetivo: obj,
-    clase: clase(paginas, obj), indexado, estilo: estilo(paginas, obj, indexado), faltan: [], avisos: pdf.avisos.map((a) => a.mensaje),
+    clase: clase(paginas, obj), indexado, estilo: estilo(paginas, obj, indexado),
+    detalle: leerDetalle(paginas, ingles, isin, nombre?.valor ?? null), textos: paginas.map((p) => p.texto),
+    faltan: [], avisos: pdf.avisos.map((a) => a.mensaje),
   };
   const NOMBRES: [unknown, string][] = [
     [doc.isin, 'el ISIN'], [doc.nombre, 'el nombre del fondo'], [doc.gestora, 'la gestora'], [doc.riesgo, 'el indicador de riesgo'], [doc.plazoAnios, 'el plazo recomendado'],
@@ -378,7 +403,8 @@ export async function leerDocumentoFondo(fichero: string, bytes: Uint8Array): Pr
   ];
   doc.faltan = NOMBRES.filter(([v]) => !v).map(([, n]) => n);
   if (pdf.paginas.length > MAX_PAGINAS) doc.avisos.push(`Tiene ${pdf.paginas.length} páginas: se han leído las ${MAX_PAGINAS} primeras.`);
-  if (doc.tipo === 'ficha' && doc.costes.corrientes && /comisi[oó]n de gesti[oó]n/i.test(doc.costes.corrientes.frase)) doc.avisos.push('La ficha da la comisión de gestión: los costes corrientes del KID pueden ser algo mayores.');
+  if (doc.tipo === 'ficha' && doc.costes.corrientes && /comisi[oó]n (?:de )?gesti[oó]n/i.test(doc.costes.corrientes.frase)) doc.avisos.push('La ficha da la comisión de gestión: los costes corrientes del KID pueden ser algo mayores.');
+  for (const x of doc.detalle.sinLeer) doc.avisos.push(`Hay ${x}.`);
   if (doc.otrosIsin.length) doc.avisos.push(`El documento nombra otros ISIN (${doc.otrosIsin.slice(0, 4).join(', ')}): se ha tomado ${doc.isin?.valor ?? 'el primero'}.`);
 
   // Si no hay nada de un fondo, no se finge una ficha.

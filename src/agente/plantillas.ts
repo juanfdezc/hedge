@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f10';
+export const VERSION_PLANTILLAS = '2026-12-13.f11';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -559,9 +559,61 @@ function textoFondo(f: Obj, gestora = false): string {
     const rango = f.tusProductos.riesgoMin === f.tusProductos.riesgoMax ? `riesgo ${f.tusProductos.riesgoMin} de 7` : `riesgo de ${f.tusProductos.riesgoMin} a ${f.tusProductos.riesgoMax} de 7`;
     partes.push(`Para compararlo: ${gestora ? 'los productos de tu cliente tienen' : 'tus productos tienen'} ${rango} y cuestan de media un ${pct(f.tusProductos.costeMedioPct)} al año.`);
   }
+  partes.push(...detalleFondo(f, gestora));
   if (f.faltan?.length) partes.push(`No encuentro en el documento ${f.faltan.join(', ')}.`);
-  partes.push('Es lo que dice el documento, leído tal cual con la página de cada dato: no es una recomendación.');
+  partes.push(`Es lo que dice el documento, leído tal cual con la página de cada dato: no es una recomendación. ${gestora ? 'Pregúntame' : 'Puedes preguntarme'} cualquier otra cosa de la ficha y la busco dentro.`);
   return partes.join('\n\n');
+}
+
+/** Un dato del fondo en su unidad: 14,20 %, 10,00 €, 412,5 o el texto tal cual. */
+function valorDato(x: Obj): string {
+  if (x.esFecha) return fecha(x.valor);
+  if (x.que === 'sfdr') return `artículo ${x.valor}`;
+  if (/^-?\d+(\.\d+)?$/.test(String(x.valor))) {
+    if (/ en millones/.test(x.etiqueta) || x.que === 'valor_liquidativo' || x.que === 'sharpe' || x.que === 'beta' || x.que === 'num_posiciones') return nivel(x.valor);
+    if (x.que === 'duracion') return `${nivel(x.valor)} años`;
+    if (x.que === 'inversion_minima' && !/, en /.test(x.etiqueta)) return eur(x.valor);
+    return /, en /.test(x.etiqueta) ? nivel(x.valor) : pct(x.valor);
+  }
+  return x.valor;
+}
+
+/** Lo demás que trae la ficha (decisión 66): escenarios, rentabilidades, composición y datos sueltos, en tablas cortas. */
+function detalleFondo(f: Obj, gestora: boolean): string[] {
+  const partes: string[] = [];
+  const e = f.escenarios;
+  if (e?.filas?.length) {
+    const dinero = (v: string | null) => (v === null ? '—' : e.divisa === 'EUR' ? eur(v) : `${nivel(v)} ${e.divisa}`);
+    const cols = e.filas[0].columnas.map((c: Obj) => `Tras ${c.tras}`);
+    partes.push(`**Escenarios del KID**${e.inversion ? ` para ${dinero(e.inversion)} invertidos` : ''} (p. ${e.pagina}). Lo que ${gestora ? 'recibiría' : 'recibirías'} y lo que daría de media cada año:`);
+    partes.push(tabla(['Escenario', ...cols], e.filas.map((x: Obj) => [x.nombre, ...x.columnas.map((c: Obj) => `${dinero(c.recibiria)}${c.alAnio ? ` (${pct(c.alAnio)} al año)` : ''}`)]), cols.map((_: string, k: number) => k + 1)));
+    partes.push('Son ilustraciones que la ley obliga a dar, calculadas con el pasado: no son una previsión, y se puede perder más.');
+  }
+  const a = f.rentabilidadPorAnio;
+  if (a?.filas?.length) {
+    const conIndice = a.filas.some((x: Obj) => x.indice);
+    partes.push(`**Rentabilidad de cada año** según la gestora (p. ${a.pagina}):`);
+    partes.push(tabla(['Año', 'El fondo', ...(conIndice ? ['Su índice'] : [])], a.filas.slice(0, 6).map((x: Obj) => [String(x.anio), pct(x.fondo), ...(conIndice ? [x.indice ? pct(x.indice) : '—'] : [])]), conIndice ? [1, 2] : [1]));
+  }
+  const ac = f.rentabilidadAcumulada;
+  if (ac?.filas?.length) {
+    const conIndice = ac.filas.some((x: Obj) => x.indice);
+    partes.push(`**Rentabilidad acumulada** (p. ${ac.pagina}):`);
+    partes.push(tabla(['Plazo', 'El fondo', ...(conIndice ? ['Su índice'] : [])], ac.filas.map((x: Obj) => [`${x.plazo.charAt(0).toUpperCase()}${x.plazo.slice(1)}${x.anualizada ? ' (al año)' : ''}`, pct(x.fondo), ...(conIndice ? [x.indice ? pct(x.indice) : '—'] : [])]), conIndice ? [1, 2] : [1]));
+  }
+  if (a?.filas?.length || ac?.filas?.length) partes.push('Son rentabilidades pasadas: no garantizan las futuras.');
+  for (const l of f.composicion ?? []) {
+    const filas = l.filas.slice(0, 6).map((x: Obj) => [x.nombre, pct(x.peso)]);
+    const resto = l.filas.length > 6 ? ` (las ${l.filas.length} filas, en la p. ${l.pagina})` : ` (p. ${l.pagina})`;
+    partes.push(`**${l.titulo}**${resto}:`);
+    partes.push(tabla([l.que === 'posiciones' ? 'Posición' : l.que === 'paises' ? 'País o zona' : l.que === 'sectores' ? 'Sector' : 'Qué', 'Peso'], filas, [1]));
+  }
+  const datos = (f.datosDelFondo ?? []).filter((x: Obj) => x.que !== 'comision_gestion');
+  if (datos.length) {
+    partes.push('**Más datos del fondo:**');
+    partes.push(tabla(['Dato', 'Valor'], datos.map((x: Obj) => [x.etiqueta, `${valorDato(x)}`]), []));
+  }
+  return partes;
 }
 
 /** El análisis de un fondo subido (`fondo:<id>`): sin modelo, nada más subirlo. */

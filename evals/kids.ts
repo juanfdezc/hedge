@@ -151,3 +151,202 @@ export const FONDOS_INVENTADOS: Record<'valor' | 'calidad' | 'indice', KidInvent
     objetivo: 'El fondo tiene como objetivo replicar la rentabilidad del índice MSCI Europe mediante réplica física, invirtiendo en las acciones que lo componen. Gestión pasiva.',
   },
 };
+
+// ——— Documentos completos (decisión 66): escenarios, rentabilidades, posiciones, repartos y datos sueltos ———
+
+/** Lo que trae de más un documento completo, escrito como en el documento. */
+export interface DetalleInventado {
+  /** Importe del ejemplo, como en el KID («10.000 €» o «10,000 EUR»). */
+  inversion: string;
+  plazos: string[];
+  /** Por escenario: los importes y los rendimientos de cada columna, tal cual. */
+  escenarios: Record<'tension' | 'desfavorable' | 'moderado' | 'favorable', [string[], string[]]>;
+  porAnio: [number, string, string][];
+  acumuladas: [string, string, string][];
+  posiciones: [string, string][];
+  sectores: [string, string][];
+  paises: [string, string][];
+  activos: [string, string][];
+}
+
+/** Atalaya Valor Internacional, con todo: el KID y su ficha mensual. Las cifras son inventadas. */
+export const DETALLE_ATALAYA: DetalleInventado = {
+  inversion: '10.000 €',
+  plazos: ['1', '5'],
+  escenarios: {
+    tension: [['3.120 €', '2.480 €'], ['-68,80 %', '-24,33 %']],
+    desfavorable: [['7.640 €', '8.910 €'], ['-23,60 %', '-2,28 %']],
+    moderado: [['10.610 €', '14.230 €'], ['6,10 %', '7,31 %']],
+    favorable: [['14.950 €', '19.870 €'], ['49,50 %', '14,72 %']],
+  },
+  porAnio: [[2026, '14,85', '9,40'], [2025, '21,30', '18,02'], [2024, '9,72', '12,10'], [2023, '16,05', '15,64'], [2022, '-4,10', '-12,78']],
+  acumuladas: [['1 año', '17,42', '12,05'], ['3 años', '48,90', '40,12'], ['5 años', '71,35', '52,80'], ['Desde inicio', '132,60', '98,40']],
+  posiciones: [['Golar LNG', '4,6'], ['Samsung Electronics', '4,1'], ['Repsol', '3,8'], ['Bayer', '3,5'], ['Alibaba Group', '3,2']],
+  sectores: [['Energía', '22,4'], ['Materiales', '15,1'], ['Industria', '14,8'], ['Consumo cíclico', '12,6'], ['Salud', '9,3'], ['Tecnología', '8,7'], ['Otros', '13,4'], ['Liquidez', '3,7']],
+  paises: [['Reino Unido', '18,2'], ['Estados Unidos', '15,6'], ['Corea del Sur', '11,4'], ['España', '9,8'], ['Alemania', '8,1'], ['Otros', '36,9']],
+  activos: [['Renta variable', '95,8'], ['Liquidez', '3,7'], ['Renta fija', '0,5']],
+};
+
+export function kidCompleto(k: KidInventado, d: DetalleInventado): Promise<Uint8Array> {
+  const fila = (nombre: string, e: [string[], string[]]) => [
+    `${nombre}  Lo que podría recibir tras deducir los costes  ${e[0].join('  ')}`,
+    `Rendimiento medio cada año  ${e[1].join('  ')}`,
+  ];
+  return pdf([[
+    '# Documento de datos fundamentales',
+    'Finalidad: este documento le proporciona información fundamental sobre este producto de inversión. No se trata de material comercial.',
+    '# Producto',
+    `Nombre del producto: ${k.nombre}`,
+    `Código ISIN: ${k.isin}`,
+    `Productor del PRIIP: ${k.gestora}`,
+    `Fecha de elaboración del documento de datos fundamentales: ${k.fecha}`,
+    '# ¿Qué es este producto?',
+    'Tipo: fondo de inversión armonizado (UCITS).',
+    `Objetivos: ${k.objetivo} Los rendimientos del fondo se reinvierten: es un fondo de acumulación.`,
+    'Inversor minorista al que va dirigido: inversores con conocimientos básicos que puedan soportar pérdidas.',
+    'Depositario: Banco Depositario Inventado, S.A.',
+    '# ¿Qué riesgos corro y qué podría obtener a cambio?',
+    `El indicador de riesgo presupone que usted mantendrá el producto durante ${k.plazo} años.`,
+    `Hemos clasificado este producto en la clase de riesgo ${k.riesgo} en una escala de 7.`,
+    '# Escenarios de rentabilidad',
+    'Los escenarios desfavorable, moderado y favorable que se muestran son ilustraciones basadas en la rentabilidad más baja, media y más alta del producto durante los últimos 10 años.',
+    `Período de mantenimiento recomendado: ${k.plazo} años`,
+    `Ejemplo de inversión: ${d.inversion}`,
+    `Escenarios  En caso de salida después de ${d.plazos[0]} año  En caso de salida después de ${d.plazos[1]} años`,
+    'Mínimo  No hay un rendimiento mínimo garantizado. Podría perder parte o la totalidad de su inversión.',
+    ...fila('Tensión', d.escenarios.tension), ...fila('Desfavorable', d.escenarios.desfavorable),
+    ...fila('Moderado', d.escenarios.moderado), ...fila('Favorable', d.escenarios.favorable),
+    'El escenario de tensión muestra lo que usted podría recibir en circunstancias extremas de los mercados.',
+    'Escenario desfavorable: este tipo de escenario se produjo para una inversión entre 2015 y 2020.',
+  ], [
+    '# ¿Qué pasa si la gestora no puede pagar?',
+    'Los activos del fondo están depositados en el depositario y separados de los de la gestora.',
+    '# ¿Cuáles son los costes?',
+    `Costes de entrada ${k.entrada ? `${k.entrada} % del importe que pagará usted.` : 'No cobramos comisión de entrada.'}`,
+    `Costes de salida ${k.salida ? `${k.salida} % de su inversión.` : 'No cobramos comisión de salida por este producto.'}`,
+    `Comisiones de gestión y otros costes administrativos o de funcionamiento ${k.corrientes} % del valor de su inversión al año.`,
+    `Costes de operación ${k.operacion} % del valor de su inversión al año.`,
+    'Comisiones de rendimiento No hay comisión de rendimiento para este producto.',
+    `Período de mantenimiento recomendado: ${k.plazo} años`,
+    '# Otros datos de interés',
+    'Este producto promueve características medioambientales o sociales (artículo 8 del Reglamento (UE) 2019/2088).',
+  ]]);
+}
+
+/** La ficha mensual de la gestora, como la de un fondo español: destacados, tablas y datos del fondo. */
+export function fichaMensual(k: KidInventado, d: DetalleInventado): Promise<Uint8Array> {
+  const lineas = (xs: [string, string][]) => xs.map(([a, b]) => `${a}  ${b}%`);
+  return pdf([[
+    `# ${k.nombre} · Ficha mensual · Noviembre 2026`,
+    '187,43',
+    'valor liquidativo',
+    '14,85%',
+    'en el año',
+    '132,60%',
+    'desde inicio',
+    `Indicador de riesgo: ${k.riesgo} de 7`,
+    '# Histórico de rentabilidad',
+    'Fondo  Índice',
+    ...d.porAnio.map(([a, f, i]) => `${a}  ${f}%  ${i}%`),
+    '# Rentabilidad acumulada',
+    'Fondo  Índice',
+    ...d.acumuladas.map(([p, f, i]) => `${p}  ${f}%  ${i}%`),
+    '# Estadísticas',
+    'Volatilidad  14,20%  12,85%',
+    'Sharpe  0,85  0,61',
+    'Tracking error  6,40%',
+  ], [
+    '# Principales posiciones',
+    'Peso (%)',
+    ...lineas(d.posiciones),
+    '# Distribución sectorial',
+    ...lineas(d.sectores),
+    '# Distribución geográfica',
+    ...lineas(d.paises),
+    '# Distribución de activos',
+    ...lineas(d.activos),
+    '# Filosofía de inversión',
+    k.objetivo,
+    '# Datos del fondo',
+    `Gestora: ${k.gestora}`,
+    'Gestor: Laura Inventada Ruiz',
+    'Depositario: Banco Depositario Inventado, S.A.',
+    'País de registro: España',
+    'Fecha de creación: 15/03/2012',
+    `Comisión de gestión: ${k.corrientes}%`,
+    'Comisión de depósito: 0,08%',
+    `ISIN: ${k.isin}`,
+    'Patrimonio: 412,5 millones de euros',
+    'Número de posiciones: 42',
+    'Inversión mínima: 10 €',
+    'Categoría CNMV: Renta Variable Internacional',
+  ]]);
+}
+
+/** Una ficha en inglés con las rentabilidades en un gráfico de barras (años en una línea y porcentajes en otra). */
+export function factsheetIngles(k: KidInventado): Promise<Uint8Array> {
+  return pdf([[
+    `# ${k.nombre}`,
+    'Monthly factsheet · 30 November 2026',
+    `ISIN: ${k.isin}`,
+    `Management company: ${k.gestora}`,
+    `Investment objective: ${k.objetivo}`,
+    '# Calendar year performance (%)',
+    '2021 2022 2023 2024 2025',
+    '18.4% -15.2% 21.7% 12.9% 9.3%',
+    '22.3% -18.1% 23.8% 17.5% 11.0%',
+    'Fund  Index',
+    '# Top 10 holdings',
+    'Microsoft Corp  6.8%',
+    'Visa Inc  5.1%',
+    'Novo Nordisk  4.7%',
+    'L\'Oreal SA  4.2%',
+    'Alphabet Inc  3.9%',
+    '# Sector allocation',
+    'Information Technology  28.4%',
+    'Health Care  21.7%',
+    'Consumer Staples  18.2%',
+    'Industrials  14.9%',
+    'Financials  12.6%',
+    'Cash  4.2%',
+    '# Key facts',
+    'Fund size: EUR 1,234.5m',
+    'Launch date: 15 March 2014',
+    'Ongoing charges: 0.95%',
+    'Volatility (3y): 12.10%',
+    'Number of holdings: 31',
+    'Domicile: Luxembourg',
+    'This is an Article 8 fund under SFDR.',
+    'Share class: I EUR Accumulating',
+  ]]);
+}
+
+/** Un fondo de bonos con duración, TIR de la cartera, rating medio y reparto por calidad crediticia. */
+export const BONOS_INVENTADO: KidInventado = {
+  nombre: 'Atalaya Renta Fija Flexible FI', isin: 'ES0000000036', gestora: 'Atalaya Gestión SGIIC', riesgo: 2, plazo: 3,
+  corrientes: '0,55', operacion: '0,03', entrada: null, salida: null, rendimiento: null, fecha: '30/11/2026',
+  objetivo: 'El fondo invierte en bonos de gobiernos y empresas de la zona euro con buena calidad crediticia. Reparte un cupón cada año: es un fondo de distribución.',
+};
+export function fichaBonos(k: KidInventado): Promise<Uint8Array> {
+  return pdf([[
+    `# ${k.nombre} · Ficha mensual`,
+    `ISIN: ${k.isin} · Gestora: ${k.gestora}`,
+    'Datos a 30/11/2026',
+    '# Política de inversión',
+    k.objetivo,
+    `Comisión de gestión ${k.corrientes} %`,
+    `Nivel de riesgo: ${k.riesgo} de 7`,
+    '# Características de la cartera',
+    'Duración modificada: 3,40 años',
+    'TIR de la cartera: 4,15%',
+    'Rating medio: BBB+',
+    'Número de emisores: 87',
+    '# Distribución por rating',
+    'AAA  8,5%',
+    'AA  14,2%',
+    'A  27,8%',
+    'BBB  38,1%',
+    'BB  9,9%',
+    'Liquidez  1,5%',
+  ]]);
+}

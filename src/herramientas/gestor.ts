@@ -16,7 +16,7 @@ import { escenariosBanco, vigilar } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
 import { memoriaDe, objetivos as objetivosCliente } from './memoria';
 import { glosarioDe } from './glosario';
-import { analizarFondo, estiloFondo } from './fondos';
+import { analizarFondo, buscarEnFondo, estiloFondo } from './fondos';
 import { dudasRecientes } from './dudas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
@@ -898,7 +898,7 @@ const miSemana = herramienta({
 });
 
 /** Los fondos que sube la gestora en su Faro y el estilo de cualquier fondo (decisión 65). Con cliente, junto a lo que él tiene. */
-const FONDOS = [analizarFondo, estiloFondo].map((h) => herramienta({
+const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo].map((h) => herramienta({
   nombre: h.nombre,
   descripcion: `${h.descripcion} Los documentos son los que has subido tú.${h.nombre === 'analizar_fondo' ? ' Con cliente, también cómo queda junto a lo que él tiene.' : ''}`,
   entrada: h.nombre === 'analizar_fondo' ? (h.entrada as unknown as z.ZodObject).extend({ cliente: cliente.optional() }) : (h.entrada as unknown as z.ZodObject),
