@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f13';
+export const VERSION_PLANTILLAS = '2026-12-13.f14';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1400,6 +1400,10 @@ const SOLAPAMIENTO: Plantilla = {
           ? `**${a}** y **${b}** no tienen ninguna empresa en común entre las que publican (${p.publicaUno} y ${p.publicaOtro} posiciones).`
           : `**${a}** y **${b}** tienen **${p.enComun}** empresas en común entre las que publican. Se pisan, como mínimo, en un **${pct(p.solapamiento)}** de su dinero.`);
         if (p.comunes.length) partes.push(tabla(['Empresa', a, b], (p.comunes as Obj[]).map((x) => [x.empresa, pct(x.enUno), pct(x.enOtro)]), [1, 2]));
+        const distintas = (p.comunes as Obj[]).filter((x) => x.comoLaLlama);
+        if (distintas.length) partes.push(`Cada ficha llama a alguna de otra forma, y es la misma empresa: ${distintas.map((x) => `${x.empresa} («${x.comoLaLlama[0]}» y «${x.comoLaLlama[1]}»)`).join('; ')}. Lo sé por mi tabla de empresas cotizadas, comprobada con OpenFIGI.`);
+        const porNombre = (p.comunes as Obj[]).filter((x) => /^por el nombre$/.test(x.reconocida ?? ''));
+        if (porNombre.length) partes.push(`${porNombre.map((x) => x.empresa).join(', ')} no ${porNombre.length > 1 ? 'están' : 'está'} en mi tabla de empresas: ${porNombre.length > 1 ? 'las he emparejado' : 'la he emparejado'} solo por el nombre.`);
         partes.push(`Es un mínimo: cada ficha solo enseña sus principales posiciones (el ${pct(p.cubreUno)} de ${a} y el ${pct(p.cubreOtro)} de ${b}).`);
       }
       const rep = [par.sectores ? `por sectores se parecen en un ${pct(par.sectores.parecido)}` : '', par.paises ? `por países, en un ${pct(par.paises.parecido)}` : ''].filter(Boolean);

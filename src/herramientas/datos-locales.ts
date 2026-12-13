@@ -12,6 +12,7 @@ import { tipoDeFichero } from '../ingesta/tabla';
 import { type AgendaFichero, agendaDeFichero } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
+import { EmpresasAprendidas } from './empresas';
 import { MemoriaLocal } from './memoria';
 import { DudasLocal, type Dudas } from './dudas';
 import { type CatalogoEstilos, type FondosSubidos, FondosSubidosLocal, leerEstilosFondos } from './fondos';
@@ -27,6 +28,8 @@ const MEMORIA_DEMO = 'datos/memoria/demo.json';
 export interface OpcionesDatosLocales {
   /** Fichero donde guardar la memoria (objetivos, compromisos y notas). Sin él, solo en el proceso. */
   memoria?: string | null;
+  /** Fichero de las empresas aprendidas (decisión 68). Sin él, solo en el proceso. */
+  empresas?: string | null;
   /** Fichero donde guardar las dudas del chat (decisión 61). Sin él, solo en el proceso. */
   dudas?: string | null;
 }
@@ -105,6 +108,8 @@ export class DatosLocales implements Datos {
   private readonly estrategia = new Set<string>();
   /** Lo apuntado para vigilar (decisión 60). */
   memoria: Memoria = new MemoriaLocal();
+  private aprendidasEmpresas: EmpresasAprendidas | null = null;
+  private opcionesEmpresas: string | null = null;
   dudas: Dudas = new DudasLocal(null);
   /** Las fichas de fondos que sube cada persona en el chat (decisión 65); el original se guarda para el recibo. */
   fondosSubidos: FondosSubidos = new FondosSubidosLocal((f, b) => this.guardarDocumento(f, b));
@@ -148,6 +153,7 @@ export class DatosLocales implements Datos {
     const decisiones = existsSync(join(raiz, 'datos/ref/comite.json')) ? (leer('datos/ref/comite.json') as Comite) : null;
     const d = new DatosLocales(clientes, movs, catalogo, leer('datos/ref/cartera_modelo.json'), raiz, agenda, decisiones);
     d.dudas = new DudasLocal(op.dudas ?? null);
+    d.opcionesEmpresas = op.empresas ?? null;
     d.memoria = new MemoriaLocal(op.memoria ?? null, existsSync(join(raiz, MEMORIA_DEMO)) ? leer(MEMORIA_DEMO) : undefined);
     for (const k of clientes.flatMap((c) => c.carteras)) {
       for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
@@ -323,6 +329,15 @@ export class DatosLocales implements Datos {
 
   async divisasProductos() {
     return this.ref<import('./divisas').DivisasProductos>('divisas-productos.json');
+  }
+
+  async empresas() {
+    return this.ref<import('./empresas').CatalogoEmpresas>('empresas.json');
+  }
+
+  /** En memoria salvo que se pase `empresas` al crear (la web: datos/empresas/aprendidas.json). */
+  empresasAprendidas() {
+    return (this.aprendidasEmpresas ??= new EmpresasAprendidas(this.opcionesEmpresas ?? null));
   }
 
   async mercado() {

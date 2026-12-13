@@ -11,3 +11,4 @@ export * from './informe-pdf';
 export * from './informe-secciones';
 export * from './fondo';
 export * from './fondo-detalle';
+export * from './empresas-asistido';

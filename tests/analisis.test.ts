@@ -4,7 +4,7 @@ import { DETALLE_ATALAYA, DETALLE_MIRADOR, FONDOS_INVENTADOS as F, kidCompleto, 
 import { costeInflacion, D, deflactar, inflacionEntre } from '../src/motor';
 import { leerDocumentoFondo } from '../src/ingesta/fondo';
 import { DatosLocales, ejecutarHerramienta } from '../src/herramientas';
-import { claveEmpresa, mismaEmpresa } from '../src/herramientas/fondos';
+import { claveEmpresa, mismaEmpresa } from '../src/herramientas/empresas';
 import { ejecutarHerramientaGestor } from '../src/herramientas/gestor';
 import { indiceIpc, leerIpcIne, leerTiposBce, tipoCambio } from '../src/herramientas/publicos';
 import type { Cifra, ResultadoHerramienta } from '../src/herramientas/tipos';

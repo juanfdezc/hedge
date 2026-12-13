@@ -486,6 +486,10 @@ export interface Datos {
   tiposCambio?(): Promise<import('./publicos').TiposCambio | null>;
   /** En qué monedas invierte cada producto del catálogo, con su fuente (datos/ref/divisas-productos.json). */
   divisasProductos?(): Promise<import('./divisas').DivisasProductos | null>;
+  /** La tabla de empresas cotizadas (datos/ref/empresas.json, la comprueba `pnpm empresas`; decisión 68). */
+  empresas?(): Promise<import('./empresas').CatalogoEmpresas | null>;
+  /** Las empresas que Hedge ha aprendido a reconocer con una fuente externa o el modelo, comprobadas (decisión 68). */
+  empresasAprendidas?(): import('./empresas').EmpresasAprendidas;
   /** La agenda del gestor de este cliente (null si invierte por su cuenta o la entidad no la comparte). */
   agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */

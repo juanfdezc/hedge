@@ -9,6 +9,7 @@ import { extraerNumeros } from '../agente/auditor';
 import { excel, pdf, Registro, supuesto } from './cifras';
 import { buscar } from './informes';
 import { buscarFicha, catalogoFichas, costeAnual, type FichaProducto, RIESGO, sinTildes } from './fichas';
+import { claveEmpresa, ReconocedorEmpresas, type Reconocida } from './empresas';
 import { type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
 
 /**
@@ -531,25 +532,32 @@ export const fondoFrenteIndice = definir({
   },
 });
 
-/** Las palabras que no distinguen una empresa: «S.A.», «Inc», «Class A», «ADR»… */
-const RUIDO_NOMBRE = new Set(['sa', 's', 'a', 'b', 'c', 'inc', 'corp', 'corporation', 'plc', 'ag', 'nv', 'se', 'ltd', 'limited', 'co', 'class', 'cl', 'adr', 'acc', 'the', 'group', 'holding', 'holdings', 'spa', 'asa', 'ab', 'oyj', 'reg', 'ord', 'shs', 'de', 'y', 'and', 'cia']);
-export const claveEmpresa = (s: string) => sinTildes(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w && !RUIDO_NOMBRE.has(w)).join(' ');
-/** Dos nombres de empresa son la misma si sus claves coinciden o una empieza por la otra (palabra entera). */
-export const mismaEmpresa = (a: string, b: string) => !!a && !!b && (a === b || (a.length >= 4 && b.startsWith(`${a} `)) || (b.length >= 4 && a.startsWith(`${b} `)));
+/** El reconocedor de empresas de este contexto: la tabla y lo aprendido (decisión 68). Nunca llama a un modelo ni a la red. */
+export async function reconocedorDe(ctx: ContextoResuelto): Promise<ReconocedorEmpresas> {
+  return new ReconocedorEmpresas((await ctx.datos.empresas?.()) ?? null, ctx.datos.empresasAprendidas?.() ?? null);
+}
 
-/** Pesos por clave (dos clases de la misma empresa, como Alphabet A y C, suman). */
-function porClave(filas: { nombre: string; peso: string }[]): Map<string, { nombres: string[]; peso: Decimal }> {
-  const m = new Map<string, { nombres: string[]; peso: Decimal }>();
+type Agrupada = { nombres: string[]; peso: Decimal; rec: Reconocida };
+
+/** Pesos por empresa (dos clases de la misma, como Alphabet A y C, suman). */
+function porEmpresa(filas: { nombre: string; peso: string }[], rec: ReconocedorEmpresas): Agrupada[] {
+  const grupos: Agrupada[] = [];
   for (const x of filas) {
-    const k = claveEmpresa(x.nombre);
-    if (!k) continue;
-    const ya = [...m.keys()].find((y) => mismaEmpresa(y, k)) ?? k;
-    const v = m.get(ya) ?? { nombres: [], peso: CERO };
-    v.nombres.push(x.nombre);
-    v.peso = v.peso.add(D(x.peso));
-    m.set(ya, v);
+    const r = rec.reconocer(x.nombre);
+    if (!r.clave) continue;
+    const ya = grupos.find((g) => rec.misma(g.rec, r));
+    if (ya) {
+      ya.nombres.push(x.nombre);
+      ya.peso = ya.peso.add(D(x.peso));
+    } else grupos.push({ nombres: [x.nombre], peso: D(x.peso), rec: r });
   }
-  return m;
+  return grupos;
+}
+
+/** Cómo se supo que dos nombres son la misma empresa, en palabras. */
+function comoSeSupo(a: Reconocida, b: Reconocida): string {
+  if (a.via === 'nombre' || b.via === 'nombre') return a.via === 'nombre' && b.via === 'nombre' ? 'por el nombre' : `por el nombre y ${(a.via === 'nombre' ? b : a).como}`;
+  return a.via === b.via ? a.como : `${a.como}; ${b.como}`;
 }
 
 const CLAVES_COMPARAR = ['1_anio', '3_anios', '5_anios', 'en_el_anio', 'desde_inicio'];
@@ -574,6 +582,7 @@ export const solapamientoFondos = definir({
       throw new ErrorHerramienta('no_encontrada', docs.length ? 'Para ver si se pisan necesito la ficha de otro fondo: súbela con el clip del chat. O pídeme compararlo con lo que ya tienes.' : 'Aún no has subido ninguna ficha de fondo. Súbelas con el clip del chat (la ficha comercial trae las principales posiciones).');
     }
     const r = new Registro('solapamiento');
+    const rec = await reconocedorDe(ctx);
     const nombres = docs.map(nombreDe);
     const lista = (f: FondoSubido, id: 'posiciones' | 'sectores' | 'paises') => f.doc.detalle.listas.find((l) => l.id === id) ?? null;
     const datos: Record<string, unknown> = { fondos: docs.map((f, i) => ({ documento: f.original, nombre: nombres[i], isin: f.doc.isin?.valor ?? null })) };
@@ -588,24 +597,25 @@ export const solapamientoFondos = definir({
         const pa = lista(a, 'posiciones');
         const pb = lista(b, 'posiciones');
         if (pa && pb) {
-          const ma = porClave(pa.filas);
-          const mb = porClave(pb.filas);
+          const ma = porEmpresa(pa.filas, rec);
+          const mb = porEmpresa(pb.filas, rec);
           const comunes: Record<string, unknown>[] = [];
           let suma = CERO;
-          for (const [ka, va] of ma) {
-            const kb = [...mb.keys()].find((k) => mismaEmpresa(ka, k));
-            if (!kb) continue;
-            const vb = mb.get(kb)!;
+          for (const va of ma) {
+            const vb = mb.find((g) => rec.misma(va.rec, g.rec));
+            if (!vb) continue;
             const min = Decimal.min(va.peso, vb.peso);
             suma = suma.add(min);
             const ev = [pdf(a.fichero, pa.pagina), pdf(b.fichero, pb.pagina)];
             comunes.push({
-              empresa: va.nombres[0],
+              empresa: va.rec.empresa?.nombre ?? va.nombres[0],
+              ...(va.nombres[0] !== vb.nombres[0] ? { comoLaLlama: [va.nombres.join(' y '), vb.nombres.join(' y ')] } : {}),
+              reconocida: comoSeSupo(va.rec, vb.rec),
               enUno: r.pctDec(`${pid}.${comunes.length + 1}.a`, `Peso de ${va.nombres[0]} en ${nombres[i]}`, va.peso, 2, [ev[0]!], 'leído de la ficha'),
               enOtro: r.pctDec(`${pid}.${comunes.length + 1}.b`, `Peso de ${vb.nombres[0]} en ${nombres[j]}`, vb.peso, 2, [ev[1]!], 'leído de la ficha'),
             });
           }
-          const cubre = (m: Map<string, { peso: Decimal }>) => [...m.values()].reduce((s, x) => s.add(x.peso), CERO);
+          const cubre = (m: Agrupada[]) => m.reduce((s, x) => s.add(x.peso), CERO);
           const evs = [pdf(a.fichero, pa.pagina), pdf(b.fichero, pb.pagina)];
           par.posiciones = {
             comunes,
@@ -638,20 +648,32 @@ export const solapamientoFondos = definir({
     if (pares.length) datos.pares = pares;
 
     if (e.con_mi_cartera) {
-      const mias: { nombre: string; clave: string; valor: Decimal; ev: Evidencia[] }[] = [];
+      // Las acciones que el cliente tiene directamente: en un extracto, las de un ISIN de la tabla de empresas; en el informe
+      // del banco, las del grupo de renta variable o acciones.
+      const mias: { nombre: string; rec: Reconocida; valor: Decimal; ev: Evidencia[] }[] = [];
       for (const k of ctx.ficha.carteras) {
+        if (k.conMovimientos !== false && (await ctx.datos.movimientos(k.id))) {
+          const c = await cargarCartera({ ...ctx, cartera: k });
+          for (const p of c.val.posiciones) {
+            const rp = rec.reconocer(p.nombre, p.isin);
+            if (rp.via === 'isin') mias.push({ nombre: p.nombre, rec: rp, valor: p.valor, ev: c.evidenciaPosicion(p.isin) });
+          }
+          continue;
+        }
         const v = (await ctx.datos.valoraciones(k.id)).at(-1);
         for (const p of v?.posiciones ?? []) {
-          if (/renta variable|acciones/i.test(p.grupo ?? '')) mias.push({ nombre: p.producto, clave: claveEmpresa(p.producto), valor: D(p.valor), ev: [pdf(v!.fichero, p.pagina)] });
+          if (/renta variable|acciones/i.test(p.grupo ?? '')) mias.push({ nombre: p.producto, rec: rec.reconocer(p.producto), valor: D(p.valor), ev: [pdf(v!.fichero, p.pagina)] });
         }
       }
       datos.conTuCartera = docs.map((f, i) => {
         const pos = lista(f, 'posiciones');
         if (!pos) return { fondo: nombres[i], sinDato: 'La ficha no publica sus principales posiciones.' };
         const coinciden = pos.filas.flatMap((x) => {
-          const m = mias.find((y) => mismaEmpresa(claveEmpresa(x.nombre), y.clave));
+          const rx = rec.reconocer(x.nombre);
+          const m = mias.find((y) => rec.misma(rx, y.rec));
           return m ? [{
             empresa: x.nombre,
+            reconocida: comoSeSupo(rx, m.rec),
             enElFondo: r.pctDec(`${f.id}.mia.${claveEmpresa(x.nombre).replace(/\s+/g, '_')}.peso`, `Peso de ${x.nombre} en ${nombres[i]}`, x.peso, 2, [pdf(f.fichero, pos.pagina)], 'leído de la ficha'),
             loTienes: r.eur(`${f.id}.mia.${claveEmpresa(x.nombre).replace(/\s+/g, '_')}.tuyo`, `Lo que tienes directamente en ${m.nombre}`, m.valor, m.ev),
           }] : [];

@@ -22,3 +22,5 @@ export * from './memoria';
 export * from './glosario';
 export * from './dudas';
 export * from './fondos';
+export * from './empresas';
+export * from './openfigi';
