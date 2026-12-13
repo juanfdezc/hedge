@@ -4,7 +4,7 @@ import type { Bloque, Celda, Informe, Nota, Valor } from './tipos';
 /**
  * Pinta el informe en PDF (A4). No decide nada: todo lo que se lee viene de `prepararInforme`, ya auditado. Las fuentes
  * son las estándar del PDF (Helvetica), que no hay que incrustar; por eso el texto pasa por `winAnsi`.
- * Cada cifra lleva su número de nota, que es un enlace a la nota del anexo.
+ * Las cifras no llevan ningún número al lado: cada una es un enlace a su nota del anexo, que va por secciones.
  */
 
 const C = {
@@ -40,7 +40,7 @@ export async function informePdf(inf: Informe): Promise<Uint8Array> {
     p.seccion(s.titulo, s.subtitulo);
     for (const b of s.bloques) p.bloque(b);
   }
-  p.notas(inf.notas, inf.para === 'gestora');
+  p.notas(gruposDeNotas(inf), inf.para === 'gestora');
   p.pies(inf);
   doc.end();
   await fin;
@@ -78,32 +78,23 @@ class Pintor {
     return this.d.font(f).fontSize(s).widthOfString(winAnsi(texto));
   }
 
-  /** El número de la nota, pequeño y arriba, con enlace a la nota. */
-  private nota(n: number, x: number, y: number, s = 5.6) {
-    this.t(String(n), x, y, { f: F.b, s, c: C.acento });
-    const w = this.w(String(n), F.b, s);
-    this.enlace(n, x, y, w, s);
-    return w;
-  }
-
-  /** Enlace a la nota (un poco más grande que el número, para poder tocarlo). */
+  /** La cifra entera es el enlace a su nota del anexo: al lado no se pinta nada. */
   private enlace(n: number, x: number, y: number, w: number, s: number) {
-    this.d.goTo(x - 1.5, y - 1.5, w + 3, s + 3, `nota-${n}`);
+    this.d.goTo(x - 1, y - 1.5, w + 2, s + 3, `nota-${n}`);
   }
 
   private tono(v: Valor) {
     return v.tono === 'positivo' ? C.verde : v.tono === 'negativo' ? C.rojo : C.tinta;
   }
 
-  /** Una cifra con su nota a la derecha. `derecha`: x es el borde derecho del texto. */
+  /** Una cifra, que enlaza con su nota. `derecha`: x es el borde derecho del texto. Devuelve su ancho. */
   private valor(v: Valor, x: number, y: number, s: number, o: { f?: string; derecha?: boolean; c?: string } = {}) {
     const f = o.f ?? F.b;
-    const wn = this.w(String(v.nota), F.b, 5.6) + 2.3;
     const wv = this.w(v.texto, f, s);
-    const x0 = o.derecha ? x - wv - wn : x;
+    const x0 = o.derecha ? x - wv : x;
     this.t(v.texto, x0, y, { f, s, c: o.c ?? this.tono(v) });
-    this.nota(v.nota, x0 + wv + 2, y - s * 0.12);
-    return wv + wn;
+    this.enlace(v.nota, x0, y, wv, s);
+    return wv;
   }
 
   portada(inf: Informe) {
@@ -146,19 +137,18 @@ class Pintor {
     this.t(etiqueta, der - this.w(etiqueta, F.r, 8), y + pad, { s: 8, c: C.suave });
     // El saldo grande con los céntimos en gris, como en la web.
     const [entero, cent] = partirEur(inf.valor.texto);
-    const wn = this.w(String(inf.valor.nota), F.b, 6.5) + 2;
     const wc = this.w(cent, F.b, 16);
     const we = this.w(entero, F.b, 26);
-    const x0 = der - wn - wc - we;
+    const x0 = der - wc - we;
     this.t(entero, x0, y + pad + 14, { f: F.b, s: 26 });
     this.t(cent, x0 + we, y + pad + 22.5, { f: F.b, s: 16, c: C.suave });
-    this.nota(inf.valor.nota, x0 + we + wc + 1.5, y + pad + 15, 6.5);
+    this.enlace(inf.valor.nota, x0, y + pad + 14, we + wc, 26);
     if (inf.resultado) {
       const txt = ' desde que empezaste';
       const wt = this.w(txt, F.r, 9);
-      const wv = this.w(inf.resultado.texto, F.b, 9) + this.w(String(inf.resultado.nota), F.b, 5.6) + 2.7;
-      this.valor(inf.resultado, der - wt - wv, y + pad + 50, 9);
-      this.t(txt, der - wt, y + pad + 50, { s: 9, c: C.gris });
+      const wv = this.w(inf.resultado.texto, F.b, 9);
+      this.valor(inf.resultado, der - wt - wv - 1.5, y + pad + 50, 9);
+      this.t(txt, der - wt + 1.5, y + pad + 50, { s: 9, c: C.gris });
     }
     d.y = y + alto + 26;
   }
@@ -189,6 +179,8 @@ class Pintor {
       yy += 14;
     }
     this.d.moveTo(MARGEN.izq, yy + 2).lineTo(MARGEN.izq + this.ancho, yy + 2).lineWidth(0.6).strokeColor(C.linea).stroke();
+    this.d.moveTo(MARGEN.izq, yy + 2).lineTo(MARGEN.izq + 26, yy + 2).lineWidth(1.6).lineCap('round').strokeColor(C.acento).stroke();
+    this.d.lineCap('butt');
     this.d.y = yy + 12;
   }
 
@@ -226,20 +218,23 @@ class Pintor {
     this.sitio(30);
     d.x = MARGEN.izq;
     const ancho = this.ancho;
-    // Partes encadenadas: el texto corre y cada cifra va en negrita con su nota, más pequeña y arriba.
+    // Partes encadenadas: el texto corre y cada cifra va en negrita y enlaza con su nota.
     const trozos: { txt: string; f: string; s: number; c: string; goTo?: string }[] = [];
     for (const p of partes) {
       if (typeof p === 'string') trozos.push({ txt: p, f: F.r, s: 9.5, c: C.gris });
       else {
-        trozos.push({ txt: p.texto, f: F.b, s: 9.5, c: this.tono(p) === C.tinta ? C.tinta : this.tono(p) });
-        trozos.push({ txt: ` ${p.nota}`, f: F.b, s: 5.6, c: C.acento, goTo: `nota-${p.nota}` });
+        trozos.push({ txt: p.texto, f: F.b, s: 9.5, c: this.tono(p), goTo: `nota-${p.nota}` });
+        // Algunos lectores (Vista Previa de macOS) pintan el «€» de las fuentes estándar más ancho de lo que mide:
+        // un pelo de aire detrás para que no toque la palabra siguiente.
+        if (p.texto.endsWith('€')) trozos.push({ txt: ' ', f: F.r, s: 5, c: C.gris });
       }
     }
     const vis = trozos.filter((x) => x.txt);
     vis.forEach((x, i) => {
       const ultimo = i === vis.length - 1;
       d.font(x.f).fontSize(x.s).fillColor(x.c);
-      const o: PDFKit.Mixins.TextOptions = { continued: !ultimo, lineGap: 3.2, ...(x.goTo ? { goTo: x.goTo } : {}) };
+      // En un texto encadenado las opciones se heredan: el enlace se quita a mano en lo que no es una cifra.
+      const o: PDFKit.Mixins.TextOptions = { continued: !ultimo, lineGap: 3.2, goTo: x.goTo ?? null } as PDFKit.Mixins.TextOptions;
       if (i === 0) d.text(winAnsi(x.txt), MARGEN.izq, d.y, { ...o, width: ancho });
       else d.text(winAnsi(x.txt), o);
     });
@@ -288,7 +283,7 @@ class Pintor {
           else this.t(txt, xs[i]! + pad, y, { f, s: 8.6 });
         } else {
           const f = o.negrita || col.derecha ? F.b : F.r;
-          if (col.derecha) this.valor(c, xs[i]! + anchos[i]! - pad + 1, y, 8.6, { f, derecha: true });
+          if (col.derecha) this.valor(c, xs[i]! + anchos[i]! - pad - 6, y, 8.6, { f, derecha: true });
           else this.valor(c, xs[i]! + pad, y, 8.6, { f });
         }
       });
@@ -337,6 +332,12 @@ class Pintor {
     }
     d.moveTo(x0, y1).lineTo(x1, y1).lineWidth(0.5).strokeColor(C.linea).stroke();
 
+    // Bajo el valor, un área muy suave.
+    d.save();
+    b.puntos.forEach((p, i) => (i ? d.lineTo(X(ts[i]!), Y(p.valor)) : d.moveTo(X(ts[i]!), Y(p.valor))));
+    d.lineTo(X(ts.at(-1)!), y1).lineTo(X(ts[0]!), y1).closePath().fillOpacity(0.07).fill(C.acento);
+    d.restore();
+
     // Aportado, discontinuo; valor, continuo.
     d.save();
     b.puntos.forEach((p, i) => (i ? d.lineTo(X(ts[i]!), Y(p.aportado)) : d.moveTo(X(ts[i]!), Y(p.aportado))));
@@ -350,9 +351,19 @@ class Pintor {
     d.circle(X(ts.at(-1)!), Y(ult.valor), 2.6).fill(C.acento);
     d.circle(X(ts[0]!), Y(b.puntos[0]!.valor), 2).fill(C.acento);
 
-    // Etiquetas: la primera y la última cifra, con su nota.
-    this.valor(b.etiquetaInicio, X(ts[0]!) + 2, Y(b.puntos[0]!.valor) - 17, 7.8, { c: C.tinta });
-    this.valor(b.etiquetaFin, X(ts.at(-1)!) - 2, Y(ult.valor) - 14, 7.8, { derecha: true, c: C.tinta });
+    // Etiquetas: la primera y la última cifra, cada una en su píldora blanca para que la línea no las pise.
+    const pildora = (v: Valor, x: number, y: number, derecha: boolean) => {
+      const w = this.w(v.texto, F.b, 7.8) + 12;
+      const xp = Math.min(Math.max(derecha ? x - w : x, x0), x1 - w);
+      const yp = Math.max(y, y0 - 16);
+      d.save();
+      d.roundedRect(xp, yp, w, 15, 7.5).fillOpacity(0.94).fill('#FFFFFF');
+      d.restore();
+      d.roundedRect(xp, yp, w, 15, 7.5).lineWidth(0.5).strokeColor(C.linea).stroke();
+      this.valor(v, xp + 6, yp + 4, 7.8, { c: C.tinta });
+    };
+    pildora(b.etiquetaInicio, X(ts[0]!) + 6, Y(b.puntos[0]!.valor) - 24, false);
+    pildora(b.etiquetaFin, X(ts.at(-1)!) + 2, Y(ult.valor) - 22, true);
 
     // Meses en el eje.
     const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -381,8 +392,8 @@ class Pintor {
     this.t('Aportado neto', x0 + 70, yl, { s: 7.5, c: C.gris });
     const leyenda = 'A fin de cada mes, con el precio de la última operación de cada producto';
     const wl = this.w(leyenda, F.r, 6.8);
-    this.t(leyenda, x1 - wl - 8, yl + 0.5, { s: 6.8, c: C.suave });
-    this.nota(b.nota, x1 - 6, yl - 0.5);
+    this.t(leyenda, x1 - wl, yl + 0.5, { s: 6.8, c: C.suave });
+    this.enlace(b.nota, x1 - wl, yl + 0.5, wl, 6.8);
     d.y = yl + 24;
   }
 
@@ -429,7 +440,7 @@ class Pintor {
       d.circle(x + 3, y + 4.5, 2.6).fill(C.acento);
       this.t(it.cuando, x + 11, y + 1, { f: F.b, s: 8.5, c: C.acento });
       this.t(it.que, x + col, y, { f: F.b, s: 9.5 });
-      this.nota(b.nota, x + col + this.w(it.que, F.b, 9.5) + 1.5, y - 1);
+      this.enlace(b.nota, x + col, y, this.w(it.que, F.b, 9.5), 9.5);
       d.font(F.r).fontSize(8.8).fillColor(C.gris).text(winAnsi(it.texto), x + col, y + 14, { width: this.ancho - col, lineGap: 2 });
       d.y = y + 14 + hTexto + 10;
     }
@@ -449,68 +460,79 @@ class Pintor {
     d.y += 6;
   }
 
-  /** El anexo: una nota por cifra, en dos columnas, cada una destino de su enlace. */
-  notas(notas: Nota[], tecnica: boolean) {
+  /** El anexo: una nota por cifra, por secciones y en dos columnas. Cada nota es el destino del enlace de su cifra. */
+  notas(grupos: GrupoNotas[], tecnica: boolean) {
     const d = this.d;
     d.addPage();
     d.y = MARGEN.arriba;
     this.t('De dónde sale cada cifra', MARGEN.izq, d.y, { f: F.b, s: 15 });
     d.font(F.r).fontSize(9).fillColor(C.gris).text(
       winAnsi(tecnica
-        ? 'Cada número del informe tiene aquí su nota: qué es, de dónde sale (en palabras y con el fichero, las filas o la página) y cómo se calcula.'
-        : 'Cada número pequeño del informe tiene aquí su nota: qué es, de dónde sale y cómo se calcula.'),
+        ? 'Cada cifra del informe está aquí, por secciones: qué es, de dónde sale (en palabras y con el fichero, las filas o la página) y cómo se calcula. En pantalla, toca una cifra del informe y vienes a su nota.'
+        : 'Cada cifra del informe está aquí, por secciones: qué es, de dónde sale y cómo se calcula. En pantalla, toca una cifra del informe y vienes a su nota.'),
       MARGEN.izq, d.y + 22, { width: this.ancho, lineGap: 2 },
     );
     d.y += 12;
     d.moveTo(MARGEN.izq, d.y).lineTo(MARGEN.izq + this.ancho, d.y).lineWidth(0.6).strokeColor(C.linea).stroke();
-    const gap = 18;
+    d.moveTo(MARGEN.izq, d.y).lineTo(MARGEN.izq + 26, d.y).lineWidth(1.6).lineCap('round').strokeColor(C.acento).stroke();
+    d.lineCap('butt');
+    const gap = 22;
     const w = (this.ancho - gap) / 2;
-    const arriba = d.y + 12;
+    const arriba = d.y + 14;
     let colu = 0;
     let y = arriba;
-    const inner = w - 18;
     const alto = (n: Nota) => {
-      let h = d.font(F.b).fontSize(8).heightOfString(winAnsi(n.que), { width: inner - (n.valor ? this.w(n.valor, F.b, 8) + 10 : 0), lineGap: 1 });
-      for (const f of n.fuentes) h += d.font(F.r).fontSize(7.6).heightOfString(winAnsi(f), { width: inner, lineGap: 1 }) + 1;
-      if (n.calculo) h += d.font(F.i).fontSize(7.4).heightOfString(winAnsi(`Cómo: ${n.calculo}`), { width: inner, lineGap: 1 }) + 1;
-      if (tecnica && n.tecnica) for (const t of n.tecnica) h += d.font(F.m).fontSize(6.6).heightOfString(winAnsi(t), { width: inner }) + 1;
+      let h = d.font(F.b).fontSize(8).heightOfString(winAnsi(n.que), { width: w - (n.valor ? this.w(n.valor, F.b, 8) + 10 : 0), lineGap: 1 });
+      for (const f of n.fuentes) h += d.font(F.r).fontSize(7.6).heightOfString(winAnsi(f), { width: w, lineGap: 1 }) + 1;
+      if (n.calculo) h += d.font(F.i).fontSize(7.4).heightOfString(winAnsi(`Cómo: ${n.calculo}`), { width: w, lineGap: 1 }) + 1;
+      if (tecnica && n.tecnica) for (const t of n.tecnica) h += d.font(F.m).fontSize(6.6).heightOfString(winAnsi(t), { width: w }) + 1;
       return h + 9;
     };
-    for (const n of notas) {
-      const h = alto(n);
-      if (y + h > this.fondo) {
-        if (colu === 0) {
-          colu = 1;
-          y = arriba;
-        } else {
-          d.addPage();
-          colu = 0;
-          y = MARGEN.arriba;
-        }
+    /** Pasa a la otra columna, o a otra página, si no caben `h` puntos. */
+    const cabe = (h: number) => {
+      if (y + h <= this.fondo) return;
+      if (colu === 0) {
+        colu = 1;
+        y = arriba;
+      } else {
+        d.addPage();
+        colu = 0;
+        y = MARGEN.arriba;
       }
-      const x = MARGEN.izq + colu * (w + gap);
-      d.addNamedDestination(`nota-${n.n}`, 'XYZ', x, d.page.height - y + 6, null);
-      this.t(String(n.n), x, y, { f: F.b, s: 7.5, c: C.acento });
-      let yy = y;
-      const wv = n.valor ? this.w(n.valor, F.b, 8) : 0;
-      if (n.valor) this.t(n.valor, x + 18 + inner - wv, yy, { f: F.b, s: 8 });
-      d.font(F.b).fontSize(8).fillColor(C.tinta).text(winAnsi(n.que), x + 18, yy, { width: inner - (wv ? wv + 10 : 0), lineGap: 1 });
-      yy = d.y + 1;
-      for (const f of n.fuentes) {
-        d.font(F.r).fontSize(7.6).fillColor(C.gris).text(winAnsi(f), x + 18, yy, { width: inner, lineGap: 1 });
+    };
+    for (const g of grupos) {
+      // El título de la sección no se queda solo al final de una columna.
+      cabe(20 + alto(g.notas[0]!));
+      const xg = MARGEN.izq + colu * (w + gap);
+      if (y > arriba + 1 && y > MARGEN.arriba + 1) y += 4;
+      this.t(g.titulo.toUpperCase(), xg, y, { f: F.b, s: 6.8, c: C.acento, characterSpacing: 0.6 });
+      d.moveTo(xg, y + 11).lineTo(xg + w, y + 11).lineWidth(0.4).strokeColor(C.linea).stroke();
+      y += 18;
+      for (const n of g.notas) {
+        cabe(alto(n));
+        const x = MARGEN.izq + colu * (w + gap);
+        d.addNamedDestination(`nota-${n.n}`, 'XYZ', x, d.page.height - y + 6, null);
+        let yy = y;
+        const wv = n.valor ? this.w(n.valor, F.b, 8) : 0;
+        if (n.valor) this.t(n.valor, x + w - wv, yy, { f: F.b, s: 8 });
+        d.font(F.b).fontSize(8).fillColor(C.tinta).text(winAnsi(n.que), x, yy, { width: w - (wv ? wv + 10 : 0), lineGap: 1 });
         yy = d.y + 1;
-      }
-      if (n.calculo) {
-        d.font(F.i).fontSize(7.4).fillColor(C.gris).text(winAnsi(`Cómo: ${n.calculo}`), x + 18, yy, { width: inner, lineGap: 1 });
-        yy = d.y + 1;
-      }
-      if (tecnica && n.tecnica) {
-        for (const t of n.tecnica) {
-          d.font(F.m).fontSize(6.6).fillColor(C.suave).text(winAnsi(t), x + 18, yy, { width: inner });
+        for (const f of n.fuentes) {
+          d.font(F.r).fontSize(7.6).fillColor(C.gris).text(winAnsi(f), x, yy, { width: w, lineGap: 1 });
           yy = d.y + 1;
         }
+        if (n.calculo) {
+          d.font(F.i).fontSize(7.4).fillColor(C.gris).text(winAnsi(`Cómo: ${n.calculo}`), x, yy, { width: w, lineGap: 1 });
+          yy = d.y + 1;
+        }
+        if (tecnica && n.tecnica) {
+          for (const t of n.tecnica) {
+            d.font(F.m).fontSize(6.6).fillColor(C.suave).text(winAnsi(t), x, yy, { width: w });
+            yy = d.y + 1;
+          }
+        }
+        y = yy + 8;
       }
-      y = yy + 8;
     }
   }
 
@@ -540,4 +562,45 @@ const fechaEs = (iso: string) => iso.split('-').reverse().join('/');
 function partirEur(t: string): [string, string] {
   const i = t.lastIndexOf(',');
   return i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i)];
+}
+
+export interface GrupoNotas { titulo: string; notas: Nota[] }
+
+/** Las notas de un bloque, en el orden en que se leen. */
+function notasDe(b: Bloque): number[] {
+  const de = (cs: Celda[]) => cs.filter((c): c is Valor => typeof c !== 'string').map((c) => c.nota);
+  switch (b.tipo) {
+    case 'cifras': return b.items.map((i) => i.valor.nota);
+    case 'texto': return de(b.partes);
+    case 'tabla': return [...b.filas.flatMap(de), ...de(b.total ?? []), ...de(b.pie ?? [])];
+    case 'linea': return [b.etiquetaInicio.nota, b.etiquetaFin.nota, b.nota];
+    case 'barras': return b.items.flatMap((i) => [i.texto.nota, ...(i.textoModelo ? [i.textoModelo.nota] : [])]);
+    case 'citas': return [b.nota];
+    case 'avisos': return [];
+  }
+}
+
+/**
+ * Las notas del anexo, agrupadas por la sección donde su cifra sale por primera vez. Así el anexo se lee con los mismos
+ * títulos que el informe y las cifras no necesitan un número al lado.
+ */
+export function gruposDeNotas(inf: Informe): GrupoNotas[] {
+  const vistas = new Set<number>();
+  const grupos: GrupoNotas[] = [];
+  for (const s of inf.secciones) {
+    const suyas: Nota[] = [];
+    for (const b of s.bloques) {
+      for (const n of notasDe(b)) {
+        const nota = inf.notas[n - 1];
+        if (!nota || vistas.has(n)) continue;
+        vistas.add(n);
+        suyas.push(nota);
+      }
+    }
+    if (suyas.length) grupos.push({ titulo: s.titulo, notas: suyas });
+  }
+  // Lo que solo sale en la portada.
+  const resto = inf.notas.filter((n) => !vistas.has(n.n));
+  if (resto.length) grupos.unshift({ titulo: 'En la portada', notas: resto });
+  return grupos;
 }

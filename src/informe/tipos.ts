@@ -1,7 +1,7 @@
 /**
  * El informe de la cartera, ya decidido: qué dice y con qué cifras, sin saber nada de cómo se pinta. Lo arma
- * `prepararInforme` con las herramientas (sin modelo) y lo pinta `informePdf`. Cada cifra visible lleva el número de su
- * nota en el anexo, y la nota dice de dónde sale y cómo se calcula.
+ * `prepararInforme` con las herramientas (sin modelo) y lo pinta `informePdf`. Cada cifra visible apunta a su nota del
+ * anexo (el número no se pinta: la cifra es el enlace), y la nota dice de dónde sale y cómo se calcula.
  */
 
 /** Una cifra tal como se ve, con el número de su nota. */

@@ -491,7 +491,7 @@ function seccionComoLeer(libro: Libro, para: 'cliente' | 'gestora', privada: boo
     bloques: [
       {
         tipo: 'texto', partes: [
-          'Lo ha preparado Hedge con los datos que manda tu banco. Cada cifra lleva un número pequeño: en las notas del final está de dónde sale y cómo se calcula. ',
+          'Lo ha preparado Hedge con los datos que manda tu banco. Cada cifra tiene su nota en las páginas del final, por secciones: de dónde sale y cómo se calcula. ',
           'Ninguna cifra la escribe un modelo de lenguaje: las calcula el motor de Hedge, que es el mismo que usa el chat. ',
           privada
             ? `Hedge no da órdenes ni hace operaciones: lo que quieras cambiar lo hablas con ${gestora ? `tu gestora, ${gestora}` : 'tu gestor'}, que decide contigo y lo hace en el banco.`
