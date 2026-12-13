@@ -117,10 +117,11 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números.', texto: puesto.texto, cifras: citadas }
       : {
           ok: false,
-          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES): tu borrador no se ha enviado\. /g, '')}`,
+          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES): tu borrador no se ha enviado\. /g, '')}`,
           sin_origen: a.huerfanos.map((h) => h.texto),
           a_mano: a.aMano.map((x) => ({ texto: x.texto, escribe: x.nombre ? `{${x.nombre}}` : null })),
           referencias_que_no_existen: a.desconocidas,
+          afirmaciones_falsas: a.afirmaciones.map((x) => ({ frase: x.frase, porque: x.porque })),
           cifras: citadas,
         };
     op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });

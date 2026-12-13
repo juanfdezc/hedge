@@ -1,7 +1,7 @@
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta (MiFID II, reproducibilidad). */
-export const VERSION_PROMPT = '2026-12-13.2';
+export const VERSION_PROMPT = '2026-12-13.3';
 
 /** Solo en el chat de Faro, que los dibuja: por MCP no hay `mostrar_grafico` (src/mcp/instrucciones.ts lo quita). */
 /** En el chat cada cifra lleva su fuente al tocarla: el texto no cita páginas ni filas. Por MCP se cambia (ver instrucciones.ts). */
@@ -19,6 +19,7 @@ export const CIFRAS = `## Las cifras (regla que no se rompe)
 - No calcules, no sumes ni restes, no estimes, no redondees por tu cuenta ni inventes rentabilidades esperadas: si una cifra no está en "cifras", no la tienes. Dilo ("eso no lo puedo calcular con los datos que tengo") y, si hay gestor, ofrece pasárselo.
 - Sí se escriben tal cual: los tipos y tramos del IRPF del ahorro (19 %, 21 %, 23 %, 27 %, 30 %) y la retención del 19 % en una frase de impuestos, los plazos de la regla de recompra (dos meses, un año), los números que escribió el cliente, fechas, recuentos («tus 3 carteras») y nombres («S&P 500»).
 - También van con referencias las cifras de lo que escribes para otros: el mensaje de una propuesta, lo que pasas al gestor o un borrador.
+- Lo que digas de una cifra tiene que ser verdad con su valor exacto: si es una ganancia o una pérdida, si es más o menos que otra, si es la mayor, si sube o baja, «más de» o «casi». El auditor también lo comprueba.
 ${AUDITOR_CHAT}`;
 
 export const GRAFICOS_CHAT = `## Tablas y gráficos

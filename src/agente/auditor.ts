@@ -3,6 +3,7 @@ import { TRAMOS_AHORRO } from '../motor';
 import type { Cifra } from '../herramientas';
 import { revisarGraficos } from './grafico';
 import type { Puesta, Referencias } from './referencias';
+import { type AfirmacionFalsa, comprobarAfirmaciones } from './afirmaciones';
 
 export type Unidad = 'EUR' | '%' | 'pp' | null;
 
@@ -44,6 +45,8 @@ export interface Auditoria {
   aMano: { texto: string; nombre: string | null }[];
   /** Referencias que no existen: el texto saldría con «{…}» o con una cifra que nadie ha calculado. */
   desconocidas: string[];
+  /** Lo que el texto afirma de las cifras y no es verdad («has ganado» con un resultado negativo…): decisión 56. */
+  afirmaciones: AfirmacionFalsa[];
 }
 
 /** Cómo se audita: las cifras que el código ya puso por referencia y si los números escritos a mano están prohibidos. */
@@ -303,12 +306,14 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   const huerfanos = numeros.filter((n) => n.origen === null);
   const acciones = afirmacionesFalsas(texto, voz);
   const desconocidas = op.desconocidas ?? [];
+  // Lo que se afirma de las cifras citadas por referencia (solo en lo que escribe el modelo).
+  const afirmaciones = op.estricto ? comprobarAfirmaciones(textoCompleto, op.puestas ?? [], ev) : [];
   // Un enlace vale si es, tal cual, una dirección de los datos de una herramienta (el KID de un producto).
   const conocidos = direcciones(ev.datos.map((d) => d.datos));
   const enlaces = [...new Set([...texto.matchAll(URL)].map((m) => m[0].replace(/[.,;:]+$/, '')))].filter((u) => !conocidos.has(u));
   return {
-    ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0 && aMano.length === 0 && desconocidas.length === 0,
-    numeros, huerfanos, acciones, graficos, enlaces, aMano, desconocidas,
+    ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0 && aMano.length === 0 && desconocidas.length === 0 && afirmaciones.length === 0,
+    numeros, huerfanos, acciones, graficos, enlaces, aMano, desconocidas, afirmaciones,
   };
 }
 
@@ -332,6 +337,10 @@ export const avisoAuditor = (a: Auditoria, voz: Voz = 'cliente') => {
   if (a.aMano?.length) {
     partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Has escrito a mano cifras del motor: ${a.aMano.map((x) => `"${x.texto}"${x.nombre ? ` (escribe {${x.nombre}})` : ''}`).join(', ')}. ` +
       'Toda cifra en euros, porcentaje o puntos va con su referencia entre llaves, tal como la da la herramienta: el código pone el número. Reescribe la respuesta completa.');
+  }
+  if (a.afirmaciones?.length) {
+    partes.push(`AUDITOR DE AFIRMACIONES: tu borrador no se ha enviado. Las cifras son buenas, pero lo que dices de ellas no: ${a.afirmaciones.map((x) => `«${x.frase}» (${x.porque})`).join('; ')}. ` +
+      'Corrige o quita esas afirmaciones y reescribe la respuesta completa. No afirmes nada de una cifra (que sube, que es mayor, que es una ganancia) que sus valores no digan.');
   }
   if (a.desconocidas?.length) {
     partes.push(`AUDITOR DE CIFRAS: tu borrador no se ha enviado. Estas referencias no existen: ${a.desconocidas.join(', ')}. ` +

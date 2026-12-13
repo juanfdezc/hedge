@@ -10,6 +10,7 @@ import {
 import { VERSION_MOTOR } from '../motor';
 import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from './auditor';
 import { cifrasParaElModelo, nombrarCifras, Pluma, ponerCifras, ponerEnEntrada } from './referencias';
+import type { AfirmacionFalsa } from './afirmaciones';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 import type { Enrutar, Ruta } from './enrutador';
@@ -365,11 +366,11 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       conv.mensajes.push({ role: 'assistant', content: msg.content });
       const resultados = await Promise.all(usos.map(async (u): Promise<BetaToolResultBlockParam> => {
         // Lo que el modelo escribe para otros (el mensaje al gestor, un borrador) también lleva referencias: se ponen los números antes.
-        const { entrada, desconocidas, aMano } = entradaConCifras(u.input, conv.evidencias);
+        const { entrada, desconocidas, aMano, afirmaciones } = entradaConCifras(u.input, conv.evidencias);
         emitir({ tipo: 'herramienta', id: u.id, nombre: u.name, entrada });
         const t = Date.now();
-        const r: ResultadoHerramienta = desconocidas.length || aMano.length
-          ? { ok: false, herramienta: u.name, motivo: 'entrada_invalida', mensaje: avisoEntrada(desconocidas, aMano) }
+        const r: ResultadoHerramienta = desconocidas.length || aMano.length || afirmaciones.length
+          ? { ok: false, herramienta: u.name, motivo: 'entrada_invalida', mensaje: avisoEntrada(desconocidas, aMano, afirmaciones) }
           : await p.ejecutar(u.name, entrada);
         traza.llamadas.push({ nombre: u.name, entrada, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t });
         let nombres: string[] = [];
@@ -403,7 +404,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       return cerrar(seguro, auditoria);
     }
     traza.reescrituras++;
-    emitir({ tipo: 'reescribiendo', huerfanos: [...auditoria.huerfanos.map((h) => h.texto), ...auditoria.aMano.map((x) => x.texto), ...auditoria.desconocidas, ...auditoria.acciones] });
+    emitir({ tipo: 'reescribiendo', huerfanos: [...auditoria.huerfanos.map((h) => h.texto), ...auditoria.aMano.map((x) => x.texto), ...auditoria.desconocidas, ...auditoria.afirmaciones.map((x) => x.frase), ...auditoria.acciones] });
     // El borrador no entra en la historia. El aviso va como mensaje de sistema detrás del último mensaje del cliente.
     const ultimo = conv.mensajes.at(-1)!;
     if (ultimo.role === 'system') ultimo.content = `${typeof ultimo.content === 'string' ? ultimo.content : ''}\n\n${avisoAuditor(auditoria, p.voz)}`;
@@ -421,15 +422,16 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
  */
 function entradaConCifras(entrada: unknown, ev: Evidencias) {
   const r = ponerEnEntrada(entrada, ev);
-  const aMano = textosDe(entrada).flatMap((t) => {
+  const auditadas = textosDe(entrada).map((t) => {
     const puesto = ponerCifras(t, ev);
-    return auditar(puesto.texto, ev, 'cliente', { puestas: puesto.puestas, estricto: true }).aMano;
+    return auditar(puesto.texto, ev, 'cliente', { puestas: puesto.puestas, estricto: true });
   });
-  return { ...r, aMano };
+  return { ...r, aMano: auditadas.flatMap((a) => a.aMano), afirmaciones: auditadas.flatMap((a) => a.afirmaciones) };
 }
 const textosDe = (x: unknown): string[] =>
   typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(textosDe) : x && typeof x === 'object' ? Object.values(x).flatMap(textosDe) : [];
-const avisoEntrada = (desconocidas: string[], aMano: { texto: string; nombre: string | null }[]) => [
+const avisoEntrada = (desconocidas: string[], aMano: { texto: string; nombre: string | null }[], afirmaciones: AfirmacionFalsa[]) => [
+  ...(afirmaciones.length ? [`Lo que dices de las cifras no es verdad: ${afirmaciones.map((x) => `«${x.frase}» (${x.porque})`).join('; ')}.`] : []),
   ...(desconocidas.length ? [`Estas referencias no existen: ${desconocidas.join(', ')}. Usa las de "cifras" de las herramientas.`] : []),
   ...(aMano.length ? [`Has escrito a mano cifras del motor: ${aMano.map((x) => `"${x.texto}"${x.nombre ? ` (escribe {${x.nombre}})` : ''}`).join(', ')}. En los textos, cada cifra va con su referencia entre llaves.`] : []),
 ].join(' ');

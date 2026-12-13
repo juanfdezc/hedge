@@ -82,6 +82,8 @@ export function escribirCifra(c: Pick<Cifra, 'valor' | 'unidad'>, modo?: Modo): 
 export interface Puesta {
   nombre: string;
   cifra: Cifra;
+  /** Cómo la pidió el modelo (con signo, sin él, con menos decimales…). */
+  modo?: Modo;
   inicio: number;
   fin: number;
 }
@@ -128,7 +130,7 @@ export function ponerCifras(texto: string, ev: Evidencias): TextoConCifras {
       marcado += m[0];
       continue;
     }
-    puestas.push({ nombre: m[1]!, cifra: r.cifra, inicio: out.length, fin: out.length + r.texto.length });
+    puestas.push({ nombre: m[1]!, cifra: r.cifra, ...(m[2] ? { modo: m[2] as Modo } : {}), inicio: out.length, fin: out.length + r.texto.length });
     out += r.texto;
     marcado += `${MARCA_ABRE}${m[1]}⟧${r.texto}${MARCA_CIERRA}`;
   }

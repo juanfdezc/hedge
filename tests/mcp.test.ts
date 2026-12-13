@@ -114,6 +114,10 @@ describe('servidor MCP', () => {
     const copiado = await comprobar('Tu cartera vale 28.910,04 €.');
     expect(copiado.ok).toBe(false);
     expect(copiado.a_mano).toEqual([{ texto: '28.910,04 €', escribe: '{resumen.lucia.valor}' }]);
+    // Cifras buenas, afirmación falsa: «has perdido» con un resultado positivo (decisión 56).
+    const falsa = (await c.callTool({ name: 'comprobar_cifras', arguments: { borrador: 'Desde que empezaste has perdido {resumen.lucia.resultado}.' } })).structuredContent as { ok: boolean; afirmaciones_falsas: { frase: string }[] };
+    expect(falsa.ok).toBe(false);
+    expect(falsa.afirmaciones_falsas[0]!.frase).toBe('Desde que empezaste has perdido 4.710,04 €.');
     const mal = await comprobar('Tu cartera vale {resumen.lucia.valor} y el año que viene ganará unos 1.500 €.');
     expect(mal.ok).toBe(false);
     expect(mal.sin_origen).toEqual(['1.500 €']);

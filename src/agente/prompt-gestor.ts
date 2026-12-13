@@ -2,7 +2,7 @@ import type { FichaCliente } from '../herramientas';
 import { CIFRAS } from './prompt';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta. */
-export const VERSION_PROMPT_GESTOR = '2026-12-13.g2';
+export const VERSION_PROMPT_GESTOR = '2026-12-13.g3';
 
 /**
  * El Faro de la gestora. Sistema fijo y cacheado: la lista de sus clientes va en la ficha (mensaje de sistema intermedio).
