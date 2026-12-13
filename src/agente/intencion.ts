@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-12.i4';
+export const VERSION_INTENCION = '2026-12-13.i5';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -101,6 +101,37 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'informe',
     frases: ['informe', 'informe del trimestre', 'informe trimestral', 'trimestre', 'en pdf'],
     admite: ['trimestre', 'trimestral', 'pdf', 'descargar', 'descargarme', 'bajar', 'bajarme', 'preparas', 'prepara', 'preparame', 'mandame', 'manda', 'ultimo', 'ha', 'ido', 'mio', 'periodo'],
+  },
+  // Lo que trae el informe de cartera del banco (solo valen para clientes con informe).
+  {
+    plantilla: 'idoneidad',
+    frases: ['test de idoneidad', 'idoneidad', 'mi test', 'test mifid', 'mifid', 'perfil de riesgo', 'volatilidad'],
+    admite: ['test', 'cumple', 'cumplo', 'encaja', 'encajo', 'dentro', 'estoy', 'perfil', 'riesgo', 'mifid', 'volatilidad', 'liquidez', 'paso', 'supero', 'mio'],
+  },
+  {
+    plantilla: 'mi_anio',
+    frases: ['mi ano', 'este ano', 'en el ano', 'ano en curso', 'mes a mes', 'cada mes', 'en lo que va de ano'],
+    admite: ['ido', 'ha', 'va', 'mes', 'meses', 'evolucion', 'rentabilidad', 'ganado', 'he', 'llevo', 'lleva', 'cada', 'que', 'tal'],
+  },
+  {
+    plantilla: 'mercado',
+    frases: ['los mercados', 'el mercado', 'mercados', 'indices', 'indice', 'ibex', 'frente al mercado', 'mejor que el mercado', 'las bolsas', 'la bolsa'],
+    admite: ['ido', 'ha', 'han', 'van', 'mercado', 'mercados', 'frente', 'comparado', 'comparada', 'mejor', 'peor', 'bolsa', 'bolsas', 'yo', 'referencia', 'que'],
+  },
+  {
+    plantilla: 'divisas',
+    frases: ['divisas', 'divisa', 'monedas', 'dolares', 'dolar', 'otras monedas', 'fuera del euro', 'tipo de cambio', 'yenes', 'libras'],
+    admite: ['otras', 'otra', 'moneda', 'monedas', 'divisa', 'divisas', 'euros', 'euro', 'fuera', 'expuesto', 'exposicion', 'cambio', 'tipo', 'en'],
+  },
+  {
+    plantilla: 'depositos',
+    frases: ['deposito', 'depositos', 'plazo fijo', 'imposicion a plazo'],
+    admite: ['vence', 'vencen', 'vencimiento', 'cuando', 'interes', 'intereses', 'tae', 'plazo', 'fijo', 'da', 'paga', 'rinde', 'cobro'],
+  },
+  {
+    plantilla: 'calidad_renta_fija',
+    frases: ['rating', 'ratings', 'calidad de mis bonos', 'calidad de mi renta fija', 'vencimientos de mis bonos', 'vencimientos de mi renta fija', 'vencimientos'],
+    admite: ['renta', 'fija', 'bonos', 'bono', 'calidad', 'vencimientos', 'vencen', 'cuando', 'que', 'tienen', 'rating', 'ratings', 'emisores'],
   },
 ];
 

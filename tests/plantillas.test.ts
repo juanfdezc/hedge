@@ -209,3 +209,33 @@ describe('fichas y costes sin modelo', () => {
     expect(await plantillaCliente(datos, 'lucia-m', 'ficha:nada')).toBeNull();
   });
 });
+
+describe('respuestas fijas con el informe del banco (decisión 50)', () => {
+  it('solo las ve un cliente con informe, y todas sus cifras pasan el auditor', async () => {
+    const b = sugerenciasCliente((await datos.cliente('cliente-b'))!).map((x) => x.plantilla);
+    expect(b).toEqual(expect.arrayContaining(['mi_anio', 'idoneidad', 'divisas']));
+    expect(sugerenciasCliente((await datos.cliente('lucia-m'))!).map((x) => x.plantilla)).not.toContain('mi_anio');
+    for (const id of ['mi_anio', 'idoneidad', 'mercado', 'divisas', 'depositos', 'calidad_renta_fija']) {
+      const r = await responderPlantilla(nuevaConversacion(), id, op('cliente-b'));
+      expect(r.auditoria.huerfanos, `${id}: ${r.texto}`).toEqual([]);
+      expect(r.traza.bloqueada).toBe(false);
+    }
+  });
+
+  it('dicen las cifras del banco', async () => {
+    const anio = await responderPlantilla(nuevaConversacion(), 'mi_anio', op('cliente-b'));
+    expect(anio.texto).toContain('+3,9 %');
+    expect(anio.texto).toContain('79.354,10 €');
+    expect(anio.texto).toMatch(/mejor mes fue abril \(\+2,48 %\) y el peor, marzo \(−2,71 %\)/);
+    expect(anio.texto).toContain('```grafico');
+    const t = await responderPlantilla(nuevaConversacion(), 'idoneidad', op('cliente-b'));
+    expect(t.texto).toMatch(/^Sí\./);
+    expect(t.texto).toContain('3,6 puntos de volatilidad');
+    const d = await responderPlantilla(nuevaConversacion(), 'divisas', op('cliente-b'));
+    expect(d.texto).toContain('465.891,25 €');
+    const m = await responderPlantilla(nuevaConversacion(), 'mercado', op('cliente-b'));
+    expect(m.texto).toContain('IBEX 35');
+    expect(m.texto).toContain('EUR/USD');
+    expect(m.texto).not.toContain('MSCI USA (USD)');
+  });
+});

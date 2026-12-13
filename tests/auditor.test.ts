@@ -141,3 +141,15 @@ describe('enlaces', () => {
     expect(otro.huerfanos).toEqual([]);
   });
 });
+
+describe('a qué cifra se atribuye un número', () => {
+  it('si dos encajan al redondear, la que vale exactamente lo que se lee', () => {
+    const ev = { cifras: [
+      { id: 'indice.mes', etiqueta: 'Índice en el mes', valor: '1.91', unidad: '%' as const, evidencias: [] },
+      { id: 'yen.peso', etiqueta: 'Peso del yen', valor: '1.9', unidad: '%' as const, evidencias: [] },
+    ], datos: [], usuario: [] };
+    const a = auditar('El yen pesa un 1,9 %.', ev);
+    expect(a.ok).toBe(true);
+    expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'yen.peso' }]);
+  });
+});

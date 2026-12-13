@@ -15,7 +15,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f1';
+export const VERSION_PLANTILLAS = '2026-12-13.f2';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -78,6 +78,8 @@ interface Plantilla {
   para(servicios: Set<Servicio>): boolean;
   /** Solo para un tipo de cliente: banca_privada (calendario y comité del banco) o por_su_cuenta. */
   canal?: Canal;
+  /** Solo si sus datos vienen de un informe de cartera del banco (informe_del_banco). */
+  informe?: boolean;
   llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
   redactar(rs: Resultados, ficha: FichaCliente): string;
   /** Lo que la respuesta ofrece al final (otra plantilla), para que un «sí» lo haga. Solo si el texto lo pregunta así. */
@@ -89,7 +91,7 @@ interface Plantilla {
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
-const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada'));
+const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada')) && (!p.informe || f.carteras.some((k) => k.conInforme));
 const solo = (s: Servicio) => (x: Set<Servicio>) => x.size === 1 && x.has(s);
 const varias = (x: Set<Servicio>) => x.size > 1;
 
@@ -604,6 +606,192 @@ export async function responderTemaCita(conv: Conversacion, texto: string, inici
   }, op);
 }
 
+// ——— Lo que trae el informe de cartera del banco (decisión 50): solo para clientes con informe ———
+
+const delInforme = (rs: Resultados, seccion: string) => ok(rs, `informe_del_banco#${seccion}`);
+const falloInforme = (rs: Resultados, seccion: string) => fallo(rs, `informe_del_banco#${seccion}`);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const mesDe = (iso: string) => MESES[Number(iso.slice(5, 7)) - 1]!;
+const LIQUIDACION: Record<string, string> = { mensual: 'cada mes', trimestral: 'cada trimestre', semestral: 'cada semestre', anual: 'una vez al año' };
+
+const IDONEIDAD: Plantilla = {
+  id: 'idoneidad',
+  pregunta: '¿Mi cartera encaja con mi test de idoneidad?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'idoneidad' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'idoneidad');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'idoneidad')}`;
+    const conc = d.concentracion as Obj | undefined;
+    const dentro = d.volatilidad.dentro && d.liquidez.dentro && d.todosIdoneos && conc?.cumple !== false;
+    const filas: string[][] = [
+      ['Volatilidad (cuánto sube y baja)', `hasta ${pct(d.volatilidad.maxima)}`, pct(d.volatilidad.cartera), d.volatilidad.dentro ? 'Dentro' : 'Por encima'],
+      ['Liquidez', Number(d.liquidez.minima) === 0 ? 'sin mínimo' : `al menos ${pct(d.liquidez.minima)}`, pct(d.liquidez.cartera), d.liquidez.dentro ? 'Dentro' : 'Por debajo'],
+    ];
+    if (d.sostenibilidad) filas.push(['Sostenibilidad (lo que cumple tu preferencia)', `«${d.sostenibilidad.test}»`, pct(d.sostenibilidad.cartera), '—']);
+    if (conc) filas.push(['Peso de un solo emisor', conc.maximoPorEmisor ? `hasta ${pct(conc.maximoPorEmisor)}` : 'con límite', conc.incumplen.length ? `${conc.incumplen.length} lo pasa${conc.incumplen.length > 1 ? 'n' : ''}` : 'ninguno lo pasa', conc.cumple ? 'Dentro' : 'Fuera']);
+    const partes = [
+      `${dentro ? 'Sí.' : 'No del todo.'} Según el informe del banco, tu ${minus(d.cartera)} ${dentro ? 'cumple' : 'no cumple en todo'} tu test de idoneidad${d.fechaTest ? ` del ${fecha(d.fechaTest)}` : ''}${d.perfilRiesgo ? `, con un perfil de riesgo ${String(d.perfilRiesgo).replace('/', ' de ')}` : ''}:`,
+      tabla(['', 'Tu test', 'Tu cartera', ''], filas, [1, 2]),
+    ];
+    if (d.volatilidad.dentro) partes.push(`Tu cartera se mueve menos de lo que admite tu perfil: le quedan ${puntos(d.volatilidad.margen)} puntos de volatilidad hasta el máximo.`);
+    partes.push(d.todosIdoneos ? 'Y el banco considera idóneos para ti todos los productos que tienes.' : `El banco marca como no idóneos estos productos: ${d.noIdoneos.join('; ')}.`);
+    partes.push('Es la evaluación del propio banco con los datos de tu test. Si tu situación ha cambiado (ingresos, plazos, lo que estás dispuesto a perder), conviene repetirlo con tu gestora.');
+    return partes.join('\n\n');
+  },
+};
+
+const MI_ANIO: Plantilla = {
+  id: 'mi_anio',
+  pregunta: '¿Cómo va mi año?',
+  informe: true,
+  para: () => true,
+  // La global la última: es la que queda como «informe_del_banco#evolucion» para el gráfico.
+  llamadas: (ficha) => [
+    ['informe_del_banco', { seccion: 'entradas_y_salidas' }],
+    ...(ficha.carteras.length > 1 ? ficha.carteras.map((k): [string, Record<string, unknown>] => ['informe_del_banco', { seccion: 'evolucion', cartera: k.id }]) : []),
+    ['informe_del_banco', { seccion: 'evolucion' }],
+  ],
+  redactar(rs, ficha) {
+    const e = delInforme(rs, 'evolucion');
+    if (!e) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'evolucion')}`;
+    const f = delInforme(rs, 'entradas_y_salidas');
+    const ultimo = e.puntos.at(-1) as Obj;
+    const partes: string[] = [];
+    partes.push(`En lo que va de año tu cartera lleva un ${rent(e.rentabilidadAnio ?? ultimo.acumulada)}, según el informe del banco con datos a ${fecha(ultimo.fecha)}.`);
+    if (f) partes.push(`Ha pasado de ${eur(f.inicial)} el ${fecha(f.desde)} a ${eur(f.final)}. Quitando el dinero que ha entrado y salido, ha ganado ${eur(f.variacionNeta)}, contando ${eur(f.rendimientos)} de intereses, dividendos y cupones cobrados.`);
+    const subs = ficha.carteras.map((k) => ({ k, d: ok(rs, `informe_del_banco:${k.id}`) })).filter((x) => x.d && x.d.cartera !== e.cartera);
+    if (subs.length > 1) {
+      partes.push(tabla(['Cartera', 'Valor', 'En el año'], subs.map(({ k, d }) => [k.nombre, eur((d!.puntos.at(-1) as Obj).valor), rent((d!.puntos.at(-1) as Obj).acumulada)]), [1, 2]));
+    }
+    const g = bloqueDe('evolucion', rs);
+    if (g) partes.push(g);
+    const meses = (e.puntos as Obj[]).slice(1);
+    if (meses.length >= 3) {
+      const orden = [...meses].sort((a, b) => Number(b.delMes) - Number(a.delMes));
+      const mejor = orden[0]!;
+      const peor = orden.at(-1)!;
+      partes.push(`Su mejor mes fue ${mesDe(mejor.fecha)} (${rent(mejor.delMes)}) y el peor, ${mesDe(peor.fecha)} (${rent(peor.delMes)}).`);
+    }
+    const antes = (e.porAnio as Obj[] | undefined)?.filter((a) => a.anio !== ultimo.fecha.slice(0, 4)).at(-1);
+    if (antes) partes.push(`El año pasado, ${antes.anio}, terminó con un ${rent(antes.rentabilidad)}.`);
+    partes.push('¿Quieres ver cómo han ido los mercados en el mismo tiempo?');
+    return partes.join('\n\n');
+  },
+  oferta: () => 'mercado',
+};
+
+/**
+ * De la tabla de índices, los que se leen solos: sin el duplicado en dólares o en yenes de uno que ya está en euros, y unos
+ * pocos de cada clase (dos de renta fija, seis de bolsa, uno de alternativos y uno de divisas), en el orden del banco.
+ */
+function indicesClave(ind: Obj[]): Obj[] {
+  const base = (n: string) => n.replace(/\s*\((EUR|USD)\)|\s+en\s+[A-Z]{3}$/g, '').trim();
+  const enOtra = (n: string) => /\(USD\)|\sen\s[A-Z]{3}$/.test(n);
+  const sinDuplicado = ind.filter((i) => !enOtra(i.nombre) || !ind.some((j) => j !== i && !enOtra(j.nombre) && base(j.nombre) === base(i.nombre)));
+  const CUANTOS: Record<string, number> = { 'renta fija': 2, 'renta variable': 6, 'activo alternativo': 1, divisa: 1 };
+  const usados: Record<string, number> = {};
+  // De las divisas, la del dólar si está: es la que más pesa en casi cualquier cartera.
+  const dolar = sinDuplicado.find((i) => String(i.clase).toLowerCase() === 'divisa' && /USD/.test(i.nombre));
+  return sinDuplicado.filter((i) => (dolar && String(i.clase).toLowerCase() === 'divisa' ? i === dolar : true)).filter((i) => {
+    const c = String(i.clase).toLowerCase();
+    usados[c] = (usados[c] ?? 0) + 1;
+    return usados[c]! <= (CUANTOS[c] ?? 1);
+  });
+}
+
+const MERCADO: Plantilla = {
+  id: 'mercado',
+  pregunta: '¿Cómo han ido los mercados este año?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'indices' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'indices');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'indices')}`;
+    const filas = indicesClave(d.indices).map((i) => [i.nombre, minus(i.clase), rent(i.anio), rent(i.unAnio)]);
+    return [
+      `${d.suCarteraEnElAnio ? `Tu cartera lleva un ${rent(d.suCarteraEnElAnio)} en el año. ` : ''}Así han ido los índices de referencia que da el banco${d.fechaIndices ? `, a ${fecha(d.fechaIndices)}` : ''}:`,
+      tabla(['Índice', 'Qué es', 'En el año', 'Un año'], filas, [2, 3]),
+      'Un índice es solo bolsa, solo bonos o solo una divisa. Tu cartera mezcla varias cosas a la medida de tu perfil, así que compararla con uno solo no dice si va bien o mal: dice cómo ha ido cada mercado.',
+    ].join('\n\n');
+  },
+};
+
+const DIVISAS: Plantilla = {
+  id: 'divisas',
+  pregunta: '¿Cuánto tengo fuera del euro?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'divisas' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'divisas');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'divisas')}`;
+    const rep = (d.repartos as Obj[])[0]!;
+    // De más a menos, con «Otras» y «Desconocido» al final.
+    const resto = (x: Obj) => /^(otras|desconocid)/i.test(x.etiqueta);
+    const filas = (rep.filas as Obj[]).filter((x) => Number(x.valor) > 0).sort((a, b) => Number(resto(a)) - Number(resto(b)) || Number(b.valor) - Number(a.valor));
+    const euro = filas.find((x) => x.etiqueta === 'EUR');
+    const otra = filas.find((x) => x.etiqueta !== 'EUR' && !resto(x));
+    const partes: string[] = [];
+    if (euro && rep.fueraDelEuro) {
+      partes.push(`El ${pct(euro.peso)} de tu patrimonio está en euros. Fuera del euro tienes ${eur(rep.fueraDelEuro.valor)} (${pct(rep.fueraDelEuro.peso)})${otra ? `, sobre todo en ${MONEDA[otra.etiqueta] ?? otra.etiqueta}: ${eur(otra.valor)}` : ''}.`);
+    }
+    partes.push(tabla(['Moneda', 'Valor', 'Peso'], filas.map((x) => [MONEDA[x.etiqueta] ? `${mayuscula(MONEDA[x.etiqueta]!)} (${x.etiqueta})` : x.etiqueta, eur(x.valor), pct(x.peso)]), [1, 2]));
+    partes.push('Es el reparto que da el banco de toda tu cartera, mirando dentro de cada fondo. Lo que no está en euros sube o baja también con el tipo de cambio: si esa moneda cae frente al euro, vale menos en euros aunque su precio no se mueva.');
+    return partes.join('\n\n');
+  },
+};
+const MONEDA: Record<string, string> = { USD: 'dólares', GBP: 'libras', JPY: 'yenes', CHF: 'francos suizos', SEK: 'coronas suecas', DKK: 'coronas danesas', NOK: 'coronas noruegas', CAD: 'dólares canadienses', AUD: 'dólares australianos', HKD: 'dólares de Hong Kong', EUR: 'euros' };
+
+const DEPOSITOS: Plantilla = {
+  id: 'depositos',
+  pregunta: '¿Cuándo vence mi depósito?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'depositos' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'depositos');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'depositos')}`;
+    const partes = (d.depositos as Obj[]).map((x) => [
+      `Tu ${x.producto.toLowerCase().startsWith('dep') ? 'depósito' : 'producto'} «${x.producto}» de ${eur(x.importe)} ${x.vencido ? `venció el ${fecha(x.vencimiento)}` : `vence el ${fecha(x.vencimiento)}, dentro de ${x.diasParaVencer} días`}.`,
+      `Da un ${pct(x.interes)} (TAE ${pct(x.tae)}) y paga los intereses ${LIQUIDACION[x.liquidacion] ?? x.liquidacion}: llevas cobrados ${eur(x.interesesCobrados)} y hay ${eur(x.interesesPendientes)} generados que aún no se han pagado. En un año completo serían ${eur(x.interesAnual)} antes de impuestos.`,
+    ].join(' '));
+    partes.push('Los intereses tributan en tu IRPF y el banco retiene el 19 % al pagarlos. Cuando se acerque el vencimiento, te lo recordaré para que decidas con tu gestora qué hacer con ese dinero.');
+    return partes.join('\n\n');
+  },
+};
+
+const CALIDAD_RF: Plantilla = {
+  id: 'calidad_renta_fija',
+  pregunta: '¿Qué rating y qué vencimientos tiene mi renta fija?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'renta_fija' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'renta_fija');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'renta_fija')}`;
+    const de = (t: string) => (d.repartos as Obj[]).find((x) => x.tipo === t);
+    const partes: string[] = [];
+    const rating = de('rf_rating');
+    if (rating) {
+      const grado = (rating.filas as Obj[]).filter((x) => ['AAA', 'AA', 'A', 'BBB'].includes(x.etiqueta));
+      partes.push(`Tienes ${eur(rating.total)} en renta fija, según el informe del banco. Por calidad del emisor (rating):`);
+      partes.push(tabla(['Rating', 'Valor', 'Peso'], (rating.filas as Obj[]).filter((x) => Number(x.valor) > 0).map((x) => [x.etiqueta, eur(x.valor), pct(x.peso)]), [1, 2]));
+      if (grado.length) partes.push('De AAA a BBB es lo que se llama «grado de inversión»: emisores con buena capacidad de pago. Por debajo de BBB, más riesgo y más rentabilidad.');
+    }
+    const venc = de('rf_vencimiento');
+    if (venc) {
+      partes.push('Y por cuándo vence:');
+      partes.push(tabla(['Vencimiento', 'Valor', 'Peso'], (venc.filas as Obj[]).map((x) => [x.etiqueta, eur(x.valor), pct(x.peso)]), [1, 2]));
+      partes.push('Cuanto más lejos vence un bono, más se mueve su precio cuando cambian los tipos de interés.');
+    }
+    return partes.join('\n\n');
+  },
+};
+
+
 /** El informe del trimestre en PDF: lo arma el código (`faro/informe`) y la web lo sirve en /api/informe. Aquí, lo esencial y el enlace. */
 export const ENLACE_INFORME = '/api/informe';
 const INFORME: Plantilla = {
@@ -632,9 +820,9 @@ const INFORME: Plantilla = {
   },
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, CITA, INFORME];
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE];
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF];
 const plantillaDeCliente = (id: string) => {
   const m = /^ficha:([A-Z]{2}[A-Z0-9]{9}\d)$/.exec(id);
   if (m) return fichaDe(m[1]!);
@@ -691,6 +879,8 @@ async function turnoFijo(
     rs.set(nombre, r);
     // La misma herramienta en varias carteras: cada una, también por su nombre y cartera («posiciones:lucia»).
     if (typeof entrada.cartera === 'string') rs.set(`${nombre}:${entrada.cartera}`, r);
+    // Varias secciones del informe del banco en un turno: cada una por la suya («informe_del_banco#evolucion»).
+    if (typeof entrada.seccion === 'string') rs.set(`${nombre}#${entrada.seccion}`, r);
   }
   let texto = t.redactar(rs);
   let auditoria = auditar(texto, conv.evidencias);

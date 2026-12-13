@@ -142,3 +142,20 @@ describe('costes, sin modelo', () => {
     expect(reconocerPregunta('¿Qué comisiones tiene el Carmignac?', vale)).toBeNull();
   });
 });
+
+describe('preguntas sobre el informe del banco', () => {
+  it('se reconocen para el cliente B y, sin informe, van al modelo', async () => {
+    const casos: [string, string][] = [
+      ['¿Estoy dentro de mi perfil de riesgo?', 'idoneidad'],
+      ['¿Cumple mi cartera el test de idoneidad?', 'idoneidad'],
+      ['¿Cómo va mi año?', 'mi_anio'],
+      ['¿Cómo ha ido mes a mes?', 'mi_anio'],
+      ['¿Y los mercados?', 'mercado'],
+      ['¿Cuánto tengo en dólares?', 'divisas'],
+      ['¿Cuándo vence mi depósito?', 'depositos'],
+      ['¿Qué rating tiene mi renta fija?', 'calidad_renta_fija'],
+    ];
+    for (const [p, id] of casos) expect(await reconoce('cliente-b', p), p).toBe(id);
+    expect(await reconoce('lucia-m', '¿Cuánto tengo en dólares?')).toBeNull();
+  });
+});

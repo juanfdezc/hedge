@@ -61,9 +61,24 @@ const conCartera = (cartera?: string) => (cartera ? { cartera } : {});
 
 const DEFINICIONES: Record<TipoGrafico, Definicion> = {
   evolucion: {
-    llamadas: (c) => [['evolucion', conCartera(c)]],
+    // Sin extracto, la evolución mes a mes que da el informe del banco (sin cartera, la global).
+    llamadas: (c) => [['evolucion', conCartera(c)], ['informe_del_banco', { seccion: 'evolucion', ...conCartera(c) }]],
     construir(rs, c) {
       const e = ok(rs, 'evolucion', c);
+      const b = e ? null : ok(rs, 'informe_del_banco#evolucion');
+      if (b) {
+        const k = res(rs, 'informe_del_banco#evolucion')!;
+        const ids = b.puntos.map((p: Obj) => (k.ok ? k.cifras.find((x) => x.id.endsWith(`.${p.fecha}.valor`))?.id ?? null : null));
+        if (b.puntos.length < 4 || ids.some((x: string | null) => !x)) return { motivo: 'Hay muy pocos meses para que un gráfico ayude: dilo con palabras.' };
+        return {
+          grafico: {
+            tipo: 'linea', titulo: b.cartera === 'Cartera global' ? 'Cómo ha ido tu cartera este año' : `Cómo ha ido tu ${String(b.cartera).toLowerCase()} este año`, unidad: 'EUR',
+            etiquetas: b.puntos.map((p: Obj) => mesAnio(p.fecha)),
+            series: [{ nombre: 'Valor', cifras: ids }],
+            nota: 'A fin de cada mes, según el informe del banco. El valor incluye las entradas y salidas de dinero.',
+          },
+        };
+      }
       if (!e) return { motivo: fallo(rs, 'evolucion', c) };
       // Con dos o tres puntos, una línea no enseña nada: mejor decirlo con palabras.
       if (e.puntos.length < 4) return { motivo: 'Hay muy pocos meses para que un gráfico ayude: dilo con palabras.' };
@@ -280,6 +295,7 @@ export async function ejecutarGrafico(entrada: unknown, estado: EstadoGraficos, 
     const r = await ejecutar(nombre, ent);
     rs.set(nombre, r);
     if (typeof ent.cartera === 'string') rs.set(`${nombre}:${ent.cartera}`, r);
+    if (typeof ent.seccion === 'string') rs.set(`${nombre}#${ent.seccion}`, r);
     if (r.ok) cifras.push(...r.cifras);
   }
   const g = construirGrafico(tipo, rs, cartera);
