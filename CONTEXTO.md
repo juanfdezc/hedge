@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (el informe del banco, entero, §7t; rama `feat/informe-entero`; antes, la marca Hedge, §7s). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: los bloques 2 a 4 del análisis de features (§7t); después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (los escenarios del banco y el vigía de señales, §7u; rama `feat/escenarios`; antes, el informe del banco entero, §7t, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: los bloques 3 y 4 del análisis de features (§7c); después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -47,7 +47,8 @@
 | 5o | **Citas con la gestora** (§7q): horas libres de su agenda, pedir cita con tema y modo sin modelo, la gestora confirma o propone otra hora, «Tus citas» y .ics; 21 herramientas del cliente, 15 de la gestora y 239 tests | ✅ con Claude simulado · calendario real (Graph o Google) sin conectar |
 | 5p | **Informe trimestral en PDF** (§7r): `periodo` en el motor y como herramienta, el informe con cada cifra numerada y su nota, auditado entero; tarjeta en «Tu cartera», respuesta fija en el chat y ficha de la gestora; 22 herramientas del cliente y 259 tests | ✅ |
 | 5q | **Hedge** (§7s): la marca nueva en toda la web, el chat y el PDF; verde o naranja; la portada del lienzo en `/`, a escala en el ordenador y ordenada en el móvil | ✅ · en `main` |
-| 5r | **El informe del banco, entero** (§7t): idoneidad, evolución, entradas y salidas, índices, repartos, depósitos y glosario, cada tabla cuadrada; `informe_del_banco` y seis respuestas fijas; 23 herramientas del cliente y 281 tests | ✅ · rama `feat/informe-entero` |
+| 5r | **El informe del banco, entero** (§7t): idoneidad, evolución, entradas y salidas, índices, repartos, depósitos y glosario, cada tabla cuadrada; `informe_del_banco` y seis respuestas fijas; 23 herramientas del cliente y 281 tests | ✅ · en `main` |
+| 5s | **Escenarios y señales** (§7u): los tres escenarios del banco aplicados a la cartera y el vigía de las señales del comité para la gestora; `escenarios_banco` y `vigia_senales`, sin modelo con botón; 24 herramientas del cliente y 291 tests | ✅ · rama `feat/escenarios` |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -103,8 +104,9 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | plan_al_modelo (traspasos primero, simulado, con idoneidad) | ✅ | ❌ | ❌ (en la gestora, sí) | `proponer` |
 | ficha_producto, comparar_productos, costes_cartera (KID; nunca recomienda) | ✅ | ✅ | ✅ | — |
 | huecos_gestor, pedir_cita (solo banca privada; la gestora confirma) | ✅ | ✅ | ✅ | — |
+| escenarios_banco (los del comité, aplicados por clase; solo banca privada) | ✅ | ✅ | ✅ | — |
 
-Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tiene `crear_propuesta`, `derivar_a_gestor`, `mensajes_gestor`, `eventos`, `vision_comite`, `buscar_informes` ni `plan_al_modelo` (`soloBancaPrivada`).
+Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tiene `crear_propuesta`, `derivar_a_gestor`, `mensajes_gestor`, `eventos`, `vision_comite`, `buscar_informes`, `plan_al_modelo` ni `escenarios_banco` (`soloBancaPrivada`).
 | mensajes_gestor | ✅ | ✅ | ✅ | — |
 | derivar_a_gestor | ✅ | ✅ | ✅ | — |
 
@@ -144,6 +146,8 @@ Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tie
 - Plan al modelo de Lucía: traspasar todo el S&P 500 y 5.568 € del MSCI World a Euro Gov y vender 808 € del ETF de semiconductores; fuera del modelo del 54,0 % al 7,0 %, 65,10 € más de IRPF, idóneo.
 
 **Cliente B:** 1.469.797,46 + 547.236,21 + 43.225,26 = 2.060.258,93 €.
+
+**Escenarios y señales:** Lucía, central de +1.889,45 € a +2.283,41 € y adverso de −5.706,32 € a −3.423,79 €; Cliente B, adverso de −162.853,23 € a −97.711,94 €. El yen, a un 0,6 % de su señal (159 frente a 160); el Cliente B tiene 39.245,73 € en yenes.
 
 **Costes (KID):** Lucía paga 44,84 € al año (0,16 %), 13,27 € por el ETF de semiconductores; Diego, 2,49 € por su ETF de energía; Carmignac Sécurité, 1,22 % al año y riesgo 2 de 7.
 
@@ -207,7 +211,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 
 **Antes de la cola (13/12):** el usuario pidió analizar todas las features posibles con los datos del reto y aprobó este orden:
 1. ~~Leer entero el informe del banco~~ hecho (§7t).
-2. Los escenarios del banco aplicados a la cartera (Perspectivas 2027, pp. 3 y 8; sensibilidad a tipos de la nota de renta fija) y un vigía de las señales con umbral (calendario p. 4, comité p. 7) que avisa a la gestora con los clientes afectados y un borrador.
+2. ~~Los escenarios del banco aplicados a la cartera y el vigía de las señales~~ hecho (§7u). Fuera: la sensibilidad a tipos de la nota de renta fija (Hedge no conoce la duración de los fondos).
 3. La fiscalidad útil: borrador para la Renta, plan de pensiones antes del 31/12 (art. 52 LIRPF), pérdidas que aún se pueden compensar (art. 49).
 4. El carril barato: un modelo pequeño que solo enruta a plantillas, respuestas preparadas al llegar un extracto (por lotes) y plantillas que el modelo propone con las preguntas más repetidas.
 Datos de fuera, si hacen falta: BCE (tipos de cambio, €STR), INE (IPC, rentabilidad real), CNMV y la composición de los fondos (solapamiento).
@@ -402,6 +406,15 @@ Decisión §50.
 - Evals nuevos del agente: `informe-idoneidad`, `informe-dolares`, `informe-mercado`.
 - Cliente B: volatilidad 4,28 % (test 7,88 %), 3,9 % en el año, 465.891,25 € fuera del euro, depósito de 250.000,00 € que vence el 23/09/2027.
 
+## 7u. Escenarios del banco y vigía de señales (paso 5s, hecho)
+
+Decisión §51.
+- `datos/ref/escenarios.json`, `senales.json` y `mercado.json`, con su fichero y página. `Datos.escenarios`, `senales` y `mercado`.
+- `src/herramientas/escenarios.ts`: `escenarios_banco` (cliente y gestora, `soloBancaPrivada`, al final de los catálogos) y `vigilar()`, que usa `vigia_senales` en la gestora (`gestor.ts`) y su saludo (`app/gestor/page.tsx`).
+- Plantillas: `escenarios` (cliente, botón y escrita) y `vigia` (gestora, botón). Cifra nueva con unidad `nivel` y `nivel()` en `faro/formato`.
+- Evals nuevos del agente: `escenarios-crisis` y `gestora-senales`.
+- Las tablas del chat tienen menos aire en el móvil (≤480 px).
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -465,4 +478,7 @@ Decisión §50.
 - **Dos cifras que redondean igual:** el auditor tiene que citar la exacta, o el chat no subraya el número («1,9 %» acababa citando 1,91).
 - **Una herramienta que solo sirve a unos clientes** se quita del catálogo de los demás (`soloConInforme`, como `soloBancaPrivada`): el modelo no la llama en balde y el prompt cacheado de los demás no cambia.
 - En el móvil, la cabecera del cliente con tres servicios corta el avatar por la derecha (ya pasaba antes): para la pasada de UI.
+- **Una señal definida como «otra caída del 10 %» está a un 10 % por definición:** el umbral de «cerca» tiene que ser menor que eso.
+- **Dos cifras que valen lo mismo sin signo** (una probabilidad del 25 % y una caída del −25,0 %): el auditor cita la del mismo signo, y el chat solo subraya una cifra entera en su forma exacta.
+- **Una tabla de cuatro columnas con euros no cabe en 375 px** si una celda dice «de … a …»: separa lo peor y lo mejor en columnas.
 

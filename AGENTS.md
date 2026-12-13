@@ -51,7 +51,7 @@ src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fi
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e informe-secciones.ts leen el informe de cartera del banco
                   (posiciones y el resto de secciones, cada tabla cuadrada), preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
-                  consulta.ts, simulacion.ts, gestion.ts e informe-banco.ts; cifras.ts apunta cada cifra con su evidencia
+                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts y escenarios.ts; cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita) y pdf.ts (lo dibuja con pdfkit)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)

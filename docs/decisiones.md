@@ -254,3 +254,30 @@ Formato: fecha · decisión · por qué.
       - bloque 3: la fiscalidad útil (borrador para la Renta, el plan de pensiones antes del 31/12 y las pérdidas que aún se pueden compensar);
       - bloque 4: el carril barato (un modelo pequeño que enruta, respuestas preparadas al llegar un extracto y plantillas que propone el modelo).
 
+51. **Los escenarios del banco y el vigía de señales** (13/12). El bloque 2 del análisis.
+    - **Los datos, en `datos/ref/`, copiados a mano de los PDF con su página:**
+      - `escenarios.json`: los tres escenarios del comité a doce meses (Perspectivas 2027, p. 3) con su probabilidad y, para cada clase de activo, el rango que da el banco. En el central, la renta fija del 3 al 4 % (p. 8) y la renta variable de lo que suben sus objetivos para el S&P 500, el Stoxx 600 y el Ibex (p. 8); en el adverso, caídas del 15 al 25 % en bolsa (p. 3). Donde el banco no da cifra (el favorable entero, la renta fija del adverso), solo sus palabras.
+      - `senales.json`: cada riesgo con su señal medible, la respuesta decidida de antemano (calendario, p. 4) y los umbrales del seguimiento del comité (p. 7).
+      - `mercado.json`: el último nivel de cada variable que ha pasado la entidad (el monitor del Pulso Semanal, p. 3). Con un proveedor de datos, la misma forma con el cierre de cada día.
+    - **`escenarios_banco`** (cliente y gestora, solo banca privada): multiplica lo que tiene el cliente en cada clase (del motor, o del reparto por clase del informe del banco) por el rango del banco. No promedia por probabilidad ni suma escenarios: son caminos posibles. La renta variable de la discrecional del Cliente B incluye la exposición de sus derivados, que el banco compensa con «Otros»: se aplica a la exposición y se dice.
+    - **`vigia_senales`** (gestora): cada señal frente al último nivel. Dice si está cruzada, cerca (a menos de un 5 %) o lejos, y cuánto le falta. De las cruzadas o cerca, qué clientes tocan, por los temas de §36 o por la divisa del informe del banco (el yen), y qué hacer según el servicio. Con `hipotesis`, lo mismo para un nivel que plantee la gestora («¿y si el Brent pasa de 110?»). Nunca ejecuta: la señal convoca un comité del banco, que decide.
+    - Cerca es un 5 % y no un 10 %, porque la señal del S&P 500 es «otra caída del 10 %»: con el 10 % estaría siempre cerca.
+    - **Sin modelo:**
+      - el cliente pregunta «¿Qué podría pasar con mi cartera en 2027?» (botón y escrita: «¿y si hay una crisis?», «¿cuánto podría perder?»);
+      - la gestora pregunta «¿Cómo están las señales del comité?»;
+      - su saludo dice qué señal está cerca o cruzada, sin cifras.
+    - **Cifra nueva, `nivel`:** un nivel de mercado en su unidad (92,92 $, 159 yenes), que no es ni euros ni porcentaje. `nivel()` en `faro/formato` la escribe igual en el texto, el chat y el PDF.
+    - **El auditor y el chat, con cifras que se leen igual:**
+      - si dos cifras valen lo mismo sin signo, el auditor cita la que tiene su signo («−25,0 %» es la caída, no la probabilidad del 25 %);
+      - en el chat, una cifra entera («25») solo se subraya en su forma exacta, para que el «25 %» de una probabilidad no se lo lleve un −25,0 %.
+    - **Fuera, por ahora:**
+      - la sensibilidad a tipos de la nota de renta fija (p. 5): son carteras ilustrativas con duraciones supuestas, y Hedge no conoce la duración de los fondos del cliente;
+      - el borrador para cada cliente afectado: lo escribe el modelo cuando la gestora lo pide, con `borrador_respuesta`.
+    - Cifras de referencia:
+      - Lucía, central: de +1.889,45 € a +2.283,41 € (+6,5 % a +7,9 %);
+      - Lucía, adverso: de −5.706,32 € a −3.423,79 €;
+      - Cliente B, adverso: de −162.853,23 € a −97.711,94 €;
+      - el yen está a un 0,6 % de su señal (159 frente a 160) y el Cliente B tiene 39.245,73 € en yenes;
+      - el Brent, a un 13,0 %.
+      `VERSION_PLANTILLAS = '2026-12-13.f3'` y `VERSION_INTENCION = '2026-12-13.i6'`.
+
