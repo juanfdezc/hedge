@@ -393,6 +393,7 @@ const PISTAS: [RegExp, string][] = [
   [/^(que tal|como) (van|va|estan|esta) (mis inversiones|mi dinero|mis ahorros|lo mio)$/, 'como_voy'],
   [/^(que|cuanto) (comisiones|gastos) (me|pago|estoy)/, 'costes'],
   [/^(quien|que cliente|a quien) (me necesita|necesita algo|tengo que llamar hoy)/, 'atencion'],
+  [/(que tengo|como tengo|mi semana|por quien empiezo).*(esta semana|semana|el lunes)|^por quien empiezo/, 'semana'],
   [/^(cuanto|que) tengo en (dolares|otras monedas|otras divisas)$/, 'divisas'],
   [/^(acerte|me equivoque|lo hice bien|lo hice mal) (al meter|metiendo|al poner|poniendo) (el|mi) dinero/, 'momento'],
 ];

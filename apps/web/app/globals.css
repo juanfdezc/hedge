@@ -463,6 +463,25 @@ button { font-family: inherit; }
 }
 .boton-cabeza { min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--linea); background: #fff; font-size: 13px; font-weight: 500; color: var(--tinta); cursor: pointer; }
 .boton-cabeza:hover { background: var(--suave); }
+/* «Tu semana» (decisión 63): el lunes de la gestora, una tarjeta por cliente en el orden del código. */
+.tu-lunes { display: flex; flex-direction: column; gap: 12px; }
+.lista-lunes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lista-lunes > li { border-radius: 26px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.cabeza-lunes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cabeza-lunes b { font-size: 17px; }
+.cabeza-lunes .etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.orden-lunes { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tinta); color: #fff; font: 600 13px var(--fuente-mono), monospace; flex: none; }
+.etiqueta-lunes { font-size: 11px; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 10px; background: var(--suave); color: var(--gris); }
+.etiqueta-lunes.urgente { background: var(--naranja-claro); color: #7A2E0A; }
+.etiqueta-lunes.memoria { background: #fdecee; color: #a32335; }
+.etiqueta-lunes.perfil { background: #fde8f1; color: #a3245f; }
+.nota-lunes { margin: 0; font-size: 15px; line-height: 1.55; }
+.cifra-lunes { font-weight: 600; white-space: nowrap; text-decoration: underline dotted var(--acento); text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: help; }
+.pie-lunes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.pie-lunes small { font-size: 12px; color: var(--gris); flex: 1 1 240px; }
+.pie-lunes .boton { min-height: 40px; font-size: 14px; }
+.resto-lunes { margin: 0 4px; font-size: 14px; color: var(--gris); }
+
 .titulo-seccion { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 8px 4px 0; }
 .titulo-seccion h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .titulo-seccion span { font-size: 13px; color: var(--gris); }

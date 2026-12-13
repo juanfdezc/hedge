@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo } from 'faro/agente';
-import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta } from 'faro/herramientas';
+import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
+import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados } from 'faro/lunes';
 import { registrarCliente } from './sesion';
 
 /**
@@ -32,6 +33,8 @@ interface Estado {
   novedades?: (Novedad & { cuando: string })[];
   /** Las preguntas que Hedge aprende: el enrutador las propone y la entidad las aprueba en Fuentes. */
   frases?: FrasesAprendidas;
+  /** El lunes de cada gestora (decisión 63): lo prepara de noche la API por lotes (pnpm lunes --real). */
+  lunes?: AlmacenLunes;
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -63,6 +66,22 @@ estado.escritas ??= new PlantillasEscritas(resolve(RAIZ, process.env.FARO_ESCRIT
 export const plantillasEscritas = () => estado.escritas!;
 export const fuentes = () => estado.fuentes!;
 export const novedades = () => estado.novedades!;
+// FARO_LUNES cambia la carpeta (por defecto datos/lunes, fuera de git).
+estado.lunes ??= new AlmacenLunes(resolve(RAIZ, process.env.FARO_LUNES ?? 'datos/lunes'));
+
+/**
+ * El lunes de una gestora, al día: el que preparó el lote de la noche (pnpm lunes) con lo que haya cambiado después contado
+ * por el código. Con Claude simulado, si nadie lo ha preparado, se simula la noche con el lote simulado y se guarda.
+ */
+export async function lunesDe(gestor: string, clientes: string[], hoy = new Date().toISOString().slice(0, 10)): Promise<Lunes & { cambiados: string[] }> {
+  const ctx = { datos: await datos(), gestor, clientes, hoy };
+  let guardado = estado.lunes!.leer(gestor, semanaDe(hoy).desde);
+  if (!guardado && process.env.FARO_CLAUDE === 'simulado') {
+    guardado = await lunesDeUnaVez(ctx, lotesSimulados());
+    estado.lunes!.guardar(guardado);
+  }
+  return lunesAlDia(guardado, ctx);
+}
 
 /** Guarda el recibo de una respuesta (en memoria: como mucho los 2.000 últimos). */
 export function guardarRecibo(r: Recibo) {

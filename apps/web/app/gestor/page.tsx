@@ -7,12 +7,13 @@ import { Chat } from '@/components/Chat';
 import { sugerenciasGestora } from 'faro/agente';
 import { Mascota } from '@/components/Mascota';
 import { ParaRevisar, type Tarjeta } from '@/components/ParaRevisar';
+import { TuLunes } from '@/components/TuLunes';
 import { ConsolaGestora, PartesConsola } from '@/components/ConsolaGestora';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
-import { controlesPropios, datos, fuentes, novedades, pausaGeneral } from '@/lib/servidor';
+import { controlesPropios, datos, fuentes, lunesDe, novedades, pausaGeneral } from '@/lib/servidor';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
@@ -77,10 +78,13 @@ export default async function Gestor() {
   const bienvenida = await resumenDeEntrada({ carteras, revisar: tarjetas.length, sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias), memoria: clientes.map((c) => ({ alias: c.alias, ...c.memoria })) });
 
   const nombreDe = (a: string) => usuario(a)?.nombre ?? a;
+  // Su semana (decisión 63): la preparó de noche la API por lotes; lo que cambió después lo cuenta el código.
+  const lunes = await lunesDe(s.usuario, clientesDe(s.usuario)).catch((e) => { console.error('Tu semana:', e); return null; });
   const conMensaje = new Set(abiertos.map((h) => h.cliente));
 
   const hoy = (
     <>
+      {lunes && <TuLunes lunes={lunes} nombres={Object.fromEntries(clientes.map((c) => [c.alias, nombreDe(c.alias)]))} />}
       <ParaRevisar tarjetas={tarjetas} />
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="titulo-seccion">
