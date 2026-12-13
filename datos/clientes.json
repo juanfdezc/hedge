@@ -25,6 +25,14 @@
           "servicioSupuesto": false,
           "movimientos": "datos/ejemplos/Movimientos Pablo R.xlsx"
         }
+      ],
+      "perdidasAnteriores": [
+        {
+          "ejercicio": 2022,
+          "bloque": "ganancias",
+          "importe": "180.00",
+          "fuente": "Declaración de la renta de 2025, saldo pendiente (inventado para la demo, como el resto de Pablo R.)"
+        }
       ]
     },
     {

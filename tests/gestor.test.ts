@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-12)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco', 'escenarios_banco', 'vigia_senales']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-14)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco', 'escenarios_banco', 'vigia_senales', 'borrador_renta', 'cierre_fiscal']);
   });
 });
 
@@ -229,3 +229,14 @@ describe('el vigía de señales del comité (decisión 51)', () => {
   });
 });
 
+
+describe('la Renta de un cliente, para la gestora', () => {
+  it('borrador_renta y cierre_fiscal con el cliente como un campo más; solo de sus clientes', async () => {
+    const r = ok(await ejecutarHerramientaGestor('borrador_renta', { cliente: 'pablo-r' }, ctx({ hoy: '2026-12-13' })));
+    expect((r.datos as any).aDevolver).toBe('20.84');
+    const c = ok(await ejecutarHerramientaGestor('cierre_fiscal', { cliente: 'lucia-m' }, ctx({ hoy: '2026-12-13' })));
+    expect(c.cifras.find((x) => x.id.endsWith('IE0007472115.ahorro'))?.valor).toBe('23.22');
+    const otro = await ejecutarHerramientaGestor('borrador_renta', { cliente: 'diego-s' }, ctx());
+    expect(otro.ok).toBe(false);
+  });
+});

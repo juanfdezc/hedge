@@ -61,10 +61,11 @@ export function textoEvidencia(e: Evidencia): string {
     return `${e.fichero} · fila${e.filas.length > 1 ? 's' : ''} ${f}`;
   }
   if (e.tipo === 'pdf') return `${e.fichero} · p. ${e.pagina}`;
-  return e.tipo === 'norma' ? e.texto : `supuesto: ${e.texto}`;
+  return e.tipo === 'norma' ? e.texto : e.tipo === 'entidad' ? `dato de la entidad: ${e.texto}` : `supuesto: ${e.texto}`;
 }
 
 export const excel = (fichero: string, filas: number[]): Evidencia => ({ tipo: 'excel', fichero, filas: [...new Set(filas)].sort((a, b) => a - b) });
 export const pdf = (fichero: string, pagina: number): Evidencia => ({ tipo: 'pdf', fichero, pagina });
 export const norma = (texto: string): Evidencia => ({ tipo: 'norma', texto });
 export const supuesto = (texto: string): Evidencia => ({ tipo: 'supuesto', texto });
+export const entidad = (texto: string): Evidencia => ({ tipo: 'entidad', texto });

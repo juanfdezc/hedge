@@ -14,7 +14,9 @@ export type Evidencia =
   | { tipo: 'excel'; fichero: string; filas: number[] }
   | { tipo: 'pdf'; fichero: string; pagina: number }
   | { tipo: 'norma'; texto: string }
-  | { tipo: 'supuesto'; texto: string };
+  | { tipo: 'supuesto'; texto: string }
+  /** Un dato que pasa la entidad sin documento que enseñar (lo pendiente de la última declaración del cliente). */
+  | { tipo: 'entidad'; texto: string };
 
 /** Una cifra que el agente puede decir. El auditor rechaza cualquier número del texto que no esté aquí. */
 export interface Cifra {
@@ -40,6 +42,22 @@ export interface CarteraInfo {
   servicioSupuesto: boolean;
   /** Sus datos vienen de un informe de cartera del banco con más secciones (informe_del_banco). */
   conInforme?: boolean;
+  /** Tiene extracto de movimientos: se conocen sus ventas, sus costes y sus rendimientos (lo fiscal). */
+  conMovimientos?: boolean;
+}
+
+/**
+ * Un saldo negativo de la base del ahorro que queda de años anteriores, según la última declaración del cliente. Lo pasa la
+ * entidad (no está en ningún extracto): sin él, Hedge no sabe si hay pérdidas antiguas que compensar.
+ */
+export interface PerdidaAnterior {
+  /** Año en que se generó. */
+  ejercicio: number;
+  bloque: 'ganancias' | 'rendimientos';
+  /** Lo que queda por compensar, en positivo («412.30»). */
+  importe: string;
+  /** De dónde lo sabe la entidad («Declaración de la renta de 2025»). */
+  fuente: string;
 }
 
 /** Lo que las herramientas saben del cliente. Sin nombre: solo viaja el alias. */
@@ -58,6 +76,7 @@ export interface FichaCliente {
   /** Sin valor: banca_privada. */
   canal?: Canal;
   carteras: CarteraInfo[];
+  perdidasAnteriores?: PerdidaAnterior[];
 }
 
 export const porSuCuenta = (f: Pick<FichaCliente, 'canal'>) => f.canal === 'por_su_cuenta';
@@ -429,6 +448,8 @@ export interface Herramienta<E extends z.ZodType = z.ZodType> {
   soloBancaPrivada?: boolean;
   /** Solo para clientes con un informe de cartera del banco: a los demás no se les ofrece (ahorra tokens y llamadas inútiles). */
   soloConInforme?: boolean;
+  /** Solo para clientes con alguna cartera con movimientos: sin ventas ni cobros no hay nada fiscal que calcular. */
+  soloConMovimientos?: boolean;
   ejecutar(entrada: z.infer<E>, ctx: ContextoResuelto): Promise<Omit<Extract<ResultadoHerramienta, { ok: true }>, 'ok' | 'herramienta'>>;
 }
 

@@ -13,6 +13,7 @@ import { cuandoTexto, MODOS } from './agenda';
 import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { informeDelBanco } from './informe-banco';
 import { escenariosBanco, vigilar } from './escenarios';
+import { borradorRenta, cierreFiscal } from './renta';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
@@ -85,6 +86,8 @@ const envueltas = DEL_CLIENTE.map(envolver);
 /** Añadidas después: al final del catálogo, para no romper la caché del prompt. */
 const informeDelBancoCliente = envolver(informeDelBanco);
 const escenariosCliente = envolver(escenariosBanco);
+const rentaCliente = envolver(borradorRenta);
+const cierreCliente = envolver(cierreFiscal);
 
 const misClientes = herramienta({
   nombre: 'mis_clientes',
@@ -706,7 +709,7 @@ const misCitas = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

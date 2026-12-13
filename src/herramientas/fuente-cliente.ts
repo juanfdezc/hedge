@@ -43,6 +43,7 @@ export class FuentesCliente {
         : 'El informe de tu cartera que manda el banco.';
       case 'norma': return `Lo que dice la ley: ${e.texto}.`;
       case 'supuesto': return `Estimación de Hedge: ${e.texto.replace(/\.$/, '')}.`;
+      case 'entidad': return `Lo que nos ha pasado tu banco: ${e.texto.replace(/\.$/, '')}.`;
     }
   }
 

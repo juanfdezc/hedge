@@ -17,3 +17,4 @@ export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, 
 export { nombreTrimestre, trimestreDe } from './consulta';
 export { informeDelBanco, SECCIONES_INFORME, type SeccionInforme } from './informe-banco';
 export * from './escenarios';
+export * from './renta';

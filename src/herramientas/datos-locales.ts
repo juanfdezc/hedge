@@ -12,7 +12,7 @@ import { tipoDeFichero } from '../ingesta/tabla';
 import { type AgendaFichero, agendaDeFichero } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
-import type { Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import type { Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
@@ -34,6 +34,7 @@ interface ClienteJson {
   perfilEscala?: string;
   canal?: Canal;
   carteras: CarteraJson[];
+  perdidasAnteriores?: PerdidaAnterior[];
 }
 
 export interface AltaCliente {
@@ -150,7 +151,9 @@ export class DatosLocales implements Datos {
       alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}), ...(c.canal ? { canal: c.canal } : {}),
       carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto, informe: pdf, valoraciones }) => ({
         id, nombre, servicio, servicioSupuesto, ...(pdf || valoraciones?.some((v) => v.secciones) ? { conInforme: true } : {}),
+        ...(this.movs.has(id) ? { conMovimientos: true } : {}),
       })),
+      ...(c.perdidasAnteriores?.length ? { perdidasAnteriores: c.perdidasAnteriores } : {}),
     };
   }
 

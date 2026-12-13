@@ -573,8 +573,8 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
 
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
-      // informe_del_banco y escenarios_banco van detrás de todas.
-      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => n !== 'informe_del_banco' && n !== 'escenarios_banco');
+      // informe_del_banco, escenarios_banco y las de la Renta van detrás de todas.
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal'].includes(n));
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
       expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
@@ -703,6 +703,65 @@ describe('escenarios_banco: los escenarios del banco aplicados a la cartera (dec
   it('no existe para quien invierte por su cuenta', async () => {
     const r = await llamar('diego-s', 'escenarios_banco');
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('la Renta, con todas las carteras juntas (LIRPF arts. 49 y 52)', () => {
+  const hoy = '2026-12-13';
+
+  it('borrador_renta de Lucía: las ventas del año, el traspaso que no se declara y la cuota de referencia', async () => {
+    const r = ok(await llamar('lucia-m', 'borrador_renta', {}, { hoy }));
+    expect(valor(r, 'renta.2026.saldo_ventas')).toBe('850.59');
+    expect(valor(r, 'renta.2026.cuota')).toBe('161.61');
+    expect(valor(r, 'renta.2026.diferencial')).toBe('161.61');
+    expect(valor(r, 'renta.2026.lucia.venta.49.resultado')).toBe('894.01');
+    // La venta del S&P 500 pierde 8,07 €, pero no cuenta este año por la recompra (art. 33.5.g).
+    expect(valor(r, 'renta.2026.lucia.venta.28.computable')).toBe('0.00');
+    expect(valor(r, 'renta.2026.lucia.diferidas')).toBe('8.07');
+    expect((r.datos as any).traspasosNoSeDeclaran).toHaveLength(1);
+    expect(r.avisos.join(' ')).toMatch(/ETF y ETC no llevan retención/);
+    expect(r.avisos.join(' ')).toMatch(/no ha pasado si te quedan pérdidas/);
+  });
+
+  it('borrador_renta de Pablo: resta lo que quedaba de 2022 y le devuelven lo retenido', async () => {
+    const r = ok(await llamar('pablo-r', 'borrador_renta', {}, { hoy }));
+    expect(valor(r, 'renta.2026.saldo_ventas')).toBe('155.59');
+    expect(valor(r, 'renta.2026.aplicado.2022.ganancias.ganancias')).toBe('-155.59');
+    expect(valor(r, 'renta.2026.base')).toBe('0.00');
+    expect((r.datos as any).aDevolver).toBe('20.84');
+    // Los 24,41 € que sobran de 2022 valen hasta la Renta de 2026: cuatro años (art. 49.1.b).
+    expect((r.datos as any).paraAniosSiguientes).toEqual([{ deAnio: 2022, de: 'ganancias y pérdidas', importe: '24.41', ultimoAnio: 2026 }]);
+    expect(cifra(r, 'renta.2026.queda.2022.ganancias').evidencias[0]).toMatchObject({ tipo: 'entidad' });
+  });
+
+  it('cierre_fiscal: lo que bajaría el impuesto vendiendo lo que va en pérdidas, y el plan de pensiones por tramos', async () => {
+    const l = ok(await llamar('lucia-m', 'cierre_fiscal', {}, { hoy }));
+    expect(valor(l, 'cierre.2026.dias')).toBe('18');
+    // Euro Gov pierde 122,22 €: al 19 % de su tramo, 23,22 € menos de impuesto.
+    expect(valor(l, 'cierre.2026.lucia.IE0007472115.latente')).toBe('-122.22');
+    expect(valor(l, 'cierre.2026.lucia.IE0007472115.ahorro')).toBe('23.22');
+    expect(valor(l, 'cierre.2026.plan.limite')).toBe('1500.00');
+    expect(['0', '1', '2', '3', '4', '5'].map((i) => valor(l, `cierre.2026.plan.tramo${i}.ahorro`))).toEqual(['142.50', '180.00', '225.00', '277.50', '337.50', '367.50']);
+    expect(l.avisos.join(' ')).toMatch(/no recomienda vender ni aportar/);
+    const p = ok(await llamar('pablo-r', 'cierre_fiscal', {}, { hoy }));
+    expect((p.datos as any).caducanEl31).toEqual([{ deAnio: 2022, de: 'ganancias y pérdidas' }]);
+    expect(valor(p, 'cierre.2026.margen')).toBe('24.41');
+  });
+
+  it('el ETF de Diego lleva la comisión de venta supuesta en su fuente', async () => {
+    const d = ok(await llamar('diego-s', 'cierre_fiscal', {}, { hoy }));
+    expect(cifra(d, 'cierre.2026.diego.IE00BKM4GZ66.latente').evidencias.some((e) => e.tipo === 'supuesto')).toBe(true);
+  });
+
+  it('sin movimientos no se ofrece, y el gestor puede apagarla', async () => {
+    const nombres = catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre);
+    expect(nombres).not.toContain('borrador_renta');
+    expect(nombres).not.toContain('cierre_fiscal');
+    const b = await llamar('cliente-b', 'borrador_renta', {}, { hoy });
+    expect(b.ok).toBe(false);
+    const sin = await llamar('lucia-m', 'cierre_fiscal', {}, { hoy, controles: { fiscalidad: false } });
+    expect(sin.ok).toBe(false);
+    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre).slice(-2)).toEqual(['borrador_renta', 'cierre_fiscal']);
   });
 });
 
