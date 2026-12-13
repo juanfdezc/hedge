@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la mañana (el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la mañana (el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -51,6 +51,7 @@
 | 5s | **Escenarios y señales** (§7u): los tres escenarios del banco aplicados a la cartera y el vigía de las señales del comité para la gestora; `escenarios_banco` y `vigia_senales`, sin modelo con botón; 24 herramientas del cliente y 291 tests | ✅ · en `main` |
 | 5t | **La Renta y el cierre del año** (§7v): pérdidas de años anteriores en el motor (art. 49), `borrador_renta` y `cierre_fiscal` con todas las carteras juntas, plan de pensiones por tramos (arts. 52 y 63.1), sin modelo con botón; 26 herramientas del cliente y 309 tests | ✅ · en `main` |
 | 5u | **El carril barato** (§7w): un modelo pequeño elige la respuesta fija que contesta lo escrito con otras palabras, la gestora aprueba lo aprendido y después va sin modelo; «Mientras no mirabas» cuenta cada movimiento nuevo del extracto con su fila; evals del enrutador; 318 tests | ✅ con el enrutador simulado · rama `feat/carril-barato` · ⏳ `pnpm evals --enrutador --real` |
+| 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -450,6 +451,15 @@ Decisión §53.
 - `movimientos` apunta cada importe con su fila (`movimientos.fila.<n>`); el auditor, entre cifras empatadas, cita una que el texto aún no ha citado.
 - Evals: `evals/enrutador.ts`, `pnpm evals --enrutador` (simulado: 12/25, ninguna mal elegida; solo prueba el arnés) y `--real` (Haiku; gasta céntimos, lo lanza el usuario).
 - Revisado en la web (ordenador y 375 px): «¿Qué tal van mis inversiones?» sale fija por el enrutador, se aprueba en Fuentes, la gestora recibe «¿Quién me necesita hoy?» fija y Ana ve sus dos traspasos nuevos, cada uno con su fila.
+
+## 7x. El color de GPTadvisor (paso 5v, hecho)
+
+Decisión §54.
+- Tercer tema `gptadvisor` en `html[data-tema]`: acento violeta `#6a4ff0`, degradados rosa → violeta → cian, noche `#0a0c16`. Verde sigue por defecto.
+- `globals.css` (variables), `TemaMarca.tsx` (tres colores; en el móvil el compacto se estrecha), `layout.tsx` (lo pone antes de pintar), `Mascota.tsx` (`hz-gptadvisor`) y `Portada.tsx`.
+- Portada: el tercer tema en `T` del lienzo y una regla por tema en `scripts/portada-desde-lienzo.py` (`TEMAS_WEB`). El informe en PDF sigue en verde.
+- Lienzo de las tres opciones: https://claude.ai/artifact/Rb3XWXMmWdh5DbGoVLnsgR
+- Visto en la consola de la gestora (sin relación con esto): React avisa de dos hijos con la misma clave en una tarjeta de «Para revisar» de Ana P. («Extracto nuevo con 2 movimientos.» dos veces).
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 

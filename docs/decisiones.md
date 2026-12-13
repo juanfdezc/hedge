@@ -335,3 +335,11 @@ Formato: fecha · decisión · por qué.
     - Configuración: `FARO_ENRUTADOR=no` lo apaga en la web, `FARO_MODELO_ENRUTADOR` cambia el modelo y `pnpm chat --sin-enrutador` lo apaga en el chat de terminal. El Claude simulado tiene su enrutador de palabras clave para probar la web sin API.
     - **Evals** (`evals/enrutador.ts`, `pnpm evals --enrutador [--real]`): 16 preguntas con otras palabras que tienen respuesta fija y 9 que no (con una parte de más, temas que no hay, consejo, una inyección, otro cliente). Cuenta aparte las **mal elegidas** (inaceptables) y las **perdidas** (solo cuestan más). Con Haiku de verdad gasta céntimos y el informe dice cuánto; lo lanza el usuario.
     `VERSION_ENRUTADOR = '2026-12-13.e1'` y `VERSION_PLANTILLAS = '2026-12-13.f5'`.
+
+54. **Un tercer color: el de GPTadvisor** (13/12). El usuario pidió ver la portada con los colores de gptadvisor.com y, después de comparar las tres opciones en un lienzo, añadirlo a la web.
+    - **Qué colores:** los de su web, leídos de su CSS: tinta `#0e1020` y fondo `#f6f6fa` (ya eran los de Hedge), violeta `#6a4ff0`, rosa `#d33d82` y cian `#0a8fbe`, y su noche `#0a0c16` con texto `#a2a7c4`. El acento es el violeta; los degradados van rosa → violeta → cian, como su firma.
+    - **Es un tercer tema, no sustituye a ninguno:** verde sigue siendo el de por defecto y naranja la alternativa. Va en `<html data-tema="gptadvisor">`, se guarda en `localStorage` (`hedge-tema`) como los otros y el selector (`TemaMarca`, y el de la portada) tiene tres colores. Hedge se pinta con su degradado (`hz-gptadvisor`).
+    - **La portada sale del lienzo**, como siempre: `T` del lienzo tiene el tercer tema y `scripts/portada-desde-lienzo.py` genera una regla por tema (`TEMAS_WEB`), sin tocar a mano `components/landing/`.
+    - En el móvil, el selector compacto se estrecha para que la cabecera siga cabiendo con tres colores.
+    - Fuera: el informe en PDF sigue en verde (se genera en el servidor, sin saber qué color eligió el cliente).
+    - Lienzo de las tres opciones: https://claude.ai/artifact/Rb3XWXMmWdh5DbGoVLnsgR

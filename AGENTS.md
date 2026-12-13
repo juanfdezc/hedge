@@ -6,7 +6,7 @@ Instrucciones para cualquier agente de código (Claude Code, Codex, Cursor…) q
 
 ## Qué es
 
-Faro (de cara al usuario, **Hedge**: un seto con ojos, en verde o naranja) es un agente para que un cliente de banca privada, y su gestor, hablen con su cartera de inversión. Es el reto de incorporación de GPTadvisor y se entrega el 17/12/2026.
+Faro (de cara al usuario, **Hedge**: un seto con ojos, en verde, naranja o con los colores de GPTadvisor) es un agente para que un cliente de banca privada, y su gestor, hablen con su cartera de inversión. Es el reto de incorporación de GPTadvisor y se entrega el 17/12/2026.
 Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`docs/decisiones.md`](docs/decisiones.md). Cómo entran los datos: [`docs/datos.md`](docs/datos.md).
 
 ## Reglas que no se rompen
