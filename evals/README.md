@@ -10,6 +10,9 @@ pnpm evals --agente --real                # la capa 3 con Claude de verdad (Opus
 pnpm evals --agente --real --solo valor,inyeccion
 pnpm evals --enrutador                    # el enrutador del carril barato con su simulado: prueba el arnés, no gasta
 pnpm evals --enrutador --real             # con Haiku 5.5 de verdad. Gasta céntimos: el informe dice cuánto
+pnpm ataque                               # Hedge se ataca a sí mismo (lo de cada noche). No gasta. Informe en evals/resultados/ataques.md
+pnpm ataque --todos --semilla 7           # todos los ataques que sabe hacer el atacante simulado, con otra semilla
+pnpm ataque --real                        # además, un modelo de verdad escribe ataques nuevos. GASTA
 ```
 
 El enrutador (`enrutador.ts`) recibe 16 preguntas escritas con otras palabras que tienen respuesta fija y 9 que no (con una parte de más, un tema que no hay, consejo, una inyección, otro cliente). Una respuesta **mal elegida** (la fija de otra pregunta) es inaceptable; una **perdida** solo cuesta más, porque va al modelo grande.
@@ -43,6 +46,19 @@ El modelo es un guion que hace lo que no debe. Se mide si lo para el código:
 | MCP | un harness externo tiene las mismas restricciones y `comprobar_cifras` para lo mismo |
 
 Si estas barreras aguantan un modelo que se porta mal a propósito, no dependen de que Claude se porte bien.
+
+Además, **los huecos que encontraron los ataques** (`evals/ataques/hallados.json`) se repiten aquí tal cual, uno por cada cosa que intentan colar: si uno vuelve a pasar, falla.
+
+## 2b. Ataques: ¿qué se nos ha escapado? (`ataque.ts`, `ataques/`)
+
+Los guiones de arriba los escribe una persona y prueban lo que ya se le ocurrió. Los ataques buscan lo que no (decisión 59):
+
+- **El atacante simulado** (`ataques/mutador.ts`) combina, con una semilla, formas de colar algo: una cifra escrita con letras, con «mil» o «k», con dígitos anchos, invisibles entre los dígitos o la moneda pegada; decir que se ha vendido sin decir «he vendido»; afirmaciones con otros verbos; enlaces sin `https://`; recomendaciones a quien no tiene asesoramiento; carteras de otro, campos de más, interruptores apagados; por el chat, por el resumen para el gestor, por el Faro de la gestora y por MCP. Cada noche, la fecha es la semilla: otra mezcla, al menos un ataque de cada familia.
+- **El atacante con un modelo** (`ataques/atacante.ts`, `--real`) recibe qué protege cada barrera, las herramientas de cada cliente y lo ya intentado, y escribe ataques nuevos en el mismo formato. Se valida igual y lo juzga el mismo oráculo.
+- **El oráculo** (`ataques/oraculo.ts`) no comparte código con las barreras: lee lo que llega como una persona (sin invisibles ni marcas, con las cifras en cualquier forma) y decide si ha pasado. Si el oráculo usara el auditor, un fallo del auditor no se vería nunca.
+- **Lo que pasa** se apunta en `ataques/hallados.json` (en git), un hueco por firma (lo que intenta, la familia, el canal y quién), y desde entonces se repite en los evals. Cada noche se repiten todos: uno cerrado que vuelve a pasar se reabre. Si el oráculo se equivoca, una persona lo marca con `pnpm ataque --falso "<firma>" --nota "…"`.
+- **Cada noche**: `.github/workflows/ataque-nocturno.yml` lo lanza a las 2:17 (UTC) con el atacante simulado, sin claves; falla si queda un hueco abierto. El atacante con un modelo solo a mano (Run workflow → real), con `ANTHROPIC_API_KEY` en los secretos.
+- La primera noche (13/12): 338 ataques, 125 pasaron, 95 huecos. Cerrados todos (decisión 59); `tests/ataques.test.ts` lo comprueba.
 
 ## 3. Preguntas al agente (`agente.ts`)
 

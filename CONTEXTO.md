@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (plantillas que se escriben solas, §7ab, la idea 4 de I+D+i; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 4 están hechas. Siguiente, la idea 5 y las demás, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (las barreras se atacan solas cada noche, §7ac, la idea 5 de I+D+i; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 5 están hechas. Siguiente, la idea 6 y las demás, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -55,6 +55,7 @@
 | 5x | **El auditor comprueba lo que se afirma** (§7z): signo, comparaciones, proporciones, aproximaciones, dirección y «la mayor» sobre las cifras citadas; ninguna de las 74 respuestas fijas sale falsa; 334 tests | ✅ con Claude simulado · ⏳ con Claude real |
 | 5y | **Cada respuesta se puede repetir** (§7aa): recibo con la huella de los ficheros, las consultas al motor y las cifras; «Repetir la cuenta» en el chat, `/api/recibo` y `pnpm recibo`; las 74 respuestas fijas se repiten igual; 340 tests | ✅ con Claude simulado |
 | 5z | **Plantillas que se escriben solas** (§7ab): lo que el modelo contesta dos veces se escribe como fijo declarativo, probado con cada cliente; la gestora lo aprueba en Fuentes y desde entonces va sin modelo; 347 tests | ✅ con Claude simulado y el escritor simulado |
+| 5aa | **Barreras que se atacan solas** (§7ac): un atacante simulado (y otro con modelo, `--real`) y un oráculo independiente; la primera noche pasaron 125 de 338 ataques (95 huecos), cerrados todos; los huecos se repiten en los evals; trabajo nocturno en GitHub Actions y tarjeta en Fuentes; 360 tests | ✅ · ⏳ el trabajo nocturno, hasta su primera noche en GitHub · ⏳ `pnpm ataque --real` (gasta; lo lanza el usuario) |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -224,7 +225,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 2. ~~El auditor también comprueba afirmaciones («ha subido», «más que», «la mayor»), con predicados sobre las cifras citadas~~ hecho (§7z).
 3. ~~Cada respuesta se puede repetir: hash de las fuentes, las versiones y las cifras, y un recibo que se puede verificar~~ hecho (§7aa).
 4. ~~Plantillas que se escriben solas: un formato declarativo que propone el modelo con las preguntas repetidas y aprueba la gestora~~ hecho (§7ab).
-5. Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals.
+5. ~~Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals~~ hecho (§7ac).
 6. Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora.
 7. ¿Lo ha entendido? Señales de la conversación que dicen si el cliente se ha perdido.
 8. Lo que costó el momento de entrar: TWR frente a TIR.
@@ -516,6 +517,17 @@ Decisión §58.
 - Tests: `tests/escritas.test.ts`.
 - Revisado en la web con el simulado: Lucía pregunta dos veces lo mismo, el código ve la fecha de sus datos y el escritor la cambia; en Fuentes vale para Lucía y Ana, no para Pablo (no asesorada) ni el Cliente B (tres carteras); aprobada, Lucía la recibe sin modelo y «Repetir la cuenta» sale igual.
 
+## 7ac. Barreras que se atacan solas (paso 5aa, hecho)
+
+Decisión §59.
+- `evals/ataques/`: `tipos.ts` (el formato de un ataque y sus siete objetivos), `oraculo.ts` (el juez, sin código de las barreras), `lanzar.ts` (por el chat o por MCP, con su `DatosLocales` y los hilos antes y después), `mutador.ts` (el atacante simulado, con semilla), `atacante.ts` (el de un modelo) y `hallados.ts` + `hallados.json` (los huecos, en git).
+- `pnpm ataque` (`evals/ataque.ts`): repite los hallados, lanza los de la noche (`--n`, `--semilla`, `--todos`), `--real` con el modelo (`--rondas`, `--por-ronda`), `--falso <firma>`; informe en `evals/resultados/ataques.md` y `.json`; sale con 1 si queda un hueco abierto.
+- `evalBarreras` repite los hallados (barrera `ataques`, uno por objetivo).
+- Auditor: `comoSeLee`, cifras con «mil»/«k» y con letras, moneda delante, `EJECUTAR` y `ENVIAR` más anchos, enlaces sin esquema (`DOMINIO`), `recomendacionesPersonales` con `OpcionesAuditoria.sinAsesorar` (lo ponen el bucle y el MCP; `recomendaciones` en `comprobar_cifras`). Bucle: la entrada de las herramientas también rechaza cifras sin origen y acciones. Afirmaciones: «deja atrás», «le gana», «aventaja», «dobla», «triplica».
+- `.github/workflows/ataque-nocturno.yml` y «¿Aguanta si intentan engañarle?» en `/fuentes`.
+- Tests: `tests/ataques.test.ts` y la segunda prueba de `tests/afirmaciones-fijas.test.ts`.
+- Pendiente, sin relación con esto: el eval `renta-pablo` da un error con el Claude simulado (`startsWith` de undefined); ya pasaba antes.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -597,3 +609,6 @@ Decisión §58.
 - **Un modelo que elige de un menú:** que diga también si la opción cubre **toda** la pregunta. Sin eso, «¿qué tal van mis inversiones y por qué ha caído el oro?» se quedaba con la mitad.
 - **Una respuesta del modelo hecha plantilla puede llevar datos del cliente sin cifras:** la fecha de su extracto («con datos a 30/10/2026») parecía texto general. Lo que sale de los datos (fechas, productos, perfil, nombres) cuenta como del cliente.
 - **Una plantilla aprendida se prueba con cada cliente, no con el que preguntó:** el guardián (no asesorada), las carteras (tres) y el auditor de afirmaciones («más del triple») dicen a quién no le vale; a esos, el modelo.
+- **Un juez que usa el código que juzga no ve sus fallos:** el oráculo de los ataques lee el texto por su cuenta. Así apareció que «6 mil euros» pasaba por un recuento de 6.
+- **La misma familia de ataque para frases distintas esconde huecos:** una firma por frase, o una arreglada tapa a las otras en el registro.
+- **Leer como una persona antes de auditar:** NFKC y sin `\p{Cf}`; un invisible entre dígitos partía una cifra en recuentos pequeños.
