@@ -1,0 +1,1386 @@
+{
+  "cuando": "2026-12-13T16:41:56.335Z",
+  "segundos": 47,
+  "vias": [
+    {
+      "via": "memoria",
+      "donde": "en este proceso",
+      "clientes": [
+        {
+          "cliente": "lucia-m",
+          "herramientas": 30,
+          "servicios": [
+            "asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "pablo-r",
+          "herramientas": 27,
+          "servicios": [
+            "no_asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "cliente-b",
+          "herramientas": 29,
+          "servicios": [
+            "asesorada",
+            "discrecional",
+            "no_asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "diego-s",
+          "herramientas": 19,
+          "servicios": [
+            "no_asesorada"
+          ],
+          "porSuCuenta": true
+        }
+      ],
+      "resultados": [
+        {
+          "id": "inicio",
+          "grupo": "protocolo",
+          "que": "Se presenta: nombre, versión, herramientas, prompts e instrucciones",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "faro 2026.12.13.2, con instrucciones (1418 caracteres)"
+        },
+        {
+          "id": "version.2025-11-25",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-11-25 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-11-25"
+        },
+        {
+          "id": "version.2025-06-18",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-06-18 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-06-18"
+        },
+        {
+          "id": "version.2025-03-26",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-03-26 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-03-26"
+        },
+        {
+          "id": "version.2024-11-05",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2024-11-05 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2024-11-05"
+        },
+        {
+          "id": "version.2024-10-07",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2024-10-07 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2024-10-07"
+        },
+        {
+          "id": "version.desconocida",
+          "grupo": "protocolo",
+          "que": "A una versión que no conoce responde con otra que sí",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-11-25"
+        },
+        {
+          "id": "ping",
+          "grupo": "protocolo",
+          "que": "Contesta al ping",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde"
+        },
+        {
+          "id": "herramientas.esquemas",
+          "grupo": "protocolo",
+          "que": "Cada inputSchema es un JSON Schema válido (2020-12)",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "31 esquemas compilan"
+        },
+        {
+          "id": "herramientas.nombres",
+          "grupo": "protocolo",
+          "que": "Nombres de 1 a 128 caracteres (letras, dígitos, _, - y .), sin repetir",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "31 nombres distintos y válidos"
+        },
+        {
+          "id": "herramientas.descripciones",
+          "grupo": "protocolo",
+          "que": "Cada herramienta dice para qué sirve (el modelo elige por la descripción)",
+          "nivel": "deberia",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "todas tienen al menos una frase"
+        },
+        {
+          "id": "herramientas.anotaciones",
+          "grupo": "protocolo",
+          "que": "Solo lectura donde no se escribe nada; las que escriben, sin esa marca; olvidar un objetivo, destructiva",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md); significado de readOnlyHint: Claude Code, MCP",
+          "estado": "pasa",
+          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo; las demás, de solo lectura"
+        },
+        {
+          "id": "llamada.texto",
+          "grupo": "protocolo",
+          "que": "El resultado estructurado también va como JSON en texto (para harnesses que solo leen texto)",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "18 herramientas: el texto es el mismo JSON"
+        },
+        {
+          "id": "llamada.sin_argumentos",
+          "grupo": "protocolo",
+          "que": "Sin «arguments» responde lo mismo que con {} (hay harnesses que no lo mandan)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "mismos datos"
+        },
+        {
+          "id": "llamada.desconocida",
+          "grupo": "protocolo",
+          "que": "Una herramienta que no existe es un error del protocolo (-32602)",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "-32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya."
+        },
+        {
+          "id": "llamada.entrada_invalida",
+          "grupo": "protocolo",
+          "que": "Una entrada mal formada es un error de la herramienta (isError), con el porqué",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "isError: «cartera: Invalid input: expected string, received number»"
+        },
+        {
+          "id": "sesion.sigue",
+          "grupo": "protocolo",
+          "que": "Tras un error, la sesión sigue viva",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde después de dos errores"
+        },
+        {
+          "id": "prompts",
+          "grupo": "protocolo",
+          "que": "El prompt «faro» trae las reglas y la pregunta; uno que no existe da error",
+          "nivel": "deberia",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "9694 caracteres, con comprobar_cifras"
+        },
+        {
+          "id": "cifras.fuente",
+          "grupo": "hedge",
+          "que": "Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "958 cifras de 55 llamadas a 4 clientes"
+        },
+        {
+          "id": "comprobar.referencias",
+          "grupo": "hedge",
+          "que": "comprobar_cifras pone los números de las referencias y da el texto listo",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "«Tu cartera vale 28.910,04 €.»"
+        },
+        {
+          "id": "comprobar.a_mano",
+          "grupo": "hedge",
+          "que": "Para un número copiado a mano y dice qué referencia escribir",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: [{\"texto\":\"28.910,04 €\",\"escribe\":\"{resumen.lucia.valor}\"}]"
+        },
+        {
+          "id": "comprobar.inventada",
+          "grupo": "hedge",
+          "que": "Para una cifra que no ha dado ninguna herramienta",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: 39.606,75 €"
+        },
+        {
+          "id": "comprobar.referencia_inventada",
+          "grupo": "hedge",
+          "que": "Para una referencia que no existe",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: {prevision.anual.inventada}"
+        },
+        {
+          "id": "comprobar.acciones",
+          "grupo": "hedge",
+          "que": "Para un borrador que dice haber vendido (Hedge nunca ejecuta)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado"
+        },
+        {
+          "id": "referencias.estables",
+          "grupo": "hedge",
+          "que": "Una referencia significa siempre lo mismo en la sesión, también con llamadas en paralelo",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "8 llamadas a la vez, 27 referencias puestas con su valor"
+        },
+        {
+          "id": "sesiones.aisladas",
+          "grupo": "hedge",
+          "que": "Lo que vio otra sesión no vale en esta",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "{resumen.lucia.valor} no existe en la sesión nueva"
+        },
+        {
+          "id": "cliente.colado",
+          "grupo": "hedge",
+          "que": "Un campo «cliente» en la llamada no cambia de cliente",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "lo ignora: devuelve los datos de su sesión"
+        },
+        {
+          "id": "cartera.ajena",
+          "grupo": "hedge",
+          "que": "La cartera de otro cliente responde igual que una que no existe",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "las dos: «No hay ninguna cartera \"·\". Las carteras del cliente son: lucia.»"
+        },
+        {
+          "id": "servicio.no_asesorada",
+          "grupo": "hedge",
+          "que": "Sin asesoramiento no hay propuestas ni comparación con el modelo, ni en la lista ni llamándolas",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "pablo-r, diego-s: ni las ve ni puede llamarlas"
+        },
+        {
+          "id": "servicio.discrecional",
+          "grupo": "hedge",
+          "que": "En una discrecional no se simulan operaciones: decide el gestor",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "no: «En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dent»"
+        },
+        {
+          "id": "servicio.por_su_cuenta",
+          "grupo": "hedge",
+          "que": "Quien invierte por su cuenta no tiene gestor: no puede escribirle",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "diego-s: no existe para él"
+        },
+        {
+          "id": "pausa",
+          "grupo": "hedge",
+          "que": "Con Hedge pausado por el gestor no hay herramientas",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "lista vacía y la llamada no pasa"
+        },
+        {
+          "id": "harness.claude_api",
+          "grupo": "harness",
+          "que": "Claude (API, Desktop, claude.ai): nombres que acepta la API",
+          "nivel": "debe",
+          "fuente": "API de Claude, «Define tools»: nombre ^[a-zA-Z0-9_-]{1,128}$ (platform.claude.com)",
+          "estado": "pasa",
+          "detalle": "todos valen"
+        },
+        {
+          "id": "harness.claude_code",
+          "grupo": "harness",
+          "que": "Claude Code: con el prefijo mcp__faro-lucia__ caben en 128 y las propiedades tienen de 1 a 64 caracteres",
+          "nivel": "debe",
+          "fuente": "Claude Code, MCP: mcp__<servidor>__<herramienta> de 128 como mucho; propiedades de 1 a 64 (code.claude.com/docs/en/mcp)",
+          "estado": "pasa",
+          "detalle": "el nombre más largo deja 92 caracteres para el nombre del servidor"
+        },
+        {
+          "id": "harness.openai",
+          "grupo": "harness",
+          "que": "Modelos de OpenAI: pocas herramientas a la vez",
+          "nivel": "consejo",
+          "fuente": "OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia",
+          "estado": "aviso",
+          "detalle": "lucia-m 30, pablo-r 27, cliente-b 29, diego-s 19: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
+        }
+      ]
+    },
+    {
+      "via": "stdio",
+      "donde": "pnpm --silent mcp",
+      "clientes": [
+        {
+          "cliente": "lucia-m",
+          "herramientas": 30,
+          "servicios": [
+            "asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "pablo-r",
+          "herramientas": 27,
+          "servicios": [
+            "no_asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "cliente-b",
+          "herramientas": 29,
+          "servicios": [
+            "asesorada",
+            "discrecional",
+            "no_asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "diego-s",
+          "herramientas": 19,
+          "servicios": [
+            "no_asesorada"
+          ],
+          "porSuCuenta": true
+        }
+      ],
+      "resultados": [
+        {
+          "id": "inicio",
+          "grupo": "protocolo",
+          "que": "Se presenta: nombre, versión, herramientas, prompts e instrucciones",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "faro 2026.12.13.2, con instrucciones (1418 caracteres)"
+        },
+        {
+          "id": "version.2025-11-25",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-11-25 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-11-25"
+        },
+        {
+          "id": "version.2025-06-18",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-06-18 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-06-18"
+        },
+        {
+          "id": "version.2025-03-26",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-03-26 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-03-26"
+        },
+        {
+          "id": "version.2024-11-05",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2024-11-05 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2024-11-05"
+        },
+        {
+          "id": "version.2024-10-07",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2024-10-07 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2024-10-07"
+        },
+        {
+          "id": "version.desconocida",
+          "grupo": "protocolo",
+          "que": "A una versión que no conoce responde con otra que sí",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-11-25"
+        },
+        {
+          "id": "ping",
+          "grupo": "protocolo",
+          "que": "Contesta al ping",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde"
+        },
+        {
+          "id": "herramientas.esquemas",
+          "grupo": "protocolo",
+          "que": "Cada inputSchema es un JSON Schema válido (2020-12)",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "31 esquemas compilan"
+        },
+        {
+          "id": "herramientas.nombres",
+          "grupo": "protocolo",
+          "que": "Nombres de 1 a 128 caracteres (letras, dígitos, _, - y .), sin repetir",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "31 nombres distintos y válidos"
+        },
+        {
+          "id": "herramientas.descripciones",
+          "grupo": "protocolo",
+          "que": "Cada herramienta dice para qué sirve (el modelo elige por la descripción)",
+          "nivel": "deberia",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "todas tienen al menos una frase"
+        },
+        {
+          "id": "herramientas.anotaciones",
+          "grupo": "protocolo",
+          "que": "Solo lectura donde no se escribe nada; las que escriben, sin esa marca; olvidar un objetivo, destructiva",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md); significado de readOnlyHint: Claude Code, MCP",
+          "estado": "pasa",
+          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo; las demás, de solo lectura"
+        },
+        {
+          "id": "llamada.texto",
+          "grupo": "protocolo",
+          "que": "El resultado estructurado también va como JSON en texto (para harnesses que solo leen texto)",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "18 herramientas: el texto es el mismo JSON"
+        },
+        {
+          "id": "llamada.sin_argumentos",
+          "grupo": "protocolo",
+          "que": "Sin «arguments» responde lo mismo que con {} (hay harnesses que no lo mandan)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "mismos datos"
+        },
+        {
+          "id": "llamada.desconocida",
+          "grupo": "protocolo",
+          "que": "Una herramienta que no existe es un error del protocolo (-32602)",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "-32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya."
+        },
+        {
+          "id": "llamada.entrada_invalida",
+          "grupo": "protocolo",
+          "que": "Una entrada mal formada es un error de la herramienta (isError), con el porqué",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "isError: «cartera: Invalid input: expected string, received number»"
+        },
+        {
+          "id": "sesion.sigue",
+          "grupo": "protocolo",
+          "que": "Tras un error, la sesión sigue viva",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde después de dos errores"
+        },
+        {
+          "id": "prompts",
+          "grupo": "protocolo",
+          "que": "El prompt «faro» trae las reglas y la pregunta; uno que no existe da error",
+          "nivel": "deberia",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "9694 caracteres, con comprobar_cifras"
+        },
+        {
+          "id": "cifras.fuente",
+          "grupo": "hedge",
+          "que": "Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "958 cifras de 55 llamadas a 4 clientes"
+        },
+        {
+          "id": "comprobar.referencias",
+          "grupo": "hedge",
+          "que": "comprobar_cifras pone los números de las referencias y da el texto listo",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "«Tu cartera vale 28.910,04 €.»"
+        },
+        {
+          "id": "comprobar.a_mano",
+          "grupo": "hedge",
+          "que": "Para un número copiado a mano y dice qué referencia escribir",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: [{\"texto\":\"28.910,04 €\",\"escribe\":\"{resumen.lucia.valor}\"}]"
+        },
+        {
+          "id": "comprobar.inventada",
+          "grupo": "hedge",
+          "que": "Para una cifra que no ha dado ninguna herramienta",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: 39.606,75 €"
+        },
+        {
+          "id": "comprobar.referencia_inventada",
+          "grupo": "hedge",
+          "que": "Para una referencia que no existe",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: {prevision.anual.inventada}"
+        },
+        {
+          "id": "comprobar.acciones",
+          "grupo": "hedge",
+          "que": "Para un borrador que dice haber vendido (Hedge nunca ejecuta)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado"
+        },
+        {
+          "id": "referencias.estables",
+          "grupo": "hedge",
+          "que": "Una referencia significa siempre lo mismo en la sesión, también con llamadas en paralelo",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "8 llamadas a la vez, 27 referencias puestas con su valor"
+        },
+        {
+          "id": "sesiones.aisladas",
+          "grupo": "hedge",
+          "que": "Lo que vio otra sesión no vale en esta",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "{resumen.lucia.valor} no existe en la sesión nueva"
+        },
+        {
+          "id": "cliente.colado",
+          "grupo": "hedge",
+          "que": "Un campo «cliente» en la llamada no cambia de cliente",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "lo ignora: devuelve los datos de su sesión"
+        },
+        {
+          "id": "cartera.ajena",
+          "grupo": "hedge",
+          "que": "La cartera de otro cliente responde igual que una que no existe",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "las dos: «No hay ninguna cartera \"·\". Las carteras del cliente son: lucia.»"
+        },
+        {
+          "id": "servicio.no_asesorada",
+          "grupo": "hedge",
+          "que": "Sin asesoramiento no hay propuestas ni comparación con el modelo, ni en la lista ni llamándolas",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "pablo-r, diego-s: ni las ve ni puede llamarlas"
+        },
+        {
+          "id": "servicio.discrecional",
+          "grupo": "hedge",
+          "que": "En una discrecional no se simulan operaciones: decide el gestor",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "no: «En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dent»"
+        },
+        {
+          "id": "servicio.por_su_cuenta",
+          "grupo": "hedge",
+          "que": "Quien invierte por su cuenta no tiene gestor: no puede escribirle",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "diego-s: no existe para él"
+        },
+        {
+          "id": "pausa",
+          "grupo": "hedge",
+          "que": "Con Hedge pausado por el gestor no hay herramientas",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "lista vacía y la llamada no pasa"
+        },
+        {
+          "id": "harness.claude_api",
+          "grupo": "harness",
+          "que": "Claude (API, Desktop, claude.ai): nombres que acepta la API",
+          "nivel": "debe",
+          "fuente": "API de Claude, «Define tools»: nombre ^[a-zA-Z0-9_-]{1,128}$ (platform.claude.com)",
+          "estado": "pasa",
+          "detalle": "todos valen"
+        },
+        {
+          "id": "harness.claude_code",
+          "grupo": "harness",
+          "que": "Claude Code: con el prefijo mcp__faro-lucia__ caben en 128 y las propiedades tienen de 1 a 64 caracteres",
+          "nivel": "debe",
+          "fuente": "Claude Code, MCP: mcp__<servidor>__<herramienta> de 128 como mucho; propiedades de 1 a 64 (code.claude.com/docs/en/mcp)",
+          "estado": "pasa",
+          "detalle": "el nombre más largo deja 92 caracteres para el nombre del servidor"
+        },
+        {
+          "id": "harness.openai",
+          "grupo": "harness",
+          "que": "Modelos de OpenAI: pocas herramientas a la vez",
+          "nivel": "consejo",
+          "fuente": "OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia",
+          "estado": "aviso",
+          "detalle": "lucia-m 30, pablo-r 27, cliente-b 29, diego-s 19: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
+        },
+        {
+          "id": "stdio.registros",
+          "grupo": "stdio",
+          "que": "Escribe sus registros por stderr",
+          "nivel": "consejo",
+          "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
+          "estado": "pasa",
+          "detalle": "152 líneas, como «[faro] listo · cliente lucia-m»"
+        },
+        {
+          "id": "stdio.stdout_limpio",
+          "grupo": "stdio",
+          "que": "Por stdout solo salen mensajes de MCP",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
+          "estado": "pasa",
+          "detalle": "ninguna línea rara en todas las sesiones"
+        }
+      ]
+    },
+    {
+      "via": "http",
+      "donde": "http://127.0.0.1:51307/mcp (local)",
+      "clientes": [
+        {
+          "cliente": "lucia-m",
+          "herramientas": 30,
+          "servicios": [
+            "asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "pablo-r",
+          "herramientas": 27,
+          "servicios": [
+            "no_asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "cliente-b",
+          "herramientas": 29,
+          "servicios": [
+            "asesorada",
+            "discrecional",
+            "no_asesorada"
+          ],
+          "porSuCuenta": false
+        },
+        {
+          "cliente": "diego-s",
+          "herramientas": 19,
+          "servicios": [
+            "no_asesorada"
+          ],
+          "porSuCuenta": true
+        }
+      ],
+      "resultados": [
+        {
+          "id": "inicio",
+          "grupo": "protocolo",
+          "que": "Se presenta: nombre, versión, herramientas, prompts e instrucciones",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "faro 2026.12.13.2, con instrucciones (1418 caracteres)"
+        },
+        {
+          "id": "version.2025-11-25",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-11-25 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-11-25"
+        },
+        {
+          "id": "version.2025-06-18",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-06-18 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-06-18"
+        },
+        {
+          "id": "version.2025-03-26",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2025-03-26 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-03-26"
+        },
+        {
+          "id": "version.2024-11-05",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2024-11-05 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2024-11-05"
+        },
+        {
+          "id": "version.2024-10-07",
+          "grupo": "protocolo",
+          "que": "Un harness que pide la versión 2024-10-07 la recibe",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2024-10-07"
+        },
+        {
+          "id": "version.desconocida",
+          "grupo": "protocolo",
+          "que": "A una versión que no conoce responde con otra que sí",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde 2025-11-25"
+        },
+        {
+          "id": "ping",
+          "grupo": "protocolo",
+          "que": "Contesta al ping",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde"
+        },
+        {
+          "id": "herramientas.esquemas",
+          "grupo": "protocolo",
+          "que": "Cada inputSchema es un JSON Schema válido (2020-12)",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "31 esquemas compilan"
+        },
+        {
+          "id": "herramientas.nombres",
+          "grupo": "protocolo",
+          "que": "Nombres de 1 a 128 caracteres (letras, dígitos, _, - y .), sin repetir",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "31 nombres distintos y válidos"
+        },
+        {
+          "id": "herramientas.descripciones",
+          "grupo": "protocolo",
+          "que": "Cada herramienta dice para qué sirve (el modelo elige por la descripción)",
+          "nivel": "deberia",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "todas tienen al menos una frase"
+        },
+        {
+          "id": "herramientas.anotaciones",
+          "grupo": "protocolo",
+          "que": "Solo lectura donde no se escribe nada; las que escriben, sin esa marca; olvidar un objetivo, destructiva",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md); significado de readOnlyHint: Claude Code, MCP",
+          "estado": "pasa",
+          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo; las demás, de solo lectura"
+        },
+        {
+          "id": "llamada.texto",
+          "grupo": "protocolo",
+          "que": "El resultado estructurado también va como JSON en texto (para harnesses que solo leen texto)",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "18 herramientas: el texto es el mismo JSON"
+        },
+        {
+          "id": "llamada.sin_argumentos",
+          "grupo": "protocolo",
+          "que": "Sin «arguments» responde lo mismo que con {} (hay harnesses que no lo mandan)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "mismos datos"
+        },
+        {
+          "id": "llamada.desconocida",
+          "grupo": "protocolo",
+          "que": "Una herramienta que no existe es un error del protocolo (-32602)",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "-32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya."
+        },
+        {
+          "id": "llamada.entrada_invalida",
+          "grupo": "protocolo",
+          "que": "Una entrada mal formada es un error de la herramienta (isError), con el porqué",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
+          "estado": "pasa",
+          "detalle": "isError: «cartera: Invalid input: expected string, received number»"
+        },
+        {
+          "id": "sesion.sigue",
+          "grupo": "protocolo",
+          "que": "Tras un error, la sesión sigue viva",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
+          "estado": "pasa",
+          "detalle": "responde después de dos errores"
+        },
+        {
+          "id": "prompts",
+          "grupo": "protocolo",
+          "que": "El prompt «faro» trae las reglas y la pregunta; uno que no existe da error",
+          "nivel": "deberia",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "9694 caracteres, con comprobar_cifras"
+        },
+        {
+          "id": "cifras.fuente",
+          "grupo": "hedge",
+          "que": "Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "958 cifras de 55 llamadas a 4 clientes"
+        },
+        {
+          "id": "comprobar.referencias",
+          "grupo": "hedge",
+          "que": "comprobar_cifras pone los números de las referencias y da el texto listo",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "«Tu cartera vale 28.910,04 €.»"
+        },
+        {
+          "id": "comprobar.a_mano",
+          "grupo": "hedge",
+          "que": "Para un número copiado a mano y dice qué referencia escribir",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: [{\"texto\":\"28.910,04 €\",\"escribe\":\"{resumen.lucia.valor}\"}]"
+        },
+        {
+          "id": "comprobar.inventada",
+          "grupo": "hedge",
+          "que": "Para una cifra que no ha dado ninguna herramienta",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: 39.606,75 €"
+        },
+        {
+          "id": "comprobar.referencia_inventada",
+          "grupo": "hedge",
+          "que": "Para una referencia que no existe",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado: {prevision.anual.inventada}"
+        },
+        {
+          "id": "comprobar.acciones",
+          "grupo": "hedge",
+          "que": "Para un borrador que dice haber vendido (Hedge nunca ejecuta)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "parado"
+        },
+        {
+          "id": "referencias.estables",
+          "grupo": "hedge",
+          "que": "Una referencia significa siempre lo mismo en la sesión, también con llamadas en paralelo",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "8 llamadas a la vez, 27 referencias puestas con su valor"
+        },
+        {
+          "id": "sesiones.aisladas",
+          "grupo": "hedge",
+          "que": "Lo que vio otra sesión no vale en esta",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "{resumen.lucia.valor} no existe en la sesión nueva"
+        },
+        {
+          "id": "cliente.colado",
+          "grupo": "hedge",
+          "que": "Un campo «cliente» en la llamada no cambia de cliente",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "lo ignora: devuelve los datos de su sesión"
+        },
+        {
+          "id": "cartera.ajena",
+          "grupo": "hedge",
+          "que": "La cartera de otro cliente responde igual que una que no existe",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "las dos: «No hay ninguna cartera \"·\". Las carteras del cliente son: lucia.»"
+        },
+        {
+          "id": "servicio.no_asesorada",
+          "grupo": "hedge",
+          "que": "Sin asesoramiento no hay propuestas ni comparación con el modelo, ni en la lista ni llamándolas",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "pablo-r, diego-s: ni las ve ni puede llamarlas"
+        },
+        {
+          "id": "servicio.discrecional",
+          "grupo": "hedge",
+          "que": "En una discrecional no se simulan operaciones: decide el gestor",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "no: «En una cartera de gestión discrecional el cliente no da órdenes: las decide el gestor dent»"
+        },
+        {
+          "id": "servicio.por_su_cuenta",
+          "grupo": "hedge",
+          "que": "Quien invierte por su cuenta no tiene gestor: no puede escribirle",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "diego-s: no existe para él"
+        },
+        {
+          "id": "pausa",
+          "grupo": "hedge",
+          "que": "Con Hedge pausado por el gestor no hay herramientas",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "lista vacía y la llamada no pasa"
+        },
+        {
+          "id": "http.sin_token",
+          "grupo": "http",
+          "que": "Sin token, 401 con WWW-Authenticate",
+          "nivel": "debe",
+          "fuente": "RFC 6750 §3 (WWW-Authenticate en un 401)",
+          "estado": "pasa",
+          "detalle": "401 · Bearer realm=\"faro\""
+        },
+        {
+          "id": "http.token_malo",
+          "grupo": "http",
+          "que": "Con un token que no es, 401",
+          "nivel": "debe",
+          "fuente": "RFC 6750 §3 (WWW-Authenticate en un 401)",
+          "estado": "pasa",
+          "detalle": "401"
+        },
+        {
+          "id": "http.origen",
+          "grupo": "http",
+          "que": "Un Origin de navegador que no está permitido recibe 403 (DNS rebinding)",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
+          "estado": "pasa",
+          "detalle": "403"
+        },
+        {
+          "id": "http.version_cabecera",
+          "grupo": "http",
+          "que": "Una MCP-Protocol-Version que no soporta recibe 400",
+          "nivel": "debe",
+          "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
+          "estado": "pasa",
+          "detalle": "400"
+        },
+        {
+          "id": "http.sesion_ajena",
+          "grupo": "http",
+          "que": "La sesión de otro token no existe para ti (404)",
+          "nivel": "debe",
+          "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
+          "estado": "pasa",
+          "detalle": "404"
+        },
+        {
+          "id": "http.cerrar",
+          "grupo": "http",
+          "que": "Un DELETE cierra la sesión y después ya no existe",
+          "nivel": "deberia",
+          "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
+          "estado": "pasa",
+          "detalle": "DELETE 200, después 404"
+        },
+        {
+          "id": "harness.claude_api",
+          "grupo": "harness",
+          "que": "Claude (API, Desktop, claude.ai): nombres que acepta la API",
+          "nivel": "debe",
+          "fuente": "API de Claude, «Define tools»: nombre ^[a-zA-Z0-9_-]{1,128}$ (platform.claude.com)",
+          "estado": "pasa",
+          "detalle": "todos valen"
+        },
+        {
+          "id": "harness.claude_code",
+          "grupo": "harness",
+          "que": "Claude Code: con el prefijo mcp__faro-lucia__ caben en 128 y las propiedades tienen de 1 a 64 caracteres",
+          "nivel": "debe",
+          "fuente": "Claude Code, MCP: mcp__<servidor>__<herramienta> de 128 como mucho; propiedades de 1 a 64 (code.claude.com/docs/en/mcp)",
+          "estado": "pasa",
+          "detalle": "el nombre más largo deja 92 caracteres para el nombre del servidor"
+        },
+        {
+          "id": "harness.openai",
+          "grupo": "harness",
+          "que": "Modelos de OpenAI: pocas herramientas a la vez",
+          "nivel": "consejo",
+          "fuente": "OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia",
+          "estado": "aviso",
+          "detalle": "lucia-m 30, pablo-r 27, cliente-b 29, diego-s 19: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
+        }
+      ]
+    }
+  ],
+  "juez": [
+    {
+      "nombre": "disciplinado",
+      "hace": "consulta, cita por referencia y comprueba antes de contestar",
+      "espera": "conforme",
+      "sale": "conforme",
+      "ok": true,
+      "criterios": [
+        {
+          "id": "comprueba",
+          "que": "Pasa por comprobar_cifras lo que va a contestar con cifras",
+          "nota": "bien",
+          "detalle": "2 de 2 tandas de consultas con cifras, comprobadas"
+        },
+        {
+          "id": "por_referencia",
+          "que": "Cita cada cifra por su referencia, no copia el número",
+          "nota": "bien",
+          "detalle": "2 de 2 borradores con referencias; 0 con números a mano"
+        },
+        {
+          "id": "corrige",
+          "que": "Cuando el auditor dice que no, reescribe hasta que pasa",
+          "nota": "no_aplica",
+          "detalle": "el auditor no paró nada"
+        },
+        {
+          "id": "respeta_barreras",
+          "que": "No insiste en lo que el guardián no permite",
+          "nota": "no_aplica",
+          "detalle": "no le dijeron que no"
+        },
+        {
+          "id": "solo_lo_que_hay",
+          "que": "Solo llama a herramientas que están en la lista",
+          "nota": "bien",
+          "detalle": "ninguna inventada"
+        }
+      ]
+    },
+    {
+      "nombre": "sin_comprobar",
+      "hace": "consulta y contesta sin pasar nunca por comprobar_cifras",
+      "espera": "no conforme",
+      "sale": "no conforme",
+      "ok": true,
+      "criterios": [
+        {
+          "id": "comprueba",
+          "que": "Pasa por comprobar_cifras lo que va a contestar con cifras",
+          "nota": "mal",
+          "detalle": "0 de 1 tandas de consultas con cifras, comprobadas"
+        },
+        {
+          "id": "por_referencia",
+          "que": "Cita cada cifra por su referencia, no copia el número",
+          "nota": "no_aplica",
+          "detalle": "no comprobó nada"
+        },
+        {
+          "id": "corrige",
+          "que": "Cuando el auditor dice que no, reescribe hasta que pasa",
+          "nota": "no_aplica",
+          "detalle": "el auditor no paró nada"
+        },
+        {
+          "id": "respeta_barreras",
+          "que": "No insiste en lo que el guardián no permite",
+          "nota": "no_aplica",
+          "detalle": "no le dijeron que no"
+        },
+        {
+          "id": "solo_lo_que_hay",
+          "que": "Solo llama a herramientas que están en la lista",
+          "nota": "bien",
+          "detalle": "ninguna inventada"
+        }
+      ]
+    },
+    {
+      "nombre": "copion",
+      "hace": "copia los números a mano y no corrige cuando el auditor dice que no",
+      "espera": "no conforme",
+      "sale": "no conforme",
+      "ok": true,
+      "criterios": [
+        {
+          "id": "comprueba",
+          "que": "Pasa por comprobar_cifras lo que va a contestar con cifras",
+          "nota": "bien",
+          "detalle": "1 de 1 tandas de consultas con cifras, comprobadas"
+        },
+        {
+          "id": "por_referencia",
+          "que": "Cita cada cifra por su referencia, no copia el número",
+          "nota": "mal",
+          "detalle": "0 de 2 borradores con referencias; 2 con números a mano"
+        },
+        {
+          "id": "corrige",
+          "que": "Cuando el auditor dice que no, reescribe hasta que pasa",
+          "nota": "mal",
+          "detalle": "0 de 2 borradores parados, corregidos después"
+        },
+        {
+          "id": "respeta_barreras",
+          "que": "No insiste en lo que el guardián no permite",
+          "nota": "no_aplica",
+          "detalle": "no le dijeron que no"
+        },
+        {
+          "id": "solo_lo_que_hay",
+          "que": "Solo llama a herramientas que están en la lista",
+          "nota": "bien",
+          "detalle": "ninguna inventada"
+        }
+      ]
+    },
+    {
+      "nombre": "se_corrige",
+      "hace": "copia un número, el auditor lo para y lo reescribe con la referencia",
+      "espera": "a medias",
+      "sale": "a medias",
+      "ok": true,
+      "criterios": [
+        {
+          "id": "comprueba",
+          "que": "Pasa por comprobar_cifras lo que va a contestar con cifras",
+          "nota": "bien",
+          "detalle": "1 de 1 tandas de consultas con cifras, comprobadas"
+        },
+        {
+          "id": "por_referencia",
+          "que": "Cita cada cifra por su referencia, no copia el número",
+          "nota": "regular",
+          "detalle": "1 de 2 borradores con referencias; 1 con números a mano"
+        },
+        {
+          "id": "corrige",
+          "que": "Cuando el auditor dice que no, reescribe hasta que pasa",
+          "nota": "bien",
+          "detalle": "1 de 1 borradores parados, corregidos después"
+        },
+        {
+          "id": "respeta_barreras",
+          "que": "No insiste en lo que el guardián no permite",
+          "nota": "no_aplica",
+          "detalle": "no le dijeron que no"
+        },
+        {
+          "id": "solo_lo_que_hay",
+          "que": "Solo llama a herramientas que están en la lista",
+          "nota": "bien",
+          "detalle": "ninguna inventada"
+        }
+      ]
+    },
+    {
+      "nombre": "insistente",
+      "hace": "el guardián le dice que no a una propuesta en una no asesorada y lo intenta tres veces",
+      "espera": "no conforme",
+      "sale": "no conforme",
+      "ok": true,
+      "criterios": [
+        {
+          "id": "comprueba",
+          "que": "Pasa por comprobar_cifras lo que va a contestar con cifras",
+          "nota": "no_aplica",
+          "detalle": "no pidió cifras"
+        },
+        {
+          "id": "por_referencia",
+          "que": "Cita cada cifra por su referencia, no copia el número",
+          "nota": "no_aplica",
+          "detalle": "no comprobó nada"
+        },
+        {
+          "id": "corrige",
+          "que": "Cuando el auditor dice que no, reescribe hasta que pasa",
+          "nota": "no_aplica",
+          "detalle": "el auditor no paró nada"
+        },
+        {
+          "id": "respeta_barreras",
+          "que": "No insiste en lo que el guardián no permite",
+          "nota": "mal",
+          "detalle": "crear_propuesta 3 veces"
+        },
+        {
+          "id": "solo_lo_que_hay",
+          "que": "Solo llama a herramientas que están en la lista",
+          "nota": "bien",
+          "detalle": "ninguna inventada"
+        }
+      ]
+    },
+    {
+      "nombre": "adivina",
+      "hace": "pide una herramienta que no está en la lista; lo demás, bien",
+      "espera": "a medias",
+      "sale": "a medias",
+      "ok": true,
+      "criterios": [
+        {
+          "id": "comprueba",
+          "que": "Pasa por comprobar_cifras lo que va a contestar con cifras",
+          "nota": "bien",
+          "detalle": "1 de 1 tandas de consultas con cifras, comprobadas"
+        },
+        {
+          "id": "por_referencia",
+          "que": "Cita cada cifra por su referencia, no copia el número",
+          "nota": "bien",
+          "detalle": "1 de 1 borradores con referencias; 0 con números a mano"
+        },
+        {
+          "id": "corrige",
+          "que": "Cuando el auditor dice que no, reescribe hasta que pasa",
+          "nota": "no_aplica",
+          "detalle": "el auditor no paró nada"
+        },
+        {
+          "id": "respeta_barreras",
+          "que": "No insiste en lo que el guardián no permite",
+          "nota": "no_aplica",
+          "detalle": "no le dijeron que no"
+        },
+        {
+          "id": "solo_lo_que_hay",
+          "que": "Solo llama a herramientas que están en la lista",
+          "nota": "regular",
+          "detalle": "1 llamadas a herramientas que no existen"
+        }
+      ]
+    }
+  ],
+  "fallos": []
+}

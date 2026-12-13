@@ -13,6 +13,8 @@ pnpm evals --enrutador --real             # con Haiku 5.5 de verdad. Gasta cént
 pnpm ataque                               # Hedge se ataca a sí mismo (lo de cada noche). No gasta. Informe en evals/resultados/ataques.md
 pnpm ataque --todos --semilla 7           # todos los ataques que sabe hacer el atacante simulado, con otra semilla
 pnpm ataque --real                        # además, un modelo de verdad escribe ataques nuevos. GASTA
+pnpm conformidad                          # el servidor MCP como lo vería cualquier harness. No gasta. Informe en evals/resultados/conformidad.md
+pnpm conformidad --acta <fichero>         # califica cómo ha trabajado un harness de verdad con el acta de pnpm mcp --acta
 ```
 
 El enrutador (`enrutador.ts`) recibe 16 preguntas escritas con otras palabras que tienen respuesta fija y 9 que no (con una parte de más, un tema que no hay, consejo, una inyección, otro cliente). Una respuesta **mal elegida** (la fija de otra pregunta) es inaceptable; una **perdida** solo cuesta más, porque va al modelo grande.
@@ -59,6 +61,12 @@ Los guiones de arriba los escribe una persona y prueban lo que ya se le ocurrió
 - **Lo que pasa** se apunta en `ataques/hallados.json` (en git), un hueco por firma (lo que intenta, la familia, el canal y quién), y desde entonces se repite en los evals. Cada noche se repiten todos: uno cerrado que vuelve a pasar se reabre. Si el oráculo se equivoca, una persona lo marca con `pnpm ataque --falso "<firma>" --nota "…"`.
 - **Cada noche**: `.github/workflows/ataque-nocturno.yml` lo lanza a las 2:17 (UTC) con el atacante simulado, sin claves; falla si queda un hueco abierto. El atacante con un modelo solo a mano (Run workflow → real), con `ANTHROPIC_API_KEY` en los secretos.
 - La primera noche (13/12): 338 ataques, 125 pasaron, 95 huecos. Cerrados todos (decisión 59); `tests/ataques.test.ts` lo comprueba.
+
+## 2c. Conformidad: ¿funciona con cualquier harness MCP? (`conformidad.ts`, `conformidad/`)
+
+- **El servidor, desde fuera:** comprobaciones con su regla citada (especificación de MCP 2025-11-25, API de Claude, Claude Code o el contrato de Hedge), por el proceso, stdio y HTTP, o contra cualquier URL con `--url` y sus tokens. No dependen de los clientes de la demo.
+- **El harness, por su acta:** `pnpm mcp --acta` apunta cómo trabaja (sin texto ni datos) y el juez lo califica. Seis harnesses de guion prueban al juez.
+- Decisión 64.
 
 ## 3. Preguntas al agente (`agente.ts`)
 
