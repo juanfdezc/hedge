@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-9)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-10)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco']);
   });
 });
 
@@ -187,5 +187,12 @@ describe('clientes_para_producto: a quién le encaja un producto o una idea del 
   it('lo que no conoce lo dice, con las ideas que entran', async () => {
     const r = await ejecutarHerramientaGestor('clientes_para_producto', { producto: 'tesla' }, ctx());
     expect(r.ok === false && r.mensaje).toMatch(/Ideas que entran/);
+  });
+});
+
+describe('la gestora también ve el informe del banco de su cliente', () => {
+  it('informe_del_banco con el campo cliente', async () => {
+    const r = ok(await ejecutarHerramientaGestor('informe_del_banco', { cliente: 'cliente-b', seccion: 'idoneidad' }, ctx()));
+    expect(cifra(r, 'cliente-b.informe.idoneidad.vol_max').valor).toBe('7.88');
   });
 });

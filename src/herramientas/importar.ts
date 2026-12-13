@@ -6,7 +6,7 @@ import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto, type Servicio } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import { type AltaCliente, type DatosLocales, valoracionDeInforme } from './datos-locales';
+import { type AltaCliente, type DatosLocales, seccionesDe, valoracionDeInforme } from './datos-locales';
 
 /**
  * Lo que ve el gestor al subir un fichero: si se ha podido leer, cómo se ha entendido y qué hay que revisar.
@@ -86,9 +86,12 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
       id: antes?.length === informe.subcarteras.length ? antes[i]! : multiples ? `${alias}-${i + 1}` : alias, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
     }));
     if (inf.carteras.some((k) => k.servicioSupuesto)) inf.avisos.push('El informe no dice el tipo de servicio de alguna subcartera: se trata como asesorada (supuesto).');
+    // El resto del informe (idoneidad, evolución, repartos…): lo que no cuadra no se usa, pero no impide la carga.
+    const secciones = seccionesDe(doc, informe);
+    inf.avisos.push(...secciones.errores.map((e) => `${donde(e)} No se usa.`), ...secciones.avisos.map(donde));
     const alta: AltaCliente = {
       alias, perfil: perfil!,
-      carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero)] })),
+      carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero, secciones)] })),
     };
     datos.guardarDocumento(fichero, contenido);
     datos.agregarCliente(alta);

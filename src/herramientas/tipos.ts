@@ -1,3 +1,4 @@
+import type { SeccionesInforme } from '../ingesta/informe-secciones';
 import type { z } from 'zod';
 import type { Perfil } from '../ingesta/comun';
 import type { Catalogo } from '../ingesta/productos';
@@ -37,6 +38,8 @@ export interface CarteraInfo {
   servicio: Servicio;
   /** El tipo de servicio no viene del banco: hay que decirlo como supuesto. */
   servicioSupuesto: boolean;
+  /** Sus datos vienen de un informe de cartera del banco con más secciones (informe_del_banco). */
+  conInforme?: boolean;
 }
 
 /** Lo que las herramientas saben del cliente. Sin nombre: solo viaja el alias. */
@@ -67,6 +70,8 @@ export interface ValoracionInforme {
   pagina: number;
   /** Posiciones del informe, ya cuadradas con su total (src/ingesta/informe-pdf.ts). */
   posiciones?: PosicionDeInforme[];
+  /** El resto del informe (idoneidad, evolución, repartos, depósitos…), cada tabla ya cuadrada (src/ingesta/informe-secciones.ts). */
+  secciones?: SeccionesInforme;
 }
 
 export interface PosicionDeInforme {
@@ -351,6 +356,8 @@ export interface Herramienta<E extends z.ZodType = z.ZodType> {
   control?: keyof Omit<Controles, 'pausado'>;
   /** Solo para clientes de banca privada: necesita un gestor o la visión de la casa. */
   soloBancaPrivada?: boolean;
+  /** Solo para clientes con un informe de cartera del banco: a los demás no se les ofrece (ahorra tokens y llamadas inútiles). */
+  soloConInforme?: boolean;
   ejecutar(entrada: z.infer<E>, ctx: ContextoResuelto): Promise<Omit<Extract<ResultadoHerramienta, { ok: true }>, 'ok' | 'herramienta'>>;
 }
 

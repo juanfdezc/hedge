@@ -11,6 +11,7 @@ import { compararConModelo, fiscalidad, movimientos, posiciones, rentabilidad, r
 import { eventos } from './eventos';
 import { cuandoTexto, MODOS } from './agenda';
 import { compararProductos, costesCartera, fichaProducto } from './fichas';
+import { informeDelBanco } from './informe-banco';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
@@ -70,7 +71,7 @@ async function enCliente(ctx: ContextoGestor, alias: string, h: HerramientaAlgun
 
 /** Las herramientas del cliente, con el cliente como un campo más. */
 const DEL_CLIENTE = [resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, eventos, visionComite];
-const envueltas = DEL_CLIENTE.map((h) => herramienta({
+const envolver = (h: HerramientaAlguna) => herramienta({
   nombre: h.nombre,
   descripcion: `${h.descripcion} Indica el cliente.`,
   entrada: (h.entrada as unknown as z.ZodObject).extend({ cliente }),
@@ -78,7 +79,10 @@ const envueltas = DEL_CLIENTE.map((h) => herramienta({
     const { cliente: alias, ...resto } = e as { cliente: string } & Record<string, unknown>;
     return enCliente(ctx, alias, h, resto);
   },
-}));
+});
+const envueltas = DEL_CLIENTE.map(envolver);
+/** Añadidas después: al final del catálogo, para no romper la caché del prompt. */
+const informeDelBancoCliente = envolver(informeDelBanco);
 
 const misClientes = herramienta({
   nombre: 'mis_clientes',
@@ -620,7 +624,7 @@ const misCitas = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

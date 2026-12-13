@@ -573,7 +573,8 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
 
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
-      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre);
+      // informe_del_banco va detrás de todas, y solo para quien tiene informe del banco.
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => n !== 'informe_del_banco');
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
       expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
@@ -612,5 +613,62 @@ describe('periodo: cómo ha ido un trimestre', () => {
   it('sin movimientos (Cliente B) lo dice', async () => {
     const r = await llamar('cliente-b', 'periodo', { cartera: 'b-asesorada' });
     expect(!r.ok && r.mensaje).toMatch(/foto del informe/);
+  });
+});
+
+describe('informe_del_banco: lo que trae el informe más allá de las posiciones (decisión 50)', () => {
+  const informe = (entrada: Record<string, unknown>, cliente = 'cliente-b') => llamar(cliente, 'informe_del_banco', entrada, { hoy: '2026-12-12' });
+
+  it('idoneidad: dentro de su test, con el margen de volatilidad calculado y la página como fuente', async () => {
+    const r = ok(await informe({ seccion: 'idoneidad' }));
+    expect(r.datos).toMatchObject({ perfilRiesgo: '3/7', volatilidad: { maxima: '7.88', cartera: '4.28', margen: '3.6', dentro: true }, liquidez: { dentro: true }, todosIdoneos: true });
+    expect(cifra(r, 'informe.idoneidad.vol_cartera').evidencias).toEqual([{ tipo: 'pdf', fichero: 'Informe de la cartera.pdf', pagina: 3 }]);
+  });
+
+  it('evolución: la global sin cartera, y la de cada subcartera con la suya', async () => {
+    const g = ok(await informe({ seccion: 'evolucion' }));
+    expect(valor(g, 'informe.evolucion.global.2026-10-27.valor')).toBe('2060258.93');
+    expect(valor(g, 'informe.evolucion.global.anio')).toBe('3.9');
+    const na = ok(await informe({ seccion: 'evolucion', cartera: 'b-no-asesorada' }));
+    expect(valor(na, 'informe.evolucion.no_asesorada.2026-10-27.acum')).toBe('13.79');
+  });
+
+  it('divisas: lo que hay fuera del euro es el total menos el euro', async () => {
+    const r = ok(await informe({ seccion: 'divisas' }));
+    expect(valor(r, 'informe.divisa.fuera.valor')).toBe('465891.25');
+    expect(valor(r, 'informe.divisa.fuera.peso')).toBe('22.61');
+    expect(valor(r, 'informe.divisa.usd.valor')).toBe('313349.61');
+  });
+
+  it('depósitos: días hasta el vencimiento e intereses de un año', async () => {
+    const r = ok(await informe({ seccion: 'depositos' }));
+    expect(valor(r, 'informe.depositos.0.dias')).toBe('285');
+    expect(valor(r, 'informe.depositos.0.anual')).toBe('5000.00');
+  });
+
+  it('glosario: la definición del banco, sin cifras', async () => {
+    const r = ok(await informe({ seccion: 'glosario', termino: 'Sharpe' }));
+    expect(r.cifras).toEqual([]);
+    expect((r.datos as { definiciones: { termino: string }[] }).definiciones.map((d) => d.termino)).toEqual(['Ratio de Sharpe']);
+  });
+
+  it('un cliente sin informe recibe por qué no y qué usar en su lugar', async () => {
+    const r = await informe({ seccion: 'idoneidad' }, 'lucia-m');
+    expect(r).toMatchObject({ ok: false, motivo: 'no_encontrada', mensaje: expect.stringMatching(/extracto de movimientos/) });
+  });
+
+  it('el gráfico de evolución, sin extracto, sale del informe del banco', async () => {
+    const { ejecutarGrafico } = await import('../src/agente/graficos');
+    const estado = { bloque: null as string | null, vistos: [] as string[] };
+    const r = await ejecutarGrafico({ tipo: 'evolucion' }, estado, (n, e) => llamar('cliente-b', n, e));
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(estado.bloque).toMatch(/Cómo ha ido tu cartera este año/);
+  });
+});
+
+describe('informe_del_banco solo se ofrece a quien tiene informe', () => {
+  it('está al final del catálogo del cliente B y no en el de Lucía', async () => {
+    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).at(-1)).toBe('informe_del_banco');
+    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre)).not.toContain('informe_del_banco');
   });
 });

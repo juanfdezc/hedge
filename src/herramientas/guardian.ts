@@ -9,6 +9,7 @@ import { simularOperacion } from './simulacion';
 import { comoMeAfecta } from './temas';
 import { planAlModeloHerramienta } from './plan';
 import { compararProductos, costesCartera, fichaProducto } from './fichas';
+import { informeDelBanco } from './informe-banco';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from './tipos';
@@ -16,7 +17,7 @@ import {
 /** Orden fijo: cambiarlo rompe la caché del prompt. */
 export const HERRAMIENTAS: HerramientaAlguna[] = [
   resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor, mensajesGestor, eventos, visionComite, buscarInformes, comoMeAfecta, planAlModeloHerramienta, evolucion,
-  fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo,
+  fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo, informeDelBanco,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };
@@ -46,7 +47,7 @@ const POR_SU_CUENTA = 'Este cliente usa Hedge por su cuenta, sin gestor ni aseso
 /** Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción. */
 export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}) {
   if (controles.pausado) return [];
-  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)))
+  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)) && !(h.soloConInforme && !ficha.carteras.some((k) => k.conInforme)))
     .map((h) => {
       const si = ficha.carteras.filter((k) => h.servicios.includes(k.servicio));
       if (!si.length) return null;

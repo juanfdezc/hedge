@@ -15,3 +15,4 @@ export { buscar, buscarEnInformes, leerInformeBanco, normalizar, terminos } from
 export { buscarFicha, type CatalogoFichas, costeAnual, type FichaProducto, leerFichasProducto, RIESGO } from './fichas';
 export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, huecosLibres, MODOS } from './agenda';
 export { nombreTrimestre, trimestreDe } from './consulta';
+export { informeDelBanco, SECCIONES_INFORME, type SeccionInforme } from './informe-banco';

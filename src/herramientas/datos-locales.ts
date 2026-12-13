@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { type Perfil } from '../ingesta/comun';
 import { leerExcel } from '../ingesta/excel';
 import { type InformeCartera, leerInformeCartera, type SubcarteraInforme } from '../ingesta/informe-pdf';
+import { leerSeccionesInforme, type SeccionesInforme } from '../ingesta/informe-secciones';
 import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
@@ -49,8 +50,9 @@ export interface AltaCliente {
 }
 
 /** La valoración de una subcartera de un informe en PDF, con sus posiciones y la página de cada una. */
-export function valoracionDeInforme(inf: InformeCartera, sub: SubcarteraInforme, fichero: string): ValoracionInforme {
+export function valoracionDeInforme(inf: InformeCartera, sub: SubcarteraInforme, fichero: string, secciones?: SeccionesInforme): ValoracionInforme {
   return {
+    ...(secciones ? { secciones } : {}),
     fecha: inf.fecha ?? sub.posiciones[0]?.fecha ?? '', valor: sub.valor, rentAnioPct: sub.rentabilidades.anio ?? null, fichero, pagina: sub.paginas.at(-1)!,
     posiciones: sub.posiciones.map((p) => ({
       producto: p.producto, ...(p.nombreSupuesto ? { nombreSupuesto: true } : {}), grupo: p.grupo, fecha: p.fecha, divisa: p.divisa,
@@ -59,15 +61,19 @@ export function valoracionDeInforme(inf: InformeCartera, sub: SubcarteraInforme,
   };
 }
 
+/** Las secciones del informe, comprobadas contra los totales de sus posiciones. */
+export const seccionesDe = (doc: Parameters<typeof leerInformeCartera>[0], inf: InformeCartera) =>
+  leerSeccionesInforme(doc, { global: inf.total?.valor ?? null, subcarteras: inf.subcarteras.map((s) => ({ nombre: s.nombre, valor: s.valor })) });
+
 /** Un informe en PDF se lee una vez por proceso, y solo cuando se pide. Sus cifras solo se usan si cuadran con sus totales. */
-const informes = new Map<string, ReturnType<typeof leerInformeCartera> extends infer T ? Promise<T> : never>();
+const informes = new Map<string, Promise<{ inf: InformeCartera; secciones: SeccionesInforme }>>();
 function informe(ruta: string) {
   let p = informes.get(ruta);
   if (!p) {
     p = leerPdf(new Uint8Array(readFileSync(ruta))).then((doc) => {
       const inf = leerInformeCartera(doc);
       if (!inf.cuadra) throw new Error(`${basename(ruta)}: ${inf.errores.map((e) => e.mensaje).join('; ')}`);
-      return inf;
+      return { inf, secciones: seccionesDe(doc, inf) };
     });
     informes.set(ruta, p);
   }
@@ -142,7 +148,9 @@ export class DatosLocales implements Datos {
     if (!c) return null;
     return {
       alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}), ...(c.canal ? { canal: c.canal } : {}),
-      carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto }) => ({ id, nombre, servicio, servicioSupuesto })),
+      carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto, informe: pdf, valoraciones }) => ({
+        id, nombre, servicio, servicioSupuesto, ...(pdf || valoraciones?.some((v) => v.secciones) ? { conInforme: true } : {}),
+      })),
     };
   }
 
@@ -215,10 +223,10 @@ export class DatosLocales implements Datos {
     const k = this.clientes.flatMap((c) => c.carteras).find((x) => x.id === cartera);
     if (!k) return [];
     if (!k.informe) return k.valoraciones ?? [];
-    const inf = await informe(join(this.raiz, k.informe.fichero));
+    const { inf, secciones } = await informe(join(this.raiz, k.informe.fichero));
     const sub = inf.subcarteras.find((s) => s.nombre === k.informe!.subcartera) ?? inf.subcarteras.find((s) => s.servicio === k.servicio);
     if (!sub) throw new Error(`${k.informe.fichero}: no hay subcartera para ${k.id}.`);
-    return [valoracionDeInforme(inf, sub, basename(k.informe.fichero))];
+    return [valoracionDeInforme(inf, sub, basename(k.informe.fichero), secciones)];
   }
 
   /**
