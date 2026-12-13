@@ -6,7 +6,8 @@ import {
   menuCliente, menuGestora, plantillaValida, responderEscrita, responderPlantilla, responderPlantillaGestor, responderTemaCita, sugerenciasCliente, sugerenciasGestora,
 } from './plantillas';
 import { autonoma, type PlantillasEscritas } from './escritas';
-import { ejecutarHerramienta, ejecutarHerramientaGestor } from '../herramientas';
+import { leerSenal, notaEntendido, type Senal } from './entendido';
+import { ejecutarHerramienta, ejecutarHerramientaGestor, glosarioDe } from '../herramientas';
 
 /**
  * Lo que el cliente escribe, por el carril que toca, del más barato al más caro. En todos, el mismo guardián y el mismo auditor.
@@ -15,11 +16,14 @@ import { ejecutarHerramienta, ejecutarHerramientaGestor } from '../herramientas'
  *    solo y la gestora aprobó (`escritas.ts`), si vale para este cliente: también sin modelo.
  * 3. El enrutador (`enrutador.ts`): un modelo pequeño elige una respuesta fija si contesta toda la pregunta, y queda apuntado.
  * 4. Lo demás, al modelo grande, que puede encadenar herramientas y razonar.
+ * Antes de los carriles 1 a 3, el código mira si el cliente se ha perdido (`entendido.ts`, decisión 61): «¿qué es la TIR?» tiene
+ * su definición fija; «no lo entiendo», las palabras de la respuesta anterior en claro; y si no, el modelo, con una nota.
  * Es lo que usan la web y `pnpm chat`.
  */
 export async function responderCliente(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
   const ficha = await op.datos.cliente(op.cliente);
   let previo: Ruta | undefined;
+  let senal: Senal | null = null;
   if (ficha) {
     // Después de elegir una hora, lo que escribe es el tema de la cita (salvo que pulse otro botón).
     const pendiente = conv.pendiente;
@@ -27,22 +31,47 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
     const boton = reconocerBoton(pregunta, sugerenciasCliente(ficha));
     if (pendiente?.tipo === 'cita' && !boton) return responderTemaCita(conv, pregunta, pendiente.inicio, { ...op, pregunta });
     const vale = (id: string) => plantillaValida(id, ficha);
-    if (boton) return responderPlantilla(conv, boton, { ...op, pregunta, via: 'boton' });
-    const reconocida = reconocerPregunta(pregunta, vale, conv);
+    // ¿Se ha perdido? Se apunta (sin lo que ha escrito) y, si el código puede, se aclara sin modelo.
+    senal = leerSenal(pregunta, conv, await glosarioDe(op.datos));
+    if (senal) {
+      op.datos.dudas?.apuntar({
+        cliente: op.cliente, tipo: senal.tipo, terminos: senal.termino ? [senal.termino.id] : senal.terminos.map((t) => t.id),
+        ...(senal.palabra ? { palabra: senal.palabra } : {}), ...(conv.ultima ? { tras: conv.ultima } : {}),
+      });
+      // Las palabras que ya se le han explicado no se repiten: si eran esas, lo dice el modelo de otra forma.
+      const ya = new Set(conv.explicadas ?? []);
+      const nuevas = senal.terminos.filter((t) => !ya.has(t.id)).slice(0, 4).map((t) => t.id);
+      // Tras una aclaración, otro «no lo entiendo» no explica las palabras de las definiciones (sería no acabar): el modelo.
+      const trasAclarar = /^(aclarar|termino):/.test(conv.ultima ?? '');
+      const aclara = senal.tipo === 'que_es' && senal.termino ? [senal.termino.id]
+        : (senal.tipo === 'no_entiende' || senal.tipo === 'mas_claro') && senal.sola && nuevas.length && !trasAclarar ? nuevas
+          : null;
+      if (aclara) {
+        conv.explicadas = [...ya, ...aclara];
+        return responderPlantilla(conv, aclara.length === 1 && senal.tipo === 'que_es' ? `termino:${aclara[0]}` : `aclarar:${aclara.join(',')}`, { ...op, pregunta, via: 'aclaracion' });
+      }
+    }
+    // Un botón escrito tal cual, salvo que lo repita: entonces lo fijo no le ha servido.
+    if (boton && senal?.tipo !== 'repite') return responderPlantilla(conv, boton, { ...op, pregunta, via: 'boton' });
+    // La misma pregunta otra vez, o «no lo entiendo» sin palabras que aclarar: lo fijo no le ha servido; lo dice el modelo de otra forma.
+    const alModelo = senal && senal.tipo !== 'que_es' && senal.sola;
+    const reconocida = alModelo ? null : reconocerPregunta(pregunta, vale, conv);
     if (reconocida) return responderPlantilla(conv, reconocida, { ...op, pregunta, via: 'intencion' });
-    const escrita = await usarEscrita('cliente', conv, pregunta, op.escritas, (e) => responderEscrita(conv, e, { ...op, pregunta }));
+    const escrita = alModelo ? null : await usarEscrita('cliente', conv, pregunta, op.escritas, (e) => responderEscrita(conv, e, { ...op, pregunta }));
     if (escrita) return escrita;
-    const fija = await buscarFija('cliente', conv, pregunta, menuCliente(ficha), vale, op);
+    const fija = alModelo ? { plantilla: null } : await buscarFija('cliente', conv, pregunta, menuCliente(ficha), vale, op);
     if (fija.plantilla) return responderPlantilla(conv, fija.plantilla, { ...op, pregunta, via: fija.via!, ...(fija.ruta ? { ruta: fija.ruta } : {}) });
     previo = fija.ruta;
   }
-  const r = await responder(conv, pregunta, { ...op, ...(previo ? { previo } : {}) });
+  const r = await responder(conv, pregunta, { ...op, ...(previo ? { previo } : {}), ...(senal ? { nota: notaEntendido(senal) } : {}) });
   // Lo que contesta el modelo a una pregunta que se entiende sola se apunta: a la segunda vez, Hedge la escribe como fija.
-  if (ficha && op.escritas && autonoma(pregunta, r, conv.evidencias)) {
+  // «No lo entiendo» depende de lo anterior: no se escribe como fija.
+  if (ficha && !senal && op.escritas && autonoma(pregunta, r, conv.evidencias)) {
     const ctx = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy };
     op.escritas.observar('cliente', pregunta, r, op.cliente, { ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), ficha, ...(op.escribir ? { escribir: op.escribir } : {}) });
   }
   conv.carril = 'modelo';
+  conv.ultima = 'modelo';
   delete conv.oferta;
   delete conv.opciones;
   delete conv.pendiente;

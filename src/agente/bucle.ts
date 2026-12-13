@@ -41,6 +41,10 @@ export interface Conversacion {
   opciones?: Opcion[];
   /** Lo que la última respuesta fija espera que escriba el cliente: el tema de la cita en la hora elegida. */
   pendiente?: { tipo: 'cita'; inicio: string };
+  /** La última respuesta: el id de la fija, «apertura», «fija» o «modelo». Si el cliente se pierde, se sabe tras cuál (decisión 61). */
+  ultima?: string;
+  /** Las palabras del glosario que ya se le han explicado en esta conversación (preguntadas, aclaradas o tocadas). */
+  explicadas?: string[];
 }
 
 /** Un botón que responde sin modelo: el texto que queda escrito y la respuesta fija. */
@@ -66,8 +70,8 @@ export interface LlamadaTraza {
   ms: number;
 }
 
-/** Por dónde llegó la respuesta: un botón, una pregunta que el código reconoce, una pregunta aprendida, el enrutador o el modelo. */
-export type Via = 'boton' | 'intencion' | 'aprendida' | 'escrita' | 'enrutador' | 'modelo';
+/** Por dónde llegó la respuesta: un botón, una pregunta que el código reconoce, una aclaración (el cliente se ha perdido), una pregunta aprendida, el enrutador o el modelo. */
+export type Via = 'boton' | 'intencion' | 'aclaracion' | 'aprendida' | 'escrita' | 'enrutador' | 'modelo';
 
 /** Una cifra citada en la respuesta; `nombre` es la referencia con la que la citó el modelo (la marca del texto marcado). */
 export type CifraCitada = Cifra & { nombre?: string };
@@ -131,6 +135,8 @@ export interface OpcionesAgente extends Contexto {
   escritas?: PlantillasEscritas;
   /** El modelo que reescribe una respuesta como general cuando el código no puede. */
   escribir?: Escribir;
+  /** Una nota de sistema solo para este turno (por ejemplo, que el cliente no ha entendido la respuesta anterior). */
+  nota?: string;
 }
 
 const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
@@ -206,6 +212,7 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
         ...(primera ? [fichaCliente(ficha, op.hoy, op.controles)] : []),
         ...(nuevos.length ? [mensajesDelGestor(nuevos)] : []),
         ...(op.apertura ? [op.apertura] : []),
+        ...(op.nota ? [op.nota] : []),
       ];
     },
     textos: {

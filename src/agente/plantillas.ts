@@ -3,7 +3,7 @@ import { type PlantillasEscritas, type PlantillaEscrita, rellenarEscrita } from 
 import { CLASE, eur, fecha, nivel, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type CarteraInfo, type Cifra, type Contexto, type ContextoGestor, type Controles, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
-  type Canal, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
+  type Canal, CIFRA_DEL_CLIENTE, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar, enOrdenDelTexto } from './auditor';
@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f6';
+export const VERSION_PLANTILLAS = '2026-12-13.f7';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1071,7 +1071,82 @@ const OBJETIVOS: Plantilla = {
 const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF];
+/** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
+function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
+  const t = CIFRA_DEL_CLIENTE[id];
+  const k = ficha.carteras.length === 1 ? ficha.carteras[0]! : null;
+  if (!t || !k) return [];
+  if (t === 'tir') return k.conMovimientos ? [['rentabilidad', {}]] : [];
+  if (t === 'base' || t === 'cuota') return k.conMovimientos ? [['fiscalidad', {}]] : [];
+  return [['resumen_cartera', {}]];
+}
+
+/** «Lo tuyo»: la palabra con una cifra del cliente, si la herramienta la ha dado. */
+function lineaTuya(id: string, rs: Resultados): string | null {
+  const t = CIFRA_DEL_CLIENTE[id];
+  if (t === 'tir') {
+    const r = ok(rs, 'rentabilidad');
+    if (!r?.tirAnual) return null;
+    const corta = Number(r.dias) < 365 ? ` Como llevas menos de un año, esa cifra anual extrapola: en tus ${r.dias} días llevas un ${pct(r.tirPeriodo)}.` : '';
+    return `La tuya: un ${pct(r.tirAnual)} al año desde que empezaste.${corta}`;
+  }
+  if (t === 'base' || t === 'cuota') {
+    const f = ok(rs, 'fiscalidad');
+    if (!f) return null;
+    return t === 'base' ? `La tuya en ${f.anio}, con lo vendido hasta ahora: ${eur(f.base)}.` : `La tuya en ${f.anio}, antes de restar retenciones: ${eur(f.cuota)}.`;
+  }
+  const k = ok(rs, 'resumen_cartera')?.carteras?.[0];
+  if (!k) return null;
+  if (t === 'resultado') return k.resultado ? `El tuyo: tu cartera vale ${eur(k.valor)} y has aportado ${eur(k.aportadoNeto)}, así que llevas ${eur(k.resultado, true)}.` : null;
+  if (t === 'aportado') return k.aportadoNeto ? `Lo tuyo: ${eur(k.aportadoNeto)}.` : null;
+  if (t && k.importePorClase?.[t] && Number(k.importePorClase[t]) > 0) return `En tu cartera: ${eur(k.importePorClase[t])}, un ${pct(k.porClase[t])} del total.`;
+  return null;
+}
+
+const enClaro = (d: Obj) => `**${mayuscula(d.termino)}**: ${d.definicion}${d.ley ? ` (Ley del IRPF, ${String(d.ley).replace(/^LIRPF /, '')})` : ''}`;
+
+/** «¿Qué es la TIR?»: la definición del glosario, con su artículo si es de la ley y, si se puede, la cifra del cliente. */
+function terminoDe(id: string): Plantilla {
+  return {
+    id: `termino:${id}`,
+    pregunta: '¿Qué significa esta palabra?',
+    para: () => true,
+    llamadas: (ficha) => [['que_significa', { termino: id }], ...llamadasTuyas(id, ficha)],
+    redactar(rs) {
+      const d = ok(rs, 'que_significa');
+      if (!d) return `Ahora no puedo buscarla: ${fallo(rs, 'que_significa')}`;
+      const tuya = lineaTuya(d.id, rs);
+      return [enClaro(d), ...(tuya ? [tuya] : []), 'Si algo no queda claro, dime qué parte y lo explico de otra forma.'].join('\n\n');
+    },
+  };
+}
+
+/** «No lo he entendido»: las palabras del glosario de la respuesta anterior, dichas en claro, y la gestora si hace falta. */
+function aclararDe(ids: string[]): Plantilla {
+  return {
+    id: `aclarar:${ids.join(',')}`,
+    pregunta: 'No lo he entendido',
+    para: () => true,
+    llamadas: () => ids.map((i) => ['que_significa', { termino: i }]),
+    redactar(rs, ficha) {
+      const defs = ids.flatMap((i) => ok(rs, `que_significa#${i}`) ?? []);
+      if (!defs.length) return 'Perdona. Dime qué parte no ha quedado clara y lo explico de otra forma.';
+      const cita = plantillaValida('cita', ficha);
+      return [
+        `Perdona, lo digo más claro. En mi respuesta ${defs.length === 1 ? 'salía esta palabra' : 'salían estas palabras'}:`,
+        defs.map((d) => `- ${enClaro(d)}`).join('\n'),
+        `Si aún no queda claro, dime qué parte y lo explico de otra forma.${cita ? ' También lo puedes ver con tu gestora: ¿quieres que pidamos una cita?' : ''}`,
+      ].join('\n\n');
+    },
+    oferta: (rs, ficha) => (ids.some((i) => ok(rs, `que_significa#${i}`)) && plantillaValida('cita', ficha) ? 'cita' : null),
+  };
+}
+
 const plantillaDeCliente = (id: string) => {
+  const tm = /^termino:([a-z_]+)$/.exec(id);
+  if (tm) return terminoDe(tm[1]!);
+  const ac = /^aclarar:([a-z_]+(?:,[a-z_]+){0,3})$/.exec(id);
+  if (ac) return aclararDe(ac[1]!.split(','));
   const m = /^ficha:([A-Z]{2}[A-Z0-9]{9}\d)$/.exec(id);
   if (m) return fichaDe(m[1]!);
   const c = /^cita:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/.exec(id);
@@ -1152,6 +1227,8 @@ async function turnoFijo(
     if (typeof entrada.cartera === 'string') rs.set(`${nombre}:${entrada.cartera}`, r);
     // Varias secciones del informe del banco en un turno: cada una por la suya («informe_del_banco#evolucion»).
     if (typeof entrada.seccion === 'string') rs.set(`${nombre}#${entrada.seccion}`, r);
+    // Varias palabras del glosario en un turno: cada una por la suya («que_significa#tir»).
+    if (typeof entrada.termino === 'string') rs.set(`${nombre}#${entrada.termino}`, r);
   }
   let texto = t.redactar(rs);
   let auditoria = auditar(texto, conv.evidencias);
@@ -1164,6 +1241,8 @@ async function turnoFijo(
   emitir({ tipo: 'texto', delta: texto });
   conv.mensajes.push({ role: 'assistant', content: texto });
   if (!t.apertura) conv.carril = 'fijo';
+  // Tras qué respuesta llega la siguiente pregunta: si se pierde, se sabe con cuál (decisión 61).
+  conv.ultima = t.plantilla ?? (t.apertura ? 'apertura' : 'fija');
   // Lo que ofrece al final, para que un «sí» lo haga. Si se ha bloqueado, no ofrece nada.
   const oferta = traza.bloqueada ? null : t.oferta?.(rs);
   if (oferta) conv.oferta = oferta;
@@ -1195,7 +1274,7 @@ export interface OpcionesPlantilla extends Contexto, OpcionesFijas {
 
 /** ¿Vale la plantilla para estas carteras y este tipo de cliente? */
 /** Lo que dice en el chat el botón de una oferta: el «sí» ya escrito. */
-const BOTON_OFERTA: Record<string, string> = { cada_producto: 'Sí, producto a producto', volver: 'Sí, calcúlalo', perfil: 'Sí, compáralo con mi perfil', costes: 'Sí, toda mi cartera' };
+const BOTON_OFERTA: Record<string, string> = { cita: 'Sí, pide una cita', cada_producto: 'Sí, producto a producto', volver: 'Sí, calcúlalo', perfil: 'Sí, compáralo con mi perfil', costes: 'Sí, toda mi cartera' };
 export const textoOferta = (id: string): string => BOTON_OFERTA[id] ?? (id.startsWith('ficha:') ? 'Sí, enséñame la ficha' : 'Sí, por favor');
 
 export function plantillaValida(id: string, ficha: FichaCliente): boolean {

@@ -39,7 +39,7 @@ const conv = nuevaConversacion();
 const llamar = llamarConSdk();
 const enrutar = values['sin-enrutador'] ? undefined : enrutarConClaude();
 const frases = new FrasesAprendidas('datos/frases/aprendidas.json');
-const CARRIL = { boton: 'botón', intencion: 'respuesta fija (el código la reconoce)', aprendida: 'respuesta fija (pregunta aprendida)', escrita: 'respuesta escrita por Hedge y aprobada', enrutador: 'respuesta fija (elegida por el enrutador)', modelo: 'modelo' } as const;
+const CARRIL = { boton: 'botón', intencion: 'respuesta fija (el código la reconoce)', aclaracion: 'aclaración (el cliente se ha perdido)', aprendida: 'respuesta fija (pregunta aprendida)', escrita: 'respuesta escrita por Hedge y aprobada', enrutador: 'respuesta fija (elegida por el enrutador)', modelo: 'modelo' } as const;
 const hoy = new Date().toISOString().slice(0, 10);
 
 async function preguntar(texto: string) {
