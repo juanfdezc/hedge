@@ -1,7 +1,8 @@
 import { apuntarLlamada, hacerRecibo, type Quien } from './recibo';
+import { type PlantillasEscritas, type PlantillaEscrita, rellenarEscrita } from './escritas';
 import { CLASE, eur, fecha, nivel, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
-  type Cifra, type Contexto, type ContextoGestor, type Controles, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
+  type CarteraInfo, type Cifra, type Contexto, type ContextoGestor, type Controles, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
   type Canal, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
@@ -1420,9 +1421,18 @@ export async function responderPlantillaGestor(conv: Conversacion, id: string, o
  * Rehace una respuesta fija para comprobar su recibo (recibo.ts): la misma plantilla, el mismo cliente o la misma gestora y el
  * mismo día, en una conversación nueva. Devuelve su texto, o null si ya no se puede (la plantilla ya no existe o no le vale).
  */
-export const rehacerFija = (datos: Datos) => async (plantilla: string, quien: Quien, hoy: string | null): Promise<string | null> => {
+export const rehacerFija = (datos: Datos, escritas?: PlantillasEscritas) => async (plantilla: string, quien: Quien, hoy: string | null): Promise<string | null> => {
   const conv = nuevaConversacion();
   try {
+    if (plantilla.startsWith('escrita:')) {
+      const e = escritas?.porId(plantilla);
+      if (!e?.formato) return null;
+      const op = 'cliente' in quien
+        ? { datos, cliente: quien.cliente, ...(quien.controles ? { controles: quien.controles } : {}), ...(hoy ? { hoy } : {}) }
+        : { datos, gestor: quien.gestor, clientes: quien.clientes, hoy: hoy ?? new Date().toISOString().slice(0, 10) };
+      const r = await responderEscrita(conv, e, op);
+      return r && 'texto' in r ? r.texto : null;
+    }
     const r = 'cliente' in quien
       ? await responderPlantilla(conv, plantilla, { datos, cliente: quien.cliente, ...(quien.controles ? { controles: quien.controles } : {}), ...(hoy ? { hoy } : {}) })
       : await responderPlantillaGestor(conv, plantilla, { datos, gestor: quien.gestor, clientes: quien.clientes, hoy: hoy ?? new Date().toISOString().slice(0, 10) });
@@ -1431,3 +1441,47 @@ export const rehacerFija = (datos: Datos) => async (plantilla: string, quien: Qu
     return null;
   }
 };
+
+/**
+ * Una respuesta que Hedge escribió solo y la gestora aprobó (`escritas.ts`), sin modelo: sus consultas por la puerta de quien
+ * pregunta, sus cifras y el auditor con las afirmaciones. Si para este cliente no vale (le falta una cifra, tiene varias
+ * carteras, lo que dice sería falso), devuelve por qué y la pregunta sigue hacia el modelo.
+ */
+export async function responderEscrita(
+  conv: Conversacion, e: PlantillaEscrita,
+  op: (OpcionesPlantilla | OpcionesPlantillaGestora) & { pregunta?: string },
+): Promise<Respuesta | { noVale: string }> {
+  if (!e.formato) return { noVale: 'no tiene formato' };
+  let ejecutar: (n: string, x: unknown) => Promise<ResultadoHerramienta>;
+  let carteras: CarteraInfo[] = [];
+  if ('gestor' in op) {
+    if (e.para !== 'gestora') return { noVale: 'es de los clientes' };
+    const ctx: ContextoGestor = { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy };
+    ejecutar = (n, x) => ejecutarHerramientaGestor(n, x, ctx);
+  } else {
+    if (e.para !== 'cliente') return { noVale: 'es de la gestora' };
+    if (op.controles?.pausado) return { noVale: 'Hedge está en pausa' };
+    const ficha = await op.datos.cliente(op.cliente);
+    if (!ficha) return { noVale: 'cliente desconocido' };
+    carteras = ficha.carteras;
+    const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}) };
+    ejecutar = (n, x) => ejecutarHerramienta(n, x, ctx);
+  }
+  const r = await rellenarEscrita(e.formato, ejecutar, carteras, e.para === 'gestora' ? 'gestor' : 'cliente');
+  if (!r.ok) return { noVale: r.motivo };
+  return turnoFijo(conv, { pregunta: op.pregunta ?? e.ejemplo, apertura: false, llamadas: r.llamadas, ejecutar, redactar: () => r.texto, plantilla: e.id }, { ...op, via: 'escrita' });
+}
+
+/** Lo que daría una respuesta escrita con cada cliente: para que la gestora la vea probada antes de aprobarla. */
+export async function probarEscrita(
+  e: PlantillaEscrita, op: { datos: Datos; hoy: string; clientes: string[]; gestor: string },
+): Promise<{ quien: string; vale: boolean; texto?: string; motivo?: string }[]> {
+  const quienes = e.para === 'gestora' ? [op.gestor] : op.clientes;
+  return Promise.all(quienes.map(async (quien) => {
+    const o = e.para === 'gestora'
+      ? { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy }
+      : { datos: op.datos, cliente: quien, hoy: op.hoy };
+    const r = await responderEscrita(nuevaConversacion(), e, o).catch((x: Error) => ({ noVale: x.message }));
+    return 'noVale' in r ? { quien, vale: false, motivo: r.noVale } : { quien, vale: true, texto: r.texto };
+  }));
+}

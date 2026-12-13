@@ -11,3 +11,4 @@ export * from './aprendidas';
 export * from './referencias';
 export * from './afirmaciones';
 export * from './recibo';
+export * from './escritas';

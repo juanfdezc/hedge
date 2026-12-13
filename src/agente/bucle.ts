@@ -12,6 +12,7 @@ import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from
 import { cifrasParaElModelo, nombrarCifras, Pluma, ponerCifras, ponerEnEntrada } from './referencias';
 import type { AfirmacionFalsa } from './afirmaciones';
 import { apuntarLlamada, hacerRecibo, type Quien, type Recibo } from './recibo';
+import type { Escribir, PlantillasEscritas } from './escritas';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
 import type { Enrutar, Ruta } from './enrutador';
@@ -66,7 +67,7 @@ export interface LlamadaTraza {
 }
 
 /** Por dónde llegó la respuesta: un botón, una pregunta que el código reconoce, una pregunta aprendida, el enrutador o el modelo. */
-export type Via = 'boton' | 'intencion' | 'aprendida' | 'enrutador' | 'modelo';
+export type Via = 'boton' | 'intencion' | 'aprendida' | 'escrita' | 'enrutador' | 'modelo';
 
 /** Una cifra citada en la respuesta; `nombre` es la referencia con la que la citó el modelo (la marca del texto marcado). */
 export type CifraCitada = Cifra & { nombre?: string };
@@ -126,6 +127,10 @@ export interface OpcionesAgente extends Contexto {
   frases?: FrasesAprendidas;
   /** Lo que eligió el enrutador antes de llegar aquí, para la traza. */
   previo?: Ruta;
+  /** Las respuestas que Hedge escribe como fijas (`escritas.ts`): las aprobadas se usan sin modelo y lo del modelo se apunta. */
+  escritas?: PlantillasEscritas;
+  /** El modelo que reescribe una respuesta como general cuando el código no puede. */
+  escribir?: Escribir;
 }
 
 const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
@@ -226,6 +231,8 @@ export interface OpcionesGestor {
   enrutar?: Enrutar;
   frases?: FrasesAprendidas;
   previo?: Ruta;
+  escritas?: PlantillasEscritas;
+  escribir?: Escribir;
 }
 
 /**
