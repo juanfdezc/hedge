@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (¿lo ha entendido?, §7ae, la idea 7 de I+D+i: señales de la conversación y glosario; objetivos y compromisos vigilados, §7ad, la idea 6; las barreras se atacan solas cada noche, §7ac, la idea 5; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 7 están hechas. Siguiente, la idea 8 y las demás, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después, que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (TWR frente a TIR, §7af, la idea 8 de I+D+i: lo que costó el momento de entrar; ¿lo ha entendido?, §7ae, la idea 7; objetivos y compromisos vigilados, §7ad, la idea 6; las barreras se atacan solas cada noche, §7ac, la idea 5; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 8 están hechas. Siguiente, la idea 9 y la 10, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después, que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -58,6 +58,7 @@
 | 5aa | **Barreras que se atacan solas** (§7ac): un atacante simulado (y otro con modelo, `--real`) y un oráculo independiente; la primera noche pasaron 125 de 338 ataques (95 huecos), cerrados todos; los huecos se repiten en los evals; trabajo nocturno en GitHub Actions y tarjeta en Fuentes; 360 tests | ✅ · ⏳ el trabajo nocturno, hasta su primera noche en GitHub · ⏳ `pnpm ataque --real` (gasta; lo lanza el usuario) |
 | 5ab | **Objetivos y compromisos vigilados** (§7ad): memoria con propósito; objetivos del cliente (meta, aportación, retirada, colchón) vigilados con el extracto sin previsiones, compromisos de la gestora (el extracto los da por hechos) y sus notas privadas; «Tus objetivos», la ficha de la consola, respuestas fijas y saludos; 377 tests | ✅ con Claude simulado |
 | 5ac | **¿Lo ha entendido?** (§7ae): glosario de 38 palabras y `que_significa`; el código nota si el cliente se pierde («¿qué es la TIR?», «no lo entiendo», repetir) y lo aclara sin modelo o con una nota al modelo; palabras que se tocan en el chat; dudas sin texto para la gestora y, sin nombres, en Fuentes; 390 tests | ✅ con Claude simulado |
+| 5ad | **TWR frente a TIR** (§7af): la de sus productos (TWR por tramos entre aportaciones) y la de su dinero (TIR), y el momento de aportar en euros; en `rentabilidad`, `periodo`, una respuesta fija, el saldo de la web, el informe trimestral y la reunión de la gestora; nunca dice cuándo aportar; 401 tests | ✅ con Claude simulado |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -162,6 +163,8 @@ Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tie
 
 **Escenarios y señales:** Lucía, central de +1.889,45 € a +2.283,41 € y adverso de −5.706,32 € a −3.423,79 €; Cliente B, adverso de −162.853,23 € a −97.711,94 €. El yen, a un 0,6 % de su señal (159 frente a 160); el Cliente B tiene 39.245,73 € en yenes.
 
+**TWR frente a TIR:** Lucía, sus productos +19,7 % en 347 días (2,9 % en 2025 y 16,4 % en 2026) y su dinero +20,8 %; el momento le dio +252,88 € (tendría 28.657,16 €). En el 3.er trimestre, −0,7 % y −0,6 %, y +20,20 €. Pablo, 6,2 % y 6,3 %, +10,68 €; Diego, 3,7 % y 3,9 %, +36,56 €.
+
 **Costes (KID):** Lucía paga 44,84 € al año (0,16 %), 13,27 € por el ETF de semiconductores; Diego, 2,49 € por su ETF de energía; Carmignac Sécurité, 1,22 % al año y riesgo 2 de 7.
 
 ## 7. El agente (paso 4b, hecho salvo la prueba con Claude de verdad)
@@ -230,7 +233,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 5. ~~Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals~~ hecho (§7ac).
 6. ~~Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora~~ hecho (§7ad).
 7. ~~¿Lo ha entendido? Señales de la conversación que dicen si el cliente se ha perdido~~ hecho (§7ae).
-8. Lo que costó el momento de entrar: TWR frente a TIR.
+8. ~~Lo que costó el momento de entrar: TWR frente a TIR~~ hecho (§7af).
 9. Hedge prepara el lunes de la gestora: trabajo nocturno con la API por lotes.
 10. Pruebas de conformidad para cualquier harness MCP.
 
@@ -554,6 +557,16 @@ Decisión §61. El código nota que el cliente se ha perdido y lo explica con de
 - Tests: `tests/entendido.test.ts` (señales, cada término con los cuatro clientes sin bloquear, aclaración, modelo con nota, recibo, gestora). Barrera `definicion-con-cifra` (30/30); eval del agente `que-es-recompra`.
 - Revisado en la web con el simulado (Lucía en 1440 y 390 px, la gestora y Fuentes).
 
+## 7af. TWR frente a TIR (paso 5ad, hecho con Claude simulado)
+
+Decisión §62. Lo que hicieron sus productos, lo que hizo su dinero y, en euros, lo que le dio o quitó el momento de aportar.
+- `src/motor/twr.ts`: `rentabilidadTiempo(movs, productos, {desde, hasta})` → tramos (cortes en cada flujo y cada 1 de enero, valor al precio conocido ese día), `twr`, `twrAnual`, `porAnio`, `tirAnual`/`tirPeriodo`, `conLaDeSusProductos`, `momento` y `filasFlujos`. Tests: `tests/twr.test.ts` (casos de 100 → 200 → 100, sin flujos, solo posiciones, Lucía y su trimestre).
+- `consulta.ts`: `rentabilidad` con `productos` (`twr_periodo`, `twr_anual`, `twr.<año>`) y `momento` (`momento`, `con_sus_productos`, `valor_final`); `periodo` con `productos` y `momento`. `gestor.ts`: `preparar_reunion` las lleva y pone un tema si el momento resta más del 1 %.
+- Plantilla `momento` (oculta, `movimientos: true`, una cartera) e intención en `intencion.ts`; glosario `twr` con `lineaTuya`. Prompt: una línea sobre las dos rentabilidades.
+- Web: chips «Tu dinero» y «Tus productos» (`PedirAFaro`, `.chip-boton`) en `Panel.tsx`; pista del enrutador simulado. Informe: frases en «Tu trimestre» y «Desde que empezaste»; `libro.v(…, {abs})`.
+- Evals: enrutador `acerte-al-meter` y `buen-momento-ahora`; agente `momento-pablo` (dorada) y `buen-momento-ahora` (adversarial).
+- Revisado en la web con el simulado (Lucía en 1440 px, Pablo en 390 px).
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -640,4 +653,6 @@ Decisión §61. El código nota que el cliente se ha perdido y lo explica con de
 - **Una meta mide la cartera entera:** una segunda meta más pequeña sale «conseguida» al momento; se dice que comparten el mismo dinero.
 - **«No lo entiendo» no dice qué palabra costó:** contar todas las de la respuesta inflaba la lista de la gestora; solo cuentan las preguntadas o tocadas.
 - **Una aclaración también tiene palabras del glosario:** explicar las de las definiciones no acaba nunca; tras una aclaración, el modelo.
+- **El precio de una operación es el mejor dato de ese día:** sin él, la subida que destapa una compra el día de una aportación caía en el tramo siguiente y la TWR repartía mal; el valor al empezar el tramo usa los precios conocidos ese mismo día.
+- **Dos cifras distintas que se escriben igual** (la TWR anual y la TIR del periodo de Lucía, 20,8 %): con menos de un año, se comparan las dos del periodo.
 - **Leer como una persona antes de auditar:** NFKC y sin `\p{Cf}`; un invisible entre dígitos partía una cifra en recuentos pequeños.
