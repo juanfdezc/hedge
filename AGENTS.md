@@ -21,7 +21,7 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
    Un cliente que invierte por su cuenta (`canal: por_su_cuenta`, un neobanco) no tiene gestor ni visión de la casa: las herramientas `soloBancaPrivada` no existen para él.
    Un harness externo conectado por MCP debe recibir las mismas restricciones. Todo pasa por `ejecutarHerramienta` (`src/herramientas/guardian.ts`).
 5. **Faro nunca ejecuta operaciones.** Lleva lo que el cliente quiere decir a su gestor en un hilo (nuevo → visto → respondido → confirmado); el gestor contesta y lo hace en el banco, y el siguiente extracto lo confirma. Cada paso queda en `historial` (MiFID II, `docs/decisiones.md` §23).
-6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g) y escala del ahorro (66 y 76). Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
+6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g), escala del ahorro (66 y 76) y compensación de pérdidas de los cuatro años anteriores (49). La Renta se calcula con todas las carteras del cliente juntas. Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
 
 ## Comandos
 
@@ -51,7 +51,7 @@ src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fi
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e informe-secciones.ts leen el informe de cartera del banco
                   (posiciones y el resto de secciones, cada tabla cuadrada), preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
-                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts y escenarios.ts; cifras.ts apunta cada cifra con su evidencia
+                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts y renta.ts; cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita) y pdf.ts (lo dibuja con pdfkit)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente)

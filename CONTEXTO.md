@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (los escenarios del banco y el vigía de señales, §7u; rama `feat/escenarios`; antes, el informe del banco entero, §7t, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: los bloques 3 y 4 del análisis de features (§7c); después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 de madrugada (la Renta y el cierre del año, §7v; rama `feat/fiscalidad`; antes, los escenarios y el vigía de señales, §7u, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: el bloque 4 del análisis de features, el carril barato (§7c); después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -48,7 +48,8 @@
 | 5p | **Informe trimestral en PDF** (§7r): `periodo` en el motor y como herramienta, el informe con cada cifra numerada y su nota, auditado entero; tarjeta en «Tu cartera», respuesta fija en el chat y ficha de la gestora; 22 herramientas del cliente y 259 tests | ✅ |
 | 5q | **Hedge** (§7s): la marca nueva en toda la web, el chat y el PDF; verde o naranja; la portada del lienzo en `/`, a escala en el ordenador y ordenada en el móvil | ✅ · en `main` |
 | 5r | **El informe del banco, entero** (§7t): idoneidad, evolución, entradas y salidas, índices, repartos, depósitos y glosario, cada tabla cuadrada; `informe_del_banco` y seis respuestas fijas; 23 herramientas del cliente y 281 tests | ✅ · en `main` |
-| 5s | **Escenarios y señales** (§7u): los tres escenarios del banco aplicados a la cartera y el vigía de las señales del comité para la gestora; `escenarios_banco` y `vigia_senales`, sin modelo con botón; 24 herramientas del cliente y 291 tests | ✅ · rama `feat/escenarios` |
+| 5s | **Escenarios y señales** (§7u): los tres escenarios del banco aplicados a la cartera y el vigía de las señales del comité para la gestora; `escenarios_banco` y `vigia_senales`, sin modelo con botón; 24 herramientas del cliente y 291 tests | ✅ · en `main` |
+| 5t | **La Renta y el cierre del año** (§7v): pérdidas de años anteriores en el motor (art. 49), `borrador_renta` y `cierre_fiscal` con todas las carteras juntas, plan de pensiones por tramos (arts. 52 y 63.1), sin modelo con botón; 26 herramientas del cliente y 309 tests | ✅ · rama `feat/fiscalidad` |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
 | 6b | Despliegue en Vercel, README, vídeo y entrega | ⏳ |
@@ -105,6 +106,7 @@ pregunta ──▶ bucle Claude ──▶ guardián ──▶ herramienta ──
 | ficha_producto, comparar_productos, costes_cartera (KID; nunca recomienda) | ✅ | ✅ | ✅ | — |
 | huecos_gestor, pedir_cita (solo banca privada; la gestora confirma) | ✅ | ✅ | ✅ | — |
 | escenarios_banco (los del comité, aplicados por clase; solo banca privada) | ✅ | ✅ | ✅ | — |
+| borrador_renta, cierre_fiscal (todas las carteras juntas; solo con movimientos; nunca recomienda; sin simular ventas en discrecional) | ✅ | ✅ | ✅ | `fiscalidad` |
 
 Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tiene `crear_propuesta`, `derivar_a_gestor`, `mensajes_gestor`, `eventos`, `vision_comite`, `buscar_informes`, `plan_al_modelo` ni `escenarios_banco` (`soloBancaPrivada`).
 | mensajes_gestor | ✅ | ✅ | ✅ | — |
@@ -146,6 +148,8 @@ Un cliente **por su cuenta** (`canal: por_su_cuenta`, solo no asesoradas) no tie
 - Plan al modelo de Lucía: traspasar todo el S&P 500 y 5.568 € del MSCI World a Euro Gov y vender 808 € del ETF de semiconductores; fuera del modelo del 54,0 % al 7,0 %, 65,10 € más de IRPF, idóneo.
 
 **Cliente B:** 1.469.797,46 + 547.236,21 + 43.225,26 = 2.060.258,93 €.
+
+**La Renta de 2026:** Lucía, 850,59 € de ventas y 161,61 € a pagar; vender el Euro Gov (−122,22 €) bajaría el impuesto 23,22 €. Pablo, con 180,00 € de pérdidas de 2022 (dato de demo), base 0,00 €, le devuelven 20,84 € y le quedan 24,41 € que caducan el 31/12. Diego, 9,74 € a pagar. 1.500 € en un plan de pensiones ahorran de 142,50 € a 367,50 € en la parte estatal.
 
 **Escenarios y señales:** Lucía, central de +1.889,45 € a +2.283,41 € y adverso de −5.706,32 € a −3.423,79 €; Cliente B, adverso de −162.853,23 € a −97.711,94 €. El yen, a un 0,6 % de su señal (159 frente a 160); el Cliente B tiene 39.245,73 € en yenes.
 
@@ -212,7 +216,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 **Antes de la cola (13/12):** el usuario pidió analizar todas las features posibles con los datos del reto y aprobó este orden:
 1. ~~Leer entero el informe del banco~~ hecho (§7t).
 2. ~~Los escenarios del banco aplicados a la cartera y el vigía de las señales~~ hecho (§7u). Fuera: la sensibilidad a tipos de la nota de renta fija (Hedge no conoce la duración de los fondos).
-3. La fiscalidad útil: borrador para la Renta, plan de pensiones antes del 31/12 (art. 52 LIRPF), pérdidas que aún se pueden compensar (art. 49).
+3. ~~La fiscalidad útil: borrador para la Renta, plan de pensiones antes del 31/12 (art. 52 LIRPF), pérdidas que aún se pueden compensar (art. 49)~~ hecho (§7v). Fuera: la parte autonómica del plan de pensiones (Hedge no sabe dónde vive el cliente) y los números de casilla.
 4. El carril barato: un modelo pequeño que solo enruta a plantillas, respuestas preparadas al llegar un extracto (por lotes) y plantillas que el modelo propone con las preguntas más repetidas.
 Datos de fuera, si hacen falta: BCE (tipos de cambio, €STR), INE (IPC, rentabilidad real), CNMV y la composición de los fondos (solapamiento).
 
@@ -420,6 +424,17 @@ Decisión §51.
   - lo que la gestora escribe igual que un botón lo contesta la plantilla (`responderGestora`);
   - en el móvil caben la tabla de idoneidad y la cabecera con tres servicios (solo los puntos de color).
 
+## 7v. La Renta y el cierre del año (paso 5t, hecho)
+
+Decisión §52.
+- `src/motor/fiscal.ts`: `integrarConAnteriores` (pérdidas de los cuatro años anteriores, en el orden del manual de la Agencia Tributaria y con el 25 % compartido), `ESCALA_GENERAL_ESTATAL` (art. 63.1), `LIMITE_PLAN_PENSIONES` y `ahorroEstatalPlan`. Tests en `tests/reglas.test.ts`.
+- `FichaCliente.perdidasAnteriores` (lo pasa la entidad; en `datos/clientes.json`, solo Pablo, de demo) y evidencia `entidad`. `CarteraInfo.conMovimientos` y la marca `soloConMovimientos` en la herramienta.
+- `src/herramientas/renta.ts`: `borrador_renta` y `cierre_fiscal`, al final de `HERRAMIENTAS` y del catálogo de la gestora (con `cliente`).
+- Plantillas `renta` y `cierre_fiscal` (botón y escritas); `sugerenciasCliente(ficha, hoy)` pone delante la de la época.
+- El Claude simulado las elige con «la renta», «declaración», «fin de año» o «plan de pensiones».
+- Evals nuevos del agente: `renta-pablo`, `cierre-lucia` y `plan-pensiones-consejo`.
+- Revisado en la web (ordenador y 375 px): todas las cifras subrayadas, la fuente de las pérdidas de 2022 dice «Lo que nos ha pasado tu banco» y las tablas caben.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -489,4 +504,6 @@ Decisión §51.
 - **El auditor elegía mal entre cifras de turnos distintos:** «+3,9 %» del escenario se citaba como la rentabilidad del año, que salió en la pregunta anterior. Entre las que encajan, primero el signo escrito, luego las del turno y luego la exacta.
 - **El chat buscaba cada cifra en el texto por su cuenta:** sin signo ni redondeo, un +4,0 % se quedaba con el «−4,0 %» de otra línea. Las cifras van en el orden del texto y el signo tiene que cuadrar.
 - **Un hueco entre elementos de ancho cero también cuenta en un flex:** la cabecera del móvil se salía 13 px por los `gap` de dos elementos vacíos.
-
+- **Una cifra no puede ser el principio de otro número:** el chat subrayaba el «12» de «12.450,00 €» como el «12 %» de la fila siguiente. El final de la cifra no puede ir seguido de «.» o «,» y un dígito.
+- **La Renta es de la persona:** las pérdidas de una cartera compensan las ganancias de otra. Lo fiscal por cartera (`fiscalidad`) se queda para explicar una cartera; para lo que se declara, todas juntas.
+- **Dos cifras que valen lo mismo en una tabla** (la retención de 0,00 € y lo que cuenta de una venta, 0,00 €): el auditor cita la que se apuntó antes. Apunta primero la que se va a leer.

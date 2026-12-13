@@ -85,6 +85,10 @@ Resultado: efectivo 2.575,25 € y total 14.996,42 €, que cuadran con su Excel
 3. **PDF de cliente:** el texto se guarda por página. Las cifras que se extraen van a silver con su página y se cuadran con los totales del propio informe.
 4. **PDF de estrategia:** se trocea por página para citarlo. Lo estructurado, como la cartera modelo o las vistas tácticas, va a `ref`, versionado por fecha de comité.
 
+## Lo que no está en ningún extracto
+
+Las pérdidas que le quedan al cliente de años anteriores salen de su última declaración, no de los movimientos. Las pasa la entidad en la ficha del cliente (`perdidasAnteriores`: año, bloque, importe pendiente y de dónde lo sabe) y Hedge las cita como «Lo que nos ha pasado tu banco». Sin ellas, la Renta se calcula igual y Hedge avisa de que podrían faltar (decisión 52).
+
 ## En producción
 
 En un banco real, los datos llegarían a diario por SFTP o API del custodio: ficheros de posiciones y movimientos (CSV, o SWIFT MT535/MT536), precios de un proveedor y altas de clientes desde el CRM. Cada fuente es un adaptador más hacia bronze, y el contrato de silver no cambia.

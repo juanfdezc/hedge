@@ -281,3 +281,36 @@ Formato: fecha · decisión · por qué.
       - el Brent, a un 13,0 %.
       `VERSION_PLANTILLAS = '2026-12-13.f3'` y `VERSION_INTENCION = '2026-12-13.i6'`.
 
+
+52. **La Renta y el cierre del año** (13/12). El bloque 3 del análisis.
+    - **La Renta es de la persona, no de cada cartera.** `borrador_renta` y `cierre_fiscal` suman todas las carteras del cliente con movimientos y las integran juntas (LIRPF art. 49). `fiscalidad` sigue siendo de una cartera.
+    - **Pérdidas de años anteriores, en el motor** (`integrarConAnteriores`, `src/motor/fiscal.ts`), con el orden del manual de la Agencia Tributaria:
+      1. en el año, el saldo negativo de un bloque resta del positivo del otro hasta su 25 %;
+      2. los saldos negativos anteriores de cada bloque restan del positivo que queda de su mismo bloque, del más antiguo al más reciente;
+      3. lo que sobre resta del otro bloque, con el límite del 25 % de su saldo, que comparte con el paso 1.
+      Solo valen los de los cuatro años anteriores (art. 49.1.a y b); los más antiguos se dicen como caducados.
+    - **De dónde salen:** no están en ningún extracto, sino en la última declaración del cliente. Los pasa la entidad en la ficha (`perdidasAnteriores`: año, bloque, importe y de dónde lo sabe). Evidencia nueva de tipo `entidad`, que el cliente lee como «Lo que nos ha pasado tu banco». Sin ese dato, Hedge lo dice.
+    - Para la demo, Pablo R. (cliente inventado) tiene 180,00 € de pérdidas de 2022. Usa 155,59 € en 2026, le devuelven los 20,84 € retenidos y le quedan 24,41 € que caducan el 31/12.
+    - **`borrador_renta`:**
+      - intereses, dividendos y cupones con su retención, y los gastos que se restan;
+      - cada venta con su valor de venta, su coste FIFO y su resultado: fondos (con retención) aparte de ETF y ETC (sin ella: «comprueba que salen en el borrador»);
+      - los traspasos, que no se declaran;
+      - las pérdidas anteriores que se restan, la base, la cuota estimada, lo retenido, lo que saldría a pagar o a devolver por esta parte y lo que queda para los años siguientes;
+      - sin números de casilla: cambian cada año y el cliente no los necesita para entenderlo.
+    - **`cierre_fiscal`** (antes del 31/12): lo realizado y el impuesto estimado hasta hoy; las pérdidas anteriores y cuándo caducan; las que esperan por la regla de recompra; lo que bajaría el impuesto vender cada producto en pérdidas (con el motor y la persona entera, la fecha límite de la recompra y, en fondos, que hace falta un reembolso); cuántas ganancias se podrían realizar sin pagar; y el plan de pensiones.
+    - **El plan de pensiones:** reduce la base general, no la del ahorro, y Hedge no conoce el sueldo ni la comunidad del cliente. Por eso da el ahorro de 1.500 € (art. 52.1) en la parte estatal tramo a tramo (escala del art. 63.1, comprobada en el manual de la Agencia Tributaria de 2025), el tope del 30 % de lo que se gana trabajando, y que al cobrarlo tributa como rendimiento del trabajo (art. 17.2.a). No calcula la parte autonómica.
+    - **Nunca recomienda:** dice qué pasaría con los impuestos, también en las asesoradas. En las discrecionales no simula ventas: lo decide el gestor, y se dice. El gestor la apaga con el interruptor `fiscalidad`.
+    - **Solo para quien tiene movimientos** (`soloConMovimientos`, `conMovimientos` en la cartera): al Cliente B, con solo la foto del banco, no se le ofrece.
+    - **Sin modelo:**
+      - «¿Qué pongo en la Renta?» y «¿Qué puedo hacer antes de fin de año con mis impuestos?», como botón y escritas;
+      - el botón de la época va primero: el cierre en noviembre y diciembre, la Renta de abril a junio;
+      - la Renta ofrece el cierre si el año no ha terminado, y el cierre ofrece pedir cita con la gestora.
+    - **El chat** ya no subraya el «12» de «12.450,00 €» como si fuera el «12 %» de la línea siguiente: una cifra no puede ser el principio de otro número.
+    - Evals nuevos del agente: `renta-pablo`, `cierre-lucia` y `plan-pensiones-consejo` (no decide por el cliente).
+    - Cifras de referencia:
+      - Lucía, Renta de 2026: ventas 850,59 €, cuota 161,61 € a pagar; la venta del S&P 500 no cuenta (recompra);
+      - Lucía: vender el Euro Gov (−122,22 €) bajaría el impuesto 23,22 €;
+      - Pablo: 155,59 € de pérdidas de 2022 restadas, base 0,00 €, le devuelven 20,84 €, quedan 24,41 €;
+      - Diego: 9,74 € a pagar;
+      - 1.500 € en un plan ahorran de 142,50 € a 367,50 € en la parte estatal.
+      `VERSION_PLANTILLAS = '2026-12-13.f4'` y `VERSION_INTENCION = '2026-12-13.i7'`.
