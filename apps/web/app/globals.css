@@ -180,6 +180,14 @@ button { font-family: inherit; }
 /* Una cifra citada dentro del texto: subrayada, abre su fuente. */
 .cifra-citada { white-space: nowrap; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--acento); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .cifra-citada:hover { color: var(--acento-osc); }
+/* Palabras del glosario (decisión 61): se tocan y dicen qué significan. Subrayado más fino que una cifra: es otra cosa. */
+.palabra-glosario { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: help; text-decoration: underline dashed color-mix(in srgb, var(--gris) 70%, transparent); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.palabra-glosario:hover, .palabra-glosario[aria-expanded="true"] { color: var(--acento-osc); text-decoration-color: var(--acento); }
+.palabra-glosario:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 4px; }
+.definicion-palabra { align-self: flex-start; max-width: 620px; padding: 14px 16px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--linea), 0 6px 18px rgba(14,16,32,.06); font-size: 14px; line-height: 1.55; }
+.definicion-palabra p { margin: 0; }
+.definicion-palabra .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.definicion-palabra .boton { padding: 7px 14px; font-size: 13px; }
 /* Tablas en las respuestas: cifras a la derecha y en cifras tabulares, para que se comparen de un vistazo. */
 .tabla-chat { overflow-x: auto; margin: 2px 0; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--linea); }
 .tabla-chat table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -594,3 +602,13 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .compromiso-hilo { display: flex; flex-wrap: wrap; gap: 8px; }
 .compromiso-hilo input { font: inherit; font-size: 13.5px; min-height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--linea); background: #fff; flex: 1 1 240px; }
 .compromiso-hilo input[type='date'] { flex: 0 1 170px; }
+
+/* ¿Se entiende Hedge? (decisión 61): las dudas del chat, sumadas y sin nombres. */
+.entiende-tipos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.entiende-tipos li { font-size: 13px; padding: 6px 12px; border-radius: 12px; background: var(--fondo); }
+.entiende-listas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.entiende-listas h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.entiende-listas ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.entiende-listas li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
+.entiende-listas li small { color: var(--gris); white-space: nowrap; }
+.memoria-gestora .dudas-cliente { font-size: 14px; line-height: 1.55; margin: 0; }

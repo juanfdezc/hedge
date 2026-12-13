@@ -14,6 +14,8 @@ type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: '
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
 interface CifraCitada { id: string; nombre?: string | null; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
+/** Una palabra del glosario en la respuesta (decisión 61): se toca y dice qué significa, sin modelo. */
+interface Palabra { id: string; termino: string; definicion: string; forma: string; conCifra: boolean }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string; via?: string; enrutador?: string | null }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
 interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string }
@@ -35,6 +37,9 @@ interface Turno {
   opciones?: { plantilla: string; texto: string }[];
   /** El cliente ha dicho «Ahora no»: el botón se va. */
   sinOferta?: boolean;
+  /** Las palabras del glosario de la respuesta y la que tiene abierta. */
+  palabras?: Palabra[];
+  abierta?: string | null;
   error?: string;
   hecho: boolean;
 }
@@ -153,10 +158,30 @@ function RepetirCuenta({ id, gestor }: { id: string; gestor: boolean }) {
   );
 }
 
-function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[]; alCitar: (c: CifraCitada) => void }) {
+function Texto({ texto, cifras, alCitar, palabras = [], abierta = null, alPalabra }: {
+  texto: string; cifras: CifraCitada[]; alCitar: (c: CifraCitada) => void; palabras?: Palabra[]; abierta?: string | null; alPalabra?: (p: Palabra) => void;
+}) {
   // La cita del calendario que el cliente ha tocado: el gráfico de puntos enciende lo que puede mover.
   const [foco, setFoco] = useState<string | null>(null);
   const marcadas = new Set<string>();
+  const usadas = new Set<string>();
+  // Las palabras del glosario, la primera vez que salen, en el texto que queda entre cifras: se tocan para ver qué significan.
+  const subrayar = (t: string, k: string): React.ReactNode[] => {
+    if (!alPalabra) return [t];
+    for (const p of palabras) {
+      if (usadas.has(p.id)) continue;
+      let i = t.indexOf(p.forma);
+      while (i >= 0 && (/[\p{L}\p{N}]/u.test(t[i - 1] ?? '') || /[\p{L}\p{N}]/u.test(t[i + p.forma.length] ?? ''))) i = t.indexOf(p.forma, i + 1);
+      if (i < 0) continue;
+      usadas.add(p.id);
+      return [
+        ...subrayar(t.slice(0, i), `${k}p`),
+        <button key={`${k}-g-${p.id}`} type="button" className="palabra-glosario" aria-expanded={abierta === p.id} onClick={() => alPalabra(p)} title="¿Qué significa?">{t.slice(i, i + p.forma.length)}</button>,
+        ...subrayar(t.slice(i + p.forma.length), `${k}q`),
+      ];
+    }
+    return [t];
+  };
   const enlinea = (t: string, k: string): React.ReactNode[] => {
     // Enlaces [texto](https://…): solo los que ha dado una herramienta (el auditor no deja pasar otros). Se abren aparte.
     // Y uno de la propia app: el informe en PDF (/api/informe), que se descarga como un botón.
@@ -218,7 +243,7 @@ function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[
         ];
       }
     }
-    return [t];
+    return subrayar(t, k);
   };
   const bloques = texto.split(/\n{2,}/);
   return (
@@ -472,7 +497,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
         else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
         else if (evento === 'fin') {
-          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, recibo: datos.recibo ?? null, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], hecho: true }));
+          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, recibo: datos.recibo ?? null, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], palabras: datos.palabras ?? [], hecho: true }));
           // Ha dejado un borrador en un hilo: la consola lo enseña en el cuadro de respuesta.
           if (gestor && (datos.traza?.llamadas as { nombre: string; ok: boolean }[] | undefined)?.some((l) => l.nombre === 'borrador_respuesta' && l.ok)) router.refresh();
         }
@@ -488,6 +513,13 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
 
   const preguntarRef = useRef(preguntar);
   preguntarRef.current = preguntar;
+
+  /** Toca una palabra subrayada: abre su definición (o la cierra). La primera vez se apunta como duda, sin texto (decisión 61). */
+  function tocarPalabra(t: Turno, p: Palabra) {
+    const abrir = t.abierta !== p.id;
+    setTurnos((ts) => ts.map((x) => (x === t ? { ...x, abierta: abrir ? p.id : null } : x)));
+    if (abrir) void fetch('/api/duda', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ termino: p.id }) }).catch(() => {});
+  }
 
   async function nueva() {
     await fetch('/api/chat', { method: 'DELETE' });
@@ -615,9 +647,20 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
 
             {t.texto && (
               <div className="entra" style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 720 }} aria-live={t.hecho ? undefined : 'polite'}>
-                <Texto texto={gestor ? conNombres(t.texto, nombres) : t.texto} cifras={t.hecho ? t.cifras : []} alCitar={setFuente} />
+                <Texto texto={gestor ? conNombres(t.texto, nombres) : t.texto} cifras={t.hecho ? t.cifras : []} alCitar={setFuente}
+                  palabras={t.hecho ? t.palabras : []} abierta={t.abierta ?? null} alPalabra={gestor ? undefined : (p) => tocarPalabra(t, p)} />
               </div>
             )}
+
+            {!gestor && t.hecho && t.abierta && ((p) => p && (
+              <div className="entra definicion-palabra" role="note" aria-label={`Qué significa ${p.termino}`}>
+                <p><b>{p.termino.charAt(0).toUpperCase() + p.termino.slice(1)}:</b> {p.definicion}</p>
+                <div className="acciones">
+                  {p.conCifra && <button className="boton" disabled={ocupado} onClick={() => preguntar(`${p.termino.charAt(0).toUpperCase() + p.termino.slice(1)}, con mis cifras`, `termino:${p.id}`)}>Con mis cifras</button>}
+                  <button className="boton" onClick={() => setTurnos((ts) => ts.map((x) => (x === t ? { ...x, abierta: null } : x)))}>Cerrar</button>
+                </div>
+              </div>
+            ))(t.palabras?.find((x) => x.id === t.abierta))}
 
             {!gestor && t.hecho && t.oferta && !t.sinOferta && i === turnos.length - 1 && (
               <div className="entra oferta" role="group" aria-label="Lo que te ofrece Hedge">

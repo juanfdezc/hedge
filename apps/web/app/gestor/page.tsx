@@ -1,5 +1,6 @@
+import { Fragment } from 'react';
 import Decimal from 'decimal.js';
-import { type Cifra, cuandoTexto, type Evidencia, type Hilo, MODOS, Registro, vigilar } from 'faro/herramientas';
+import { type Cifra, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, vigilar } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -47,6 +48,7 @@ export default async function Gestor() {
   const u = usuario(s.usuario)!;
   const d = await datos();
 
+  const glosario = await glosarioDe(d);
   const clientes = await Promise.all(clientesDe(s.usuario).map(async (alias) => {
     const resumen = await datosPanel<Resumen>(alias, 'resumen_cartera');
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
@@ -58,6 +60,8 @@ export default async function Gestor() {
       objetivos: vigilado?.objetivos ?? [],
       compromisos: (vigilado?.compromisos ?? []).filter((c) => c.gestora === s.usuario),
       notas: d.memoria ? await d.memoria.notas(alias, s.usuario) : [],
+      // Lo que le ha costado entender en el chat (decisión 61): palabras y veces, nunca lo que escribió.
+      dudas: await dudasRecientes(d, alias, undefined, glosario),
     };
     return { alias, resumen, rv, eventos, memoria, controles: controlesPropios(alias) };
   }));
@@ -159,7 +163,7 @@ export default async function Gestor() {
 
 /** Un cliente en la lista: patrimonio, servicio, renta variable frente al modelo y, al abrirlo, lo que Faro puede hacer con él. */
 type Obj = Record<string, any>;
-interface MemoriaCliente { objetivos: Obj[]; compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[] }
+interface MemoriaCliente { objetivos: Obj[]; compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[]; dudas: Awaited<ReturnType<typeof dudasRecientes>> }
 const ESTADO_COMPROMISO: Record<string, string> = { vencido: 'Vencido', vence_pronto: 'Vence pronto', pendiente: 'Pendiente', hecho: 'Hecho' };
 
 /**
@@ -204,6 +208,19 @@ function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
         <input type="date" name="vence" required min={manana} aria-label="Antes del" />
         <button className="boton">Apuntar</button>
       </form>
+
+      {m.dudas && (
+        <>
+          <h3>Le ha costado entender <small style={{ fontWeight: 400, color: 'var(--gris)' }}>· en el chat, los últimos {m.dudas.desdeDias} días</small></h3>
+          <p className="dudas-cliente">
+            {m.dudas.palabras.length
+              ? <>{m.dudas.palabras.map((p, i) => <Fragment key={p.id}>{i > 0 && ', '}<b>{p.termino}</b>{p.veces > 1 ? ` (${p.veces} veces)` : ''}</Fragment>)}.</>
+              : 'Ninguna palabra en concreto.'}
+            {m.dudas.perdido > 0 && ` Se ha perdido ${m.dudas.perdido === 1 ? 'una vez' : `${m.dudas.perdido} veces`} con una respuesta.`}
+            {' '}Explícaselo con su propia cartera.
+          </p>
+        </>
+      )}
 
       <h3>Tus notas <small style={{ fontWeight: 400, color: 'var(--gris)' }}>· solo las ves tú</small></h3>
       {m.notas.length ? (

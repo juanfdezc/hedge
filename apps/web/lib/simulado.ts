@@ -22,6 +22,13 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     if (!/no quiere que le avises/.test(nota)) h.push(['eventos', { dias: 7 }]);
     return usar(h.length ? h : [['resumen_cartera', {}]]);
   }
+  // ¿Lo ha entendido? (decisión 61): con la señal del código, más corto y sin jerga.
+  const senal = notaDeEsteTurno(params.messages);
+  if (/SEÑAL DE LA CONVERSACIÓN/.test(senal)) {
+    const palabra = /qué significa «([^»]+)»/.exec(senal)?.[1];
+    if (!resultados) return usar(palabra ? [['que_significa', { termino: palabra }]] : [['resumen_cartera', {}]]);
+    return escribir(citar(redactarClaro(resultados, palabra), params.messages), alTexto);
+  }
   const quierePropuesta = /prop[oó]n|propuesta|prep[aá]rame/.test(pregunta);
   if (!resultados && quierePropuesta) return usar([['plan_al_modelo', {}]]);
   if (!resultados && /vuelv\w* a mi perfil|volver a mi perfil|acerc\w* a mi perfil|al modelo/.test(pregunta)) return usar([['plan_al_modelo', {}]]);
@@ -206,6 +213,29 @@ function mensaje(content: unknown[], stop: string): BetaMessage {
 function notaSistema(m: BetaMessageParam[]): string {
   for (let i = m.length - 1; i >= 0; i--) if ((m[i]!.role as string) === 'system' && typeof m[i]!.content === 'string') return m[i]!.content as string;
   return '';
+}
+
+/** La nota de sistema de este turno (la que va detrás de la última pregunta), o nada. */
+function notaDeEsteTurno(m: BetaMessageParam[]): string {
+  for (let i = m.length - 1; i >= 0; i--) {
+    if (m[i]!.role === 'user' && typeof m[i]!.content === 'string') return '';
+    if ((m[i]!.role as string) === 'system' && typeof m[i]!.content === 'string') return m[i]!.content as string;
+  }
+  return '';
+}
+
+/** Lo mismo, más claro: la definición del glosario o lo esencial de su cartera en tres frases, y qué parte no queda clara. */
+function redactarClaro(rs: Resultado[], palabra?: string): string {
+  const r = rs[0];
+  if (palabra) {
+    if (!r?.ok) return `${PRUEBA} «${palabra}» no está en mi glosario, y no quiero inventarme la definición. Tu gestora te la puede explicar. ¿Te pregunto otra cosa?`;
+    return `${PRUEBA} **${mayus(r.datos!.termino)}**: ${r.datos!.definicion} ¿Qué parte no queda clara?`;
+  }
+  const k = r?.ok ? r.datos!.carteras?.[0] : null;
+  if (!k) return `${PRUEBA} Te lo digo de otra forma. ¿Qué parte no ha quedado clara?`;
+  const frases = [`Te lo digo más corto. Hoy tu dinero vale ${eur(k.valor)}.`];
+  if (k.resultado) frases.push(`Tú has puesto ${eur(k.aportadoNeto)}.`, `La diferencia, ${eur(k.resultado, true)}, es lo que llevas ${Number(k.resultado) >= 0 ? 'ganado' : 'perdido'}.`);
+  return `${PRUEBA} ${frases.join(' ')} ¿Qué parte no queda clara?`;
 }
 
 function ultimaPregunta(m: BetaMessageParam[]): string {

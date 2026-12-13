@@ -6,6 +6,7 @@ import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
 import { type FraseAprendida, type PlantillaEscrita, preguntaFija, probarEscrita } from 'faro/agente';
 import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ } from '@/lib/servidor';
+import { glosarioDe, resumirDudas } from 'faro/herramientas';
 import { decidirEscrita, decidirFrase } from './acciones';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import { Fragment } from 'react';
@@ -139,6 +140,8 @@ export default async function Fuentes() {
 
         <Escritas gestor={s.usuario} />
 
+        <Entiende />
+
         {f.errorFichas && <div className="tarjeta" style={{ background: '#FDECEE', color: 'var(--rojo)', fontSize: 14 }}>{f.errorFichas}</div>}
         {!ficheros.length && <div className="tarjeta" style={{ color: 'var(--gris)', fontSize: 14 }}>La carpeta está vacía. Cuando la entidad deje un extracto, aparecerá aquí.</div>}
 
@@ -194,6 +197,65 @@ export default async function Fuentes() {
         </p>
       </div>
     </div>
+  );
+}
+
+/** De dónde viene una duda: la respuesta fija por su pregunta, o el modelo. */
+const TRAS: Record<string, string> = { modelo: 'Respuestas del modelo', apertura: 'El saludo «Mientras no mirabas»', fija: 'Otra respuesta fija', aclarar: 'Una aclaración de Hedge', termino: 'Una definición del glosario' };
+
+/**
+ * ¿Se entiende Hedge? (decisión 61): cuándo los clientes se pierden, sumado y sin nombres. Sirve para mejorar las respuestas
+ * fijas y el glosario. Solo se guarda la palabra y tras qué respuesta fue, nunca lo que escribió nadie.
+ */
+async function Entiende() {
+  const d = await datos();
+  const r = resumirDudas(d.dudas?.todas() ?? [], await glosarioDe(d));
+  const tipos: [number, string, string][] = [
+    [r.porTipo.que_es, 'preguntó qué significa una palabra', 'preguntaron qué significa una palabra'],
+    [r.porTipo.toca, 'tocó una palabra subrayada', 'tocaron una palabra subrayada'],
+    [r.porTipo.no_entiende, 'no entendió una respuesta', 'no entendieron una respuesta'],
+    [r.porTipo.mas_claro, 'la pidió más clara', 'la pidieron más clara'],
+    [r.porTipo.repite, 'repitió la pregunta', 'repitieron la pregunta'],
+  ];
+  const veces = (n: number) => (n === 1 ? 'una vez' : `${n} veces`);
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <h2 style={{ fontSize: 19, fontWeight: 700 }}>¿Se entiende Hedge?</h2>
+        <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 760 }}>
+          Cuando alguien pregunta qué significa una palabra, toca una subrayada, dice que no lo entiende o repite la pregunta, Hedge lo
+          nota sin modelo y lo explica de otra forma, con las definiciones de su glosario. Aquí se ve sumado y sin nombres, para mejorar
+          las respuestas y el glosario. Solo se guarda la palabra y tras qué respuesta fue, nunca lo que escribió nadie.
+        </p>
+      </div>
+      {!r.total ? <p style={{ fontSize: 14, color: 'var(--gris)' }}>Todavía nada: nadie se ha perdido en el chat.</p> : (
+        <>
+          <ul className="entiende-tipos">
+            {tipos.filter(([n]) => n > 0).map(([n, uno, varios]) => <li key={uno}>{n === 1 ? <>Una vez, alguien {uno}</> : <><b>{n}</b> veces {varios}</>}</li>)}
+          </ul>
+          <div className="entiende-listas">
+            {r.terminos.length > 0 && (
+              <div>
+                <h3>Las palabras que más cuestan</h3>
+                <ol>{r.terminos.slice(0, 8).map((t) => <li key={t.id}><span>{t.termino}</span><small>{veces(t.veces)}</small></li>)}</ol>
+              </div>
+            )}
+            {r.tras.length > 0 && (
+              <div>
+                <h3>Tras qué respuestas se pierden</h3>
+                <ol>{r.tras.slice(0, 6).map((t) => <li key={t.respuesta}><span>{TRAS[t.respuesta] ?? `«${preguntaFija('cliente', t.respuesta) ?? t.respuesta}»`}</span><small>{veces(t.veces)}</small></li>)}</ol>
+              </div>
+            )}
+            {r.sinGlosario.length > 0 && (
+              <div>
+                <h3>Lo que preguntan y el glosario no tiene</h3>
+                <ol>{r.sinGlosario.slice(0, 8).map((t) => <li key={t.palabra}><span>«{t.palabra}»</span><small>{veces(t.veces)}</small></li>)}</ol>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
