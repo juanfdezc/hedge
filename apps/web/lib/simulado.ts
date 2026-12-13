@@ -52,6 +52,10 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
   const nuevo = !resultados ? objetivoDe(ultimaPregunta(params.messages)) : null;
   if (nuevo) return usar([['apuntar_objetivo', nuevo]]);
   if (!resultados && /objetivo|\bmetas?\b|recuerdas|qu[eé] sabes de m[ií]|promet|compromis/.test(pregunta)) return usar([['objetivos', {}]]);
+  // Fondos (decisión 65): el que ha subido, o el estilo de uno («¿Fundsmith es quality?»).
+  if (!resultados && /he subido|que te he (pasado|subido)|el (pdf|documento)|ese fondo|este fondo/.test(pregunta)) return usar([['analizar_fondo', {}]]);
+  const estilo = /(?:tipo de fondo|estilo(?: de inversi[oó]n)?) (?:es|tiene|de|del|sigue) (?:el |la )?(.{3,60}?)[?.!]*$|^[¿]?(.{3,60}?) (?:es|sigue) (?:un fondo )?(?:value|growth|quality)/.exec(pregunta);
+  if (!resultados && estilo) return usar([['estilo_fondo', { fondo: (estilo[1] ?? estilo[2])!.replace(/^[¿]/, '') }]]);
   // Un gráfico lo pide el modelo y lo construye el código (mostrar_grafico).
   // Fichas y costes: comparar dos productos, la ficha de uno («la ficha del Carmignac», «¿qué comisiones tiene el…?») o lo que cuesta la cartera.
   const compara = /compar\w*\s+(?:el |la |los |las )?(.+?)\s+(?:con|y|frente a)\s+(?:el |la |los |las )?(.+?)[?.!]*$/.exec(pregunta);
@@ -326,6 +330,10 @@ function redactar(rs: Resultado[]): string {
       partes.push(d.yaPedida ? `Ya le has pedido una cita a ${d.gestor} ${d.yaPedida.cuando}; espera su respuesta.` : dias.length ? `${d.gestor} tiene libre: ${dias.map((x: any) => `el ${x.dia} a las ${x.huecos.slice(0, 3).map((h: any) => h.hora).join(', ')}`).join('; ')}. Pulsa «Pedir cita» en su tarjeta para elegir una hora.` : `${d.gestor} no tiene horas libres en los próximos días.`);
     } else if (d.estado === 'pedida' && d.cuando) {
       partes.push(`Le he pedido a ${d.gestor} una cita ${d.cuando}. No es una cita hasta que ella la confirme.`);
+    } else if (d.documento && d.fondo) {
+      partes.push(`${d.fondo.nombre ?? 'El fondo que has subido'}${d.fondo.gestora ? `, de ${d.fondo.gestora}` : ''}: ${d.riesgo ? `riesgo ${d.riesgo.nivel} de 7` : 'sin indicador de riesgo'}${d.costeAnual ? ` y unos costes de cada año del ${pct(d.costeAnual.anualPct)}` : ''}.${d.estilo ? ` Su gestora lo describe como ${d.estilo.nombres.join(' y ')}: «${d.estilo.frase}».` : ''} Es lo que dice el documento, no una recomendación.`);
+    } else if (Array.isArray(d.estilos) && d.dice) {
+      partes.push(`${d.nombre} es un fondo ${d.estilos.map((x: any) => x.nombre).join(' y ')}. Su gestora lo dice así: «${d.dice}». ${d.estilos[0].queEs}`);
     } else if (d.riesgo && d.costes && d.kid) {
       partes.push(`${d.nombre}, de ${d.gestora}: riesgo ${d.riesgo.nivel} de 7 (${d.riesgo.texto}), plazo recomendado de ${d.plazoRecomendadoAnios} años y unos costes de cada año del ${pct(d.costes.anualPct)}.`);
       for (const t of d.enCartera) partes.push(`En tu cartera vale ${eur(t.valor)} y te cuesta unos ${eur(t.costeAnual)} al año.`);

@@ -634,3 +634,17 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .entiende-listas li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--linea); }
 .entiende-listas li small { color: var(--gris); white-space: nowrap; }
 .memoria-gestora .dudas-cliente { font-size: 14px; line-height: 1.55; margin: 0; }
+
+/* Clip y micro del chat (decisión 65) */
+.barra-pregunta form { position: relative; }
+.adjunto { flex: none; width: 40px; height: 40px; border-radius: 20px; border: 0; background: transparent; color: var(--gris); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+.adjunto:hover:not(:disabled) { background: var(--acento-claro, #eef6f0); color: var(--acento); }
+.adjunto:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.adjunto:disabled { opacity: .45; cursor: default; }
+.adjunto.escuchando { color: #fff; background: var(--acento); animation: latido 1.2s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+.girando { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: gira .8s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.aviso-dictado { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 10px); background: var(--tinta); color: #fff; font-size: 13px; line-height: 1.45; padding: 10px 36px 10px 14px; border-radius: 14px; box-shadow: 0 10px 28px rgba(14,16,32,.18); }
+.aviso-dictado button { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .adjunto.escuchando, .girando { animation: none; } }

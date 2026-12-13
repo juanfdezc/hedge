@@ -9,6 +9,7 @@ import { type DefGrafico, Grafico } from './Grafico';
 import { BotonesFaro } from './ConsolaGestora';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
+import { Dictar, SubirFondo } from './Adjuntos';
 
 type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string } | { tipo: 'apuntado'; quien: string; texto: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
@@ -700,9 +701,12 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           ))}
           {turnos.length > 0 && <button className="sug" disabled={ocupado} onClick={nueva} style={{ marginLeft: 'auto', color: 'var(--gris)' }}>Nueva conversación</button>}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }} style={{ display: 'flex', gap: 10, alignItems: 'center', borderRadius: 30, padding: '6px 6px 6px 22px', background: '#fff', boxShadow: '0 1px 2px rgba(14,16,32,.06), 0 10px 28px rgba(14,16,32,.08)' }}>
+        <form onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }} style={{ display: 'flex', gap: 10, alignItems: 'center', borderRadius: 30, padding: '6px 6px 6px 8px', background: '#fff', boxShadow: '0 1px 2px rgba(14,16,32,.06), 0 10px 28px rgba(14,16,32,.08)' }}>
+          <SubirFondo desactivado={ocupado} alSubir={(texto, plantilla) => void preguntar(texto, plantilla)}
+            alFallar={(error, fichero) => setTurnos((ts) => [...ts, { pregunta: `He subido «${fichero}».`, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: true, error }])} />
           <label htmlFor="faro-q" className="oculto">Pregunta a Hedge</label>
           <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregúntale a Hedge por tus clientes…' : 'Pregúntale a Hedge lo que quieras de tu cartera…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
+          <Dictar desactivado={ocupado} alDictar={(texto, final) => { setPregunta(texto); if (final) entrada.current?.focus(); }} />
           <button className="boton primario" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta" style={{ width: 48, height: 48, padding: 0, borderRadius: 24, background: 'var(--degradado)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
