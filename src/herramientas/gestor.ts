@@ -808,7 +808,95 @@ const apuntarNota = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota];
+/** La semana de trabajo de la gestora: de lunes a domingo. En fin de semana, la que empieza el lunes siguiente. */
+export function semanaDe(hoy: string): { desde: string; hasta: string } {
+  const d = new Date(`${hoy}T12:00:00Z`);
+  const dia = d.getUTCDay();
+  const aLunes = dia === 0 ? 1 : dia === 6 ? 2 : 1 - dia;
+  const mas = (n: number) => new Date(d.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  return { desde: mas(aLunes), hasta: mas(aLunes + 6) };
+}
+
+/** Por qué un cliente necesita a la gestora esta semana. Lo decide el código, con un peso fijo por tipo (decisión 63). */
+export type TipoMotivo = 'mensaje' | 'compromiso_vencido' | 'compromiso' | 'cita' | 'objetivo' | 'fuera_de_perfil' | 'le_cuesta' | 'momento' | 'comite' | 'fiscal' | 'supuesto';
+export const PESO_MOTIVO: Record<TipoMotivo, number> = {
+  mensaje: 50, compromiso_vencido: 45, cita: 40, compromiso: 35, objetivo: 30, fuera_de_perfil: 25, le_cuesta: 15, momento: 15, comite: 15, fiscal: 10, supuesto: 5,
+};
+export interface Motivo { tipo: TipoMotivo; texto: string; peso: number }
+
+/**
+ * Quién necesita a la gestora esta semana y por qué, sin modelo: lo que ya sabe preparar_reunion (mensajes, compromisos,
+ * objetivos, desvíos, dudas, momento, comité e impuestos) y sus citas de la semana, con un peso por motivo. Sin cifras:
+ * las razones se dicen con palabras; los números los pone quien las cuente (la nota de la noche o la reunión).
+ */
+const miSemana = herramienta({
+  nombre: 'mi_semana',
+  descripcion:
+    'Tu semana con tus clientes (de lunes a domingo): quién te necesita y por qué, primero lo más urgente (mensajes sin contestar, compromisos vencidos o que vencen, citas, objetivos que piden atención, carteras fuera de perfil, palabras que les cuestan, el momento de aportar, cambios del comité en sus productos, impuestos antes del 31/12), y quién está tranquilo. Lo decide el código con reglas fijas, sin cifras. Para "¿qué tengo esta semana?", "¿por quién empiezo?" o "prepárame el lunes".',
+  entrada: z.object({}),
+  async ejecutar(_e, ctx) {
+    const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
+    const semana = semanaDe(hoy);
+    const citas = (await misCitas.ejecutar({}, ctx)).datos.citas as Obj[];
+    const clientes: Obj[] = [];
+    const tranquilos: string[] = [];
+    for (const alias of ctx.clientes) {
+      const r = await prepararReunion.ejecutar({ cliente: alias }, ctx);
+      const d = r.datos as Obj;
+      const motivos: Motivo[] = [];
+      const poner = (tipo: TipoMotivo, texto: string) => motivos.push({ tipo, texto, peso: PESO_MOTIVO[tipo] });
+      const sinContestar = (d.mensajesAbiertos as Obj[]).filter((h) => h.estado === 'nuevo' || h.estado === 'visto');
+      if (sinContestar.length) poner('mensaje', sinContestar.length === 1 ? `Te espera un mensaje: «${sinContestar[0]!.motivo}».` : `Te esperan ${sinContestar.length} mensajes; el primero: «${sinContestar[0]!.motivo}».`);
+      for (const c of ((d.compromisos ?? []) as Obj[]).filter((x) => x.gestora === ctx.gestor)) {
+        const vence = c.vence.split('-').reverse().join('/');
+        if (c.estado === 'vencido') poner('compromiso_vencido', `Le prometiste «${c.texto}» antes del ${vence}, y ya ha pasado.`);
+        else if (c.estado !== 'hecho' && c.vence <= semana.hasta) poner('compromiso', `Le prometiste «${c.texto}» antes del ${vence}.`);
+      }
+      for (const c of citas.filter((x) => x.cliente === alias && x.inicio.slice(0, 10) <= semana.hasta)) {
+        poner('cita', c.estado === 'por confirmar' ? `Te ha pedido cita el ${c.cuando} (${c.modo}), sin confirmar: «${c.tema}».` : `Tenéis cita el ${c.cuando} (${c.modo}): «${c.tema}».`);
+      }
+      for (const o of ((d.objetivos ?? []) as Obj[]).filter((x) => x.atencion)) {
+        poner('objetivo', o.tipo === 'meta' ? `Su objetivo «${o.titulo}» va por detrás de lo previsto.`
+          : o.tipo === 'aportacion' ? `No llegó a la aportación acordada para «${o.titulo}».`
+            : `Su liquidez no cubre «${o.titulo}».`);
+      }
+      // Con una cartera se habla de «su»; con varias, se dice cuál.
+      const varias = (d.carteras as Obj[]).length > 1;
+      for (const k of d.carteras as Obj[]) {
+        const en = varias ? `En ${k.nombre}, ` : '';
+        const may = (t: string) => (varias ? t : t.charAt(0).toUpperCase() + t.slice(1));
+        if (k.rentaVariable && Math.abs(Number(k.rentaVariable.desvio)) >= UMBRAL_FUERA_DE_PERFIL) {
+          poner('fuera_de_perfil', `${en}${may('su renta variable se separa del modelo de su perfil')}${k.servicio === 'no_asesorada' ? ' (no asesorada: solo se le informa)' : k.servicio === 'discrecional' ? ' (discrecional: lo decides tú)' : ''}.`);
+        }
+        if (k.rentabilidad?.momento && Number(k.rentabilidad.momento) < -0.01 * Number(k.valor)) poner('momento', `${en}${may('sus productos han ido mejor que su dinero por cuándo aportó')}: explícale la diferencia antes de que lo lea mal.`);
+        if (hoy.slice(5, 7) === '12' && Number(k.fiscalidad?.saldo) > 0) poner('fiscal', `${en}${may('tiene ganancias realizadas este año')}: mira si puede compensarlas antes del 31/12.`);
+      }
+      const leCuesta = d.leCuesta as { palabras: { termino: string }[] } | undefined;
+      if (leCuesta) {
+        const ps = leCuesta.palabras.slice(0, 3).map((p) => p.termino);
+        poner('le_cuesta', ps.length ? `En el chat le ha costado entender ${ps.length > 1 ? `${ps.slice(0, -1).join(', ')} y ${ps.at(-1)}` : ps[0]}.` : 'Se ha perdido alguna vez en el chat.');
+      }
+      const cambios = (d.comite as Obj).cambiosEnSusProductos as Obj[];
+      if (cambios.length) {
+        const lineas = [...new Set(cambios.map((c) => `«${c.linea}»`))];
+        poner('comite', `El comité ha cambiado de opinión sobre ${lineas.length > 1 ? `${lineas.slice(0, -1).join(', ')} y ${lineas.at(-1)}` : lineas[0]}, y tiene productos de ${lineas.length > 1 ? 'esas líneas' : 'esa línea'}.`);
+      }
+      if ((d.carteras as Obj[]).some((k) => k.servicioSupuesto)) poner('supuesto', 'El tipo de servicio de alguna cartera es un supuesto: confírmalo.');
+      if (!motivos.length) { tranquilos.push(alias); continue; }
+      motivos.sort((a, b) => b.peso - a.peso);
+      clientes.push({ cliente: alias, urgencia: motivos[0]!.peso, prioridad: motivos.reduce((s, m) => s + m.peso, 0), motivos });
+    }
+    // Primero lo más urgente (un mensaje sin contestar gana a tres avisos pequeños); a igual urgencia, quien tiene más.
+    clientes.sort((a, b) => b.urgencia - a.urgencia || b.prioridad - a.prioridad || a.cliente.localeCompare(b.cliente));
+    return {
+      datos: { semana, clientes, tranquilos },
+      cifras: [],
+      avisos: ['El orden lo pone el código con reglas fijas (mensajes, compromisos y citas primero). Hedge no escribe ni envía nada a tus clientes.'],
+    };
+  },
+});
+
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

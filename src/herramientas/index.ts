@@ -10,7 +10,7 @@ export { UMBRAL_DESVIO } from './eventos';
 export { vistaDe } from './comite';
 export { FuentesCliente } from './fuente-cliente';
 export { type HojaVisor, hojasParaVisor } from './visor';
-export { catalogoGestor, type ContextoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR, UMBRAL_FUERA_DE_PERFIL } from './gestor';
+export { catalogoGestor, type ContextoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR, type Motivo, PESO_MOTIVO, semanaDe, type TipoMotivo, UMBRAL_FUERA_DE_PERFIL } from './gestor';
 export { buscar, buscarEnInformes, leerInformeBanco, normalizar, terminos } from './informes';
 export { buscarFicha, type CatalogoFichas, costeAnual, type FichaProducto, leerFichasProducto, RIESGO } from './fichas';
 export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, huecosLibres, MODOS } from './agenda';

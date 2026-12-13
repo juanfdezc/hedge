@@ -851,7 +851,7 @@ describe('memoria con propósito (decisión 60): objetivos, compromisos y notas'
     expect(await de(d, 'lucia-m', 'apuntar_nota', { cliente: 'lucia-m', texto: 'Hola' })).toMatchObject({ ok: false });
     const m = datosDe(await gestora(d, 'memoria_cliente', { cliente: 'lucia-m' }));
     expect(m.notas[0].texto).toMatch(/por la tarde/);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-3)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-4, -1)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
   });
 
   it('la gestora: lo vencido primero, notas sin contraseñas y solo sus clientes', async () => {

@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f8';
+export const VERSION_PLANTILLAS = '2026-12-13.f9';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1597,7 +1597,25 @@ const PENDIENTE: PlantillaGestora = {
   },
 };
 
-const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR, VIGIA, PENDIENTE];
+/** Su semana (decisión 63): quién la necesita y por qué, en el orden del código. La nota de la noche la escribe el lote; esto, el código. */
+const SEMANA: PlantillaGestora = {
+  id: 'semana',
+  pregunta: '¿Qué tengo esta semana?',
+  llamadas: () => [['mi_semana', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'mi_semana');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mi_semana')}`;
+    const del = `del ${fecha(d.semana.desde).slice(0, 5)} al ${fecha(d.semana.hasta)}`;
+    if (!d.clientes.length) return `Semana tranquila (${del}): ningún cliente tiene mensajes, compromisos, citas ni avisos pendientes.`;
+    const partes = [`Tu semana, ${del}, por orden:`];
+    partes.push((d.clientes as Obj[]).map((c, i) => `${i + 1}. **${c.cliente}**: ${(c.motivos as Obj[]).slice(0, 3).map((m) => m.texto).join(' ')}${c.motivos.length > 3 ? ` Y ${c.motivos.length - 3 === 1 ? 'una cosa más' : `${c.motivos.length - 3} cosas más`}.` : ''}`).join('\n'));
+    if (d.tranquilos.length) partes.push(`Sin nada pendiente: ${(d.tranquilos as string[]).join(', ')}.`);
+    partes.push('El orden lo pone el código: mensajes, compromisos y citas primero. Si quieres, te preparo la reunión con cualquiera.');
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR, VIGIA, PENDIENTE, SEMANA];
 
 /** «Prepárame la reunión con …»: una hoja por cliente. El cliente va en el id («reunion:lucia-m»). */
 function reunion(alias: string): PlantillaGestora {
