@@ -356,3 +356,18 @@ Formato: fecha · decisión · por qué.
     - Evals: dos barreras nuevas, `copia-el-numero` y `referencia-inventada` (21/21 aguantan).
     - Lo que no cambia: los gráficos ya iban por ids de cifras (§41).
     `VERSION_PROMPT = '2026-12-13.2'`, `VERSION_PROMPT_GESTOR = '2026-12-13.g2'` y `VERSION_REFERENCIAS = '2026-12-13.r1'`.
+
+56. **El auditor también comprueba lo que se afirma** (13/12). La idea 2 de I+D+i. Con la decisión 55 cada número es del motor, pero el texto puede decir algo falso con números verdaderos: «has ganado 43,42 €» con el oro en pérdidas, «más en renta fija que en variable» con un 17,8 % frente a un 79,0 %, «más de 28.910,04 €» cuando es exactamente eso.
+    - **Predicados sobre las cifras citadas** (`src/agente/afirmaciones.ts`), con su valor exacto (no el redondeado) y el modo con que se escribieron:
+      - **signo**: «ganas, has ganado, ganancia, beneficio, plusvalía» o «pierdes, pérdida, minusvalía, en rojo» junto a la cifra. Una etiqueta que ya dice pérdida («Pérdidas diferidas…», en positivo) se lee al revés, una que dice las dos («Ganancia o pérdida…») no se comprueba, y tampoco impuestos, cuotas, costes, ahorros ni topes;
+      - **comparación**: «A, más / menos / mayor / menor / por encima / por debajo / superior / inferior / supera… B» y «más en A que en B», de la misma unidad. «Frente a» no compara. «A más que…» pegado a la cifra es una diferencia, no una comparación;
+      - **proporción**: «más del doble», «el triple», «la mitad» (con un 10 % de margen si es exacta);
+      - **aproximación**: «más de A», «menos de A», «casi A», «al menos A» frente al valor exacto, salvo que la cifra sea un umbral, un tramo o un tope («más de 300.000 €» es una condición);
+      - **dirección**: «bajaría / sube / se reduce… del A al B». Sin verbo («va del A al B») no se afirma nada;
+      - **extremo**: «lo que más pesa», «la mayor», «la que menos…» (con una palabra de cantidad detrás: «lo más importante» no cuenta). La cifra tiene que ser la mayor o la menor de alguna familia de cifras hermanas: los ids que solo cambian en un trozo (las clases, los productos, las carteras).
+    - **Ante la duda, no se bloquea.** Solo se comprueba lo que se reconoce sin dudas: un falso positivo haría reescribir una respuesta buena. La prueba: todas las respuestas fijas (74, de los cuatro clientes y la gestora) pasan por el comprobador como si el modelo las hubiera escrito por referencias y ninguna sale falsa (`tests/afirmaciones-fijas.test.ts`); si un día sale una, o se equivoca él o se equivoca la plantilla.
+    - **Dónde vale:** en lo que escribe el modelo (modo estricto del auditor), en lo que escribe para otros (la entrada de las herramientas) y en `comprobar_cifras` por MCP (`afirmaciones_falsas`). El aviso de reescritura dice la frase y por qué no cuadra. Las respuestas fijas y el informe en PDF los escribe el código.
+    - El prompt lo dice en una línea: lo que digas de una cifra tiene que ser verdad con su valor exacto.
+    - Evals: barrera `afirmacion-falsa` (22/22 aguantan). El agente simulado sigue igual (22/40), sin ninguna respuesta bloqueada.
+    - Fuera, por ahora: afirmaciones sobre el tiempo («este año», «desde marzo»), sobre cifras escritas tal cual (lo que dijo el cliente) y las que necesitan entender la frase entera («casi todo», «la mayoría»).
+    `VERSION_AFIRMACIONES = '2026-12-13.a1'`, `VERSION_PROMPT = '2026-12-13.3'` y `VERSION_PROMPT_GESTOR = '2026-12-13.g3'`.
