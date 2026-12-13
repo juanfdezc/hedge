@@ -99,6 +99,97 @@ function Ataques() {
   );
 }
 
+/** Lo que mira cada vía, en palabras. */
+const VIA_MCP: Record<string, string> = { memoria: 'Dentro de Hedge', stdio: 'Como Claude Desktop o Claude Code (stdio)', http: 'Por internet, con token (HTTP)' };
+const GRUPO: Record<string, string> = {
+  protocolo: 'Habla MCP como dice la especificación',
+  hedge: 'Las reglas de Hedge valen igual: cifras con fuente, auditor, tipo de servicio, pausa',
+  http: 'Tokens, sesiones y cabeceras',
+  stdio: 'Por stdout solo sale MCP',
+  harness: 'Lo que exige cada asistente (Claude, Claude Code)',
+};
+
+/** Pruebas de conformidad para cualquier harness MCP (decisión 64): el último informe de `pnpm conformidad`. */
+function Conformidad() {
+  const f = resolve(RAIZ, 'evals/resultados/conformidad.json');
+  if (!existsSync(f)) return null;
+  type R = { id: string; grupo: string; nivel: string; estado: string; que: string; detalle: string };
+  const r = JSON.parse(readFileSync(f, 'utf8')) as {
+    cuando: string; fallos: string[];
+    vias: { via: string; resultados: R[]; clientes: { herramientas: number }[] }[];
+    juez: { nombre: string; hace: string; espera: string; sale: string; ok: boolean }[];
+  };
+  const cuando = new Date(r.cuando).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const avisos = [...new Map(r.vias.flatMap((v) => v.resultados.filter((x) => x.estado === 'aviso')).map((x) => [x.id, x])).values()];
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '24px 30px' }}>
+      <h2 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em' }}>¿Funciona con cualquier asistente?</h2>
+      <p style={{ fontSize: 14, color: 'var(--gris)', lineHeight: 1.55, maxWidth: 760 }}>
+        Hedge también se puede usar desde otro asistente (Claude Desktop, Claude Code, claude.ai o cualquiera que hable MCP). Estas pruebas
+        comprueban que, llegue por donde llegue, habla el protocolo como dice la especificación y sus reglas valen igual. Leen los datos de las
+        respuestas, así que valen contra cualquier despliegue y con clientes nuevos.
+      </p>
+      <p style={{ fontSize: 14 }}>
+        Última prueba ({cuando}): <b>{r.fallos.length === 0 ? 'todo lo obligatorio pasa' : `fallan ${r.fallos.length}`}</b>
+        {r.fallos.length ? <span style={{ color: 'var(--rojo)' }}> ({r.fallos.join(', ')})</span> : null}.
+      </p>
+      <ul style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, paddingLeft: 0, listStyle: 'none' }}>
+        {r.vias.map((v) => {
+          const pasan = v.resultados.filter((x) => x.estado === 'pasa').length;
+          const fallan = v.resultados.filter((x) => x.estado === 'falla').length;
+          const cuentan = v.resultados.filter((x) => x.estado !== 'aviso' && x.estado !== 'omitida').length;
+          return (
+            <li key={v.via} style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <span aria-hidden style={{ color: fallan ? 'var(--rojo)' : 'var(--cian-osc)', fontWeight: 700 }}>{fallan ? '✕' : '✓'}</span>
+              <span style={{ flex: '1 1 320px' }}>{VIA_MCP[v.via] ?? v.via}</span>
+              <span style={{ color: 'var(--gris)', fontSize: 13 }}>{pasan} de {cuentan} pruebas{fallan ? `, ${fallan} fallan` : ''}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {r.juez.length > 0 && (
+        <p style={{ fontSize: 14, lineHeight: 1.55, maxWidth: 760 }}>
+          Y al revés: Hedge califica cómo trabaja el asistente (si comprueba las cifras antes de contestar, si cita por referencia, si insiste
+          cuando le dicen que no). El juez acierta con <b>{r.juez.filter((j) => j.ok).length} de {r.juez.length}</b> asistentes de prueba, de
+          uno que lo hace todo bien a otro que nunca comprueba.
+        </p>
+      )}
+      {avisos.length > 0 && (
+        <p style={{ fontSize: 13, color: 'var(--gris)' }}>
+          Para tener en cuenta:{' '}
+          {avisos.map((x) =>
+            x.id === 'harness.openai'
+              ? `OpenAI sugiere menos de 20 herramientas a la vez y un cliente de Hedge tiene hasta ${Math.max(...r.vias.flatMap((v) => v.clientes.map((c) => c.herramientas)))} (el tipo de servicio ya quita las que no le tocan)`
+              : x.que,
+          ).join('; ')}.
+        </p>
+      )}
+      <details>
+        <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--gris)' }}>Ver las pruebas</summary>
+        {Object.entries(GRUPO).map(([g, titulo]) => {
+          const xs = [...new Map(r.vias.flatMap((v) => v.resultados.filter((x) => x.grupo === g).map((x) => [x.id, { ...x, vias: r.vias.filter((w) => w.resultados.some((y) => y.id === x.id)).map((w) => w.via) }]))).values()];
+          if (!xs.length) return null;
+          return (
+            <div key={g} style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{titulo}</div>
+              <ul style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, paddingLeft: 18 }}>
+                {xs.map((x) => {
+                  const mal = r.vias.some((v) => v.resultados.some((y) => y.id === x.id && y.estado === 'falla'));
+                  return (
+                    <li key={x.id} style={{ color: mal ? 'var(--rojo)' : undefined }}>
+                      {x.que} <span style={{ color: 'var(--gris)' }}>({x.nivel === 'debe' ? 'obligatoria' : x.nivel === 'deberia' ? 'recomendada' : 'consejo'})</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </details>
+    </section>
+  );
+}
+
 /**
  * Fuentes de la entidad: lo que le pasa a Faro y cómo ha entrado. Solo lectura. Ni el gestor ni Faro dan de alta a nadie:
  * la entidad deja sus extractos y su ficha de clientes en la carpeta de entrada y Faro los sincroniza solo.
@@ -135,6 +226,7 @@ export default async function Fuentes() {
         <PruebaLectura ultimo={ultimoInforme()} />
 
         <Ataques />
+        <Conformidad />
 
         <Aprendidas frases={frasesAprendidas().todas()} />
 
