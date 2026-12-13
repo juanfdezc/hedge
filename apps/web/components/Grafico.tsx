@@ -115,11 +115,17 @@ function Linea<C extends CifraDelGrafico>({ def, valor, alCitar }: { def: DefGra
                 <title>{`${def.etiquetas[p.j]} · ${s.nombre}: ${texto(p.c.valor, def.unidad)}`}</title>
               </circle>
             ))}
-            {pts.length > 0 && (
-              <text x={x(pts.at(-1)!.j) - 8} y={y(Number(pts.at(-1)!.c.valor)) + (i === 0 ? -10 : 18)} textAnchor="end" className="ultimo" fill={i === 0 ? 'var(--tinta)' : 'var(--gris)'}>
-                {texto(pts.at(-1)!.c.valor, def.unidad)}
-              </text>
-            )}
+            {pts.length > 0 && (() => {
+              // La etiqueta del último valor se aparta de su propia línea: si llega desde su lado, se va un poco más lejos.
+              const fin = y(Number(pts.at(-1)!.c.valor));
+              const antes = pts.length > 1 ? y(Number(pts.at(-2)!.c.valor)) : fin;
+              const dy = i === 0 ? Math.min(-10, antes - fin - 10) : Math.max(18, antes - fin + 22);
+              return (
+                <text x={x(pts.at(-1)!.j) - 8} y={Math.min(H - AB - 4, Math.max(14, fin + dy))} textAnchor="end" className="ultimo" fill={i === 0 ? 'var(--tinta)' : 'var(--gris)'}>
+                  {texto(pts.at(-1)!.c.valor, def.unidad)}
+                </text>
+              );
+            })()}
           </g>
         );
       })}
