@@ -11,7 +11,7 @@ import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
 import { Dictar, SubirFondo } from './Adjuntos';
 
-type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string } | { tipo: 'apuntado'; quien: string; texto: string };
+type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string } | { tipo: 'apuntado'; quien: string; texto: string } | { tipo: 'publico'; organismo: string; texto: string; url: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
 interface CifraCitada { id: string; nombre?: string | null; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
@@ -569,6 +569,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               <p className="pie"><span className="punto" />
                 {fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'pdf') ? 'Sale tal cual de un documento del banco: Hedge solo la cita.'
                   : fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'apuntado') ? 'Es lo que se apuntó como objetivo o compromiso: Hedge no lo cambia.'
+                  : fuente.evidencias?.length && fuente.evidencias.every((e) => e.tipo === 'publico') ? 'Sale tal cual de un dato público (INE, BCE o la ficha de un índice): Hedge solo lo cita.'
                   : 'La calcula el motor con tus datos del banco, no la escribe Hedge.'}
               </p>
             )}

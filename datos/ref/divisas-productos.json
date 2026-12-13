@@ -1,0 +1,87 @@
+{
+  "fuente": "En qué monedas invierte cada producto del catálogo, con su fuente (decisión 67). Un fondo indexado invierte como su índice: los pesos por país del índice, pasados a la moneda de cada país. Un producto que no está aquí y no tiene una ficha subida queda sin dato: no se supone.",
+  "productos": {
+    "IE00BYX5NX33": {
+      "base": "pais",
+      "organismo": "MSCI",
+      "fecha": "2026-11-30",
+      "texto": "pesos por país del índice MSCI World (ficha del índice a 30/11/2026), que es el que sigue el fondo",
+      "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb",
+      "pesos": {
+        "USD": "72.85",
+        "JPY": "5.67",
+        "GBP": "3.52",
+        "CAD": "3.42",
+        "CHF": "2.37",
+        "Varias": "12.17"
+      },
+      "nota": "«Varias» son los demás países del índice (Francia, Alemania, los Países Bajos, Australia, los países nórdicos…): la ficha no los separa y parte están en euros, así que no se cuentan fuera del euro."
+    },
+    "IE0032620787": {
+      "base": "indice",
+      "organismo": "S&P Dow Jones Indices",
+      "fecha": "2026-11-30",
+      "texto": "el S&P 500 solo tiene empresas de EE. UU., que cotizan en dólares",
+      "url": "https://www.spglobal.com/spdji/en/indices/equity/sp-500/",
+      "pesos": {
+        "USD": "100"
+      }
+    },
+    "IE00B42NKQ00": {
+      "base": "indice",
+      "organismo": "S&P Dow Jones Indices",
+      "fecha": "2026-11-30",
+      "texto": "el S&P 500 Energy solo tiene empresas de energía de EE. UU., que cotizan en dólares",
+      "url": "https://www.spglobal.com/spdji/en/indices/equity/sp-500-energy-sector/",
+      "pesos": {
+        "USD": "100"
+      }
+    },
+    "IE00BMC38736": {
+      "base": "indice",
+      "organismo": "MarketVector Indexes",
+      "fecha": "2026-11-30",
+      "texto": "el MarketVector US Listed Semiconductor 10% Capped Screened solo tiene acciones que cotizan en EE. UU., en dólares",
+      "url": "https://www.marketvector.com/indexes/sector/marketvector-us-listed-semiconductor-10-capped-screened",
+      "pesos": {
+        "USD": "100"
+      }
+    },
+    "IE0007472115": {
+      "base": "indice",
+      "organismo": "Bloomberg",
+      "fecha": "2026-11-30",
+      "texto": "el índice de bonos de los Estados de la zona euro que sigue el fondo solo tiene bonos en euros",
+      "url": "https://www.vanguard.co.uk/professional/product/fund/bond/9183/euro-government-bond-index-fund-eur-acc",
+      "pesos": {
+        "EUR": "100"
+      }
+    },
+    "DE000A0S9GB0": {
+      "base": "cotizacion",
+      "organismo": "Deutsche Börse Commodities",
+      "fecha": "2026-11-30",
+      "texto": "el oro se cotiza en dólares: aunque el ETC se compra en euros, su valor en euros sube si el dólar sube",
+      "url": "https://www.xetra-gold.com/",
+      "pesos": {
+        "USD": "100"
+      }
+    },
+    "IE00B03HD191": {
+      "base": "pais",
+      "organismo": "MSCI",
+      "fecha": "2026-11-30",
+      "texto": "pesos por país del índice MSCI World (ficha del índice a 30/11/2026), que es el que sigue el fondo",
+      "url": "https://www.msci.com/documents/10199/178e6643-6ae6-47b9-82be-e1fc565ededb",
+      "pesos": {
+        "USD": "72.85",
+        "JPY": "5.67",
+        "GBP": "3.52",
+        "CAD": "3.42",
+        "CHF": "2.37",
+        "Varias": "12.17"
+      },
+      "nota": "«Varias» son los demás países del índice (Francia, Alemania, los Países Bajos, Australia, los países nórdicos…): la ficha no los separa y parte están en euros, así que no se cuentan fuera del euro."
+    }
+  }
+}

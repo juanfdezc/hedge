@@ -9,3 +9,4 @@ export * from './evolucion';
 export * from './periodo';
 export * from './objetivos';
 export * from './twr';
+export * from './real';

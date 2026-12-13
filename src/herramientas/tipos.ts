@@ -18,7 +18,9 @@ export type Evidencia =
   /** Un dato que pasa la entidad sin documento que enseñar (lo pendiente de la última declaración del cliente). */
   | { tipo: 'entidad'; texto: string }
   /** Lo apuntó alguien en la memoria de Hedge (decisión 60): la meta de un objetivo, que la fija quien la apunta. */
-  | { tipo: 'apuntado'; quien: OrigenMemoria; texto: string };
+  | { tipo: 'apuntado'; quien: OrigenMemoria; texto: string }
+  /** Un dato público oficial (decisión 67): el IPC del INE o un tipo de cambio del BCE, con su serie y su mes. */
+  | { tipo: 'publico'; organismo: string; texto: string; url: string };
 
 /** Una cifra que el agente puede decir. El auditor rechaza cualquier número del texto que no esté aquí. */
 export interface Cifra {
@@ -478,6 +480,12 @@ export interface Datos {
   /** Las señales de alerta del comité y el último nivel de mercado (vigia_senales). */
   senales?(): Promise<Senales | null>;
   mercado?(): Promise<NivelMercado[]>;
+  /** El IPC del INE, mes a mes (datos/ref/ipc.json, lo baja `pnpm publicos`; decisión 67). */
+  ipc?(): Promise<import('./publicos').SerieIpc | null>;
+  /** Los tipos de cambio de referencia del BCE a fin de cada mes (datos/ref/tipos-cambio.json). */
+  tiposCambio?(): Promise<import('./publicos').TiposCambio | null>;
+  /** En qué monedas invierte cada producto del catálogo, con su fuente (datos/ref/divisas-productos.json). */
+  divisasProductos?(): Promise<import('./divisas').DivisasProductos | null>;
   /** La agenda del gestor de este cliente (null si invierte por su cuenta o la entidad no la comparte). */
   agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */

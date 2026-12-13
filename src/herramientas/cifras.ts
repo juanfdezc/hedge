@@ -61,6 +61,7 @@ export function textoEvidencia(e: Evidencia): string {
     return `${e.fichero} · fila${e.filas.length > 1 ? 's' : ''} ${f}`;
   }
   if (e.tipo === 'pdf') return `${e.fichero} · p. ${e.pagina}`;
+  if (e.tipo === 'publico') return `${e.organismo}: ${e.texto}`;
   if (e.tipo === 'apuntado') return `apuntado por ${e.quien === 'cliente' ? 'el cliente' : e.quien === 'gestora' ? 'su gestora' : 'la entidad'}: ${e.texto}`;
   return e.tipo === 'norma' ? e.texto : e.tipo === 'entidad' ? `dato de la entidad: ${e.texto}` : `supuesto: ${e.texto}`;
 }

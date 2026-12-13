@@ -45,6 +45,7 @@ export class FuentesCliente {
       case 'norma': return `Lo que dice la ley: ${e.texto}.`;
       case 'supuesto': return `Estimación de Hedge: ${e.texto.replace(/\.$/, '')}.`;
       case 'entidad': return `Lo que nos ha pasado tu banco: ${e.texto.replace(/\.$/, '')}.`;
+      case 'publico': return `${e.organismo === 'INE' ? 'El Instituto Nacional de Estadística (INE)' : e.organismo === 'BCE' ? 'El Banco Central Europeo (BCE)' : e.organismo}: ${e.texto}.`;
       case 'apuntado': return `${e.quien === 'cliente' ? 'Lo apuntaste tú' : e.quien === 'gestora' ? 'Lo apuntó tu gestora' : 'Lo apuntó tu banco'}: ${e.texto.replace(/\.$/, '')}.`;
     }
   }

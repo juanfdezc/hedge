@@ -29,6 +29,7 @@
     "web": "pnpm --filter @faro/web dev",
     "corpus": "tsx scripts/corpus.ts",
     "fuentes": "tsx scripts/fuentes.ts",
+    "publicos": "tsx scripts/datos-publicos.ts",
     "evals": "tsx evals/ejecutar.ts",
     "informe": "tsx scripts/informe.ts",
     "recibo": "tsx scripts/comprobar-recibo.ts",

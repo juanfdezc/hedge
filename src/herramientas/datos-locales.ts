@@ -313,6 +313,18 @@ export class DatosLocales implements Datos {
     return this.ref<Senales>('senales.json');
   }
 
+  async ipc() {
+    return this.ref<import('./publicos').SerieIpc>('ipc.json');
+  }
+
+  async tiposCambio() {
+    return this.ref<import('./publicos').TiposCambio>('tipos-cambio.json');
+  }
+
+  async divisasProductos() {
+    return this.ref<import('./divisas').DivisasProductos>('divisas-productos.json');
+  }
+
   async mercado() {
     return this.ref<{ niveles: NivelMercado[] }>('mercado.json')?.niveles ?? [];
   }
