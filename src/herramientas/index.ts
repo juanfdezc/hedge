@@ -21,3 +21,4 @@ export * from './renta';
 export * from './memoria';
 export * from './glosario';
 export * from './dudas';
+export * from './fondos';

@@ -102,7 +102,7 @@ export const RIESGO: Record<number, string> = { 1: 'el más bajo', 2: 'bajo', 3:
 /** Costes de cada año: corrientes (gestión y otros) más los de operación. Lo que pesa si se mantiene. */
 export const costeAnual = (f: FichaProducto) => D(f.corrientes).add(D(f.operacion));
 
-const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const RELLENO = new Set(['ficha', 'fichas', 'fondo', 'fondos', 'etf', 'etc', 'el', 'la', 'los', 'las', 'del', 'de', 'producto', 'kid', 'index', 'fund', 'ucits', 'acc', 'eur', 'usd', 'investor', 'mi', 'tu', 'su', 'que', 'tengo', 'y', 'con', 'en']);
 
 /** Busca un producto por ISIN o por nombre (basta una parte: «Carmignac», «semiconductores»). Por la raíz, para que «bonos» encuentre «bond». */
@@ -118,7 +118,7 @@ export function buscarFicha(fichas: FichaProducto[], q: string): FichaProducto[]
   });
 }
 
-async function catalogo(ctx: ContextoResuelto): Promise<CatalogoFichas> {
+export async function catalogoFichas(ctx: ContextoResuelto): Promise<CatalogoFichas> {
   const c = await ctx.datos.fichasProducto?.();
   if (!c) throw new ErrorHerramienta('no_encontrada', 'La entidad no ha pasado las fichas de sus productos, así que no puedo enseñar riesgos ni costes.');
   return c;
@@ -138,7 +138,7 @@ function una(c: CatalogoFichas, q: string, tiene: Set<string> = new Set()): Fich
 }
 
 /** Los ISIN que tiene el cliente en sus carteras con movimientos. */
-async function isinsDelCliente(ctx: ContextoResuelto): Promise<Set<string>> {
+export async function isinsDelCliente(ctx: ContextoResuelto): Promise<Set<string>> {
   const out = new Set<string>();
   for (const k of ctx.ficha.carteras) {
     if (!(await ctx.datos.movimientos(k.id))) continue;
@@ -192,7 +192,7 @@ export const fichaProducto = definir({
   servicios: [...TODOS],
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
-    const c = await catalogo(ctx);
+    const c = await catalogoFichas(ctx);
     const f = una(c, e.producto, await isinsDelCliente(ctx));
     const r = new Registro('ficha');
     const costes = cifrasFicha(r, c, f);
@@ -229,7 +229,7 @@ export const compararProductos = definir({
   servicios: [...TODOS],
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
-    const c = await catalogo(ctx);
+    const c = await catalogoFichas(ctx);
     const tiene = await isinsDelCliente(ctx);
     const fs = e.productos.map((q) => una(c, q, tiene));
     const distintos = [...new Map(fs.map((f) => [f.isin, f])).values()];
@@ -269,7 +269,7 @@ export const costesCartera = definir({
   servicios: [...TODOS],
   porCartera: 'opcional',
   async ejecutar(_e, ctx) {
-    const c = await catalogo(ctx);
+    const c = await catalogoFichas(ctx);
     const r = new Registro('costes');
     const avisos = new Set<string>();
     const carteras: Record<string, unknown>[] = [];

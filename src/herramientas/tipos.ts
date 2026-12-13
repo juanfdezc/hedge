@@ -465,6 +465,10 @@ export interface Datos {
   glosario?(): Promise<Glosario | null>;
   /** Cuándo un cliente se ha perdido en el chat y con qué palabra, sin lo que escribió (decisión 61). */
   dudas?: import('./dudas').Dudas;
+  /** Los documentos de fondos que sube cada persona en el chat (analizar_fondo, estilo_fondo; decisión 65). */
+  fondosSubidos?: import('./fondos').FondosSubidos;
+  /** El estilo de cada fondo conocido (value, growth, quality…) con la frase de su gestora y su enlace (estilo_fondo). */
+  estilosFondos?(): Promise<import('./fondos').CatalogoEstilos | null>;
   /** Fichas de producto (riesgo y costes de cada KID) que pasa la entidad: ficha_producto, comparar_productos y costes_cartera. */
   fichasProducto?(): Promise<CatalogoFichas | null>;
   /** Temas de mercado («el petróleo», «los tipos»…) y qué productos tocan, para como_me_afecta y a_quien_llamar. */
@@ -518,6 +522,8 @@ export interface Contexto {
   controles?: Controles;
   /** Fecha de hoy (AAAA-MM-DD) para lo que depende del calendario; si falta, la del sistema. */
   hoy?: string;
+  /** Quién sube documentos en esta conversación (la gestora en su Faro); sin él, el cliente. */
+  subidoPor?: string;
 }
 
 export interface Herramienta<E extends z.ZodType = z.ZodType> {

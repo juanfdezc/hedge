@@ -14,10 +14,12 @@ import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
 import { MemoriaLocal } from './memoria';
 import { DudasLocal, type Dudas } from './dudas';
+import { type CatalogoEstilos, type FondosSubidos, FondosSubidosLocal, leerEstilosFondos } from './fondos';
 import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
+const ESTILOS_FONDOS = 'datos/ref/estilos-fondos.csv';
 const AGENDA_GESTORA = 'datos/ref/agenda-gestora.json';
 /** Lo apuntado de partida en la demo (decisión 60): objetivos, compromisos y notas inventados. */
 const MEMORIA_DEMO = 'datos/memoria/demo.json';
@@ -104,6 +106,8 @@ export class DatosLocales implements Datos {
   /** Lo apuntado para vigilar (decisión 60). */
   memoria: Memoria = new MemoriaLocal();
   dudas: Dudas = new DudasLocal(null);
+  /** Las fichas de fondos que sube cada persona en el chat (decisión 65); el original se guarda para el recibo. */
+  fondosSubidos: FondosSubidos = new FondosSubidosLocal((f, b) => this.guardarDocumento(f, b));
 
   private constructor(
     private clientes: ClienteJson[],
@@ -149,6 +153,7 @@ export class DatosLocales implements Datos {
       for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
     }
     if (existsSync(join(raiz, FICHAS_PRODUCTO))) d.docs.set(basename(FICHAS_PRODUCTO), join(raiz, FICHAS_PRODUCTO));
+    if (existsSync(join(raiz, ESTILOS_FONDOS))) d.docs.set(basename(ESTILOS_FONDOS), join(raiz, ESTILOS_FONDOS));
     const estrategia = join(raiz, 'datos/estrategia');
     if (existsSync(estrategia)) {
       for (const f of readdirSync(estrategia)) {
@@ -209,6 +214,16 @@ export class DatosLocales implements Datos {
       return d ? leerFichasProducto(d.fichero, d.bytes) : null;
     })();
     return this.fichas;
+  }
+
+  private estilos?: Promise<CatalogoEstilos | null>;
+  /** El catálogo de estilos de fondos (datos/ref/estilos-fondos.csv): lo que dice cada gestora de sí misma, con su enlace. */
+  estilosFondos(): Promise<CatalogoEstilos | null> {
+    this.estilos ??= (async () => {
+      const d = await this.documento(basename(ESTILOS_FONDOS));
+      return d ? leerEstilosFondos(d.fichero, d.bytes) : null;
+    })();
+    return this.estilos;
   }
 
   private agenda_?: AgendaGestor | null;

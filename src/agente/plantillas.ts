@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f9';
+export const VERSION_PLANTILLAS = '2026-12-13.f10';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -514,6 +514,104 @@ function fichaDe(isin: string): Plantilla {
       return partes.join('\n\n');
     },
     oferta: (rs) => (ok(rs, 'ficha_producto')?.enCartera?.length ? 'costes' : null),
+  };
+}
+
+/** Años, en palabras («5 años», «1 año», «2,5 años»). */
+const anios = (n: number) => `${String(n).replace('.', ',')} ${n === 1 ? 'año' : 'años'}`;
+const CLASE_FONDO: Record<string, string> = { renta_variable: 'de renta variable (acciones)', renta_fija: 'de renta fija (bonos)', mixto: 'mixto (acciones y bonos)', monetario: 'monetario' };
+
+/** El análisis de un fondo subido (`analizar_fondo`), el mismo para el cliente y para la gestora. */
+function textoFondo(f: Obj, gestora = false): string {
+  const fo = f.fondo;
+  const nombre = fo.nombre ? `**${fo.nombre}**` : 'El fondo';
+  const partes: string[] = [];
+  const que = [fo.isin ? `(${fo.isin})` : '', fo.clase ? `es un fondo ${CLASE_FONDO[fo.clase.id] ?? ''}` : 'es un fondo', fo.gestora ? `de ${fo.gestora}` : ''].filter(Boolean).join(' ');
+  partes.push(`${nombre} ${que}. Lo has subido como ${f.documento.queEs}${f.documento.fecha ? ` del ${fecha(f.documento.fecha)}` : ''}.`);
+  const r: string[] = [];
+  if (f.riesgo) r.push(`Su riesgo es **${f.riesgo.nivel} de 7** (${f.riesgo.texto})`);
+  if (f.plazoRecomendadoAnios) r.push(`${r.length ? 'y ' : ''}la gestora recomienda mantenerlo al menos ${anios(f.plazoRecomendadoAnios)}`);
+  if (r.length) partes.push(`${r.join(' ')}.`);
+  if (f.estilo?.estilos?.[0] === 'indexado') partes.push(`**Es un fondo indexado**${fo.indice ? ` (sigue el índice ${fo.indice})` : ''}: no elige empresas, copia un índice. El documento lo dice así: «${f.estilo.frase}» (p. ${f.estilo.pagina}).`);
+  else if (f.estilo) partes.push(`**Estilo ${f.estilo.nombres.join(' y ')}.** La gestora lo dice así: «${f.estilo.frase}» (p. ${f.estilo.pagina}). ${f.estilo.queEs[0]}`);
+  else partes.push('El documento no dice con qué estilo elige las empresas (value, growth o quality), así que no lo supongo.');
+  const c = f.costes;
+  const filas: string[][] = [];
+  if (c.corrientesPct) filas.push(['Gestión y otros, cada año', coste(c.corrientesPct)]);
+  if (c.operacionPct) filas.push(['De operación, cada año', coste(c.operacionPct)]);
+  if (c.entradaPct) filas.push(['De entrada (máximo)', coste(c.entradaPct)]);
+  if (c.salidaPct) filas.push(['De salida (máximo)', coste(c.salidaPct)]);
+  if (c.rendimientoPct) filas.push(['De rendimiento', coste(c.rendimientoPct)]);
+  if (f.costeAnual) filas.push(['**Cada año, en total**', `**${pct(f.costeAnual.anualPct)}**`]);
+  if (filas.length) partes.push(tabla(['Coste', 'Cuánto'], filas, [1]));
+  if (f.costeAnual) partes.push(`Por cada ${eur(f.costeAnual.importe)} invertidos costaría unos **${eur(f.costeAnual.euros)}** al año. Los costes van descontados del precio: no llegan como un cargo aparte.`);
+  for (const t of f.enTuCartera ?? []) partes.push(`${gestora ? 'Tu cliente ya lo tiene' : 'Ya lo tienes'}: vale ${eur(t.valor)} en ${gestora ? 'su' : 'tu'} ${String(t.nombreCartera).toLowerCase().startsWith('cartera') ? String(t.nombreCartera).replace(/^Cartera/, 'cartera') : 'cartera'}.`);
+  if (f.enTuBanco) {
+    if (f.enTuBanco.iguales) partes.push(`${gestora ? 'El banco' : 'Tu banco'} tiene la ficha de este mismo fondo y dice lo mismo.`);
+    else {
+      const NOM: Record<string, string> = { riesgo: 'Riesgo', corrientes: 'Gestión y otros', operacion: 'De operación', entrada: 'De entrada', salida: 'De salida' };
+      partes.push(`${gestora ? 'El banco' : 'Tu banco'} tiene la ficha de este fondo${f.enTuBanco.fechaKid ? ` (del ${fecha(f.enTuBanco.fechaKid)})` : ''} y no dice lo mismo:`);
+      partes.push(tabla(['Dato', 'Lo que has subido', gestora ? 'La del banco' : 'La de tu banco'], f.enTuBanco.diferencias.map((x: Obj) => [NOM[x.que] ?? x.que, x.que === 'riesgo' ? `${x.subido} de 7` : coste(x.subido), x.que === 'riesgo' ? `${x.banco} de 7` : coste(x.banco)]), [1, 2]));
+      partes.push('Puede que una de las dos sea más reciente: la que vale es la última que publica la gestora.');
+    }
+  }
+  if (f.tusProductos) {
+    const rango = f.tusProductos.riesgoMin === f.tusProductos.riesgoMax ? `riesgo ${f.tusProductos.riesgoMin} de 7` : `riesgo de ${f.tusProductos.riesgoMin} a ${f.tusProductos.riesgoMax} de 7`;
+    partes.push(`Para compararlo: ${gestora ? 'los productos de tu cliente tienen' : 'tus productos tienen'} ${rango} y cuestan de media un ${pct(f.tusProductos.costeMedioPct)} al año.`);
+  }
+  if (f.faltan?.length) partes.push(`No encuentro en el documento ${f.faltan.join(', ')}.`);
+  partes.push('Es lo que dice el documento, leído tal cual con la página de cada dato: no es una recomendación.');
+  return partes.join('\n\n');
+}
+
+/** El análisis de un fondo subido (`fondo:<id>`): sin modelo, nada más subirlo. */
+function fondoDe(id: string): Plantilla {
+  return {
+    id: `fondo:${id}`,
+    pregunta: 'Analiza el fondo que he subido',
+    para: () => true,
+    llamadas: () => [['analizar_fondo', { documento: id }]],
+    redactar(rs) {
+      const f = ok(rs, 'analizar_fondo');
+      return f ? textoFondo(f) : `No he podido analizarlo: ${fallo(rs, 'analizar_fondo')}`;
+    },
+  };
+}
+
+/** El estilo de un fondo conocido (`estilo:<ISIN>`): value, growth o quality, con la frase de su gestora y su enlace. */
+function textoEstilo(e: Obj): string {
+  if (e.varios) {
+    const v0 = e.varios[0];
+    const mismo = e.varios.every((v: Obj) => v.estilos.map((x: Obj) => x.estilo).join() === v0.estilos.map((x: Obj) => x.estilo).join());
+    if (mismo) {
+      const lista = e.varios.map((v: Obj) => `**${v.nombre}**`);
+      return [
+        `${e.varios.length === 2 ? 'Los dos fondos' : `Los ${e.varios.length} fondos`} que encajan son **${v0.estilos.map((x: Obj) => x.nombre).join(' y ')}**: ${lista.slice(0, -1).join(', ')} y ${lista.at(-1)}. Su gestora lo dice así: «${v0.dice}» ([fuente](${v0.fuente.url})).`,
+        v0.estilos.map((x: Obj) => `**${x.nombre.replace(/ \(.*\)$/, '').replace(/^./, (m: string) => m.toUpperCase())}:** ${x.queEs}`).join('\n\n'),
+        'Es como se describe la propia gestora: el estilo dice cómo elige las empresas, no cómo le irá.',
+      ].join('\n\n');
+    }
+    return `Encajan varios fondos:\n${e.varios.map((v: Obj) => `- **${v.nombre}**: ${v.estilos.map((x: Obj) => x.nombre).join(' y ')}.`).join('\n')}\n\nSi es otro, dime su nombre completo o su ISIN.`;
+  }
+  const nombres = e.estilos.map((x: Obj) => x.nombre).join(' y ');
+  const enlace = e.fuente?.url ? ` ([fuente](${e.fuente.url}))` : e.fuente?.documento ? ` (el documento que subiste, p. ${e.fuente.pagina})` : '';
+  return [
+    `**${e.nombre}** es un fondo **${nombres}**. Su gestora${e.gestora ? `, ${e.gestora},` : ''} lo dice así: «${e.dice}»${enlace}.`,
+    e.estilos.map((x: Obj) => `**${x.nombre.replace(/ \(.*\)$/, '').replace(/^./, (m: string) => m.toUpperCase())}:** ${x.queEs}`).join('\n\n'),
+    ...(e.nota ? [e.nota] : []),
+    'Es como se describe la propia gestora: el estilo dice cómo elige las empresas, no cómo le irá.',
+  ].join('\n\n');
+}
+function estiloDe(isin: string): Plantilla {
+  return {
+    id: `estilo:${isin}`,
+    pregunta: '¿Qué tipo de fondo es?',
+    para: () => true,
+    llamadas: () => [['estilo_fondo', { fondo: isin }]],
+    redactar(rs) {
+      const e = ok(rs, 'estilo_fondo');
+      return e ? textoEstilo(e) : `${fallo(rs, 'estilo_fondo')}`;
+    },
   };
 }
 
@@ -1193,6 +1291,10 @@ const plantillaDeCliente = (id: string) => {
   if (ac) return aclararDe(ac[1]!.split(','));
   const m = /^ficha:([A-Z]{2}[A-Z0-9]{9}\d)$/.exec(id);
   if (m) return fichaDe(m[1]!);
+  const fo = /^fondo:([a-f0-9]{12})$/.exec(id);
+  if (fo) return fondoDe(fo[1]!);
+  const es = /^estilo:([A-Za-z0-9 ]{2,60})$/.exec(id);
+  if (es) return estiloDe(es[1]!);
   const c = /^cita:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/.exec(id);
   if (c) return citaEn(c[1]!);
   return [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].find((x) => x.id === id);
@@ -1663,9 +1765,14 @@ export function preguntaFija(para: 'cliente' | 'gestora', id: string): string | 
 /** El menú del enrutador de la gestora: sus respuestas fijas (la reunión, que lleva un cliente, no). */
 export const menuGestora = (): OpcionMenu[] => PLANTILLAS_GESTORA.map((p) => ({ id: p.id, pregunta: p.pregunta }));
 
-export const plantillaGestora = (id: string) => {
+export const plantillaGestora = (id: string): PlantillaGestora | null => {
   const r = /^reunion:([a-z0-9-]{1,40})$/.exec(id);
-  return r ? reunion(r[1]!) : PLANTILLAS_GESTORA.find((p) => p.id === id) ?? null;
+  if (r) return reunion(r[1]!);
+  const fo = /^fondo:([a-f0-9]{12})$/.exec(id);
+  if (fo) return { id, pregunta: 'Analiza el fondo que he subido', llamadas: () => [['analizar_fondo', { documento: fo[1]! }]], redactar: (rs) => ((f) => (f ? textoFondo(f, true) : `No he podido analizarlo: ${fallo(rs, 'analizar_fondo')}`))(ok(rs, 'analizar_fondo')) };
+  const es = /^estilo:([A-Za-z0-9 ]{2,60})$/.exec(id);
+  if (es) return { id, pregunta: '¿Qué tipo de fondo es?', llamadas: () => [['estilo_fondo', { fondo: es[1]! }]], redactar: (rs) => ((e) => (e ? textoEstilo(e) : `${fallo(rs, 'estilo_fondo')}`))(ok(rs, 'estilo_fondo')) };
+  return PLANTILLAS_GESTORA.find((p) => p.id === id) ?? null;
 };
 
 export interface OpcionesPlantillaGestora extends OpcionesFijas {

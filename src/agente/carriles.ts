@@ -1,13 +1,13 @@
 import type { FrasesAprendidas, Para } from './aprendidas';
 import { type Conversacion, type OpcionesAgente, type OpcionesGestor, type Respuesta, responder, responderGestor, type Via } from './bucle';
 import { enrutable, type Enrutar, type OpcionMenu, type Ruta } from './enrutador';
-import { normalizar, reconocerBoton, reconocerPregunta } from './intencion';
+import { normalizar, reconocerBoton, reconocerEstilo, reconocerPregunta } from './intencion';
 import {
   menuCliente, menuGestora, plantillaValida, responderEscrita, responderPlantilla, responderPlantillaGestor, responderTemaCita, sugerenciasCliente, sugerenciasGestora,
 } from './plantillas';
 import { autonoma, type PlantillasEscritas } from './escritas';
 import { leerSenal, notaEntendido, type Senal } from './entendido';
-import { ejecutarHerramienta, ejecutarHerramientaGestor, glosarioDe } from '../herramientas';
+import { buscarEstilo, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, glosarioDe } from '../herramientas';
 
 /**
  * Lo que el cliente escribe, por el carril que toca, del más barato al más caro. En todos, el mismo guardián y el mismo auditor.
@@ -55,6 +55,8 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
     if (boton && senal?.tipo !== 'repite') return responderPlantilla(conv, boton, { ...op, pregunta, via: 'boton' });
     // La misma pregunta otra vez, o «no lo entiendo» sin palabras que aclarar: lo fijo no le ha servido; lo dice el modelo de otra forma.
     const alModelo = senal && senal.tipo !== 'que_es' && senal.sola;
+    const estilo = alModelo ? null : await estiloConocido(op.datos, pregunta);
+    if (estilo && vale(estilo)) return responderPlantilla(conv, estilo, { ...op, pregunta, via: 'intencion' });
     const reconocida = alModelo ? null : reconocerPregunta(pregunta, vale, conv);
     if (reconocida) return responderPlantilla(conv, reconocida, { ...op, pregunta, via: 'intencion' });
     const escrita = alModelo ? null : await usarEscrita('cliente', conv, pregunta, op.escritas, (e) => responderEscrita(conv, e, { ...op, pregunta }));
@@ -85,6 +87,8 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
 export async function responderGestora(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
   const boton = reconocerBoton(pregunta, sugerenciasGestora());
   if (boton) return responderPlantillaGestor(conv, boton, { ...op, via: 'boton' });
+  const estilo = await estiloConocido(op.datos, pregunta);
+  if (estilo) return responderPlantillaGestor(conv, estilo, { ...op, pregunta, via: 'intencion' });
   const escrita = await usarEscrita('gestora', conv, pregunta, op.escritas, (e) => responderEscrita(conv, e, { ...op, pregunta }));
   if (escrita) return escrita;
   const fija = await buscarFija('gestora', conv, pregunta, menuGestora(), () => true, op);
@@ -151,4 +155,18 @@ async function buscarFija(
   const plantilla = ruta.plantilla && opciones.some((o) => o.id === ruta.plantilla) ? ruta.plantilla : null;
   if (plantilla) op.frases?.apuntar(para, pregunta, plantilla, ruta.modelo);
   return plantilla ? { plantilla, via: 'enrutador', ruta } : { plantilla: null, ruta: { ...ruta, plantilla: null } };
+}
+
+/**
+ * «¿Qué tipo de fondo es azValor?»: si el fondo está en el catálogo de estilos (uno, o varios del mismo estilo), la respuesta
+ * fija `estilo:…`, sin modelo. Si no está, nada: la pregunta sigue su camino (decisión 65).
+ */
+async function estiloConocido(datos: Datos, pregunta: string): Promise<string | null> {
+  const x = reconocerEstilo(pregunta);
+  const cat = x ? await datos.estilosFondos?.() : null;
+  if (!x || !cat) return null;
+  const fs = buscarEstilo(cat.fondos, x);
+  if (fs.length === 1) return `estilo:${fs[0]!.isin}`;
+  const mismo = fs.length > 1 && fs.every((f) => f.estilos.join() === fs[0]!.estilos.join());
+  return mismo && /^[a-z0-9 ]{2,60}$/.test(x) ? `estilo:${x}` : null;
 }

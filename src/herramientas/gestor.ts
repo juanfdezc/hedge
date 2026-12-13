@@ -16,6 +16,7 @@ import { escenariosBanco, vigilar } from './escenarios';
 import { borradorRenta, cierreFiscal } from './renta';
 import { memoriaDe, objetivos as objetivosCliente } from './memoria';
 import { glosarioDe } from './glosario';
+import { analizarFondo, estiloFondo } from './fondos';
 import { dudasRecientes } from './dudas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
@@ -896,7 +897,20 @@ const miSemana = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana];
+/** Los fondos que sube la gestora en su Faro y el estilo de cualquier fondo (decisión 65). Con cliente, junto a lo que él tiene. */
+const FONDOS = [analizarFondo, estiloFondo].map((h) => herramienta({
+  nombre: h.nombre,
+  descripcion: `${h.descripcion} Los documentos son los que has subido tú.${h.nombre === 'analizar_fondo' ? ' Con cliente, también cómo queda junto a lo que él tiene.' : ''}`,
+  entrada: h.nombre === 'analizar_fondo' ? (h.entrada as unknown as z.ZodObject).extend({ cliente: cliente.optional() }) : (h.entrada as unknown as z.ZodObject),
+  async ejecutar(e, ctx) {
+    const { cliente: alias, ...resto } = e as { cliente?: string } & Record<string, unknown>;
+    const ficha: FichaCliente = alias ? await fichaDe(ctx, alias) : { alias: '', perfil: 'moderado', carteras: [] };
+    const r = await h.ejecutar(h.entrada.parse(resto), { datos: ctx.datos, cliente: alias ?? '', ficha, subidoPor: ctx.gestor, ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
+    return alias ? { ...r, cifras: conAlias(alias, r.cifras) } : r;
+  },
+}));
+
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

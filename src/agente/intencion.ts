@@ -202,3 +202,26 @@ export function reconocerBoton(pregunta: string, botones: { texto: string; plant
   const q = normalizar(pregunta);
   return botones.find((b) => b.plantilla && normalizar(b.texto) === q)?.plantilla ?? null;
 }
+
+const ESTILOS_DICHOS = '(?:value|growth|quality|valor|crecimiento|calidad|indexado|de dividendos)';
+const PREGUNTAS_ESTILO = [
+  new RegExp(`^(?:y )?(?:que|cual es el|cual) (?:tipo de fondo|tipo|estilo|clase de fondo|estilo de inversion) (?:es|tiene|sigue|usa) (.+)$`),
+  new RegExp(`^(?:y )?(?:es )?(.+?) (?:es|sigue) (?:un fondo |una gestora )?(?:de estilo |estilo )?${ESTILOS_DICHOS}(?: o ${ESTILOS_DICHOS})*$`),
+  new RegExp(`^(?:y )?(?:el |cual es el )?estilo (?:de inversion )?(?:de|del) (.+)$`),
+  new RegExp(`^(?:y )?(.+?) (?:es )?(?:value|growth|quality) o (?:value|growth|quality)(?: o (?:value|growth|quality))?$`),
+];
+
+/**
+ * «¿Qué tipo de fondo es azValor?», «¿Cobas es value o growth?»: el fondo por el que pregunta (decisión 65). Lo busca después el
+ * código en el catálogo de estilos; si no está, la pregunta va al modelo, que dirá que no lo tiene con fuente.
+ */
+export function reconocerEstilo(pregunta: string): string | null {
+  const q = normalizar(pregunta);
+  if (!q || q.length > 90) return null;
+  for (const re of PREGUNTAS_ESTILO) {
+    const m = re.exec(q);
+    const x = m?.[1]?.replace(/^(?:el|la|los|las) /, '').replace(/^(?:fondo|fondos) /, '').replace(/ (?:fi|fondo)$/, '').trim();
+    if (x && x.length >= 3 && !/^(?:mi|mis|tu|tus|su|sus|este|ese|esto|eso|que|cual|el que|lo que)\b/.test(x)) return x;
+  }
+  return null;
+}

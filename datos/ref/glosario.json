@@ -579,6 +579,52 @@
       ],
       "definicion": "Una de las situaciones que el banco imagina para el próximo año (la central, una mala y una buena). Aplicarlas a tu cartera dice qué podría pasar en cada una, no qué va a pasar.",
       "marcar": []
+    },
+    {
+      "id": "value",
+      "termino": "value",
+      "variantes": [
+        "value",
+        "fondo value",
+        "fondos value",
+        "inversion en valor",
+        "inversión en valor",
+        "value investing"
+      ],
+      "definicion": "Un estilo de inversión: comprar empresas que cotizan por debajo de lo que, según el gestor, valen de verdad, y esperar a que el mercado lo reconozca. Suele ir a contracorriente.",
+      "marcar": [
+        "value"
+      ]
+    },
+    {
+      "id": "growth",
+      "termino": "growth",
+      "variantes": [
+        "growth",
+        "fondo growth",
+        "fondos growth",
+        "estilo crecimiento",
+        "growth investing"
+      ],
+      "definicion": "Un estilo de inversión: comprar empresas cuyos beneficios crecen más deprisa que la media, aunque coticen caras. Suele subir más cuando el mercado sube y caer más cuando baja.",
+      "marcar": [
+        "growth"
+      ]
+    },
+    {
+      "id": "quality",
+      "termino": "quality",
+      "variantes": [
+        "quality",
+        "fondo quality",
+        "fondos quality",
+        "estilo calidad",
+        "quality growth"
+      ],
+      "definicion": "Un estilo de inversión: comprar empresas muy rentables, con ventajas difíciles de copiar y poca deuda, y mantenerlas muchos años.",
+      "marcar": [
+        "quality"
+      ]
     }
   ]
 }
