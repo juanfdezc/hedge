@@ -1,5 +1,5 @@
-import { informePdf, prepararInforme } from 'faro/informe';
-import { controlesDe, datos } from '@/lib/servidor';
+import { fuentesInforme, informePdf, prepararInforme } from 'faro/informe';
+import { RAIZ, controlesDe, datos } from '@/lib/servidor';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       { trimestre, para: s.rol === 'gestor' ? 'gestora' : 'cliente', nombre: usuario(cliente)?.nombre ?? cliente },
     );
     const nombre = `Hedge - ${inf.cliente.nombre} - ${inf.trimestre ?? inf.fechaDatos}.pdf`;
-    return new Response(new Blob([(await informePdf(inf)) as BlobPart]), {
+    return new Response(new Blob([(await informePdf(inf, { fuentes: await fuentesInforme(RAIZ) })) as BlobPart]), {
       headers: {
         'content-type': 'application/pdf',
         'content-disposition': `${u.searchParams.get('ver') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(nombre)}`,

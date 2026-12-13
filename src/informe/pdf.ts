@@ -1,9 +1,11 @@
 import PDFDocument from 'pdfkit';
+import type { FuentesInforme } from './fuentes';
 import type { Bloque, Celda, Informe, Nota, Valor } from './tipos';
 
 /**
- * Pinta el informe en PDF (A4). No decide nada: todo lo que se lee viene de `prepararInforme`, ya auditado. Las fuentes
- * son las estándar del PDF (Helvetica), que no hay que incrustar; por eso el texto pasa por `winAnsi`.
+ * Pinta el informe en PDF (A4). No decide nada: todo lo que se lee viene de `prepararInforme`, ya auditado.
+ * Con `fuentes` (las de la web, libres, en `datos/fuentes/`), la tipografía va incrustada y se ve igual en cualquier lector.
+ * Sin ellas, salen las estándar del PDF (Helvetica), que solo tienen WinAnsi: por eso el texto pasa por `winAnsi`.
  * Las cifras no llevan ningún número al lado: cada una es un enlace a su nota del anexo, que va por secciones.
  */
 
@@ -11,16 +13,23 @@ const C = {
   tinta: '#0E1020', gris: '#5B5E73', suave: '#8C8FA3', linea: '#E3E3EC', fondo: '#F6F6FA', acento: '#0B8457',
   acentoClaro: '#E3F6EC', cian: '#0A8FBE', verde: '#12805C', rojo: '#C2373B',
 };
-const F = { r: 'Helvetica', b: 'Helvetica-Bold', i: 'Helvetica-Oblique', m: 'Courier' };
+/** Nombres con los que cada documento registra sus fuentes: las incrustadas o, si no hay, las estándar. */
+const F = { r: 'hedge-texto', b: 'hedge-fuerte', i: 'hedge-nota', m: 'hedge-mono' };
+const ESTANDAR = { [F.r]: 'Helvetica', [F.b]: 'Helvetica-Bold', [F.i]: 'Helvetica-Oblique', [F.m]: 'Courier' };
+/** La caja de línea de Helvetica: con ella, una fuente incrustada cae en el mismo sitio que una estándar. */
+const CAJA = { ascender: 718, descender: -207, lineGap: 0 };
 const MARGEN = { izq: 50, der: 50, arriba: 54, abajo: 66 };
 
 /** Las fuentes estándar solo tienen WinAnsi: lo que no está, se cambia por lo más parecido. */
 const CAMBIOS: Record<string, string> = { '−': '–', ' ': ' ', ' ': ' ', '→': 'a', '≥': '>=', '≤': '<=', '✓': '', '·': '·' };
 export const winAnsi = (s: string) => s.replace(/[^\x20-\x7e -ÿ€–—‘’“”…•]/g, (ch) => CAMBIOS[ch] ?? '');
+/** Con la tipografía incrustada caben además el signo menos de verdad y los de comparar; una flecha, no. */
+const CAMBIOS_PROPIA: Record<string, string> = { ...CAMBIOS, '−': '−', '≥': '≥', '≤': '≤' };
+export const conFuentePropia = (s: string) => s.replace(/[^\x20-\x7e -ÿ€–—‘’“”…•]/g, (ch) => CAMBIOS_PROPIA[ch] ?? '');
 
 type Doc = PDFKit.PDFDocument;
 
-export async function informePdf(inf: Informe): Promise<Uint8Array> {
+export async function informePdf(inf: Informe, op: { fuentes?: FuentesInforme } = {}): Promise<Uint8Array> {
   const doc = new PDFDocument({
     size: 'A4', bufferPages: true, autoFirstPage: true,
     margins: { top: MARGEN.arriba, bottom: MARGEN.abajo, left: MARGEN.izq, right: MARGEN.der },
@@ -34,7 +43,16 @@ export async function informePdf(inf: Informe): Promise<Uint8Array> {
   doc.on('data', (b: Buffer) => trozos.push(b));
   const fin = new Promise<void>((ok) => doc.on('end', () => ok()));
 
-  const p = new Pintor(doc);
+  if (op.fuentes) {
+    const { texto, fuerte, mono } = op.fuentes;
+    for (const [nombre, bytes] of [[F.r, texto], [F.b, fuerte], [F.i, texto], [F.m, mono]] as const) {
+      doc.registerFont(nombre, Buffer.from(bytes));
+      doc.font(nombre);
+      Object.assign((doc as unknown as { _font: object })._font, CAJA);
+    }
+  } else for (const [nombre, estandar] of Object.entries(ESTANDAR)) doc.registerFont(nombre, estandar);
+
+  const p = new Pintor(doc, !!op.fuentes);
   p.portada(inf);
   for (const s of inf.secciones) {
     p.seccion(s.titulo, s.subtitulo);
@@ -48,7 +66,14 @@ export async function informePdf(inf: Informe): Promise<Uint8Array> {
 }
 
 class Pintor {
-  constructor(private d: Doc) {}
+  /** Lo que la fuente no tiene se cambia por lo más parecido. */
+  private l: (s: string) => string;
+  /** En las columnas de cifras, cada dígito ocupa lo mismo (la tipografía incrustada no trae cifras de ancho fijo). */
+  private cifrasFijas = false;
+
+  constructor(private d: Doc, private propia = false) {
+    this.l = propia ? conFuentePropia : winAnsi;
+  }
 
   private get ancho() { return this.d.page.width - MARGEN.izq - MARGEN.der; }
   private get fondo() { return this.d.page.height - MARGEN.abajo; }
@@ -63,7 +88,24 @@ class Pintor {
 
   private t(texto: string, x: number, y: number, o: PDFKit.Mixins.TextOptions & { f?: string; s?: number; c?: string } = {}) {
     const { f = F.r, s = 9.5, c = C.tinta, ...resto } = o;
-    this.d.font(f).fontSize(s).fillColor(c).text(winAnsi(texto), x, y, { lineBreak: false, ...resto });
+    const d = this.d.font(f).fontSize(s).fillColor(c);
+    const txt = this.l(texto);
+    if (!this.fijas(txt)) {
+      d.text(txt, x, y, { lineBreak: false, ...resto });
+      return;
+    }
+    const cero = d.widthOfString('0');
+    let xx = x;
+    for (const ch of txt) {
+      const w = d.widthOfString(ch);
+      const digito = ch >= '0' && ch <= '9';
+      d.text(ch, digito ? xx + (cero - w) / 2 : xx, y, { lineBreak: false });
+      xx += digito ? cero : w;
+    }
+  }
+
+  private fijas(txt: string) {
+    return this.propia && this.cifrasFijas && /\d/.test(txt);
   }
 
   /** Corta un texto para que quepa en una línea, con «…». */
@@ -75,7 +117,13 @@ class Pintor {
   }
 
   private w(texto: string, f: string, s: number) {
-    return this.d.font(f).fontSize(s).widthOfString(winAnsi(texto));
+    const d = this.d.font(f).fontSize(s);
+    const txt = this.l(texto);
+    if (!this.fijas(txt)) return d.widthOfString(txt);
+    const cero = d.widthOfString('0');
+    let w = 0;
+    for (const ch of txt) w += ch >= '0' && ch <= '9' ? cero : d.widthOfString(ch);
+    return w;
   }
 
   /** La cifra entera es el enlace a su nota del anexo: al lado no se pinta nada. */
@@ -119,7 +167,7 @@ class Pintor {
     // Tarjeta del cliente: quién y, a la derecha, cuánto. Una línea por cartera.
     const pad = 16;
     const anchoIzq = this.ancho * 0.5;
-    const lineas = inf.cliente.carteras.map((k) => winAnsi(k));
+    const lineas = inf.cliente.carteras.map((k) => this.l(k));
     const hCarteras = lineas.reduce((h, l) => h + d.font(F.r).fontSize(8.5).heightOfString(l, { width: anchoIzq }) + 2, 0);
     const alto = Math.max(92, pad * 2 + 33 + hCarteras + (inf.cliente.gestora ? 16 : 0));
     d.roundedRect(x, y, this.ancho, alto, 10).fill(C.fondo);
@@ -226,7 +274,7 @@ class Pintor {
         trozos.push({ txt: p.texto, f: F.b, s: 9.5, c: this.tono(p), goTo: `nota-${p.nota}` });
         // Algunos lectores (Vista Previa de macOS) pintan el «€» de las fuentes estándar más ancho de lo que mide:
         // un pelo de aire detrás para que no toque la palabra siguiente.
-        if (p.texto.endsWith('€')) trozos.push({ txt: ' ', f: F.r, s: 5, c: C.gris });
+        if (!this.propia && p.texto.endsWith('€')) trozos.push({ txt: ' ', f: F.r, s: 5, c: C.gris });
       }
     }
     const vis = trozos.filter((x) => x.txt);
@@ -235,8 +283,8 @@ class Pintor {
       d.font(x.f).fontSize(x.s).fillColor(x.c);
       // En un texto encadenado las opciones se heredan: el enlace se quita a mano en lo que no es una cifra.
       const o: PDFKit.Mixins.TextOptions = { continued: !ultimo, lineGap: 3.2, goTo: x.goTo ?? null } as PDFKit.Mixins.TextOptions;
-      if (i === 0) d.text(winAnsi(x.txt), MARGEN.izq, d.y, { ...o, width: ancho });
-      else d.text(winAnsi(x.txt), o);
+      if (i === 0) d.text(this.l(x.txt), MARGEN.izq, d.y, { ...o, width: ancho });
+      else d.text(this.l(x.txt), o);
     });
     d.y += 10;
   }
@@ -274,6 +322,7 @@ class Pintor {
       if (o.raya) this.d.moveTo(MARGEN.izq, y - 3).lineTo(MARGEN.izq + this.ancho, y - 3).lineWidth(0.8).strokeColor(C.tinta).stroke();
       celdas.forEach((c, i) => {
         const col = b.columnas[i]!;
+        this.cifrasFijas = !!col.derecha;
         if (typeof c === 'string') {
           if (!c) return;
           const f = o.negrita ? F.b : F.r;
@@ -287,6 +336,7 @@ class Pintor {
           else this.valor(c, xs[i]! + pad, y, 8.6, { f });
         }
       });
+      this.cifrasFijas = false;
       this.d.y = y + alto;
       if (!o.negrita) this.d.moveTo(MARGEN.izq, this.d.y - 4.5).lineTo(MARGEN.izq + this.ancho, this.d.y - 4.5).lineWidth(0.3).strokeColor(C.linea).stroke();
     };
@@ -434,14 +484,14 @@ class Pintor {
     const x = MARGEN.izq;
     const col = 112;
     for (const it of b.items) {
-      const hTexto = d.font(F.r).fontSize(8.8).heightOfString(winAnsi(it.texto), { width: this.ancho - col, lineGap: 2 });
+      const hTexto = d.font(F.r).fontSize(8.8).heightOfString(this.l(it.texto), { width: this.ancho - col, lineGap: 2 });
       this.sitio(hTexto + 26);
       const y = d.y;
       d.circle(x + 3, y + 4.5, 2.6).fill(C.acento);
       this.t(it.cuando, x + 11, y + 1, { f: F.b, s: 8.5, c: C.acento });
       this.t(it.que, x + col, y, { f: F.b, s: 9.5 });
       this.enlace(b.nota, x + col, y, this.w(it.que, F.b, 9.5), 9.5);
-      d.font(F.r).fontSize(8.8).fillColor(C.gris).text(winAnsi(it.texto), x + col, y + 14, { width: this.ancho - col, lineGap: 2 });
+      d.font(F.r).fontSize(8.8).fillColor(C.gris).text(this.l(it.texto), x + col, y + 14, { width: this.ancho - col, lineGap: 2 });
       d.y = y + 14 + hTexto + 10;
     }
     d.y += 4;
@@ -450,11 +500,11 @@ class Pintor {
   private avisos(textos: string[]) {
     const d = this.d;
     for (const t of textos) {
-      const h = d.font(F.r).fontSize(8.3).heightOfString(winAnsi(t), { width: this.ancho - 14, lineGap: 1.8 });
+      const h = d.font(F.r).fontSize(8.3).heightOfString(this.l(t), { width: this.ancho - 14, lineGap: 1.8 });
       this.sitio(h + 6);
       const y = d.y;
       d.circle(MARGEN.izq + 3, y + 4, 1.6).fill(C.suave);
-      d.font(F.r).fontSize(8.3).fillColor(C.gris).text(winAnsi(t), MARGEN.izq + 12, y, { width: this.ancho - 14, lineGap: 1.8 });
+      d.font(F.r).fontSize(8.3).fillColor(C.gris).text(this.l(t), MARGEN.izq + 12, y, { width: this.ancho - 14, lineGap: 1.8 });
       d.y = y + h + 5;
     }
     d.y += 6;
@@ -467,7 +517,7 @@ class Pintor {
     d.y = MARGEN.arriba;
     this.t('De dónde sale cada cifra', MARGEN.izq, d.y, { f: F.b, s: 15 });
     d.font(F.r).fontSize(9).fillColor(C.gris).text(
-      winAnsi(tecnica
+      this.l(tecnica
         ? 'Cada cifra del informe está aquí, por secciones: qué es, de dónde sale (en palabras y con el fichero, las filas o la página) y cómo se calcula. En pantalla, toca una cifra del informe y vienes a su nota.'
         : 'Cada cifra del informe está aquí, por secciones: qué es, de dónde sale y cómo se calcula. En pantalla, toca una cifra del informe y vienes a su nota.'),
       MARGEN.izq, d.y + 22, { width: this.ancho, lineGap: 2 },
@@ -482,10 +532,10 @@ class Pintor {
     let colu = 0;
     let y = arriba;
     const alto = (n: Nota) => {
-      let h = d.font(F.b).fontSize(8).heightOfString(winAnsi(n.que), { width: w - (n.valor ? this.w(n.valor, F.b, 8) + 10 : 0), lineGap: 1 });
-      for (const f of n.fuentes) h += d.font(F.r).fontSize(7.6).heightOfString(winAnsi(f), { width: w, lineGap: 1 }) + 1;
-      if (n.calculo) h += d.font(F.i).fontSize(7.4).heightOfString(winAnsi(`Cómo: ${n.calculo}`), { width: w, lineGap: 1 }) + 1;
-      if (tecnica && n.tecnica) for (const t of n.tecnica) h += d.font(F.m).fontSize(6.6).heightOfString(winAnsi(t), { width: w }) + 1;
+      let h = d.font(F.b).fontSize(8).heightOfString(this.l(n.que), { width: w - (n.valor ? this.w(n.valor, F.b, 8) + 10 : 0), lineGap: 1 });
+      for (const f of n.fuentes) h += d.font(F.r).fontSize(7.6).heightOfString(this.l(f), { width: w, lineGap: 1 }) + 1;
+      if (n.calculo) h += d.font(F.i).fontSize(7.4).heightOfString(this.l(`Cómo: ${n.calculo}`), { width: w, lineGap: 1 }) + 1;
+      if (tecnica && n.tecnica) for (const t of n.tecnica) h += d.font(F.m).fontSize(6.6).heightOfString(this.l(t), { width: w }) + 1;
       return h + 9;
     };
     /** Pasa a la otra columna, o a otra página, si no caben `h` puntos. */
@@ -515,19 +565,19 @@ class Pintor {
         let yy = y;
         const wv = n.valor ? this.w(n.valor, F.b, 8) : 0;
         if (n.valor) this.t(n.valor, x + w - wv, yy, { f: F.b, s: 8 });
-        d.font(F.b).fontSize(8).fillColor(C.tinta).text(winAnsi(n.que), x, yy, { width: w - (wv ? wv + 10 : 0), lineGap: 1 });
+        d.font(F.b).fontSize(8).fillColor(C.tinta).text(this.l(n.que), x, yy, { width: w - (wv ? wv + 10 : 0), lineGap: 1 });
         yy = d.y + 1;
         for (const f of n.fuentes) {
-          d.font(F.r).fontSize(7.6).fillColor(C.gris).text(winAnsi(f), x, yy, { width: w, lineGap: 1 });
+          d.font(F.r).fontSize(7.6).fillColor(C.gris).text(this.l(f), x, yy, { width: w, lineGap: 1 });
           yy = d.y + 1;
         }
         if (n.calculo) {
-          d.font(F.i).fontSize(7.4).fillColor(C.gris).text(winAnsi(`Cómo: ${n.calculo}`), x, yy, { width: w, lineGap: 1 });
+          d.font(F.i).fontSize(7.4).fillColor(C.gris).text(this.l(`Cómo: ${n.calculo}`), x, yy, { width: w, lineGap: 1 });
           yy = d.y + 1;
         }
         if (tecnica && n.tecnica) {
           for (const t of n.tecnica) {
-            d.font(F.m).fontSize(6.6).fillColor(C.suave).text(winAnsi(t), x, yy, { width: w });
+            d.font(F.m).fontSize(6.6).fillColor(C.suave).text(this.l(t), x, yy, { width: w });
             yy = d.y + 1;
           }
         }

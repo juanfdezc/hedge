@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Llamar, nuevaConversacion, responderCliente } from '../src/agente';
 import { DatosLocales } from '../src/herramientas';
-import { type Bloque, type Celda, type Informe, informePdf, prepararInforme, textoDelInforme, type Valor, winAnsi } from '../src/informe';
+import { type Bloque, type Celda, type Informe, conFuentePropia, fuentesInforme, informePdf, prepararInforme, textoDelInforme, type Valor, winAnsi } from '../src/informe';
 
 let datos: DatosLocales;
 beforeAll(async () => {
@@ -123,6 +123,22 @@ describe('informe en PDF', () => {
     expect((crudo.match(/\/S \/GoTo/g) ?? []).length).toBeGreaterThan(60);
     // Lo mismo dos veces, los mismos bytes (salvo el identificador del fichero): se puede guardar y comparar.
     expect((await informePdf(inf)).length).toBe(pdf.length);
+  });
+
+  it('con las tipografías de la web incrustadas: van dentro del PDF, con el signo menos de verdad y los mismos bytes', async () => {
+    const fuentes = await fuentesInforme();
+    expect(fuentes).toBeDefined();
+    const inf = await preparar('lucia-m', { nombre: 'Lucía M.' });
+    const pdf = await informePdf(inf, { fuentes });
+    const crudo = new TextDecoder('latin1').decode(pdf);
+    expect(crudo).toMatch(/\+HindMadurai-Regular/);
+    expect(crudo).toMatch(/\+HindMadurai-SemiBold/);
+    expect(crudo).not.toContain('/BaseFont /Helvetica');
+    expect((crudo.match(/\/S \/GoTo/g) ?? []).length).toBeGreaterThan(60);
+    expect((await informePdf(inf, { fuentes })).length).toBe(pdf.length);
+    expect(conFuentePropia('−430,61 € → 1 ≥ 0')).toBe('−430,61 € a 1 ≥ 0');
+    // Sin la carpeta, el informe sale igualmente, con las estándar.
+    expect(await fuentesInforme('/no/existe')).toBeUndefined();
   });
 
   it('cambia lo que las fuentes estándar no tienen', () => {
