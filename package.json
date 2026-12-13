@@ -13,7 +13,8 @@
     "./evals": "./evals/index.ts",
     "./informe": "./src/informe/index.ts",
     "./lunes": "./src/lunes/index.ts",
-    "./mcp/nodo": "./src/mcp/nodo.ts"
+    "./mcp/nodo": "./src/mcp/nodo.ts",
+    "./voz": "./src/voz/index.ts"
   },
   "scripts": {
     "test": "vitest run",

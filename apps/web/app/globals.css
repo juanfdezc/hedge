@@ -646,6 +646,7 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .adjunto:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .adjunto:disabled { opacity: .45; cursor: default; }
 .adjunto.escuchando { color: #fff; background: var(--acento); animation: latido 1.2s ease-in-out infinite; }
+.segundos-voz { align-self: center; font: 600 12px/1 var(--fuente-mono); color: var(--acento); min-width: 30px; font-variant-numeric: tabular-nums; }
 @keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
 .girando { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: gira .8s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
