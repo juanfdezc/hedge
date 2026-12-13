@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f16';
+export const VERSION_PLANTILLAS = '2026-12-13.f17';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1521,7 +1521,90 @@ const RECOMPRA: Plantilla = {
   },
 };
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA];
+/**
+ * «Antes de firmar» (decisión 72): lo que cambia si firma lo que le propone su banco, en cuatro partes, y las preguntas que
+ * puede hacer. `firmar:<id>` es la de una propuesta subida; `firmar`, la última. No dice si firmar.
+ */
+function textoFirmar(d: Obj): string {
+  const partes: string[] = [];
+  const prop = d.propuesta as Obj;
+  partes.push(prop.dichaPorElCliente
+    ? '**Lo que te proponen**, con tus datos:'
+    : `**Lo que te propone tu banco** («${prop.fichero}»${prop.fecha ? `, del ${fecha(prop.fecha)}` : ''}), con tus datos a ${fecha(d.fechaDatos)}:`);
+  partes.push(tabla(['Operación', 'Producto', 'Importe'], (d.operaciones as Obj[]).map((o) => [o.operacion, o.destino ? `${o.producto} → ${o.destino}` : o.producto, o.importe ? eur(o.importe) : '—']), [2]));
+
+  // 1. Lo que cuesta.
+  const c = d.costes as Obj;
+  const coste: string[] = [];
+  if (c.alAnioDespues) {
+    coste.push(c.unaVez ? `Una sola vez, como máximo **${eur(c.unaVez)}** de entrada o de salida.` : 'No tiene costes de entrada ni de salida.');
+    coste.push(`Cada año, el dinero que se mueve pasaría de costarte ${eur(c.alAnioHoy)} a costarte ${eur(c.alAnioDespues)}: **${eur(c.diferenciaAlAnio, true)} al año**.`);
+  } else coste.push('No tengo las fichas con los costes de estos productos.');
+  partes.push(`**1. Lo que cuesta.** ${coste.join(' ')}`);
+  const entran = (c.porOperacion as Obj[]).filter((f) => f.cuestaAlAnio);
+  if (entran.length) {
+    partes.push(tabla(['Lo que entra', 'Entrada', 'Cada año', 'En su plazo'], entran.map((f) => [
+      f.destino ?? f.producto, f.entrada ? `${eur(f.entrada)} (${pct(f.entradaPct)})` : '—', `${eur(f.cuestaAlAnio)} (${pct(f.anualPct)})`, f.enSuPlazo ? `${eur(f.enSuPlazo)} en ${f.plazoAnios} años` : '—',
+    ]), [1, 2, 3]));
+  }
+
+  // 2. Los impuestos.
+  const im = d.impuestos as Obj;
+  const ventas = (im.operaciones as Obj[]).filter((o) => o.tipo === 'venta');
+  const fiscal: string[] = [];
+  for (const v of ventas) {
+    fiscal.push(`Vender ${v.producto} deja un resultado de ${eur(v.resultado, true)}${Number(v.retencion) > 0 ? ` y te retienen ${eur(v.retencion)}` : ''}.`);
+    if (v.perdidaNoComputable) fiscal.push(`De esa pérdida, ${eur(v.perdidaNoComputable)} no contarían este año por la regla de recompra.`);
+  }
+  for (const t of (im.operaciones as Obj[]).filter((o) => o.tipo === 'traspaso')) fiscal.push(`El traspaso de ${t.origen} a ${t.destino} no tributa ahora: la ganancia de ${eur(t.gananciaAplazada, true)} se aplaza.`);
+  const sube = Number(im.subeElIrpf);
+  fiscal.push(sube > 0.005 ? `Tu IRPF de este año sube **${eur(im.subeElIrpf)}**.` : sube < -0.005 ? `Tu IRPF de este año cambia en **${eur(im.subeElIrpf, true)}**.` : 'Tu IRPF de este año no cambia.');
+  partes.push(`**2. Los impuestos.** ${fiscal.join(' ')}`);
+
+  // 3. Tu cartera.
+  const k = d.cartera as Obj;
+  const cart: string[] = [];
+  if (k.riesgo) cart.push(`Lo que entra llega a un riesgo de ${k.riesgo.deLoQueEntra} de 7; lo que tienes hoy va del ${k.riesgo.deLoQueTienes.min} al ${k.riesgo.deLoQueTienes.max}.`);
+  if (k.distanciaModelo) cart.push(`La parte de tu cartera fuera de la cartera modelo de tu perfil ${k.perfil} pasaría del ${pct(k.distanciaModelo.antes)} al ${pct(k.distanciaModelo.despues)}.`);
+  if (k.idoneidad) {
+    const malas = (k.idoneidad.comprobaciones as Obj[]).filter((x) => x.resultado !== 'cumple');
+    cart.push(k.idoneidad.idonea ? 'Con las reglas que puedo comprobar, encaja con tu perfil.' : 'Con las reglas que puedo comprobar, **no encaja con tu perfil**.');
+    for (const x of malas) cart.push(x.texto);
+  }
+  partes.push(`**3. Tu cartera.**${cart.length ? ` ${cart.join(' ')}` : ''} Así quedaría el reparto:`);
+  partes.push(tabla(['Clase', 'Hoy', 'Después'], (k.pesos as Obj[]).filter((x) => Number(x.antes) || Number(x.despues)).map((x) => [CLASE[x.clase as keyof typeof CLASE] ?? x.clase, pct(x.antes), pct(x.despues)]), [1, 2]));
+
+  // 4. Lo que se pisa.
+  const pisa: string[] = [];
+  for (const x of d.sePisa as Obj[]) {
+    if (x.tienes) pisa.push(`${x.producto} ya lo tienes: pasarías de ${eur(x.tienes)} a ${eur(x.tendrias)}.`);
+    else if (x.coinciden) pisa.push(`${x.producto} tiene ${(x.coinciden as Obj[]).map((e) => `${e.empresa} (un ${pct(e.enElFondo)} del fondo), que tú ya tienes directamente: ${eur(e.loTienes)}`).join('; ')}.`);
+  }
+  for (const x of d.recompra as Obj[]) pisa.push(`${x.producto} lo vendiste con pérdidas el ${fecha(x.vendidoEl)}: comprarlo hasta el ${fecha(x.hasta)} deja sin contar este año **${eur(x.aplazaria)}** de esa pérdida. Desde el ${fecha(x.libreDesde)}, ya no.`);
+  partes.push(`**4. Lo que se pisa.** ${pisa.length ? pisa.join(' ') : 'No veo nada que se repita con lo que ya tienes ni ninguna pérdida que se aplace.'}`);
+
+  const pr = d.preguntasParaTuBanco as string[];
+  if (pr.length) partes.push(`**Preguntas que puedes hacerle a tu banco antes de firmar:**\n${pr.map((x) => `- ${x}`).join('\n')}`);
+  if ((prop.sinEntender as string[] | undefined)?.length) partes.push(`Hay ${prop.sinEntender.length === 1 ? 'una línea' : `${prop.sinEntender.length} líneas`} de la propuesta que no he entendido como operación y no ${prop.sinEntender.length === 1 ? 'está' : 'están'} en la cuenta.`);
+  partes.push('No he ejecutado nada, y no te digo si firmar: son tus números para que decidas tú. Los costes son los de cada producto, sin lo que cobre el banco por su servicio.');
+  return partes.join('\n\n');
+}
+
+function firmarDe(id?: string): Plantilla {
+  return {
+    id: id ? `firmar:${id}` : 'firmar',
+    pregunta: '¿Qué cambia si firmo lo que me propone mi banco?',
+    movimientos: true,
+    para: (s) => s.size === 1 && !s.has('discrecional'),
+    llamadas: () => [['antes_de_firmar', id ? { documento: id } : {}]],
+    redactar(rs) {
+      const d = ok(rs, 'antes_de_firmar');
+      return d ? textoFirmar(d) : `${fallo(rs, 'antes_de_firmar')}`;
+    },
+  };
+}
+
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe()];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
@@ -1609,6 +1692,8 @@ const plantillaDeCliente = (id: string) => {
   if (m) return fichaDe(m[1]!);
   const fo = /^fondo:([a-f0-9]{12})$/.exec(id);
   if (fo) return fondoDe(fo[1]!);
+  const fi = /^firmar:([a-f0-9]{12})$/.exec(id);
+  if (fi) return firmarDe(fi[1]!);
   const fr = /^frente:([a-f0-9]{12})$/.exec(id);
   if (fr) return frenteDe(fr[1]!);
   const es = /^estilo:([A-Za-z0-9 ]{2,60})$/.exec(id);

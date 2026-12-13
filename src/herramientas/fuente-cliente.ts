@@ -38,7 +38,7 @@ export class FuentesCliente {
         const t = this.movimientos(e.fichero, e.filas);
         return `Tu extracto del banco: ${t}${t.endsWith('…') ? '' : '.'}`;
       }
-      case 'pdf': if (/^subido-[a-f0-9]{12}\.pdf$/.test(e.fichero)) return `La ficha del fondo que subiste, página ${e.pagina}.`;
+      case 'pdf': if (/^subido-[a-f0-9]{12}\.pdf$/.test(e.fichero)) return `El documento que subiste (la ficha de un fondo o la propuesta de tu banco), página ${e.pagina}.`;
         return this.informesBanco.has(e.fichero) || /^\d{2}_/.test(e.fichero)
         ? `Informe del banco «${nombreInforme(e.fichero)}».`
         : 'El informe de tu cartera que manda el banco.';

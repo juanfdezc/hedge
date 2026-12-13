@@ -179,6 +179,12 @@ const INTENCIONES: Intencion[] = [
     frases: ['se pisan', 'se solapan', 'solapamiento', 'se parecen', 'en comun', 'las mismas empresas', 'las mismas acciones'],
     admite: ['fondos', 'dos', 'estos', 'esos', 'he', 'subido', 'que', 'empresas', 'acciones', 'tienen', 'entre', 'mucho', 'si', 'se', 'parecidos'],
   },
+  // «Antes de firmar» (decisión 72): la última propuesta que ha subido.
+  {
+    plantilla: 'firmar',
+    frases: ['antes de firmar', 'si firmo', 'firmar la propuesta', 'la propuesta de mi banco', 'la propuesta que he subido', 'la propuesta del banco', 'lo que me propone mi banco', 'lo que me proponen'],
+    admite: ['que', 'cambia', 'pasa', 'pasaria', 'cuesta', 'costaria', 'me', 'firmo', 'firmar', 'firme', 'debo', 'saber', 'mirar', 'analiza', 'analizame', 'revisa', 'revisame', 'he', 'subido', 'propuesta', 'banco', 'gestora', 'gestor', 'lo', 'supone', 'implica'],
+  },
   // El semáforo de recompra (decisión 71).
   {
     plantilla: 'recompra',

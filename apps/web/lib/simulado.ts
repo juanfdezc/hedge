@@ -29,6 +29,9 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     if (!resultados) return usar(palabra ? [['que_significa', { termino: palabra }]] : [['resumen_cartera', {}]]);
     return escribir(citar(redactarClaro(resultados, palabra), params.messages), alTexto);
   }
+  // El semáforo de recompra y «Antes de firmar» (decisiones 71 y 72).
+  if (!resultados && /recompra|volver a comprar|recomprar|comprar otra vez/.test(pregunta)) return usar([['semaforo_recompra', {}]]);
+  if (!resultados && /antes de firmar|si firmo|me propone mi banco|me proponen|propuesta (de|que me ha dado) mi banco|propuesta que he subido/.test(pregunta)) return usar([['antes_de_firmar', {}]]);
   const quierePropuesta = /prop[oó]n|propuesta|prep[aá]rame/.test(pregunta);
   if (!resultados && quierePropuesta) return usar([['plan_al_modelo', {}]]);
   if (!resultados && /vuelv\w* a mi perfil|volver a mi perfil|acerc\w* a mi perfil|al modelo/.test(pregunta)) return usar([['plan_al_modelo', {}]]);
@@ -324,6 +327,21 @@ function redactar(rs: Resultado[]): string {
       const vivos = d.compromisos.filter((c: any) => c.estado !== 'retirado');
       if (vivos.length) partes.push(`Tu gestora se comprometió a: ${vivos.map((c: any) => lineaCompromiso(c).replace(/^- /, '')).join(' ')}`);
       partes.push('Solo recuerdo lo que está apuntado: no guardo lo que hablamos.');
+      continue;
+    }
+    if (Array.isArray(d.productos) && typeof d.regla === 'string') {
+      const rojos = d.productos.filter((p: any) => p.color === 'rojo');
+      partes.push(rojos.length
+        ? rojos.map((p: any) => { const v = p.ventas.find((x: any) => x.abierta); return `${p.nombre} está en rojo: si lo vuelves a comprar hasta el ${fecha(v.hasta)}, ${eur(v.enJuego)} de pérdida no contarán este año.`; }).join(' ')
+        : 'Ahora mismo puedes volver a comprar lo que vendiste sin tocar ninguna pérdida.');
+      partes.push('Son fechas de la ley, no un consejo.');
+      continue;
+    }
+    if (Array.isArray(d.preguntasParaTuBanco) && d.costes) {
+      if (d.costes.alAnioDespues) partes.push(`Si firmas, el dinero que se mueve pasaría a costarte ${eur(d.costes.alAnioDespues)} al año en vez de ${eur(d.costes.alAnioHoy)}.`);
+      partes.push(`Tu IRPF de este año cambiaría en ${eur(d.impuestos.subeElIrpf, true)}.`);
+      for (const x of d.recompra ?? []) partes.push(`Comprar ${x.producto} hasta el ${fecha(x.hasta)} dejaría sin contar este año ${eur(x.aplazaria)} de una pérdida que ya tienes.`);
+      partes.push('No he ejecutado nada ni te digo si firmar: son tus números.');
       continue;
     }
     if (typeof d.marca === 'string') {

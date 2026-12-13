@@ -16,6 +16,7 @@ import { EmpresasAprendidas } from './empresas';
 import { MemoriaLocal } from './memoria';
 import { DudasLocal, type Dudas } from './dudas';
 import { type CatalogoEstilos, type FondosSubidos, FondosSubidosLocal, leerEstilosFondos } from './fondos';
+import { type PropuestasSubidas, PropuestasSubidasLocal } from './firmar';
 import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
@@ -113,6 +114,8 @@ export class DatosLocales implements Datos {
   dudas: Dudas = new DudasLocal(null);
   /** Las fichas de fondos que sube cada persona en el chat (decisión 65); el original se guarda para el recibo. */
   fondosSubidos: FondosSubidos = new FondosSubidosLocal((f, b) => this.guardarDocumento(f, b));
+  /** Las propuestas de su banco que sube cada persona (decisión 72). */
+  propuestasSubidas: PropuestasSubidas = new PropuestasSubidasLocal((f, b) => this.guardarDocumento(f, b));
 
   private constructor(
     private clientes: ClienteJson[],

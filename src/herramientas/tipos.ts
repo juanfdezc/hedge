@@ -469,6 +469,8 @@ export interface Datos {
   dudas?: import('./dudas').Dudas;
   /** Los documentos de fondos que sube cada persona en el chat (analizar_fondo, estilo_fondo; decisión 65). */
   fondosSubidos?: import('./fondos').FondosSubidos;
+  /** Las propuestas de su banco que sube cada persona en el chat (antes_de_firmar; decisión 72). */
+  propuestasSubidas?: import('./firmar').PropuestasSubidas;
   /** El estilo de cada fondo conocido (value, growth, quality…) con la frase de su gestora y su enlace (estilo_fondo). */
   estilosFondos?(): Promise<import('./fondos').CatalogoEstilos | null>;
   /** Fichas de producto (riesgo y costes de cada KID) que pasa la entidad: ficha_producto, comparar_productos y costes_cartera. */

@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
 import {
-  CERO, D, type Estado, type Movimiento, NORMA_FIFO, NORMA_TRAMOS, NORMA_TRASPASO, procesarMovimientos, r2, resumenFiscal,
+  CERO, D, type Estado, type Movimiento, NORMA_FIFO, type Producto, NORMA_TRAMOS, NORMA_TRASPASO, procesarMovimientos, r2, resumenFiscal,
   simularTraspaso, simularVenta, valorar,
 } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
@@ -46,7 +46,10 @@ const distancia = (porClase: Record<string, Decimal>, modelo: Record<string, num
  * Simula una lista de operaciones en orden. Cada operación se añade como movimiento ficticio a los del extracto
  * y se vuelve a pasar todo por el motor: FIFO, traspasos y regla de recompra son exactamente los de la cartera real.
  */
-export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], prefijo: string) {
+/** Una compra con el efectivo que ya hay en la cartera. No está en el esquema público: la usa `antes_de_firmar` (decisión 72). */
+export type OperacionInterna = OperacionSimulada | { tipo: 'compra'; isin: string; importe: number };
+
+export async function simular(ctx: ContextoResuelto, ops: OperacionInterna[], prefijo: string, extra: Record<string, Producto & { clasificacion_supuesta?: boolean }> = {}) {
   const c = await cargarCartera(ctx);
   const r = new Registro(prefijo);
   const avisos: string[] = [c.avisoPrecios];
@@ -54,7 +57,8 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
   const anio = Number(fecha.slice(0, 4));
   const ficticios: Movimiento[] = [];
   let st: Estado = c.st;
-  const productos = { ...c.productos };
+  // `extra`: productos que no están en el catálogo del banco (un fondo cuya ficha ha subido el cliente).
+  const productos: Record<string, Producto & { clasificacion_supuesta?: boolean }> = { ...extra, ...c.productos };
   const detalle: Record<string, unknown>[] = [];
   const evBase: Evidencia[] = [c.todas, supuesto(`Operación hipotética a ${fechaEs(fecha)} con los últimos precios del extracto.`)];
 
@@ -161,6 +165,25 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
         detalle.push(fila);
         break;
       }
+      case 'compra': {
+        const p = ficha(op.isin);
+        const imp = D(op.importe);
+        if (imp.gt(st.efectivo.add('0.005'))) {
+          throw new ErrorHerramienta('entrada_invalida', `Solo hay ${r2(st.efectivo).toFixed(2)} € en efectivo: para comprar ${imp.toFixed(2)} € de ${p.nombre} antes habría que vender o traspasar algo, o traer dinero nuevo.`);
+        }
+        let precio = precioDe(op.isin);
+        if (!precio) {
+          precio = D(1);
+          avisos.push(`${p.nombre} no está en la cartera y el extracto no trae su precio: se valora por el importe invertido.`);
+        }
+        const comision = p.tipo === 'fondo' ? CERO : D(2);
+        const u = p.tipo === 'fondo' ? imp.div(precio).toDecimalPlaces(PARTICIPACIONES, Decimal.ROUND_DOWN) : imp.sub(comision).div(precio).floor();
+        if (u.lte(0)) throw new ErrorHerramienta('entrada_invalida', `Con ${imp.toFixed(2)} € no llega para una participación de ${p.nombre}.`);
+        const coste = r2(u.mul(precio));
+        añadir({ tipo: 'Compra', isin: op.isin, producto: p.nombre, participaciones: u.toString(), precio: precio.toString(), importe: coste.toFixed(2), comision: comision.toFixed(2) });
+        detalle.push({ tipo: 'compra', isin: op.isin, producto: p.nombre, invertido: r.eur(`${id}.invertido`, `Invertido en ${p.nombre}`, coste, [supuesto('Compra hipotética con el efectivo de la cartera.')]) });
+        break;
+      }
       case 'retirada': {
         const imp = D(op.importe);
         if (imp.gt(st.efectivo)) {
@@ -204,7 +227,7 @@ export async function simular(ctx: ContextoResuelto, ops: OperacionSimulada[], p
     }
   }
   avisos.push('Simulación: no se ha ejecutado nada. Hedge nunca opera; cualquier orden la da el cliente o su gestor.');
-  const destinos = ops.flatMap((o) => (o.tipo === 'traspaso' ? [o.destino] : o.tipo === 'aportacion' && o.isin ? [o.isin] : []))
+  const destinos = ops.flatMap((o) => (o.tipo === 'traspaso' ? [o.destino] : o.tipo === 'compra' ? [o.isin] : o.tipo === 'aportacion' && o.isin ? [o.isin] : []))
     .map((isin) => ({ isin, nombre: productos[isin]?.nombre ?? isin, clase: productos[isin]?.clase ?? null, supuesto: !!productos[isin]?.clasificacion_supuesta }));
   return { datos: { fecha, operaciones: detalle, total, movimientosFicticios: ficticios.length }, cifras: r.cifras, avisos: [...new Set([...avisos, ...avisoServicio(ctx)])], destinos };
 }

@@ -1,4 +1,4 @@
-import { type DocumentoFondo, leerDocumentoFondo, MAX_BYTES_FONDO, nombresParaReconocer, proponerEmpresasConClaude, reconocerConAyuda } from 'faro/ingesta';
+import { type DocumentoFondo, leerDocumentoFondo, leerPropuesta, MAX_BYTES_FONDO, nombresParaReconocer, proponerEmpresasConClaude, reconocerConAyuda } from 'faro/ingesta';
 import { type DatosLocales, openFigi, ReconocedorEmpresas } from 'faro/herramientas';
 import { datos } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
@@ -13,6 +13,7 @@ const POR_HORA = 30;
  * Alguien sube la ficha de un fondo (KID, KIID o ficha comercial en PDF) desde el chat (decisión 65). El código la lee, con la
  * página de cada dato, y la guarda para quien la subió (el cliente o la gestora de la sesión, nunca otro). Devuelve la respuesta
  * fija que la analiza (`fondo:<id>`), sin modelo. Si no es la ficha de un fondo, lo dice.
+ * Si lo que sube el cliente es la propuesta de inversión de su banco, se lee como tal y la respuesta es `firmar:<id>` (decisión 72).
  */
 export async function POST(req: Request) {
   const s = await leerSesion();
@@ -27,9 +28,19 @@ export async function POST(req: Request) {
   recientes.set(s.id, [...suyas, ahora]);
   const bytes = new Uint8Array(await f.arrayBuffer());
   const nombre = f.name.replace(/[^\p{L}\p{N} ._()-]+/gu, '').slice(0, 120) || 'ficha.pdf';
-  const r = await leerDocumentoFondo(nombre, bytes);
-  if (!r.ok || !r.doc) return Response.json({ error: r.errores.join(' ') }, { status: 422 });
   const d = await datos();
+  // ¿Es la propuesta que le da su banco a firmar? (Decisión 72.) Solo para el cliente: se guarda y se contesta «Antes de firmar».
+  const prop = s.rol === 'cliente' ? await leerPropuesta(nombre, bytes) : null;
+  if (prop?.ok && prop.propuesta && d.propuestasSubidas) {
+    const sub = d.propuestasSubidas.guardar(s.usuario, nombre, prop.propuesta, bytes);
+    return Response.json({ id: sub.id, fichero: nombre, nombre: null, tipo: 'propuesta', plantilla: `firmar:${sub.id}` });
+  }
+  const r = await leerDocumentoFondo(nombre, bytes);
+  if (!r.ok || !r.doc) {
+    // Parecía una propuesta, pero sin operaciones que se entiendan: se dice eso, que es más útil que «no es un fondo».
+    const dePropuesta = prop?.errores.find((e) => /^Parece una propuesta/.test(e));
+    return Response.json({ error: dePropuesta ?? r.errores.join(' ') }, { status: 422 });
+  }
   if (!d.fondosSubidos) return Response.json({ error: 'Esta instalación de Hedge no guarda documentos subidos.' }, { status: 501 });
   const sub = d.fondosSubidos.guardar(s.usuario, nombre, r.doc, bytes);
   await reconocerEmpresas(d, r.doc, s.rol === 'cliente' ? s.usuario : null);

@@ -16,9 +16,9 @@ export function SubirFondo({ desactivado, alSubir, alFallar }: { desactivado: bo
       const form = new FormData();
       form.append('fichero', f);
       const r = await fetch('/api/fondo', { method: 'POST', body: form });
-      const d = (await r.json().catch(() => ({}))) as { error?: string; plantilla?: string; nombre?: string | null; fichero?: string };
+      const d = (await r.json().catch(() => ({}))) as { error?: string; plantilla?: string; nombre?: string | null; fichero?: string; tipo?: string };
       if (!r.ok || !d.plantilla) alFallar(d.error ?? `No he podido leer «${f.name}».`, f.name);
-      else alSubir(`He subido «${d.fichero ?? f.name}». ¿Qué te parece este fondo?`, d.plantilla);
+      else alSubir(d.tipo === 'propuesta' ? `He subido «${d.fichero ?? f.name}». ¿Qué cambia si firmo lo que me propone mi banco?` : `He subido «${d.fichero ?? f.name}». ¿Qué te parece este fondo?`, d.plantilla);
     } catch {
       alFallar('Se ha cortado la conexión al subir el documento.', f.name);
     } finally {

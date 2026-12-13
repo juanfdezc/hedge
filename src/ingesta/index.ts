@@ -12,3 +12,4 @@ export * from './informe-secciones';
 export * from './fondo';
 export * from './fondo-detalle';
 export * from './empresas-asistido';
+export * from './propuesta';
