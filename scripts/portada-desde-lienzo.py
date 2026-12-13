@@ -318,8 +318,21 @@ RESPONSIVO = """
   .landing #inicio .k-estrella{display:none}
   .landing #inicio .k-horizonte{width:170%!important;height:auto!important;left:-66%!important}
   /* el escaparate de cada tipo de cliente */
-  .landing #para-ti [style*="height:640px"]{height:auto!important}
-  .landing #para-ti .tel2{zoom:.8}
+  .landing #para-ti [style*="height:640px"]{height:auto!important;padding:14px!important}
+  .landing #para-ti .tel{margin:0 auto}
+  /* las maquetas de la demo: una columna, primero la conversación, y sin lo que no cabe */
+  .landing .mk-dos{height:auto!important}
+  .landing .mk-dos > .mk-chat{order:-1}
+  .landing .mk-col{-webkit-mask-image:none;mask-image:none;overflow:visible}
+  .landing .mk-chat-cab{padding:12px 14px;gap:10px}
+  .landing .mk-chat-cab em,.landing .mk-chat-cab .mk-ico,.landing .mk-chat-cab .mk-bot{display:none}
+  .landing .mk-cuerpo{padding:16px;font-size:15px}
+  .landing .mk-cuerpo p,.landing .mk-gesto > span{font-size:15px!important}
+  .landing .mk-pie{padding:10px 12px 12px}
+  .landing .mk-num{font-size:34px!important}
+  .landing .mk-mot{grid-template-columns:minmax(0,1fr);gap:4px}
+  .landing .mk-toggle{display:none}
+  .landing .mk-rep{margin-left:0!important}
   /* la tabla de permisos se desliza de lado */
   .landing #permisos [style*="border-radius:28px;box-shadow:0 0 0 1px #ececf4;overflow:hidden"]{overflow-x:auto!important;margin-left:-20px!important;margin-right:-20px!important;border-radius:0!important}
   .landing #permisos [style*="grid-template-columns:minmax(0,1.6fr)"]{grid-template-columns:200px repeat(3,170px)!important;width:max-content}
