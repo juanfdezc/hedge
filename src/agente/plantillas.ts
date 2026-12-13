@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f7';
+export const VERSION_PLANTILLAS = '2026-12-13.f8';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1070,13 +1070,50 @@ const OBJETIVOS: Plantilla = {
 
 const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF];
+/**
+ * «¿Me ha salido bien el momento de aportar?»: lo que hicieron sus productos (TWR) frente a lo que hizo su dinero (TIR), y la
+ * diferencia en euros. Dice lo que pasó, nunca cuándo aportar.
+ */
+const MOMENTO: Plantilla = {
+  id: 'momento',
+  pregunta: '¿Me ha salido bien el momento de aportar?',
+  movimientos: true,
+  para: (s) => s.size === 1,
+  llamadas: () => [['rentabilidad', {}]],
+  redactar(rs) {
+    const t = ok(rs, 'rentabilidad');
+    if (!t) return `Ahora no puedo mirarlo: ${fallo(rs, 'rentabilidad')}`;
+    if (!t.productos || !t.momento) return 'Para separar lo que han hecho tus productos de lo que ha hecho tu dinero hacen falta aportaciones en fechas distintas, y tus datos no las tienen.';
+    const corto = Number(t.dias) < 365;
+    const cuando = corto ? `en estos ${t.dias} días` : 'al año';
+    const m = Number(t.momento.euros);
+    const partes = [
+      `**Tus productos** han rendido un ${pct(corto ? t.productos.periodo : t.productos.anual)} ${cuando} (es la TWR). Es lo que habría ganado quien hubiera tenido tu cartera todo ese tiempo, sin meter ni sacar dinero, y la cifra que se compara con un fondo o un índice.`,
+      `**Tu dinero** ha rendido un ${pct(corto ? t.tirPeriodo : t.tirAnual)} ${cuando} (es la TIR). Esta cuenta, además, cuándo metiste y sacaste cada euro.`,
+      Math.abs(m) < Number(t.momento.valorFinal) * 0.002
+        ? `Van casi a la par: el momento en que aportaste apenas ha cambiado nada (${eur(t.momento.euros, true)}).`
+        : m > 0
+          ? `Lo que las separa es el momento: tu dinero estuvo más en los tramos que mejor fueron, y eso te ha dado **${eur(t.momento.euros, true)}**.`
+          : `Lo que las separa es el momento: tu dinero estuvo más en los tramos que peor fueron, y eso te ha quitado **${eur(t.momento.euros, true)}**.`,
+      tabla(['', 'Euros'], [
+        ['Lo que tienes', eur(t.momento.valorFinal)],
+        ['Si cada euro, en sus mismas fechas, hubiera rendido lo de tus productos', eur(t.momento.conLaDeSusProductos)],
+        ['**El momento**', `**${eur(t.momento.euros, true)}**`],
+      ], [1]),
+    ];
+    if (t.productos.porAnio) partes.push(tabla(['Año', 'Tus productos'], (t.productos.porAnio as Obj[]).map((a) => [String(a.anio), pct(a.rentabilidad)]), [1]));
+    partes.push('Es lo que pasó, no una regla: nadie sabe de antemano cuándo es buen momento para aportar. Entre una operación y otra uso el precio de la última, así que el reparto entre tramos es aproximado; lo que tienes, no.');
+    return partes.join('\n\n');
+  },
+};
+
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
   const k = ficha.carteras.length === 1 ? ficha.carteras[0]! : null;
   if (!t || !k) return [];
-  if (t === 'tir') return k.conMovimientos ? [['rentabilidad', {}]] : [];
+  if (t === 'tir' || t === 'twr') return k.conMovimientos ? [['rentabilidad', {}]] : [];
   if (t === 'base' || t === 'cuota') return k.conMovimientos ? [['fiscalidad', {}]] : [];
   return [['resumen_cartera', {}]];
 }
@@ -1089,6 +1126,13 @@ function lineaTuya(id: string, rs: Resultados): string | null {
     if (!r?.tirAnual) return null;
     const corta = Number(r.dias) < 365 ? ` Como llevas menos de un año, esa cifra anual extrapola: en tus ${r.dias} días llevas un ${pct(r.tirPeriodo)}.` : '';
     return `La tuya: un ${pct(r.tirAnual)} al año desde que empezaste.${corta}`;
+  }
+  if (t === 'twr') {
+    const r = ok(rs, 'rentabilidad');
+    if (!r?.productos) return null;
+    return Number(r.dias) < 365
+      ? `La tuya: tus productos llevan un ${pct(r.productos.periodo)} en tus ${r.dias} días; tu dinero (la TIR), un ${pct(r.tirPeriodo)}.`
+      : `La tuya: un ${pct(r.productos.anual)} al año; la de tu dinero (la TIR), un ${pct(r.tirAnual)}.`;
   }
   if (t === 'base' || t === 'cuota') {
     const f = ok(rs, 'fiscalidad');

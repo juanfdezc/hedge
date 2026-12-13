@@ -35,9 +35,9 @@ export function buscarTermino(g: Glosario, texto: string): TerminoGlosario | nul
  * Qué cifra del propio cliente ilustra cada término (su TIR, su renta variable…). Va en el código y no en el glosario
  * porque depende de los campos de las herramientas; el glosario es solo texto y lo puede cambiar la entidad.
  */
-export type CifraTuya = 'tir' | 'resultado' | 'aportado' | 'renta_variable' | 'renta_fija' | 'liquidez' | 'base' | 'cuota';
+export type CifraTuya = 'tir' | 'twr' | 'resultado' | 'aportado' | 'renta_variable' | 'renta_fija' | 'liquidez' | 'base' | 'cuota';
 export const CIFRA_DEL_CLIENTE: Record<string, CifraTuya> = {
-  tir: 'tir', resultado: 'resultado', aportado_neto: 'aportado', renta_variable: 'renta_variable', renta_fija: 'renta_fija', liquidez: 'liquidez', base_ahorro: 'base', cuota: 'cuota',
+  tir: 'tir', twr: 'twr', resultado: 'resultado', aportado_neto: 'aportado', renta_variable: 'renta_variable', renta_fija: 'renta_fija', liquidez: 'liquidez', base_ahorro: 'base', cuota: 'cuota',
 };
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

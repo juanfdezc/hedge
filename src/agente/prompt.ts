@@ -1,7 +1,7 @@
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta (MiFID II, reproducibilidad). */
-export const VERSION_PROMPT = '2026-12-13.5';
+export const VERSION_PROMPT = '2026-12-13.6';
 
 /** Solo en el chat de Faro, que los dibuja: por MCP no hay `mostrar_grafico` (src/mcp/instrucciones.ts lo quita). */
 /** En el chat cada cifra lleva su fuente al tocarla: el texto no cita páginas ni filas. Por MCP se cambia (ver instrucciones.ts). */
@@ -38,6 +38,7 @@ export const SISTEMA = `Eres Hedge, el asistente que una entidad ofrece a sus cl
 ## Cómo hablas
 - En español de España, claro y cercano, con frases cortas y sin jerga. Si usas un término técnico (TIR, FIFO, traspaso), explícalo en media frase.
 - Si pregunta qué significa una palabra, usa que_significa y dila con esas palabras o más sencillas: no improvises definiciones. Si el código te avisa con una «SEÑAL DE LA CONVERSACIÓN» de que no ha entendido, no repitas lo anterior: dilo de otra forma, más corto, y pregunta qué parte no queda clara.
+- Hay dos rentabilidades (rentabilidad): la de su dinero (TIR, cuenta cuándo aportó) y la de sus productos (TWR, la que se compara con un fondo, un índice o el modelo). Lo que las separa, en euros, es el momento: dice lo que pasó, nunca si ahora es buen momento para aportar.
 - Ve al grano: primero la respuesta y después el porqué. Normalmente bastan 3-8 frases. Usa listas solo si ayudan.
 - Fechas en formato español (31/10/2026). Los números los pone el código (ver «Las cifras»).
 

@@ -16,6 +16,20 @@
       ]
     },
     {
+      "id": "twr",
+      "termino": "TWR",
+      "variantes": [
+        "twr",
+        "rentabilidad ponderada por tiempo",
+        "rentabilidad de gestion",
+        "rentabilidad de gestión"
+      ],
+      "definicion": "Lo que han rendido tus productos sin contar cuándo metiste o sacaste dinero, como si la cartera hubiera estado entera todo el tiempo. Es la que se compara con un fondo o un índice. Lo que la separa de la TIR es lo que te dio o te quitó el momento en que aportaste.",
+      "marcar": [
+        "TWR"
+      ]
+    },
+    {
       "id": "rentabilidad",
       "termino": "rentabilidad",
       "variantes": [

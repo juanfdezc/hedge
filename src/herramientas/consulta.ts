@@ -2,7 +2,7 @@ import Decimal from 'decimal.js';
 import { z } from 'zod';
 import {
   CERO, D, diaAnterior, diasDelTrimestre, diasEntre, evolucion as evolucionMotor, fechasDeCierre, periodo as periodoMotor, flujosCliente, NORMA_COMPENSACION, NORMA_FIFO, NORMA_GASTOS, NORMA_RENDIMIENTOS, NORMA_TRAMOS, NORMA_TRASPASO, normaRecompra,
-  r2, resumenFiscal, TIPO_RETENCION, TIPOS_MOVIMIENTO, tasaDelPeriodo, tirAnual,
+  r2, rentabilidadTiempo, resumenFiscal, TIPO_RETENCION, TIPOS_MOVIMIENTO, tasaDelPeriodo, tirAnual,
 } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
 import { excel, norma, pdf, Registro } from './cifras';
@@ -209,7 +209,7 @@ export const movimientos = definir({
 export const rentabilidad = definir({
   nombre: 'rentabilidad',
   descripcion:
-    'Rentabilidad del cliente: TIR (ponderada por dinero, tiene en cuenta cuándo aportó) anual y del periodo, y resultado sobre lo aportado. Si la cartera solo tiene informe, da la rentabilidad del año que publica el banco.',
+    'Rentabilidad del cliente: la de su dinero (TIR, ponderada por dinero: cuenta cuándo aportó y retiró) y la de sus productos (TWR, ponderada por tiempo: no depende de cuándo entró el dinero; es la que se compara con un fondo, un índice o el modelo), anuales y del periodo, por año, y el momento: en euros, lo que le dio o le quitó aportar cuando aportó (lo que tiene menos lo que tendría si cada euro, con sus fechas, hubiera rendido lo de sus productos). También el resultado sobre lo aportado. Si la cartera solo tiene informe, da la rentabilidad del año que publica el banco.',
   entrada: z.object({ cartera: cartera.optional() }),
   servicios: [...TODOS],
   porCartera: 'obligatoria',
@@ -240,11 +240,25 @@ export const rentabilidad = definir({
       datos.tirAnual = r.pct('tir_anual', 'TIR anualizada', tir, ev, 'TIR de los ingresos, retiradas y el valor final (como XIRR de Excel)');
       datos.tirPeriodo = r.pct('tir_periodo', 'TIR del periodo (sin anualizar)', tasaDelPeriodo(tir, desde, hasta), ev);
     }
+    const t = rentabilidadTiempo(c.movs, c.productos);
+    if (t) {
+      const tramos = 'encadena lo que rindió la cartera entre cada aportación o retirada y la siguiente (TWR)';
+      datos.productos = {
+        periodo: r.pct('twr_periodo', 'Rentabilidad de sus productos en el periodo (TWR, sin anualizar)', t.twr, ev, tramos),
+        anual: r.pct('twr_anual', 'Rentabilidad de sus productos, anualizada (TWR)', t.twrAnual, ev, `${tramos}, pasada a un año`),
+        ...(t.porAnio.length > 1 ? { porAnio: t.porAnio.map((a) => ({ anio: a.anio, desde: a.desde, hasta: a.hasta, rentabilidad: r.pct(`twr.${a.anio}`, `Rentabilidad de sus productos en ${a.anio} (TWR)`, a.twr, ev, tramos) })) } : {}),
+      };
+      datos.momento = {
+        euros: r.eur('momento', 'Lo que le dio (o quitó) el momento de aportar y retirar', t.momento, [c.todas, c.aportaciones], 'valor final − lo que tendría si cada aportación y retirada, en su fecha, hubiera rendido la TWR anual'),
+        conLaDeSusProductos: r.eur('con_sus_productos', 'Lo que tendría si cada euro, en sus fechas, hubiera rendido lo de sus productos', t.conLaDeSusProductos, [c.aportaciones], 'cada aportación y retirada crecida a la TWR anual hasta el último día'),
+        valorFinal: r.eur('valor_final', 'Valor de la cartera el último día', t.valorFinal, ev),
+      };
+    }
     return {
       datos, cifras: r.cifras,
       avisos: [
         c.avisoPrecios,
-        'La rentabilidad de gestión (TWR) necesita precios diarios y el extracto solo trae los de cada operación.',
+        ...(t ? ['La de sus productos (TWR) encadena tramos entre aportaciones; entre una operación y otra se usa el precio de la última, así que el reparto entre tramos es aproximado. El momento dice lo que pasó, no qué hacer: nadie sabe de antemano cuándo es buen momento.'] : []),
         ...(diasEntre(desde, hasta) < 365 ? ['El periodo es menor de un año: la TIR anualizada extrapola y conviene leer la del periodo.'] : []),
         ...avisoServicio(ctx),
       ],
@@ -292,7 +306,7 @@ export const nombreTrimestre = (t: string) => `${t.slice(-1)}.º trimestre de ${
 export const periodo = definir({
   nombre: 'periodo',
   descripcion:
-    'Cómo ha ido la cartera en un periodo (un trimestre o entre dos fechas): valor al principio y al final, lo aportado o retirado dentro, el resultado (lo que ganó o perdió, sin contar lo aportado) y la rentabilidad del periodo (TIR). Por defecto, el trimestre de los últimos datos.',
+    'Cómo ha ido la cartera en un periodo (un trimestre o entre dos fechas): valor al principio y al final, lo aportado o retirado dentro, el resultado (lo que ganó o perdió, sin contar lo aportado), la rentabilidad del periodo de su dinero (TIR) y de sus productos (TWR) y, si aportó, lo que le dio o quitó el momento. Por defecto, el trimestre de los últimos datos.',
   entrada: z.object({
     cartera: cartera.optional(),
     trimestre: z.string().regex(/^\d{4}-T[1-4]$/).optional().describe('AAAA-T1 … AAAA-T4'),
@@ -331,6 +345,11 @@ export const periodo = definir({
       movimientos: p.filasPeriodo.length,
     };
     if (p.tasa) datos.rentabilidad = r.pct('tir_periodo', 'Rentabilidad del periodo (TIR, sin anualizar)', p.tasa, [...evIni, ...evFin], 'TIR del valor inicial, las aportaciones y retiradas del periodo y el valor final');
+    const tw = rentabilidadTiempo(c.movs, c.productos, { desde: p.desde, hasta: p.hasta });
+    if (tw) {
+      datos.productos = r.pct('twr_periodo', 'Rentabilidad de sus productos en el periodo (TWR)', tw.twr, [...evIni, ...evFin], 'encadena lo que rindió la cartera entre cada aportación o retirada y la siguiente');
+      if (p.aportado.abs().gt(0)) datos.momento = r.eur('momento', 'Lo que le dio (o quitó) el momento de aportar en el periodo', tw.momento, [...evIni, ...evFin], 'valor final − lo que tendría si cada aportación, en su fecha, hubiera rendido lo de sus productos');
+    }
     const avisos = [
       'Cada valor usa el último precio conocido hasta ese día, que es el de la última operación de cada producto: no es la cotización del día.',
       ...(p.incompleto ? [`El periodo aún no ha terminado en los datos: llega hasta el ${fechaEs(p.hasta)}, el último día del extracto.`] : []),

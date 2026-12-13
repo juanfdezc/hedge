@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i8';
+export const VERSION_INTENCION = '2026-12-13.i9';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -87,6 +87,11 @@ const INTENCIONES: Intencion[] = [
     admite: ['afecta', 'suba', 'sube', 'baje', 'baja', 'si', 'exposicion', 'expuesto'],
   },
   { plantilla: 'que_puedo', frases: ['que puedo hacer'], admite: ['puedo', 'hacer', 'cada'] },
+  {
+    plantilla: 'momento',
+    frases: ['momento de aportar', 'momento de entrar', 'momento de invertir', 'buen momento', 'mal momento', 'twr', 'ponderada por tiempo', 'rentabilidad de gestion', 'rentabilidad de mis productos', 'rendido mis productos', 'mis productos o mi dinero', 'mi dinero o mis productos', 'cuando he aportado', 'cuando aporte'],
+    admite: ['me', 'ha', 'he', 'salido', 'bien', 'mal', 'el', 'en', 'un', 'aportado', 'aporte', 'entrado', 'entre', 'invertido', 'elegido', 'elegi', 'acertado', 'acerte', 'cual', 'es', 'mi', 'la', 'que', 'han', 'cuanto', 'frente', 'y', 'tir', 'cuesta', 'costado', 'buen', 'momento', 'dinero', 'productos', 'mis', 'rentabilidad'],
+  },
   {
     plantilla: 'cita',
     frases: ['cita', 'reunion con mi gestora', 'reunion con mi gestor', 'quedar con mi gestora', 'quedar con mi gestor', 'me puede atender', 'horas libres', 'hueco'],

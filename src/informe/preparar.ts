@@ -51,10 +51,11 @@ class Libro {
   }
 
   /** Una cifra lista para enseñar, con su nota. */
-  v(id: string, o: { signo?: boolean; tono?: boolean } = {}): Valor {
+  v(id: string, o: { signo?: boolean; tono?: boolean; abs?: boolean } = {}): Valor {
     const c = this.cifras.get(id);
     if (!c) throw new Error(`El informe usa una cifra que ninguna herramienta ha dado: ${id}`);
-    const texto = formatear(c, o.signo);
+    // «Retiraste 1.500,00 €», no «Retiraste −1.500,00 €»: el verbo ya dice el sentido.
+    const texto = o.abs ? formatear(c, false).replace(/^[−-]/, '') : formatear(c, o.signo);
     // Por la cifra misma, no por su id: dos carteras pueden dar el mismo id (fiscalidad.saldo) con valores distintos.
     let n = this.porCifra.get(c);
     if (!n) {
@@ -194,7 +195,7 @@ export async function prepararInforme(ctx: Contexto, o: OpcionesInforme = {}): P
         {
           tipo: 'cifras', items: [
             { etiqueta: 'Valor al empezar', valor: libro.v('periodo.inicial'), detalle: `el ${fecha(diaAnterior(d.desde))}` },
-            { etiqueta: d.aportado.startsWith('-') ? 'Retirado (neto)' : 'Aportado (neto)', valor: libro.v('periodo.aportado') },
+            { etiqueta: d.aportado.startsWith('-') ? 'Retirado (neto)' : 'Aportado (neto)', valor: libro.v('periodo.aportado', { abs: true }) },
             { etiqueta: 'Resultado', valor: libro.v('periodo.resultado', { signo: true, tono: true }), detalle: 'sin contar lo aportado' },
             ...(libro.tiene('periodo.tir_periodo') ? [{ etiqueta: 'Rentabilidad', valor: libro.v('periodo.tir_periodo', { signo: true, tono: true }), detalle: 'del periodo, sin anualizar' }] : []),
           ],
@@ -202,9 +203,14 @@ export async function prepararInforme(ctx: Contexto, o: OpcionesInforme = {}): P
         {
           tipo: 'texto', partes: [
             `Tu cartera pasó de `, libro.v('periodo.inicial'), ` a `, libro.v('periodo.final'), ` el ${fecha(d.hasta)}. `,
-            ...(Number(d.aportado) === 0 ? ['No hubo aportaciones ni retiradas. '] : [d.aportado.startsWith('-') ? 'Retiraste ' : 'Aportaste ', libro.v('periodo.aportado'), ' en neto. ']),
+            ...(Number(d.aportado) === 0 ? ['No hubo aportaciones ni retiradas. '] : [d.aportado.startsWith('-') ? 'Retiraste ' : 'Aportaste ', libro.v('periodo.aportado', { abs: true }), ' en neto. ']),
             Number(d.resultado) >= 0 ? 'Lo que ganó la cartera, sin contar ese dinero: ' : 'Lo que perdió la cartera, sin contar ese dinero: ',
             libro.v('periodo.resultado', { signo: true, tono: true }), '.',
+            // Lo de sus productos (TWR) y, si aportó o retiró, lo que supuso el momento (decisión 62).
+            ...(libro.tiene('periodo.twr_periodo') ? [
+              ' Tus productos, sin contar cuándo entró o salió el dinero (TWR), rindieron ', libro.v('periodo.twr_periodo', { signo: true, tono: true }),
+              ...(libro.tiene('periodo.momento') ? ['; el momento de tus aportaciones y retiradas supuso ', libro.v('periodo.momento', { signo: true, tono: true }), '.'] : ['.']),
+            ] : []),
           ],
         },
       ];
@@ -259,6 +265,11 @@ export async function prepararInforme(ctx: Contexto, o: OpcionesInforme = {}): P
             tipo: 'texto', partes: [
               'La rentabilidad tiene en cuenta cuándo pusiste cada euro (es la TIR, como XIRR en Excel). ',
               ...(anual ? [] : ['Llevas menos de un año: se da la del periodo, sin anualizar, porque anualizarla exageraría. ']),
+              ...(libro.tiene('rentabilidad.twr_periodo') && libro.tiene('rentabilidad.momento') ? [
+                'La de tus productos, sin contar cuándo aportaste (TWR, la que se compara con un fondo o un índice), es ',
+                anual ? libro.v('rentabilidad.twr_anual', { signo: true, tono: true }) : libro.v('rentabilidad.twr_periodo', { signo: true, tono: true }), anual ? ' al año' : '',
+                '. Lo que separa las dos es el momento en que aportaste: ', libro.v('rentabilidad.momento', { signo: true, tono: true }), '. Es lo que pasó, no una regla para aportar. ',
+              ] : []),
               'Tienes ', libro.v(`resumen.${id}.efectivo`), ' en efectivo.',
             ],
           },
