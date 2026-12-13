@@ -274,7 +274,8 @@ function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; re
       id: c.alias,
       cliente: nombre,
       etiquetas: [...new Map(etiquetas.map((e) => [e.texto, e])).values()],
-      motivos,
+      // Dos extractos iguales (el mismo fichero puesto dos veces) dicen lo mismo: una vez basta.
+      motivos: [...new Set(motivos)],
       cifras: valor ? `Patrimonio de ${eur(valor)} a ${fecha(c.resumen!.carteras[0]!.fechaDatos)}.` : undefined,
       propone: desvios.length
         ? discrecional ? 'Repasar el desvío dentro del mandato antes de la próxima revisión.' : 'Prepararte la reunión: cómo volvería a su perfil, con los traspasos primero y lo que costaría en impuestos.'

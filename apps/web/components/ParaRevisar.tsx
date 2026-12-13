@@ -45,7 +45,7 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
                 <span key={e.texto} className="mono" style={{ background: TONO[e.tono].fondo, color: TONO[e.tono].tinta }}>{e.texto}</span>
               ))}
             </div>
-            <div className="dato"><span>Qué pasa</span>{t.motivos.map((m) => <p key={m}>{m}</p>)}</div>
+            <div className="dato"><span>Qué pasa</span>{t.motivos.map((m, i) => <p key={i}>{m}</p>)}</div>
             <div className="dato">{t.cifras && <><span>En cifras</span><p>{t.cifras}</p></>}</div>
             <div className="dato"><span>Hedge propone</span><p>{t.propone}</p></div>
             <div className="botones">

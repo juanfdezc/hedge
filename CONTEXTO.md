@@ -459,7 +459,7 @@ Decisión §54.
 - `globals.css` (variables), `TemaMarca.tsx` (tres colores; en el móvil el compacto se estrecha), `layout.tsx` (lo pone antes de pintar), `Mascota.tsx` (`hz-gptadvisor`) y `Portada.tsx`.
 - Portada: el tercer tema en `T` del lienzo y una regla por tema en `scripts/portada-desde-lienzo.py` (`TEMAS_WEB`). El informe en PDF sigue en verde.
 - Lienzo de las tres opciones: https://claude.ai/artifact/Rb3XWXMmWdh5DbGoVLnsgR
-- Visto en la consola de la gestora (sin relación con esto): React avisa de dos hijos con la misma clave en una tarjeta de «Para revisar» de Ana P. («Extracto nuevo con 2 movimientos.» dos veces).
+- Arreglado de paso: en «Para revisar», dos extractos iguales de un cliente (el mismo fichero puesto dos veces) repetían la frase y React avisaba de dos claves iguales; ahora cada motivo sale una vez.
 
 ## 8. Cosas que ya se aprendieron (no repetir)
 
