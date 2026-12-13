@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f5';
+export const VERSION_PLANTILLAS = '2026-12-13.f6';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -967,7 +967,108 @@ const CIERRE_FISCAL: Plantilla = {
   oferta: (_rs, ficha) => (porSuCuenta(ficha) ? null : 'cita'),
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL];
+// ——— Lo que Hedge recuerda (decisión 60) ———
+
+const QUIEN_APUNTO: Record<string, string> = { cliente: 'lo apuntaste tú', gestora: 'lo apuntó tu gestora', entidad: 'lo apuntó tu banco' };
+const POR_PERIODO: Record<string, [string, string]> = { mes: ['mes', 'meses'], trimestre: ['trimestre', 'trimestres'], una_vez: ['vez', 'veces'] };
+const CADA_TEXTO: Record<string, string> = { mes: 'al mes', trimestre: 'al trimestre', una_vez: 'de una vez' };
+/** El periodo de una aportación en palabras: «agosto» o «el trimestre que empieza el 01/04». */
+const periodoTexto = (p: Obj, cada: string) => (cada === 'mes' ? mesDe(p.desde) : cada === 'trimestre' ? `el trimestre del ${fecha(p.desde).slice(0, 5)}` : `hasta el ${fecha(p.hasta)}`);
+const lista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : xs[0] ?? '');
+
+/**
+ * Un objetivo vigilado en una línea clara, con lo que dicen sus datos y sin previsiones. Al cliente, de tú; a la gestora, del
+ * cliente.
+ */
+export function lineaObjetivo(o: Obj, conQuien = true, voz: 'cliente' | 'gestora' = 'cliente'): string {
+  const g = voz === 'gestora';
+  const v = (tu: string, el: string) => (g ? el : tu);
+  const cabeza = `**${o.titulo}**${conQuien && !g ? ` (${QUIEN_APUNTO[o.origen] ?? 'apuntado'})` : ''}`;
+  if (o.estado === 'sin_datos') return `${cabeza}: no lo puedo vigilar. ${punto(o.motivo ?? 'Faltan datos')}`;
+  const aFecha = o.fechaDatos ? `Con datos a ${fecha(o.fechaDatos)}` : 'Con sus datos';
+  const cartera = v('tu cartera', 'su cartera');
+  if (o.tipo === 'meta') {
+    const t = [`${cabeza}: ${eur(o.importe)} para el ${fecha(o.fecha)}.`];
+    if (o.estado === 'conseguido') t.push(`${aFecha}, ${cartera} vale ${eur(o.valor)}: ${v('ya has llegado', 'ya ha llegado')}.`);
+    else if (o.estado === 'vencido') t.push(`El plazo acabó el ${fecha(o.fecha)}. ${aFecha}, ${cartera} valía ${eur(o.valor)}: faltaban ${eur(o.falta)}.`);
+    else {
+      t.push(`${aFecha} ${v('llevas', 'lleva')} ${eur(o.valor)}, el ${pct(o.llevasPct)}; faltan ${eur(o.falta)}.`);
+      if (o.caminoPct) t.push(`Desde el ${fecha(o.desde)} ${v('has hecho', 'ha hecho')} el ${pct(o.caminoPct)} del camino con el ${pct(o.plazoPct)} del plazo: ${o.estado === 'por_detras' ? v('vas por detrás', 'va por detrás') : v('vas al día', 'va al día')}.`);
+      if (o.alMes) t.push(`Si la cartera no ganara ni perdiera nada, serían ${eur(o.alMes)} al mes durante ${o.meses} ${o.meses === '1' ? 'mes' : 'meses'}.`);
+    }
+    return t.join(' ');
+  }
+  if (o.tipo === 'aportacion') {
+    const [uno, varios] = POR_PERIODO[o.cada] ?? ['periodo', 'periodos'];
+    const t = [`${cabeza}: ${eur(o.importe)} ${CADA_TEXTO[o.cada] ?? ''}${o.cada === 'una_vez' ? ` antes del ${fecha(o.fecha)}` : `, desde ${mesDe(o.desde)} de ${o.desde.slice(0, 4)}`}.`];
+    const no = (o.periodos as Obj[]).filter((p) => p.estado === 'no_cumple');
+    const curso = (o.periodos as Obj[]).find((p) => p.estado === 'en_curso');
+    const sin = (o.periodos as Obj[]).filter((p) => p.estado === 'sin_datos');
+    const extracto = v('tu extracto', 'su extracto');
+    if (o.cada === 'una_vez') {
+      const p = o.periodos[0];
+      t.push(p.estado === 'cumple' ? `Ya está: ${v('ingresaste', 'ingresó')} ${eur(p.aportado)}.` : p.estado === 'no_cumple' ? `No llegó: ${v('ingresaste', 'ingresó')} ${eur(p.aportado)}.` : `Por ahora, ${eur(p.aportado)}; ${extracto} llega hasta el ${fecha(o.fechaDatos)}.`);
+      return t.join(' ');
+    }
+    if (Number(o.cumplidos) || no.length) {
+      t.push(`${v('Lo has cumplido', 'Lo ha cumplido')} ${o.cumplidos} ${o.cumplidos === '1' ? uno : varios}${no.length ? ` y en ${o.incumplidos} no ${v('llegaste', 'llegó')}: ${no.slice(-3).map((p) => `en ${periodoTexto(p, o.cada)}, ${eur(p.aportado)}`).join('; ')}` : ''}.`);
+    }
+    if (curso) t.push(`De ${periodoTexto(curso, o.cada)}, ${extracto} llega hasta el ${fecha(o.fechaDatos)} y aún no lo trae.`);
+    if (sin.length) t.push(`${mayuscula(lista(sin.map((p) => periodoTexto(p, o.cada))))} aún no ${sin.length === 1 ? 'sale' : 'salen'} en ${extracto}.`);
+    return t.join(' ');
+  }
+  if (o.tipo === 'retirada') {
+    if (o.estado === 'pasada') return `${cabeza}: ${eur(o.importe)} el ${fecha(o.fecha)}; esa fecha ya ha pasado.`;
+    const cubre = o.estado === 'cubierta';
+    return `${cabeza}: ${eur(o.importe)} el ${fecha(o.fecha)}, dentro de ${o.dias} días. ${aFecha} ${v('tienes', 'tiene')} ${eur(o.liquidez)} sin invertir: ${cubre ? v('te llega', 'le llega') : `faltan ${eur(o.falta)}`}.${cubre ? '' : ' Sacarlo de un producto sería una venta o un reembolso, con sus impuestos.'}`;
+  }
+  return `${cabeza}: tener siempre ${eur(o.importe)} sin invertir. ${aFecha} ${v('tienes', 'tiene')} ${eur(o.liquidez)}: ${o.estado === 'cumple' ? v('lo cumples', 'lo cumple') : `${v('te faltan', 'le faltan')} ${eur(o.falta)}`}.`;
+}
+
+/** Un compromiso de la gestora, como lo lee el cliente. */
+export function lineaCompromiso(c: Obj, para: 'cliente' | 'gestora' = 'cliente'): string {
+  const que = `«${c.texto}», antes del ${fecha(c.vence)}`;
+  if (c.estado === 'hecho') return `- ${que}: hecho${c.como ? ` (${c.como})` : ''}, el ${fecha(c.cuando)}.`;
+  if (c.estado === 'vencido') return `- ${que}: ya ha pasado la fecha${para === 'cliente' ? '. Tu gestora lo ve en su consola' : ` (hace ${c.dias} días)`}.`;
+  return `- ${que}: ${c.estado === 'vence_pronto' ? `vence en ${c.dias} días` : 'pendiente'}.`;
+}
+
+/**
+ * Lo apuntado que merece abrir la conversación (decisión 60): sus objetivos que piden atención y, de lo que le prometió su
+ * gestora, lo que ya ha pasado de fecha y lo hecho desde su última visita. `d` son los datos de la herramienta objetivos.
+ */
+export function pideAtencion(d: Obj | null | undefined, ultimaVisita: string | null): { objetivos: Obj[]; compromisos: Obj[] } {
+  if (!d) return { objetivos: [], compromisos: [] };
+  return {
+    objetivos: (d.objetivos as Obj[]).filter((o) => o.atencion),
+    compromisos: (d.compromisos as Obj[]).filter((c) => c.estado === 'vencido' || (c.estado === 'hecho' && (!ultimaVisita || c.cuando >= ultimaVisita.slice(0, 10)))),
+  };
+}
+
+const RECUERDO = 'Solo recuerdo lo que está apuntado aquí: no guardo lo que hablamos.';
+
+const OBJETIVOS: Plantilla = {
+  id: 'objetivos',
+  pregunta: '¿Cómo van mis objetivos?',
+  para: () => true,
+  llamadas: () => [['objetivos', {}]],
+  redactar(rs, ficha) {
+    const d = ok(rs, 'objetivos');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'objetivos')}`;
+    const partes: string[] = [];
+    if (!d.objetivos.length) partes.push('No tienes ningún objetivo apuntado. Si quieres que vigile uno, dímelo con su importe y su fecha (lo que quieres tener para la entrada de un piso en 2030, lo que vas a aportar cada mes…) o apúntalo en «Tus objetivos».');
+    else partes.push((d.objetivos as Obj[]).map((o) => lineaObjetivo(o, !porSuCuenta(ficha))).join('\n\n'));
+    if (d.comparten) partes.push(d.comparten);
+    const vivos = (d.compromisos as Obj[]).filter((c) => c.estado !== 'retirado');
+    if (vivos.length) partes.push(`**Lo que te ha prometido tu gestora:**\n${vivos.map((c) => lineaCompromiso(c)).join('\n')}`);
+    partes.push(RECUERDO);
+    if ((d.objetivos as Obj[]).some((o) => o.atencion) && !porSuCuenta(ficha)) partes.push('¿Quieres pedir cita con tu gestora para verlo juntos?');
+    return partes.join('\n\n');
+  },
+  oferta: (rs, ficha) => ((ok(rs, 'objetivos')?.objetivos ?? []).some((o: Obj) => o.atencion) && !porSuCuenta(ficha) ? 'cita' : null),
+};
+
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF];
 const plantillaDeCliente = (id: string) => {
@@ -1152,8 +1253,12 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
   // Lo nuevo de cada extracto: sus movimientos, leídos con la misma herramienta que cualquier otra pregunta.
   const nuevos = n.extractos.flatMap((e) => (e.nuevos ? e.nuevos.carteras.map((cartera) => ({ cartera, desde: e.nuevos!.desde, filas: new Set(e.nuevos!.filas) })) : []));
   for (const x of nuevos) llamadas.push(['movimientos', { cartera: x.cartera, desde: x.desde }]);
+  // Lo apuntado que pide atención (decisión 60): sus objetivos y lo que su gestora le prometió.
+  if (n.memoria) llamadas.push(['objetivos', {}]);
   // Si su cartera se aleja del perfil y puede verlo, Faro le ofrece cómo volver: un «sí» lo calcula.
   const ofreceVolver = (rs: Resultados) => !!ok(rs, 'eventos')?.desvios?.length && !!ficha && plantillaValida('volver', ficha);
+  const memoria = (rs: Resultados) => pideAtencion(ok(rs, 'objetivos'), n.ultimaVisita);
+  const ofreceCita = (rs: Resultados) => !ofreceVolver(rs) && memoria(rs).objetivos.length > 0 && !!ficha && plantillaValida('cita', ficha);
   return turnoFijo(conv, {
     pregunta: APERTURA, apertura: true, llamadas, ejecutar: (nombre, e) => ejecutarHerramienta(nombre, e, ctx),
     redactar(rs) {
@@ -1172,6 +1277,9 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
       for (const d of e?.desvios ?? []) {
         partes.push(`**Tu cartera se aleja de tu perfil.** La renta variable pesa un ${pct(d.rentaVariable)}${(e?.desvios?.length ?? 0) > 1 ? ` en la ${d.nombre}` : ''}, y la cartera modelo de tu perfil lleva un ${pct(d.modelo)}.`);
       }
+      const m = memoria(rs);
+      if (m.objetivos.length) partes.push(`**Tus objetivos:**\n${m.objetivos.map((o) => `- ${lineaObjetivo(o, false)}`).join('\n')}`);
+      if (m.compromisos.length) partes.push(`**Lo que te prometió tu gestora:**\n${m.compromisos.map((c) => lineaCompromiso(c)).join('\n')}`);
       const conCitas = !!e?.proximos.length;
       // Si al final no hay nada que contar (por ejemplo, el calendario no está disponible para este cliente), no se finge.
       if (!partes.length && !conCitas) return 'Hola. No hay novedades desde tu última visita. ¿En qué te ayudo?';
@@ -1186,9 +1294,10 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
         texto.push('Son previsiones del banco, no certezas.');
       }
       if (ofreceVolver(rs)) texto.push('¿Quieres ver cómo volvería tu cartera a tu perfil?');
+      else if (ofreceCita(rs)) texto.push('¿Quieres pedir cita con tu gestora para verlo juntos?');
       return texto.join('\n\n');
     },
-    oferta: (rs) => (ofreceVolver(rs) ? 'volver' : null),
+    oferta: (rs) => (ofreceVolver(rs) ? 'volver' : ofreceCita(rs) ? 'cita' : null),
   }, op);
 }
 
@@ -1347,7 +1456,25 @@ const VIGIA: PlantillaGestora = {
   },
 };
 
-const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR, VIGIA];
+const PENDIENTE: PlantillaGestora = {
+  id: 'pendiente',
+  pregunta: '¿Qué tengo pendiente con mis clientes?',
+  llamadas: () => [['mis_compromisos', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'mis_compromisos');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mis_compromisos')}`;
+    const abiertos = (d.compromisos as Obj[]).filter((c) => c.estado !== 'hecho');
+    const hechos = (d.compromisos as Obj[]).filter((c) => c.estado === 'hecho');
+    if (!abiertos.length && !d.objetivos.length) return `No tienes nada pendiente apuntado${hechos.length ? ' (todo lo que prometiste está hecho)' : ''}, y ningún objetivo de tus clientes pide atención.`;
+    const partes: string[] = [];
+    partes.push(abiertos.length ? `Lo que has prometido:\n${abiertos.map((c) => lineaCompromiso(c, 'gestora').replace(/^- /, `- ${c.cliente}: `)).join('\n')}` : 'No tienes compromisos abiertos.');
+    if (d.objetivos.length) partes.push(`Objetivos de tus clientes que piden atención:\n${(d.objetivos as Obj[]).map((o) => `- ${o.cliente}: ${lineaObjetivo(o, false, 'gestora').replace(/\*\*/g, '')}`).join('\n')}`);
+    partes.push('Los compromisos los marcas tú como hechos en la ficha de cada cliente; los que van con una propuesta los da por hechos el extracto del banco.');
+    return partes.join('\n\n');
+  },
+};
+
+const PLANTILLAS_GESTORA = [ATENCION, MENSAJES, BRENT, IDEA, EEUU, COMPENSAR, VIGIA, PENDIENTE];
 
 /** «Prepárame la reunión con …»: una hoja por cliente. El cliente va en el id («reunion:lucia-m»). */
 function reunion(alias: string): PlantillaGestora {

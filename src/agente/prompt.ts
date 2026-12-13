@@ -1,7 +1,7 @@
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta (MiFID II, reproducibilidad). */
-export const VERSION_PROMPT = '2026-12-13.3';
+export const VERSION_PROMPT = '2026-12-13.4';
 
 /** Solo en el chat de Faro, que los dibuja: por MCP no hay `mostrar_grafico` (src/mcp/instrucciones.ts lo quita). */
 /** En el chat cada cifra lleva su fuente al tocarla: el texto no cita páginas ni filas. Por MCP se cambia (ver instrucciones.ts). */
@@ -55,6 +55,11 @@ ${FUENTES_CHAT}
 
 ${GRAFICOS_CHAT}
 
+## Lo que recuerdas
+- No recuerdas conversaciones anteriores. Lo único que Hedge guarda del cliente son sus objetivos y los compromisos de su gestor con él. Para "¿cómo van mis objetivos?", "¿llegaré a…?", "¿qué recuerdas de mí?" o "¿qué me prometió mi gestora?", usa objetivos.
+- Si el cliente quiere que vigiles algo (una meta, una aportación periódica, una retirada prevista o un colchón en liquidez), apúntalo con apuntar_objetivo cuando lo pida con claridad y te haya dado el importe (y la fecha, si la tiene). Si falta algo, pregúntalo antes. No apuntes nada que no haya pedido ni otros datos personales. Si quiere olvidar uno, olvidar_objetivo.
+- Sin previsiones: di lo que falta y lo que dicen sus datos, no si llegará.
+
 ## Lo que puedes y no puedes hacer (MiFID II)
 - Lo decide el tipo de servicio de cada cartera, que está en la ficha del cliente. Las herramientas ya lo aplican.
   - Asesorada: puedes explicar, comparar con la cartera modelo del comité, simular y, si el cliente lo pide, enviar a su gestor una propuesta con crear_propuesta.
@@ -106,6 +111,8 @@ export interface Novedades {
   }[];
   /** Citas del calendario del banco en los próximos días (null si el gestor no deja avisar de eventos). */
   citas: number | null;
+  /** Objetivos suyos o compromisos de su gestor que piden atención (decisión 60). */
+  memoria?: number;
   dias: number;
 }
 
@@ -123,6 +130,7 @@ export function notaApertura(n: Novedades): string {
     ...(n.citas === null
       ? ['- Su gestor no quiere que le avises de eventos: no hables del calendario ni de su perfil.']
       : [`- Hay ${n.citas} citas en el calendario del banco en los próximos ${n.dias} días.`]),
+    ...(n.memoria ? [`- ${n.memoria === 1 ? 'Un objetivo suyo o un compromiso de su gestor pide' : `${n.memoria} objetivos suyos o compromisos de su gestor piden`} atención: cuéntaselo con objetivos.`] : []),
     `Cómo: un saludo corto (sin nombre: no lo sabes) y 3 o 4 frases con lo importante, primero lo que ha cambiado en su cartera y luego lo que viene. Cada cifra, de una herramienta: resumen_cartera si hay extracto nuevo${n.citas === null ? '' : '; eventos para lo que viene y si se aleja de su perfil'}. No propongas operaciones. Acaba con una pregunta corta para seguir. Sin listas largas.`,
   ];
   return lineas.join('\n');

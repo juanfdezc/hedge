@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i7';
+export const VERSION_INTENCION = '2026-12-13.i8';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -137,6 +137,11 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'cierre_fiscal',
     frases: ['antes de fin de ano', 'antes de final de ano', 'antes de que acabe el ano', 'antes del 31 de diciembre', 'antes del 31', 'cierre fiscal', 'plan de pensiones', 'planes de pensiones', 'pagar menos impuestos', 'ahorrar impuestos', 'ahorrar en impuestos', 'compensar perdidas'],
     admite: ['puedo', 'hacer', 'impuestos', 'hacienda', 'mis', 'algo', 'aportar', 'fiscal', 'pagar', 'menos'],
+  },
+  {
+    plantilla: 'objetivos',
+    frases: ['objetivos', 'mi objetivo', 'mis objetivos', 'mis metas', 'mi meta', 'que recuerdas de mi', 'que sabes de mi', 'que guardas de mi', 'que tienes apuntado', 'que me prometio mi gestora', 'que me prometio mi gestor', 'compromisos'],
+    admite: ['recuerdas', 'sabes', 'guardas', 'apuntado', 'apuntados', 'prometio', 'gestora', 'gestor', 'objetivo', 'meta', 'metas', 'cumpliendo', 'cumplo', 'llevo', 'van', 'voy'],
   },
   {
     plantilla: 'depositos',
