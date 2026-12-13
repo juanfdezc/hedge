@@ -1,0 +1,71 @@
+{
+  "fuente": "Último nivel de mercado que ha pasado la entidad: el monitor del Pulso Semanal (cierre del 17/11/2026). Con un proveedor de datos conectado, la misma forma con el cierre de cada día.",
+  "niveles": [
+    {
+      "variable": "brent",
+      "nombre": "Brent",
+      "valor": "92.92",
+      "unidad": "$ por barril",
+      "fecha": "2026-11-17",
+      "fichero": "05_Orvenza_Pulso_Semanal_18nov2026.pdf",
+      "pagina": 3
+    },
+    {
+      "variable": "sp500",
+      "nombre": "S&P 500",
+      "valor": "7340.53",
+      "unidad": "puntos",
+      "fecha": "2026-11-17",
+      "fichero": "05_Orvenza_Pulso_Semanal_18nov2026.pdf",
+      "pagina": 3
+    },
+    {
+      "variable": "nasdaq100",
+      "nombre": "Nasdaq 100",
+      "valor": "27001.79",
+      "unidad": "puntos",
+      "fecha": "2026-11-17",
+      "fichero": "05_Orvenza_Pulso_Semanal_18nov2026.pdf",
+      "pagina": 3
+    },
+    {
+      "variable": "usdjpy",
+      "nombre": "USD/JPY",
+      "valor": "159",
+      "unidad": "yenes por dólar",
+      "fecha": "2026-11-17",
+      "aproximado": true,
+      "fichero": "05_Orvenza_Pulso_Semanal_18nov2026.pdf",
+      "pagina": 3
+    },
+    {
+      "variable": "oat_bund",
+      "nombre": "Diferencial OAT-Bund",
+      "valor": "174",
+      "unidad": "pb",
+      "fecha": "2026-10-31",
+      "aproximado": true,
+      "nota": "máximo de octubre: el banco no da el de hoy",
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4
+    },
+    {
+      "variable": "treasury10",
+      "nombre": "Treasury 10 años",
+      "valor": "5.11",
+      "unidad": "%",
+      "fecha": "2026-11-17",
+      "fichero": "05_Orvenza_Pulso_Semanal_18nov2026.pdf",
+      "pagina": 3
+    },
+    {
+      "variable": "oro",
+      "nombre": "Oro",
+      "valor": "3849",
+      "unidad": "$ por onza",
+      "fecha": "2026-11-17",
+      "fichero": "05_Orvenza_Pulso_Semanal_18nov2026.pdf",
+      "pagina": 3
+    }
+  ]
+}

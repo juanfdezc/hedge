@@ -1,0 +1,120 @@
+{
+  "fuente": "Escenarios del comité de Orvenza a doce meses (Perspectivas 2027). Las cifras son del banco, con su página; el código solo las aplica a lo que tiene cada cliente en cada clase de activo. Donde el banco no da cifra, se dice con sus palabras.",
+  "fichero": "01_Orvenza_Perspectivas_2027.pdf",
+  "fecha": "2026-11-18",
+  "horizonte": "diciembre de 2027",
+  "escenarios": [
+    {
+      "id": "central",
+      "nombre": "Central",
+      "probabilidad": 60,
+      "pagina": 3,
+      "relato": "Desinflación lenta: la inflación baja poco a poco y los bancos centrales dejan de mover los tipos desde el segundo trimestre.",
+      "queHace": "Duración de 3 a 5 años en renta fija y renta variable en su peso normal, con preferencia por Europa.",
+      "clases": {
+        "renta_variable": {
+          "texto": "retornos de un dígito alto, con Europa y el índice equiponderado a la cabeza",
+          "pagina": 8,
+          "indices": [
+            {
+              "nombre": "S&P 500",
+              "desde": "7341",
+              "hasta": "7900"
+            },
+            {
+              "nombre": "Stoxx Europe 600",
+              "desde": "651",
+              "hasta": "710"
+            },
+            {
+              "nombre": "Ibex 35",
+              "desde": "19625",
+              "hasta": "21200"
+            }
+          ],
+          "nota": "Lo que suben sus objetivos para tres índices, sin dividendos. El del S&P 500 es en dólares."
+        },
+        "renta_fija": {
+          "texto": "del 3 al 4 % en renta fija en euros",
+          "desde": "3",
+          "hasta": "4",
+          "pagina": 8
+        },
+        "oro": {
+          "texto": "de 3.849 a 4.100 dólares la onza",
+          "pagina": 8,
+          "indices": [
+            {
+              "nombre": "Oro ($/onza)",
+              "desde": "3849",
+              "hasta": "4100"
+            }
+          ],
+          "nota": "En dólares: si el dólar baja como prevé el banco (el euro de 1,11 a 1,15 dólares), en euros sería algo menos."
+        },
+        "liquidez": {
+          "texto": "el BCE sube el tipo de depósito al 3,00 %",
+          "pagina": 8
+        }
+      }
+    },
+    {
+      "id": "adverso",
+      "nombre": "Adverso",
+      "probabilidad": 25,
+      "pagina": 3,
+      "relato": "Estanflación por la energía (una nueva interrupción en Ormuz que devuelva el Brent por encima de 110 dólares) o un ajuste brusco de las valoraciones ligadas a la inteligencia artificial que llegue al crédito.",
+      "queHace": "Más duración en deuda alemana, menos renta variable, y oro y yen como cobertura.",
+      "clases": {
+        "renta_variable": {
+          "texto": "caídas del 15 al 25 %, con la tecnología a la cabeza",
+          "desde": "-25",
+          "hasta": "-15",
+          "pagina": 3
+        },
+        "renta_fija": {
+          "texto": "más peso en deuda alemana como refugio",
+          "pagina": 3
+        },
+        "oro": {
+          "texto": "lo usa como cobertura",
+          "pagina": 3
+        },
+        "liquidez": {
+          "texto": "el BCE subiría el tipo de depósito al 3,50 %",
+          "pagina": 3
+        }
+      }
+    },
+    {
+      "id": "favorable",
+      "nombre": "Favorable",
+      "probabilidad": 15,
+      "pagina": 3,
+      "relato": "Un acuerdo duradero entre EE. UU. e Irán y una caída rápida de la inflación que permita bajar los tipos en la segunda mitad del año.",
+      "queHace": "Más renta variable cíclica y crédito, y menos liquidez.",
+      "clases": {
+        "renta_variable": {
+          "texto": "subidas amplias, sobre todo en sectores cíclicos y pequeñas compañías",
+          "pagina": 3
+        },
+        "renta_fija": {
+          "texto": "tipos más bajos",
+          "pagina": 3
+        },
+        "liquidez": {
+          "texto": "el BCE bajaría el tipo de depósito al 2,50 %",
+          "pagina": 3
+        }
+      }
+    }
+  ],
+  "cambiar": {
+    "pagina": 3,
+    "texto": [
+      "Brent por encima de 105 dólares durante más de dos semanas o nuevos ataques que cierren el estrecho de Ormuz.",
+      "Diferenciales de crédito de los emisores ligados a la IA contagiando al grado de inversión general.",
+      "Prima de riesgo francesa por encima de 200 pb antes de la primera vuelta presidencial de abril."
+    ]
+  }
+}

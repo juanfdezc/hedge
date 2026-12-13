@@ -573,8 +573,8 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
 
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
-      // informe_del_banco va detrás de todas, y solo para quien tiene informe del banco.
-      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => n !== 'informe_del_banco');
+      // informe_del_banco y escenarios_banco van detrás de todas.
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => n !== 'informe_del_banco' && n !== 'escenarios_banco');
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
       expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
@@ -668,7 +668,41 @@ describe('informe_del_banco: lo que trae el informe más allá de las posiciones
 
 describe('informe_del_banco solo se ofrece a quien tiene informe', () => {
   it('está al final del catálogo del cliente B y no en el de Lucía', async () => {
-    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).at(-1)).toBe('informe_del_banco');
+    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).slice(-2)).toEqual(['informe_del_banco', 'escenarios_banco']);
     expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre)).not.toContain('informe_del_banco');
   });
 });
+
+describe('escenarios_banco: los escenarios del banco aplicados a la cartera (decisión 51)', () => {
+  it('Lucía: el rango del banco por clase, en euros, con la página', async () => {
+    const r = ok(await llamar('lucia-m', 'escenarios_banco'));
+    // Central: renta fija del 3 al 4 % (p. 8) y renta variable de lo que suben los objetivos del S&P 500, el Stoxx 600 y el Ibex (7,6 a 9,1 %).
+    expect(valor(r, 'escenarios.central.renta_fija.desde')).toBe('3.0');
+    expect(valor(r, 'escenarios.central.renta_variable.desde')).toBe('7.6');
+    expect(valor(r, 'escenarios.central.renta_variable.hasta')).toBe('9.1');
+    expect(valor(r, 'escenarios.lucia.central.total.desde')).toBe('1889.45');
+    expect(valor(r, 'escenarios.lucia.central.total.hasta')).toBe('2283.41');
+    // Adverso: caídas del 15 al 25 % en bolsa (p. 3), sobre 22.825,26 € de renta variable.
+    expect(valor(r, 'escenarios.lucia.adverso.renta_variable.desde')).toBe('-5706.32');
+    expect(valor(r, 'escenarios.lucia.adverso.total.hasta_pct')).toBe('-11.8');
+    expect(cifra(r, 'escenarios.adverso.renta_variable.desde').evidencias).toEqual([{ tipo: 'pdf', fichero: '01_Orvenza_Perspectivas_2027.pdf', pagina: 3 }]);
+    // Favorable: el banco no da cifras, y no se inventan.
+    const fav = (r.datos as any).carteras[0].escenarios.find((e: any) => e.id === 'favorable');
+    expect(fav.total).toBeNull();
+    expect(fav.clases.every((c: any) => c.sinCifra)).toBe(true);
+  });
+
+  it('Cliente B: las clases salen del informe del banco y la discrecional avisa de sus derivados', async () => {
+    const r = ok(await llamar('cliente-b', 'escenarios_banco'));
+    expect(valor(r, 'escenarios.b-no-asesorada.renta_variable.valor')).toBe('43225.26');
+    expect(valor(r, 'escenarios.todas.adverso.desde')).toBe('-162853.23');
+    expect((r.datos as any).total.map((t: any) => t.escenario)).toEqual(['central', 'adverso']);
+    expect(r.avisos.join(' ')).toMatch(/Discrecional: El banco cuenta en cada clase la exposición de sus derivados/);
+  });
+
+  it('no existe para quien invierte por su cuenta', async () => {
+    const r = await llamar('diego-s', 'escenarios_banco');
+    expect(r.ok).toBe(false);
+  });
+});
+

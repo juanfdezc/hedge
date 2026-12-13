@@ -12,7 +12,7 @@ import { tipoDeFichero } from '../ingesta/tabla';
 import { type AgendaFichero, agendaDeFichero } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
-import type { AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import type { Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
@@ -260,6 +260,23 @@ export class DatosLocales implements Datos {
 
   async comite() {
     return this.decisiones;
+  }
+
+  private ref<T>(nombre: string): T | null {
+    const f = join(this.raiz, 'datos/ref', nombre);
+    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as T) : null;
+  }
+
+  async escenarios() {
+    return this.ref<Escenarios>('escenarios.json');
+  }
+
+  async senales() {
+    return this.ref<Senales>('senales.json');
+  }
+
+  async mercado() {
+    return this.ref<{ niveles: NivelMercado[] }>('mercado.json')?.niveles ?? [];
   }
 
   async abrirHilo(h: HiloNuevo) {

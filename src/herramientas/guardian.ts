@@ -10,6 +10,7 @@ import { comoMeAfecta } from './temas';
 import { planAlModeloHerramienta } from './plan';
 import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { informeDelBanco } from './informe-banco';
+import { escenariosBanco } from './escenarios';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from './tipos';
@@ -17,7 +18,7 @@ import {
 /** Orden fijo: cambiarlo rompe la caché del prompt. */
 export const HERRAMIENTAS: HerramientaAlguna[] = [
   resumenCartera, posiciones, movimientos, rentabilidad, fiscalidad, compararConModelo, simularOperacion, crearPropuesta, derivarAGestor, mensajesGestor, eventos, visionComite, buscarInformes, comoMeAfecta, planAlModeloHerramienta, evolucion,
-  fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo, informeDelBanco,
+  fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo, informeDelBanco, escenariosBanco,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };

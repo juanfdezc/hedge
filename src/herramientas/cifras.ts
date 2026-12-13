@@ -44,6 +44,11 @@ export class Registro {
     return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(6).toString(), 'participaciones', ev);
   }
 
+  /** Un nivel de mercado en su unidad (105 $ el barril, 159 yenes por dólar): tal cual, sin redondear. */
+  nivel(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[], calculo?: string) {
+    return this.apuntar(id, etiqueta, new Decimal(v).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toString(), 'nivel', ev, calculo);
+  }
+
   dias(id: string, etiqueta: string, v: number, ev: Evidencia[], calculo?: string) {
     return this.apuntar(id, etiqueta, String(v), 'dias', ev, calculo);
   }

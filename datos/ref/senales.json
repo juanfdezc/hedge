@@ -1,0 +1,141 @@
+{
+  "fuente": "Señales de alerta del comité de Orvenza: cada riesgo con una señal medible y la respuesta decidida de antemano (Calendario y riesgos, p. 4; seguimiento del comité, p. 7). Las que tienen umbral numérico se comparan con el último nivel de mercado (mercado.json).",
+  "fecha": "2026-11-18",
+  "principio": {
+    "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+    "pagina": 4,
+    "texto": "Ninguna de estas respuestas se ejecuta de forma automática: la señal convoca un comité extraordinario, que decide con la información del momento."
+  },
+  "senales": [
+    {
+      "id": "ormuz",
+      "riesgo": "Nueva escalada en Ormuz",
+      "senal": "Brent por encima de 105 $ durante dos semanas",
+      "variable": "brent",
+      "operador": ">",
+      "umbral": "105",
+      "durante": "dos semanas",
+      "respuesta": "Reducir renta variable a infraponderar; más Bund; mantener oro",
+      "temas": [
+        "petroleo"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4,
+      "tambien": {
+        "fichero": "04_Orvenza_Comite_Inversiones_18nov2026.pdf",
+        "pagina": 7,
+        "texto": "El comité revisaría la sobreponderación de renta fija y energía."
+      }
+    },
+    {
+      "id": "ia",
+      "riesgo": "Ajuste de valoraciones de la IA",
+      "senal": "Nasdaq 100 un 15 % por debajo de sus máximos o decepción generalizada en resultados",
+      "respuesta": "Aprovechar para llevar EE. UU. a neutral, vía índice equiponderado",
+      "temas": [
+        "tecnologia",
+        "eeuu"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4,
+      "nivelTexto": "el Nasdaq Composite cayó un 7,6 % en un mes"
+    },
+    {
+      "id": "francia",
+      "riesgo": "Crisis de deuda francesa",
+      "senal": "Diferencial OAT-Bund por encima de 200 pb",
+      "variable": "oat_bund",
+      "operador": ">",
+      "umbral": "200",
+      "respuesta": "Reducir periferia; refugio en Alemania; vigilar instrumentos del BCE",
+      "temas": [
+        "tipos",
+        "europa"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4
+    },
+    {
+      "id": "fed",
+      "riesgo": "La Fed sube más de lo previsto",
+      "senal": "Subida de 50 pb o mensaje de más de dos subidas en 2027",
+      "respuesta": "Retrasar duración en dólares; cobertura del dólar al 25 %",
+      "temas": [
+        "tipos",
+        "eeuu"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4,
+      "nivelTexto": "el mercado daba un 92 % de probabilidad a una subida de 25 pb en diciembre",
+      "fecha": "2026-12-09"
+    },
+    {
+      "id": "credito",
+      "riesgo": "Contagio al crédito",
+      "senal": "Diferencial del índice de grado de inversión 40 pb más alto en un mes",
+      "respuesta": "Crédito a infraponderar; más deuda pública",
+      "temas": [
+        "tipos"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4,
+      "nivelTexto": "CDS de Oracle en torno a 320 pb; CoreWeave por encima de 1.000 pb"
+    },
+    {
+      "id": "yen",
+      "riesgo": "Intervención en el yen",
+      "senal": "USD/JPY por encima de 160 o intervención confirmada",
+      "variable": "usdjpy",
+      "operador": ">",
+      "umbral": "160",
+      "respuesta": "Mantener posición táctica en yen; recoger beneficios tras el movimiento",
+      "temas": [],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4,
+      "tambien": {
+        "fichero": "04_Orvenza_Comite_Inversiones_18nov2026.pdf",
+        "pagina": 7,
+        "texto": "El comité del 18/11 pone el umbral de revisión en 162 o una intervención."
+      },
+      "divisa": "JPY"
+    },
+    {
+      "id": "comercio",
+      "riesgo": "Guerra comercial UE-China",
+      "senal": "Aranceles nuevos de la UE o represalias sobre tierras raras",
+      "respuesta": "Revisar exportadoras europeas e industriales",
+      "temas": [
+        "china",
+        "europa"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4
+    },
+    {
+      "id": "bce",
+      "riesgo": "Relevo en el BCE con giro de rumbo",
+      "senal": "Candidato con discurso de tipos estructuralmente más altos",
+      "respuesta": "Reducir duración euro a 2-3 años",
+      "temas": [
+        "tipos"
+      ],
+      "fichero": "06_Orvenza_Calendario_eventos_y_riesgos.pdf",
+      "pagina": 4
+    },
+    {
+      "id": "sp500",
+      "riesgo": "Caída de la bolsa de EE. UU.",
+      "senal": "El S&P 500 cae otro 10 % desde 7.341",
+      "variable": "sp500",
+      "operador": "<",
+      "umbral": "6606.9",
+      "calculoUmbral": "7.341 × (1 − 10 %)",
+      "respuesta": "Oportunidad para recomprar EE. UU. hasta neutral",
+      "temas": [
+        "eeuu"
+      ],
+      "fichero": "04_Orvenza_Comite_Inversiones_18nov2026.pdf",
+      "pagina": 7
+    }
+  ]
+}

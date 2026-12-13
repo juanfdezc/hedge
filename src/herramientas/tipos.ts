@@ -22,7 +22,7 @@ export interface Cifra {
   etiqueta: string;
   /** Redondeada como se muestra: euros con 2 decimales, porcentajes y puntos con 1. */
   valor: string;
-  unidad: 'EUR' | '%' | 'pp' | 'participaciones' | 'dias';
+  unidad: 'EUR' | '%' | 'pp' | 'participaciones' | 'dias' | 'nivel';
   evidencias: Evidencia[];
   /** Cómo se obtiene, si no es un dato leído tal cual. */
   calculo?: string;
@@ -137,6 +137,72 @@ export interface Comite {
  * nombre) y `clases` dicen qué posiciones tienen exposición directa (supuesto: por el nombre). `vistas` son las líneas del
  * comité que hablan de él. `porque` e `indirecta` son explicaciones generales, sin cifras ni previsiones.
  */
+/** Lo que dice el banco de una clase de activo en un escenario: un rango en %, los niveles de unos índices o solo palabras. */
+export interface EscenarioClase {
+  texto: string;
+  pagina: number;
+  /** Rango en % a doce meses, si el banco lo da. */
+  desde?: string;
+  hasta?: string;
+  /** Niveles de hoy y objetivo de unos índices: el rango sale de lo que suben (el código lo calcula). */
+  indices?: { nombre: string; desde: string; hasta: string }[];
+  nota?: string;
+}
+
+/** Los escenarios del banco a doce meses (datos/ref/escenarios.json). */
+export interface Escenarios {
+  fichero: string;
+  fecha: string;
+  horizonte: string;
+  escenarios: {
+    id: string; nombre: string; probabilidad: number; pagina: number; relato: string; queHace: string;
+    clases: Partial<Record<Clase, EscenarioClase>>;
+  }[];
+  cambiar: { pagina: number; texto: string[] };
+}
+
+/** Una señal de alerta del comité: el riesgo, la señal medible y la respuesta decidida de antemano (datos/ref/senales.json). */
+export interface Senal {
+  id: string;
+  riesgo: string;
+  senal: string;
+  /** Si la señal tiene umbral numérico: la variable de mercado, el sentido y el umbral. */
+  variable?: string;
+  operador?: '>' | '<';
+  umbral?: string;
+  calculoUmbral?: string;
+  durante?: string;
+  /** Lo que dice el banco del nivel actual cuando no hay número que comparar. */
+  nivelTexto?: string;
+  respuesta: string;
+  /** Temas (temas.json) para saber qué clientes tocan. */
+  temas: string[];
+  /** Divisa a la que se refiere (JPY): toca a quien la tiene, según el reparto por divisa del informe del banco. */
+  divisa?: string;
+  fichero: string;
+  pagina: number;
+  tambien?: { fichero: string; pagina: number; texto: string };
+}
+
+export interface Senales {
+  fecha: string;
+  principio: { fichero: string; pagina: number; texto: string };
+  senales: Senal[];
+}
+
+/** El último nivel de una variable de mercado que ha pasado la entidad, con su fuente. */
+export interface NivelMercado {
+  variable: string;
+  nombre: string;
+  valor: string;
+  unidad: string;
+  fecha: string;
+  aproximado?: boolean;
+  nota?: string;
+  fichero: string;
+  pagina: number;
+}
+
 export interface Tema {
   id: string;
   nombre: string;
@@ -300,6 +366,11 @@ export interface Datos {
   fichasProducto?(): Promise<CatalogoFichas | null>;
   /** Temas de mercado («el petróleo», «los tipos»…) y qué productos tocan, para como_me_afecta y a_quien_llamar. */
   temas?(): Promise<Tema[]>;
+  /** Los escenarios del banco a doce meses (escenarios_banco). */
+  escenarios?(): Promise<Escenarios | null>;
+  /** Las señales de alerta del comité y el último nivel de mercado (vigia_senales). */
+  senales?(): Promise<Senales | null>;
+  mercado?(): Promise<NivelMercado[]>;
   /** La agenda del gestor de este cliente (null si invierte por su cuenta o la entidad no la comparte). */
   agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */

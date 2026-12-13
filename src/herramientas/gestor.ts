@@ -12,6 +12,7 @@ import { eventos } from './eventos';
 import { cuandoTexto, MODOS } from './agenda';
 import { compararProductos, costesCartera, fichaProducto } from './fichas';
 import { informeDelBanco } from './informe-banco';
+import { escenariosBanco, vigilar } from './escenarios';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
 import { simularOperacion } from './simulacion';
@@ -83,6 +84,7 @@ const envolver = (h: HerramientaAlguna) => herramienta({
 const envueltas = DEL_CLIENTE.map(envolver);
 /** Añadidas después: al final del catálogo, para no romper la caché del prompt. */
 const informeDelBancoCliente = envolver(informeDelBanco);
+const escenariosCliente = envolver(escenariosBanco);
 
 const misClientes = herramienta({
   nombre: 'mis_clientes',
@@ -381,6 +383,86 @@ const aQuienLlamar = herramienta({
   },
 });
 
+/** Lo que tiene un cliente en una divisa, según el reparto por divisa de su informe del banco (de todas sus carteras). */
+async function conDivisa(ctx: ContextoGestor, ficha: FichaCliente, divisa: string, r: Registro) {
+  for (const k of ficha.carteras) {
+    const v = (await ctx.datos.valoraciones(k.id)).at(-1);
+    const d = v?.secciones?.distribuciones.find((x) => x.tipo === 'divisa');
+    if (!v || !d) continue;
+    const f = d.filas.find((x) => new RegExp(`\\b${divisa}\\b`).test(x.etiqueta));
+    if (!f || !D(f.valor).gt(0)) return [];
+    const ev = [pdf(v.fichero, d.pagina)];
+    const servicios = [...new Set(ficha.carteras.map((x) => x.servicio))];
+    return [{
+      cartera: 'global', nombre: 'todas sus carteras', servicios, producto: f.etiqueta,
+      valor: r.eur(`${ficha.alias}.${divisa}.valor`, `En ${divisa} entre todas sus carteras (${ficha.alias})`, f.valor, ev),
+      peso: r.pctDirecto(`${ficha.alias}.${divisa}.peso`, `Peso del ${divisa} en su patrimonio (${ficha.alias})`, f.pct, ev),
+    }];
+  }
+  return [];
+}
+
+/**
+ * El vigía: cada señal de alerta del comité frente al último nivel de mercado, cuánto le falta para cruzar el umbral y,
+ * de las que están cruzadas o cerca (o de la que plantee la gestora), qué clientes tocan, con qué productos y qué hacer.
+ * Nunca ejecuta: la señal convoca un comité del banco, que es quien decide.
+ */
+const vigiaSenales = herramienta({
+  nombre: 'vigia_senales',
+  descripcion:
+    'Las señales de alerta del comité del banco (Brent, prima francesa, yen, S&P 500…) frente al último nivel de mercado: si están cruzadas, cerca (a menos de un 10 %) o lejos, cuánto les falta, la respuesta que el comité decidió de antemano con su página y, de las cruzadas o cerca, qué clientes tocan, con qué productos y qué hacer con cada uno. Con `hipotesis`, lo mismo para un nivel que plantee la gestora («¿y si el Brent pasa de 110?»). No predice nada.',
+  entrada: z.object({
+    hipotesis: z.array(z.object({
+      variable: z.enum(['brent', 'oat_bund', 'usdjpy', 'sp500']).describe('brent ($/barril), oat_bund (pb), usdjpy (yenes por dólar), sp500 (puntos)'),
+      valor: z.number().positive(),
+    })).max(4).optional().describe('Niveles supuestos, en lugar del último de mercado.'),
+  }),
+  async ejecutar(e, ctx) {
+    const r = new Registro('vigia');
+    const hip = Object.fromEntries((e.hipotesis ?? []).map((h) => [h.variable, h.valor]));
+    const v = await vigilar(ctx.datos, r, hip);
+    const temas = (await ctx.datos.temas?.()) ?? [];
+    const senales = [];
+    for (const s of v.senales) {
+      const mirar = s.estado === 'cruzada' || s.estado === 'cerca' || ('hipotesis' in s && s.hipotesis);
+      if (!mirar) {
+        senales.push(s);
+        continue;
+      }
+      const def = (await ctx.datos.senales?.())!.senales.find((x) => x.id === s.id)!;
+      const clientes = [];
+      for (const alias of ctx.clientes) {
+        const ficha = await fichaDe(ctx, alias);
+        if (ficha.canal === 'por_su_cuenta') continue;
+        const carteras: Obj[] = [];
+        for (const id of s.temas) {
+          const t = temas.find((x) => x.id === id);
+          if (!t) continue;
+          const x = await exposicion(ctx.datos, ficha, t, r, `${s.id}.${alias}.`);
+          for (const k of x.carteras) carteras.push({ tema: t.nombre, ...k });
+        }
+        if (def.divisa) for (const k of await conDivisa(ctx, ficha, def.divisa, r)) carteras.push({ tema: def.divisa, ...k });
+        if (!carteras.length) continue;
+        const servicios = [...new Set(carteras.flatMap((k) => (k.servicios ?? [k.servicio]) as Servicio[]))];
+        clientes.push({ cliente: alias, carteras, queHacer: servicios.length > 1 ? [QUE_HACER_VARIAS] : servicios.map((x) => QUE_HACER[x]) });
+      }
+      senales.push({ ...s, clientes });
+    }
+    return {
+      datos: { fecha: v.fecha, principio: v.principio, senales },
+      cifras: r.cifras,
+      avisos: [
+        'Cerca es a menos de un 5 % del umbral. Algunas señales piden además que dure (el Brent, dos semanas): Hedge solo ve el último nivel.',
+        'El último nivel es el que ha pasado la entidad (su informe de mercado), no uno en tiempo real.',
+        AVISO_TEMA,
+      ],
+    };
+  },
+});
+
+/** Lo que toca a todo el patrimonio de un cliente con carteras de varios tipos (una divisa, por ejemplo). */
+const QUE_HACER_VARIAS = 'Tiene carteras de varios tipos: en la asesorada podéis hablar de cambiar algo, en la discrecional lo decides tú y en la no asesorada solo se le informa.';
+
 type Obj = Record<string, any>;
 
 /**
@@ -624,7 +706,7 @@ const misCitas = herramienta({
   },
 });
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

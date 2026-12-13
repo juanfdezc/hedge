@@ -16,3 +16,4 @@ export { buscarFicha, type CatalogoFichas, costeAnual, type FichaProducto, leerF
 export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, huecosLibres, MODOS } from './agenda';
 export { nombreTrimestre, trimestreDe } from './consulta';
 export { informeDelBanco, SECCIONES_INFORME, type SeccionInforme } from './informe-banco';
+export * from './escenarios';

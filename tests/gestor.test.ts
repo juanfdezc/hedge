@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-10)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco']);
+    expect(catalogoGestor().map((h) => h.nombre).slice(-12)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco', 'escenarios_banco', 'vigia_senales']);
   });
 });
 
@@ -196,3 +196,36 @@ describe('la gestora también ve el informe del banco de su cliente', () => {
     expect(cifra(r, 'cliente-b.informe.idoneidad.vol_max').valor).toBe('7.88');
   });
 });
+
+describe('el vigía de señales del comité (decisión 51)', () => {
+  it('compara cada señal con el último nivel de mercado y dice a quién toca la que está cerca', async () => {
+    const r = ok(await ejecutarHerramientaGestor('vigia_senales', {}, ctx()));
+    const s = (r.datos as any).senales as any[];
+    expect(s.map((x) => `${x.id}:${x.estado}`).slice(0, 4)).toEqual(['yen:cerca', 'ormuz:lejos', 'francia:lejos', 'sp500:lejos']);
+    // El USD/JPY en 159 (p. 3 del Pulso Semanal) frente a 160 (p. 4 del calendario): le falta un 0,6 %.
+    expect(cifra(r, 'vigia.yen.falta_pct').valor).toBe('0.6');
+    expect(cifra(r, 'vigia.ormuz.falta_pct').valor).toBe('13.0');
+    expect(cifra(r, 'vigia.sp500.umbral').evidencias).toEqual([{ tipo: 'pdf', fichero: '04_Orvenza_Comite_Inversiones_18nov2026.pdf', pagina: 7 }]);
+    // El yen toca al Cliente B por lo que tiene en yenes, según el reparto por divisa de su informe.
+    const yen = s.find((x) => x.id === 'yen');
+    expect(yen.clientes.map((c: any) => c.cliente)).toEqual(['cliente-b']);
+    expect(cifra(r, 'vigia.cliente-b.JPY.valor').valor).toBe('39245.73');
+    expect(s.find((x) => x.id === 'ormuz').clientes).toBeUndefined();
+  });
+
+  it('con una hipótesis de la gestora: el Brent a 110 cruza la señal de Ormuz y toca a Repsol', async () => {
+    const r = ok(await ejecutarHerramientaGestor('vigia_senales', { hipotesis: [{ variable: 'brent', valor: 110 }] }, ctx()));
+    const o = (r.datos as any).senales.find((x: any) => x.id === 'ormuz');
+    expect(o.estado).toBe('cruzada');
+    expect(o.hipotesis).toBe(true);
+    expect(cifra(r, 'vigia.ormuz.nivel').evidencias[0]!.tipo).toBe('supuesto');
+    expect(o.clientes.map((c: any) => c.cliente)).toEqual(['cliente-b']);
+    expect(cifra(r, 'vigia.ormuz.cliente-b.petroleo.b-no-asesorada.total').valor).toBe('18141.76');
+  });
+
+  it('los escenarios del banco, también para la gestora', async () => {
+    const r = ok(await ejecutarHerramientaGestor('escenarios_banco', { cliente: 'lucia-m' }, ctx()));
+    expect(cifra(r, 'lucia-m.escenarios.lucia.central.total.desde').valor).toBe('1889.45');
+  });
+});
+
