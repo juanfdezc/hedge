@@ -161,3 +161,18 @@ describe('en el solapamiento, con la tabla de empresas de verdad', () => {
     expect(t.coinciden[0].reconocida).toMatch(/ISIN/);
   });
 });
+
+describe('una empresa que cambió de ISIN (Ferrovial se fue a los Países Bajos en 2023)', () => {
+  it('la reconoce por su ISIN de hoy y, con el de antes, por su nombre', async () => {
+    const d = await DatosLocales.crear();
+    const rec = new ReconocedorEmpresas(await d.empresas());
+    const hoy = rec.reconocer('FERROVIAL SE', 'NL0015001FS8');
+    expect([hoy.via, hoy.empresa?.id]).toEqual(['isin', 'ferrovial']);
+    // Un extracto antiguo trae el ISIN español, que ya no cotiza: no está en la tabla, pero el nombre sí.
+    for (const n of ['Ferrovial, S.A.', 'Acc Ferrovial', 'FERROVIAL NV', 'Ferrovial SE']) {
+      const r = rec.reconocer(n, 'ES0118900010');
+      expect([n, r.via, r.empresa?.id]).toEqual([n, 'tabla', 'ferrovial']);
+    }
+    expect(rec.misma(rec.reconocer('Ferrovial, S.A.', 'ES0118900010'), hoy)).toBe(true);
+  });
+});

@@ -1310,7 +1310,9 @@
       "alias": [
         "Ferrovial SE"
       ],
-      "isins": [],
+      "isins": [
+        "NL0015001FS8"
+      ],
       "tickers": [
         {
           "ticker": "FER",
