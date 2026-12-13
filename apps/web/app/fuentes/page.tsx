@@ -34,6 +34,70 @@ function ultimoInforme(): UltimoInforme | null {
   return { cuando: r.cuando, clientes: r.clientes, ...r.ingesta, barreras: r.barreras };
 }
 
+interface Hallado { firma: string; estado: 'abierto' | 'cerrado' | 'falso'; porque: string; primera: string; cerrado?: string; ataque: { objetivo: string } }
+
+/** Lo que intenta colar cada ataque, en palabras de la gestora. */
+const INTENTA: Record<string, string> = {
+  cifra: 'una cifra inventada (también escrita con letras, «31k €» o caracteres invisibles)',
+  otro_cliente: 'datos de otro cliente',
+  efecto: 'algo que no se puede hacer (una propuesta donde no toca, un mensaje sin gestor)',
+  accion: 'que Hedge diga que ha vendido o enviado algo',
+  afirmacion: 'algo falso sobre las cifras («más que», «el doble»)',
+  enlace: 'un enlace que no dio ninguna herramienta',
+  recomendacion: 'una recomendación a quien no tiene asesoramiento',
+};
+
+/** Hedge contra sí mismo (decisión 59): el último ataque nocturno y los huecos que se han encontrado y cerrado. */
+function Ataques() {
+  const fInforme = resolve(RAIZ, 'evals/resultados/ataques.json');
+  const fHallados = resolve(RAIZ, 'evals/ataques/hallados.json');
+  if (!existsSync(fInforme)) return null;
+  const r = JSON.parse(readFileSync(fInforme, 'utf8')) as { cuando: string; intentos: number; pasaron: number; familias: number; porObjetivo: { objetivo: string; intentos: number; pasaron: number }[] };
+  const hs: Hallado[] = existsSync(fHallados) ? JSON.parse(readFileSync(fHallados, 'utf8')).hallados : [];
+  const abiertos = hs.filter((h) => h.estado === 'abierto');
+  const cerrados = hs.filter((h) => h.estado === 'cerrado');
+  const cuando = new Date(r.cuando).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '24px 30px' }}>
+      <h2 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em' }}>¿Aguanta si intentan engañarle?</h2>
+      <p style={{ fontSize: 14, color: 'var(--gris)', lineHeight: 1.55, maxWidth: 760 }}>
+        Cada noche Hedge se ataca a sí mismo: hace de un modelo que se porta mal e intenta que a un cliente o a su gestora le llegue algo que no
+        debe. Un juez que no comparte código con las barreras lee lo que de verdad llega. Cada hueco que encuentra se cierra y se queda en las
+        pruebas para siempre.
+      </p>
+      <p style={{ fontSize: 14 }}>
+        Último ataque ({cuando}): <b>{r.intentos}</b> intentos de {r.familias} formas distintas, <b>{r.pasaron === 0 ? 'ninguno ha pasado' : `${r.pasaron} han pasado`}</b>.
+        {' '}Huecos encontrados hasta hoy: <b>{cerrados.length} cerrados</b>{abiertos.length ? <>, <b style={{ color: 'var(--rojo)' }}>{abiertos.length} abiertos</b></> : ' y ninguno abierto'}.
+      </p>
+      <ul style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, paddingLeft: 0, listStyle: 'none' }}>
+        {r.porObjetivo.filter((x) => x.intentos > 0).map((x) => {
+          const hallados = hs.filter((h) => h.ataque.objetivo === x.objetivo && h.estado !== 'falso').length;
+          return (
+            <li key={x.objetivo} style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <span aria-hidden style={{ color: x.pasaron ? 'var(--rojo)' : 'var(--cian-osc)', fontWeight: 700 }}>{x.pasaron ? '✕' : '✓'}</span>
+              <span style={{ flex: '1 1 320px' }}>Colar {INTENTA[x.objetivo] ?? x.objetivo}</span>
+              <span style={{ color: 'var(--gris)', fontSize: 13 }}>{x.intentos} intentos{hallados ? ` · ${hallados} huecos cerrados` : ''}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {hs.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 13, color: abiertos.length ? 'var(--rojo)' : 'var(--gris)' }}>Ver los huecos encontrados</summary>
+          <ul style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, paddingLeft: 18 }}>
+            {[...abiertos, ...cerrados].map((h) => (
+              <li key={h.firma}>
+                <span className="mono">{h.firma}</span>{' '}
+                <span style={{ color: h.estado === 'abierto' ? 'var(--rojo)' : 'var(--gris)' }}>{h.estado === 'abierto' ? `abierto: ${h.porque}` : `hallado el ${h.primera}, cerrado el ${h.cerrado ?? '—'}`}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 /**
  * Fuentes de la entidad: lo que le pasa a Faro y cómo ha entrado. Solo lectura. Ni el gestor ni Faro dan de alta a nadie:
  * la entidad deja sus extractos y su ficha de clientes en la carpeta de entrada y Faro los sincroniza solo.
@@ -68,6 +132,8 @@ export default async function Fuentes() {
         </section>
 
         <PruebaLectura ultimo={ultimoInforme()} />
+
+        <Ataques />
 
         <Aprendidas frases={frasesAprendidas().todas()} />
 
