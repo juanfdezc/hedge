@@ -7,3 +7,4 @@ export * from './version';
 export * from './rentabilidad';
 export * from './evolucion';
 export * from './periodo';
+export * from './objetivos';
