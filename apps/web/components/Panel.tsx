@@ -2,6 +2,7 @@ import { datosPanel } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, SERVICIO } from '@/lib/formato';
 import { nombreTrimestre, trimestreDe } from 'faro/herramientas';
 import type { Posicion, Resumen } from '@/lib/tipos';
+import { PedirAFaro } from './PedirAFaro';
 import { type Capsula, type Mov, type Producto, TuCartera } from './TuCartera';
 import { TusObjetivos } from './TusObjetivos';
 
@@ -72,7 +73,13 @@ export async function Hero({ cliente, nombre }: { cliente: string; nombre: strin
             {eur(k.resultado, true)} desde que empezaste
           </span>
         )}
-        {rent?.tirAnual && <span className="chip">{anual ? `${pct(rent.tirAnual)} al año` : `${pct(rent.tirPeriodo)} en ${rent.dias} días`}</span>}
+        {rent?.tirAnual && <span className="chip">{rent.productos ? 'Tu dinero: ' : ''}{anual ? `${pct(rent.tirAnual)} al año` : `${pct(rent.tirPeriodo)} en ${rent.dias} días`}</span>}
+        {/* Lo de sus productos (TWR), separado de lo de su dinero: al tocarlo, Hedge explica la diferencia sin modelo. */}
+        {rent?.productos && (
+          <PedirAFaro texto="¿Me ha salido bien el momento de aportar?" plantilla="momento" className="chip chip-boton">
+            Tus productos: {pct(anual ? rent.productos.anual : rent.productos.periodo)}{anual ? ' al año' : ''} <span aria-hidden="true">›</span>
+          </PedirAFaro>
+        )}
         {varias && resumen.carteras.map((c) => <span key={c.id} className="chip">{SERVICIO[c.servicio]} · {eur(c.valor)}</span>)}
       </div>
       {evo && evo.puntos.length >= 4 && <Linea puntos={evo.puntos} />}

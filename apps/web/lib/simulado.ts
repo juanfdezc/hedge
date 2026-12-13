@@ -394,6 +394,7 @@ const PISTAS: [RegExp, string][] = [
   [/^(que|cuanto) (comisiones|gastos) (me|pago|estoy)/, 'costes'],
   [/^(quien|que cliente|a quien) (me necesita|necesita algo|tengo que llamar hoy)/, 'atencion'],
   [/^(cuanto|que) tengo en (dolares|otras monedas|otras divisas)$/, 'divisas'],
+  [/^(acerte|me equivoque|lo hice bien|lo hice mal) (al meter|metiendo|al poner|poniendo) (el|mi) dinero/, 'momento'],
 ];
 export const enrutarSimulado: Enrutar = async (pregunta, menu) => {
   const q = normalizar(pregunta);
