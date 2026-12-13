@@ -24,3 +24,4 @@ export * from './dudas';
 export * from './fondos';
 export * from './empresas';
 export * from './openfigi';
+export * from './recompra';

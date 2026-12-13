@@ -308,3 +308,19 @@ describe('la Renta y el cierre del año, sin modelo', () => {
   });
 });
 
+describe('el semáforo de recompra, sin modelo (decisión 71)', () => {
+  it('Lucía: el oro en rojo hasta el 15/12, con todas sus cifras auditadas; escrito con sus palabras también', async () => {
+    const r = await responderPlantilla(nuevaConversacion(), 'recompra', op('lucia-m', { hoy: '2026-12-13' }));
+    expect(r.auditoria.huerfanos, r.texto).toEqual([]);
+    expect(r.texto).toMatch(/Xetra-Gold ETC · Rojo/);
+    expect(r.texto).toMatch(/hasta el 15\/12\/2026 \(quedan 2 días\), \*\*43,42 €\*\*/);
+    expect(r.texto).toMatch(/Desde el 16\/12\/2026, comprar ya no la toca/);
+    expect(r.texto).toMatch(/Euro Government Bond.*Ámbar/);
+    expect(r.texto).not.toMatch(/te recomiendo|deberías|conviene/i);
+    const ficha = (await datos.cliente('lucia-m'))!;
+    const { reconocerPregunta, plantillaValida } = await import('../src/agente');
+    expect(reconocerPregunta('¿Puedo volver a comprar lo que vendí con pérdidas?', (id) => plantillaValida(id, ficha))).toBe('recompra');
+    expect(reconocerPregunta('¿Cuándo puedo recomprar?', (id) => plantillaValida(id, ficha))).toBe('recompra');
+  });
+});
+

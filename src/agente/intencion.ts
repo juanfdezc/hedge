@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i11';
+export const VERSION_INTENCION = '2026-12-13.i12';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -178,6 +178,12 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'solapamiento',
     frases: ['se pisan', 'se solapan', 'solapamiento', 'se parecen', 'en comun', 'las mismas empresas', 'las mismas acciones'],
     admite: ['fondos', 'dos', 'estos', 'esos', 'he', 'subido', 'que', 'empresas', 'acciones', 'tienen', 'entre', 'mucho', 'si', 'se', 'parecidos'],
+  },
+  // El semáforo de recompra (decisión 71).
+  {
+    plantilla: 'recompra',
+    frases: ['volver a comprar', 'recomprar', 'recompra', 'regla de recompra', 'regla de los dos meses', 'semaforo de recompra', 'comprar otra vez', 'comprar de nuevo'],
+    admite: ['puedo', 'podria', 'lo', 'vendi', 'vendido', 'he', 'perdidas', 'perdida', 'cuando', 'hasta', 'desde', 'regla', 'afecta', 'toca', 'si', 'se', 'sin', 'problema', 'problemas', 'semaforo', 'fiscal', 'fiscales', 'algo', 'tengo', 'esperar'],
   },
   {
     plantilla: 'calidad_renta_fija',

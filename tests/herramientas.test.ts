@@ -21,6 +21,9 @@ const cifra = (r: ResultadoHerramienta, id: string): Cifra => {
 const valor = (r: ResultadoHerramienta, id: string) => cifra(r, id).valor;
 
 /** Las herramientas de la decisión 67, al final de los catálogos. */
+/** Las herramientas de la decisión 71 en adelante, al final de los catálogos: se quitan antes de mirar el orden de las anteriores. */
+const NUEVAS_71 = ['semaforo_recompra', 'antes_de_firmar', 'vigias', 'apuntar_vigia', 'quitar_vigia', 'acta_reunion', 'cerrar_reunion', 'todas_mis_entidades'];
+const sin71 = (ns: string[]) => ns.filter((n) => !NUEVAS_71.includes(n));
 const NUEVAS_67 = ['fondo_frente_indice', 'solapamiento_fondos', 'rentabilidad_real', 'exposicion_divisas', 'calendario_rentas', 'costes_en_el_tiempo'];
 
 describe('consulta: Lucía (cuadra con el motor y con el Excel)', () => {
@@ -577,7 +580,7 @@ describe('fichas y costes: riesgo y costes del KID de cada producto, que pasa la
   it('las tiene cualquier cliente, también quien invierte por su cuenta, y la gestora (sin cliente, por cada 10.000 €)', async () => {
     for (const a of ['lucia-m', 'pablo-r', 'diego-s', 'cliente-b']) {
       // informe_del_banco, escenarios_banco, las de la Renta y las de la memoria van detrás de todas.
-      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal', 'objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa', 'analizar_fondo', 'estilo_fondo', 'buscar_en_fondo', ...NUEVAS_67].includes(n));
+      const nombres = catalogo((await datos.cliente(a))!).map((h) => h.nombre).filter((n) => !['informe_del_banco', 'escenarios_banco', 'borrador_renta', 'cierre_fiscal', 'objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa', 'analizar_fondo', 'estilo_fondo', 'buscar_en_fondo', ...NUEVAS_67, ...NUEVAS_71].includes(n));
       expect(nombres.slice(nombres.indexOf('ficha_producto'), nombres.indexOf('ficha_producto') + 3)).toEqual(['ficha_producto', 'comparar_productos', 'costes_cartera']);
       // Detrás, las de las citas con la gestora, salvo para quien no tiene gestora.
       expect(nombres.slice(-3, -1)).toEqual(a === 'diego-s' ? ['comparar_productos', 'costes_cartera'] : ['huecos_gestor', 'pedir_cita']);
@@ -671,7 +674,7 @@ describe('informe_del_banco: lo que trae el informe más allá de las posiciones
 
 describe('informe_del_banco solo se ofrece a quien tiene informe', () => {
   it('está al final del catálogo del cliente B y no en el de Lucía', async () => {
-    expect(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre).slice(-15, -13)).toEqual(['informe_del_banco', 'escenarios_banco']);
+    expect(sin71(catalogo((await datos.cliente('cliente-b'))!).map((h) => h.nombre)).slice(-15, -13)).toEqual(['informe_del_banco', 'escenarios_banco']);
     expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre)).not.toContain('informe_del_banco');
   });
 });
@@ -764,7 +767,7 @@ describe('la Renta, con todas las carteras juntas (LIRPF arts. 49 y 52)', () => 
     expect(b.ok).toBe(false);
     const sin = await llamar('lucia-m', 'cierre_fiscal', {}, { hoy, controles: { fiscalidad: false } });
     expect(sin.ok).toBe(false);
-    expect(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre).slice(-15, -13)).toEqual(['borrador_renta', 'cierre_fiscal']);
+    expect(sin71(catalogo((await datos.cliente('lucia-m'))!).map((h) => h.nombre)).slice(-15, -13)).toEqual(['borrador_renta', 'cierre_fiscal']);
   });
 });
 
@@ -850,11 +853,11 @@ describe('memoria con propósito (decisión 60): objetivos, compromisos y notas'
     const nombres = catalogo((await d.cliente('lucia-m'))!).map((h) => h.nombre);
     expect(nombres).toEqual(expect.arrayContaining(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo']));
     expect(nombres).not.toEqual(expect.arrayContaining(['memoria_cliente']));
-    expect(nombres.slice(-13, -9)).toEqual(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa']);
+    expect(sin71(nombres).slice(-13, -9)).toEqual(['objetivos', 'apuntar_objetivo', 'olvidar_objetivo', 'que_significa']);
     expect(await de(d, 'lucia-m', 'apuntar_nota', { cliente: 'lucia-m', texto: 'Hola' })).toMatchObject({ ok: false });
     const m = datosDe(await gestora(d, 'memoria_cliente', { cliente: 'lucia-m' }));
     expect(m.notas[0].texto).toMatch(/por la tarde/);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-13, -10)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
+    expect(sin71(catalogoGestor().map((h) => h.nombre)).slice(-13, -10)).toEqual(['memoria_cliente', 'mis_compromisos', 'apuntar_nota']);
   });
 
   it('la gestora: lo vencido primero, notas sin contraseñas y solo sus clientes', async () => {
@@ -875,5 +878,35 @@ describe('memoria con propósito (decisión 60): objetivos, compromisos y notas'
     expect((await gestora(d, 'apuntar_nota', { cliente: 'diego-s', texto: 'No es suyo' })).ok).toBe(false);
     ok(await gestora(d, 'apuntar_nota', { cliente: 'pablo-r', texto: 'Prefiere el correo al teléfono.' }));
     expect(datosDe(await gestora(d, 'memoria_cliente', { cliente: 'pablo-r' })).notas.map((n: any) => n.texto)).toContain('Prefiere el correo al teléfono.');
+  });
+});
+
+describe('semaforo_recompra: hasta cuándo una compra aplaza una pérdida (decisión 71, LIRPF art. 33.5 f y g)', () => {
+  it('Lucía, el 13/12: el oro en rojo hasta el 15/12, el Euro Gov en ámbar y el S&P 500 ya aplazado', async () => {
+    const r = await llamar('lucia-m', 'semaforo_recompra', {}, { hoy: '2026-12-13' });
+    const d = ok(r).datos as { productos: { isin: string; color: string; ventas: Record<string, unknown>[]; siVendeUnaParte?: Record<string, unknown> }[]; enRojo: number };
+    expect(d.productos.map((p) => [p.isin, p.color])).toEqual([['DE000A0S9GB0', 'rojo'], ['IE0007472115', 'ambar'], ['IE0032620787', 'verde']]);
+    expect(d.productos[0]!.ventas[0]).toMatchObject({ fecha: '2026-10-15', hasta: '2026-12-15', libreDesde: '2026-12-16', abierta: true, perdida: '43.42', enJuego: '43.42', quedan: '2' });
+    expect(d.productos[2]!.ventas[0]).toMatchObject({ abierta: false, yaAplazada: '8.07' });
+    expect(d.productos[1]!.siVendeUnaParte).toMatchObject({ latente: '122.22', plazo: 'un año' });
+    // Cada cifra cita las filas de la venta y el artículo.
+    const c = cifra(r, 'recompra.lucia.DE000A0S9GB0.72.en_juego');
+    expect(c.evidencias.some((e) => e.tipo === 'excel' && e.filas.includes(72))).toBe(true);
+    expect(c.evidencias.some((e) => e.tipo === 'norma' && /33\.5\.f/.test(e.texto))).toBe(true);
+  });
+
+  it('pasado el plazo, el oro vuelve a verde; una compra concreta dice cuánto aplazaría', async () => {
+    const despues = ok(await llamar('lucia-m', 'semaforo_recompra', {}, { hoy: '2026-12-16' })).datos as { enRojo: number };
+    expect(despues.enRojo).toBe(0);
+    const r = await llamar('lucia-m', 'semaforo_recompra', { producto: 'xetra-gold', importe: 100000 }, { hoy: '2026-12-13' });
+    const d = ok(r).datos as { productos: { ventas: { siCompra: { aplazaria: string; todo: boolean } }[] }[] };
+    expect(d.productos).toHaveLength(1);
+    expect(d.productos[0]!.ventas[0]!.siCompra).toMatchObject({ aplazaria: '43.42', todo: true });
+  });
+
+  it('sin fiscalidad no existe; sin movimientos (Cliente B), tampoco', async () => {
+    expect((await llamar('lucia-m', 'semaforo_recompra', {}, { controles: { pausado: false, proponer: true, fiscalidad: false, eventos: true } })).ok).toBe(false);
+    const b = (await datos.cliente('cliente-b'))!;
+    expect(catalogo(b).map((h) => h.nombre)).not.toContain('semaforo_recompra');
   });
 });

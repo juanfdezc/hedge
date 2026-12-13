@@ -16,6 +16,7 @@ import { apuntarObjetivo, objetivos, olvidarObjetivo } from './memoria';
 import { queSignifica } from './glosario';
 import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamientoFondos } from './fondos';
 import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
+import { semaforoRecompra } from './recompra';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from './tipos';
@@ -26,6 +27,8 @@ export const HERRAMIENTAS: HerramientaAlguna[] = [
   fichaProducto, compararProductos, costesCartera, huecosGestor, pedirCita, periodo, informeDelBanco, escenariosBanco, borradorRenta, cierreFiscal,
   objetivos, apuntarObjetivo, olvidarObjetivo, queSignifica, analizarFondo, estiloFondo, buscarEnFondo,
   fondoFrenteIndice, solapamientoFondos, rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo,
+  // Decisión 71 en adelante.
+  semaforoRecompra,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };

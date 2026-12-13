@@ -18,6 +18,7 @@ import { compromisosDelCliente, memoriaDe } from './memoria';
 import { glosarioDe } from './glosario';
 import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamientoFondos } from './fondos';
 import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
+import { semaforoRecompra } from './recompra';
 import { dudasRecientes } from './dudas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
@@ -105,6 +106,8 @@ const rentaCliente = envolver(borradorRenta);
 const cierreCliente = envolver(cierreFiscal);
 /** Datos de fuera y en el tiempo (decisión 67), de un cliente. */
 const DE_FUERA = [rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo].map(envolver);
+/** Decisión 71 en adelante: lo nuevo del cliente que también sirve a la gestora, con el cliente como un campo más. */
+const DESPUES = [semaforoRecompra].map(envolver);
 
 const misClientes = herramienta({
   nombre: 'mis_clientes',
@@ -906,7 +909,7 @@ const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo, fondoFrenteIndice, so
   },
 }));
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA, ...DESPUES];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

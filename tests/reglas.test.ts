@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, n2, procesarMovimientos, resumenFiscal, sumarMeses,
+  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, lotesRecientes, n2, perdidaQueAplaza, procesarMovimientos, resumenFiscal, sumarMeses,
+  ventanasRecompra,
 } from '../src/motor';
 
 const productos: Record<string, Producto> = {
@@ -82,6 +83,64 @@ describe('Regla de recompra (LIRPF art. 33.5 f y g)', () => {
     expect(n2(segunda!.resultado)).toBe(10);
     expect(n2(segunda!.perdidaLiberada)).toBe(-20);
     expect(n2(resumenFiscal(st, 2026).saldo)).toBe(-10);
+  });
+});
+
+describe('Semáforo de recompra: hasta cuándo una compra aplaza una pérdida (LIRPF art. 33.5 f y g)', () => {
+  const base = [
+    mov('2026-01-01', 'Ingreso', null),
+    mov('2026-01-10', 'Compra', 'ETF', 10, 10),
+    mov('2026-03-15', 'Venta', 'ETF', 10, 8), // −20 €, cotiza: 2 meses
+  ];
+
+  it('valor cotizado: en rojo hasta dos meses después de la venta, el último día incluido', () => {
+    const st = procesarMovimientos(base, productos);
+    const [v] = ventanasRecompra(st, productos, '2026-05-15');
+    expect(v).toMatchObject({ isin: 'ETF', fechaVenta: '2026-03-15', meses: 2, hasta: '2026-05-15', libreDesde: '2026-05-16', abierta: true });
+    expect(n2(v!.enJuego)).toBe(-20);
+    expect(n2(v!.unidadesEnJuego)).toBe(10);
+    // Comprar 4 de las 10 aplaza 8 €: lo mismo que calcula el motor cuando la compra existe (el test de arriba).
+    expect(n2(perdidaQueAplaza(v!, 4))).toBe(-8);
+    expect(n2(perdidaQueAplaza(v!, 50))).toBe(-20);
+    // Al día siguiente del plazo, verde.
+    const [despues] = ventanasRecompra(st, productos, '2026-05-16');
+    expect(despues!.abierta).toBe(false);
+    expect(n2(perdidaQueAplaza(despues!, 4))).toBe(0);
+  });
+
+  it('lo que ya se recompró no vuelve a estar en juego', () => {
+    const st = procesarMovimientos([...base, mov('2026-04-01', 'Compra', 'ETF', 4, 8)], productos);
+    const [v] = ventanasRecompra(st, productos, '2026-04-02');
+    expect(n2(v!.yaAplazada)).toBe(-8);
+    expect(n2(v!.enJuego)).toBe(-12);
+    expect(n2(v!.unidadesEnJuego)).toBe(6);
+    expect(v!.abierta).toBe(true);
+  });
+
+  it('fondo (no cotiza): el plazo es de un año; una ganancia no abre ninguna ventana', () => {
+    const st = procesarMovimientos([
+      mov('2026-01-01', 'Ingreso', null),
+      mov('2026-01-10', 'Compra', 'FON', 10, 10),
+      mov('2026-03-15', 'Venta', 'FON', 10, 8),
+      mov('2026-01-11', 'Compra', 'ETF', 10, 10),
+      mov('2026-03-16', 'Venta', 'ETF', 10, 12),
+    ], productos);
+    const vs = ventanasRecompra(st, productos, '2026-12-01');
+    expect(vs.map((v) => [v.isin, v.meses, v.hasta, v.abierta])).toEqual([['FON', 12, '2027-03-15', true]]);
+  });
+
+  it('lo comprado dentro del plazo: si se vende una parte con pérdidas, las recientes que quedan la aplazan', () => {
+    const st = procesarMovimientos([
+      mov('2026-01-01', 'Ingreso', null),
+      mov('2025-11-01', 'Compra', 'ETF', 10, 10),
+      mov('2026-02-20', 'Compra', 'ETF', 5, 9),
+    ], productos);
+    const [l] = lotesRecientes(st, productos, '2026-03-15');
+    expect(l).toMatchObject({ isin: 'ETF', meses: 2, hasta: '2026-04-20', libreDesde: '2026-04-21' });
+    expect(n2(l!.recientes)).toBe(5);
+    expect(n2(l!.unidades)).toBe(15);
+    // Pasados los dos meses de la última compra, ya no hay nada reciente.
+    expect(lotesRecientes(st, productos, '2026-04-21')).toEqual([]);
   });
 });
 

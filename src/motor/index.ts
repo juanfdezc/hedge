@@ -10,3 +10,4 @@ export * from './periodo';
 export * from './objetivos';
 export * from './twr';
 export * from './real';
+export * from './recompra';

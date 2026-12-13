@@ -98,7 +98,7 @@ describe('buscar_informes para la gestora', () => {
   it('la misma búsqueda, sin cliente, al final de su catálogo', async () => {
     const r = ok(await ejecutarHerramientaGestor('buscar_informes', { consulta: 'yen Japón' }, ctx()));
     expect((r.datos.resultados as { pagina: number }[]).length).toBeGreaterThan(0);
-    expect(catalogoGestor().map((h) => h.nombre).slice(-27, -9)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco', 'escenarios_banco', 'vigia_senales', 'borrador_renta', 'cierre_fiscal', 'memoria_cliente', 'mis_compromisos', 'apuntar_nota', 'mi_semana']);
+    expect(catalogoGestor().map((h) => h.nombre).filter((n) => !['semaforo_recompra', 'antes_de_firmar', 'vigias', 'apuntar_vigia', 'quitar_vigia', 'acta_reunion', 'cerrar_reunion', 'todas_mis_entidades'].includes(n)).slice(-27, -9)).toEqual(['buscar_informes', 'a_quien_llamar', 'preparar_reunion', 'plan_al_modelo', 'clientes_para_producto', 'ficha_producto', 'comparar_productos', 'costes_cartera', 'mis_citas', 'informe_del_banco', 'escenarios_banco', 'vigia_senales', 'borrador_renta', 'cierre_fiscal', 'memoria_cliente', 'mis_compromisos', 'apuntar_nota', 'mi_semana']);
   });
 });
 

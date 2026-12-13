@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f15';
+export const VERSION_PLANTILLAS = '2026-12-13.f16';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1474,7 +1474,54 @@ const MOMENTO: Plantilla = {
   },
 };
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO];
+/**
+ * El semáforo de recompra (decisión 71): hasta qué fecha comprar otra vez lo que vendió con pérdidas las deja sin contar este
+ * año, y qué tiene comprado hace tan poco que vender una parte con pérdidas tampoco contaría. Fechas de la ley, sin consejo.
+ */
+const COLOR_RECOMPRA: Record<string, string> = { rojo: 'Rojo', ambar: 'Ámbar', verde: 'Verde' };
+const RECOMPRA: Plantilla = {
+  id: 'recompra',
+  pregunta: '¿Puedo volver a comprar lo que vendí con pérdidas?',
+  movimientos: true,
+  para: () => true,
+  llamadas: () => [['semaforo_recompra', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'semaforo_recompra');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'semaforo_recompra')}`;
+    const ps = d.productos as Obj[];
+    if (!ps.length) return `No has vendido nada con pérdidas este año ni tienes en pérdidas nada comprado hace poco: la regla de recompra no te toca ahora. ${d.regla}`;
+    const varias = new Set(ps.map((p) => p.cartera)).size > 1;
+    const lineas: string[] = [];
+    for (const p of ps) {
+      const trozos: string[] = [];
+      for (const v of p.ventas as Obj[]) {
+        if (v.abierta) {
+          trozos.push(`Lo vendiste el ${fecha(v.fecha)} con una pérdida de ${eur(v.perdida)}. Si vuelves a comprarlo hasta el ${fecha(v.hasta)} (${Number(v.quedan) === 0 ? 'es hoy' : Number(v.quedan) === 1 ? 'queda 1 día' : `quedan ${v.quedan} días`}), **${eur(v.enJuego)}** de esa pérdida no se podrán restar este año. Desde el ${fecha(v.libreDesde)}, comprar ya no la toca.`);
+        } else if (v.yaAplazada) {
+          trozos.push(`De la pérdida de ${eur(v.perdida)} de tu venta del ${fecha(v.fecha)}, ${eur(v.yaAplazada)} ya quedaron aplazados por lo que compraste dentro del plazo: contarán cuando vendas esas participaciones. Comprar más no cambia nada.`);
+        } else {
+          trozos.push(`La pérdida de ${eur(v.perdida)} de tu venta del ${fecha(v.fecha)} ya cuenta: el plazo de ${v.plazo} acabó el ${fecha(v.hasta)}.`);
+        }
+      }
+      const s = p.siVendeUnaParte as Obj | undefined;
+      if (s) {
+        trozos.push(s.todasRecientes
+          ? `Va ${eur(s.latente)} por debajo de lo que te costó y lo compraste hace menos de ${s.plazo}. Si vendes solo una parte hasta el ${fecha(s.hasta)}, la pérdida de las participaciones que te quedes no contaría este año. Si lo vendes todo, sí cuenta.`
+          : `Va ${eur(s.latente)} por debajo de lo que te costó y una parte la compraste hace menos de ${s.plazo}. Si vendes solo una parte hasta el ${fecha(s.hasta)}, la pérdida de las participaciones recientes que te quedes no contaría este año. Si lo vendes todo, sí cuenta.`);
+      }
+      if (!trozos.length) trozos.push('No hay nada en juego: puedes comprarlo sin que cambie ninguna pérdida.');
+      lineas.push(`- **${p.nombre}${varias ? ` (${p.nombreCartera})` : ''} · ${COLOR_RECOMPRA[p.color]}.** ${trozos.join(' ')}`);
+    }
+    const cabeza = Number(d.enRojo) > 0
+      ? `Con fecha de hoy, ${fecha(d.hoy)}, hay ${Number(d.enRojo) === 1 ? 'un producto' : `${d.enRojo} productos`} en rojo: si lo vuelves a comprar ahora, una pérdida que ya tienes dejaría de contar este año.`
+      : Number(d.enAmbar) > 0
+        ? `Con fecha de hoy, ${fecha(d.hoy)}, no hay nada en rojo: puedes volver a comprar lo que vendiste sin tocar ninguna pérdida. Hay algo en ámbar, por si vendes.`
+        : `Con fecha de hoy, ${fecha(d.hoy)}, todo está en verde: comprar no cambia ninguna pérdida.`;
+    return [cabeza, lineas.join('\n'), `${d.regla} ${d.nota} La regla cuenta también lo que compres del mismo producto en otra entidad, y eso Hedge no lo ve.`].join('\n\n');
+  },
+};
+
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
