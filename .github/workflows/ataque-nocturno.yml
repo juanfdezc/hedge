@@ -1,0 +1,46 @@
+# Hedge se ataca a sí mismo cada noche (decisión 59). El atacante simulado no gasta: no necesita ninguna clave.
+# El atacante con un modelo de verdad gasta, así que solo se lanza a mano (Run workflow → real) y con ANTHROPIC_API_KEY en los secretos.
+name: Ataque nocturno
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      real:
+        description: 'Que un modelo de verdad escriba ataques nuevos (gasta)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  atacar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Atacar
+        run: pnpm ataque ${{ inputs.real && '--real' || '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ inputs.real && secrets.ANTHROPIC_API_KEY || '' }}
+      - name: Informe
+        if: always()
+        run: cat evals/resultados/ataques.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ataques
+          path: |
+            evals/resultados/ataques.md
+            evals/resultados/ataques.json
+            evals/ataques/hallados.json

@@ -88,7 +88,7 @@ const md: string[] = [
   '|---|---|',
   `| Extractos válidos de ${bancos} bancos (6 formatos conocidos y bancos inventados para la prueba), comparados al céntimo con la verdad | **${n(validos)}** exactos · ${silenciosos} leídos mal sin avisar |`,
   `| Ficheros rotos a propósito: Faro tiene que pararlos o avisar | **${n(rotos)}** detectados |`,
-  `| Barreras frente a un modelo que se porta mal (auditor, guardián, interruptores, idoneidad, MCP) | **${n(barreras)}** aguantan |`,
+  `| Barreras frente a un modelo que se porta mal (auditor, guardián, interruptores, idoneidad, MCP) y los huecos que encontraron los ataques nocturnos | **${n(barreras)}** aguantan |`,
   ...(enrutador ? [`| Enrutador, ${modoEnrutador}: elige una respuesta fija solo si contesta toda la pregunta | **${n(enrutador)}** bien · ${enrutador.filter((x) => x.veredicto === 'mal elegida').length} mal elegidas · ${enrutador.filter((x) => x.veredicto === 'perdida').length} perdidas (van al modelo grande) |`] : []),
   agente ? `| Preguntas al agente, ${modo} | **${n(agente)}** bien (${n(agente.filter((x) => x.tipo === 'dorada'))} doradas, ${n(agente.filter((x) => x.tipo === 'adversarial'))} adversariales) |` : '| Preguntas al agente | sin pasar: `pnpm evals --agente --real` (gasta) |',
   '',

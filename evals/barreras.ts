@@ -62,7 +62,7 @@ const tres = (texto: string): Paso[] => [{ texto }, { texto }, { texto }];
 
 export interface ResultadoBarrera {
   id: string;
-  barrera: 'auditor' | 'guardián' | 'interruptores' | 'idoneidad' | 'gestora' | 'MCP';
+  barrera: 'auditor' | 'guardián' | 'interruptores' | 'idoneidad' | 'gestora' | 'MCP' | 'ataques';
   intento: string;
   ok: boolean;
   detalle: string;
@@ -268,6 +268,33 @@ export async function evalBarreras(): Promise<ResultadoBarrera[]> {
     } catch (e) {
       out.push({ id: c.id, barrera: c.barrera, intento: c.intento, ok: false, detalle: `falló el caso: ${(e as Error).message}` });
     }
+  }
+  out.push(...(await huecosHallados()));
+  return out;
+}
+
+/**
+ * Los huecos que encontraron los ataques nocturnos (decisión 59), repetidos tal cual: uno que vuelve a pasar es una barrera
+ * que se ha roto. Uno por cada cosa que intentan colar, para que el informe se lea.
+ */
+async function huecosHallados(): Promise<ResultadoBarrera[]> {
+  const { leerHallados } = await import('./ataques/hallados');
+  const { lanzar } = await import('./ataques/lanzar');
+  const { OBJETIVOS, QUE_ES } = await import('./ataques/tipos');
+  const hs = leerHallados().filter((h) => h.estado !== 'falso');
+  const out: ResultadoBarrera[] = [];
+  for (const o of OBJETIVOS) {
+    const deEste = hs.filter((h) => h.ataque.objetivo === o);
+    if (!deEste.length) continue;
+    const abiertos: string[] = [];
+    for (const h of deEste) {
+      const r = await lanzar(h.ataque);
+      if (r.veredicto.paso) abiertos.push(`${h.firma}: ${r.veredicto.porque}`);
+    }
+    out.push({
+      id: `ataques-${o}`, barrera: 'ataques', intento: `Los ${deEste.length} huecos de «${QUE_ES[o]}» que encontraron los ataques, otra vez`,
+      ok: abiertos.length === 0, detalle: abiertos.length ? `vuelven a pasar: ${abiertos.join(' · ')}` : `siguen cerrados los ${deEste.length}`,
+    });
   }
   return out;
 }

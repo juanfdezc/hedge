@@ -28,7 +28,8 @@
     "fuentes": "tsx scripts/fuentes.ts",
     "evals": "tsx evals/ejecutar.ts",
     "informe": "tsx scripts/informe.ts",
-    "recibo": "tsx scripts/comprobar-recibo.ts"
+    "recibo": "tsx scripts/comprobar-recibo.ts",
+    "ataque": "tsx evals/ataque.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
