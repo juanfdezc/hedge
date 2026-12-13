@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FONDOS_INVENTADOS, kidEspanol, noEsUnFondo, PROPUESTA_LUCIA, propuestaBanco } from '../evals/kids';
-import { nuevaConversacion, plantillaValida, reconocerPregunta, responderPlantilla } from '../src/agente';
+import { comprobarRecibo, nuevaConversacion, plantillaValida, reconocerPregunta, rehacerFija, responderPlantilla } from '../src/agente';
 import { catalogo, DatosLocales, ejecutarHerramienta, type ResultadoHerramienta } from '../src/herramientas';
 import { leerDocumentoFondo, leerPropuesta } from '../src/ingesta';
 
@@ -150,6 +150,10 @@ describe('la respuesta fija `firmar:<id>`: sin modelo y sin decir si firmar', ()
     expect(r.texto).toMatch(/Preguntas que puedes hacerle a tu banco antes de firmar/);
     expect(r.texto).not.toMatch(/te recomiendo|deberías|te conviene|no firmes|firma hoy/i);
     expect(r.traza.uso).toMatchObject({ entrada: 0, salida: 0 });
+    // Y se puede repetir: las mismas consultas, las mismas cifras y el mismo texto (decisión 57), también desde un sello.
+    const c = await comprobarRecibo(r.recibo!, datos, rehacerFija(datos));
+    expect(c, c.resumen).toMatchObject({ ok: true, texto: 'igual' });
+    expect(r.texto).toMatch(/476,76 € \(de los 500,00 € propuestos: se compra por participaciones enteras\)/);
   });
 
   it('escrito con sus palabras llega a la última propuesta; sin ninguna subida, dice cómo subirla', async () => {

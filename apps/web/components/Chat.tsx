@@ -180,7 +180,7 @@ function CompartirConSello({ recibo }: { recibo: string }) {
   };
   if (e && typeof e === 'object' && 'url' in e) {
     return (
-      <div className="sello-chat entra" role="status">
+      <div className="sello-chat entra" role="status" ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
         <span className="sello-chat-texto">Enlace con sello: quien lo abra verá solo esta respuesta, con sus fuentes. Dura 30 días.</span>
         <span className="sello-chat-fila">
           <a className="mono" href={e.url} target="_blank" rel="noreferrer">{e.url.replace(/^https?:\/\//, '')}</a>

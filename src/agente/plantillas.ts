@@ -1563,7 +1563,7 @@ function textoFirmar(d: Obj): string {
   partes.push(prop.dichaPorElCliente
     ? '**Lo que te proponen**, con tus datos:'
     : `**Lo que te propone tu banco** («${prop.fichero}»${prop.fecha ? `, del ${fecha(prop.fecha)}` : ''}), con tus datos a ${fecha(d.fechaDatos)}:`);
-  partes.push(tabla(['Operación', 'Producto', 'Importe'], (d.operaciones as Obj[]).map((o) => [o.operacion, o.destino ? `${o.producto} → ${o.destino}` : o.producto, o.importe ? eur(o.importe) : '—']), [2]));
+  partes.push(tabla(['Operación', 'Producto', 'Importe'], (d.operaciones as Obj[]).map((o) => [o.operacion, o.destino ? `${o.producto} → ${o.destino}` : o.producto, o.importe ? `${eur(o.importe)}${o.propuesto ? ` (de los ${eur(o.propuesto)} propuestos: se compra por participaciones enteras)` : ''}` : '—']), [2]));
 
   // 1. Lo que cuesta.
   const c = d.costes as Obj;

@@ -366,6 +366,9 @@ export const antesDeFirmar = definir({
           operacion: VERBO[o.tipo], producto: p.nombre, isin: p.isin, ...(destino ? { destino: destino.nombre } : {}),
           importe: (o.tipo === 'vender' ? detalle[i]!.valorTransmision : o.tipo === 'traspasar' ? detalle[i]!.importe : detalle[i]!.invertido) ?? null,
           ...(o.con_dinero_nuevo ? { conDineroNuevo: true } : {}),
+          // Un ETF o una acción se compran por participaciones enteras: lo invertido puede quedar por debajo de lo propuesto.
+          ...(o.tipo === 'comprar' && o.importe && detalle[i]!.invertido && !D(o.importe).eq(detalle[i]!.invertido!)
+            ? { propuesto: r.eur(`op${i + 1}.propuesto`, `Importe propuesto para ${p.nombre}`, o.importe, evProp(o)) } : {}),
         })),
         costes, impuestos, cartera: perfil, sePisa, recompra,
         efectivoDespues: total.efectivoFinal,
