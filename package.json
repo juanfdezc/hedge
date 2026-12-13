@@ -27,7 +27,8 @@
     "corpus": "tsx scripts/corpus.ts",
     "fuentes": "tsx scripts/fuentes.ts",
     "evals": "tsx evals/ejecutar.ts",
-    "informe": "tsx scripts/informe.ts"
+    "informe": "tsx scripts/informe.ts",
+    "recibo": "tsx scripts/comprobar-recibo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
