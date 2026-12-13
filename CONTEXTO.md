@@ -399,6 +399,7 @@ Decisión §49.
 - `components/Mascota.tsx`: `Mascota` (quieto, piensa, dormido), `DefinicionesMarca` (degradados, en el layout) y `Marca` (logotipo). El PDF dibuja el mismo seto (`seto()` en `src/informe/pdf.ts`).
 - Portada en `/`: `components/landing/Portada.tsx` con `contenido.ts` y `landing.css`, generados por `python3 scripts/portada-desde-lienzo.py` desde `docs/diseno/portada.dc.html` (el lienzo aprobado). No se editan a mano.
 - Lienzo del diseño: https://claude.ai/artifact/AcQdiJmZyg6LpxEQaZ8AVL
+- El fondo del inicio (13/12) desliza empresas con su código de bolsa, fondos e índices, sin logos: son marcas de otros y parecería que respaldan a Hedge. Algunos nombres se encienden con el color del tema.
 
 ## 7t. El informe del banco, entero (paso 5r, hecho)
 

@@ -57,9 +57,14 @@ a{color:inherit}
 @keyframes hzchis{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.hz *{animation:none!important}}
 .datos{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-around;padding:90px 0 120px;font:15px 'Geist Mono',monospace;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 70%,transparent)}
-.datos .fila{display:flex;width:max-content;white-space:nowrap;gap:42px;animation:fluye var(--v,90s) linear infinite}
+.datos .fila{display:flex;align-items:center;width:max-content;white-space:nowrap;gap:42px;animation:fluye var(--v,90s) linear infinite}
 .datos .fila.al{animation-direction:reverse}
-.datos .ok{display:inline-flex;width:auto;height:auto;border-radius:6px;padding:1px 8px;font:inherit;font-weight:500}
+.datos .emp{display:inline-flex;align-items:baseline;gap:8px;font:600 15px 'Hind Madurai',sans-serif;letter-spacing:-.01em}
+.datos .emp i{font:500 11px 'Geist Mono',monospace;font-style:normal;opacity:.75}
+.datos .idx{display:inline-flex;align-items:center;gap:6px}
+.datos .brilla{animation:brilla 11s ease-in-out infinite}
+@keyframes brilla{0%,62%,100%{color:var(--base)}72%,84%{color:var(--acento)}}
+@media (prefers-reduced-motion:reduce){.datos .fila,.datos .brilla{animation:none}}
 @keyframes fluye{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .seto .b{transform-box:fill-box;transform-origin:50% 100%;animation:hzresp 4.4s ease-in-out infinite}
 .tel2{width:390px;height:844px;border-radius:44px;background:#f6f6fa;color:#0e1020;box-shadow:0 0 0 10px #050608,0 40px 80px rgba(0,0,0,.45);overflow:hidden;display:flex;flex-direction:column;text-align:left}
@@ -122,7 +127,7 @@ a{color:inherit}
 <div class="blob" style="width:620px;height:620px;left:-120px;top:-180px;background:{{ t.b1 }};animation:deriva 16s ease-in-out infinite"></div>
 <div class="blob" style="width:560px;height:560px;right:-80px;top:-120px;background:{{ t.b2 }};animation:deriva2 18s ease-in-out infinite"></div>
 <div class="blob" style="width:520px;height:520px;left:420px;top:260px;background:{{ t.b3 }};opacity:.18;animation:deriva 20s ease-in-out infinite"></div>
-<div class="datos" style="color:{{ t.dato }}"><sc-for list="{{ datos }}" as="r" hint-placeholder-count="14"><sc-if value="{{ r.ida }}" hint-placeholder-val="{{ true }}"><div class="fila" style="--v:{{ r.v }}"><sc-for list="{{ r.t }}" as="x" hint-placeholder-count="20"><sc-if value="{{ x.ok }}" hint-placeholder-val="{{ false }}"><span class="ok" style="background:{{ t.okFondo }};color:{{ t.accSobreOscuro }}">✓&nbsp;{{ x.txt }}</span></sc-if><sc-if value="{{ x.no }}" hint-placeholder-val="{{ true }}"><span>{{ x.txt }}</span></sc-if></sc-for></div></sc-if><sc-if value="{{ r.vuelta }}" hint-placeholder-val="{{ false }}"><div class="fila al" style="--v:{{ r.v }}"><sc-for list="{{ r.t }}" as="x" hint-placeholder-count="20"><sc-if value="{{ x.ok }}" hint-placeholder-val="{{ false }}"><span class="ok" style="background:{{ t.okFondo }};color:{{ t.accSobreOscuro }}">✓&nbsp;{{ x.txt }}</span></sc-if><sc-if value="{{ x.no }}" hint-placeholder-val="{{ true }}"><span>{{ x.txt }}</span></sc-if></sc-for></div></sc-if></sc-for></div>
+<div class="datos" style="color:{{ t.dato }};--base:{{ t.dato }};--acento:{{ t.accSobreOscuro }}"><sc-for list="{{ datos }}" as="r" hint-placeholder-count="14"><sc-if value="{{ r.ida }}" hint-placeholder-val="{{ true }}"><div class="fila" style="--v:{{ r.v }}"><sc-for list="{{ r.t }}" as="x" hint-placeholder-count="20"><sc-if value="{{ x.e }}" hint-placeholder-val="{{ false }}"><span class="emp {{ x.cls }}" style="animation-delay:{{ x.d }}">{{ x.txt }}<i>{{ x.tk }}</i></span></sc-if><sc-if value="{{ x.i }}" hint-placeholder-val="{{ false }}"><span class="idx {{ x.cls }}" style="animation-delay:{{ x.d }}"><svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 10l4-4 3 3 7-7"/></svg>{{ x.txt }}</span></sc-if><sc-if value="{{ x.f }}" hint-placeholder-val="{{ true }}"><span class="{{ x.cls }}" style="animation-delay:{{ x.d }}">{{ x.txt }}</span></sc-if></sc-for></div></sc-if><sc-if value="{{ r.vuelta }}" hint-placeholder-val="{{ false }}"><div class="fila al" style="--v:{{ r.v }}"><sc-for list="{{ r.t }}" as="x" hint-placeholder-count="20"><sc-if value="{{ x.e }}" hint-placeholder-val="{{ false }}"><span class="emp {{ x.cls }}" style="animation-delay:{{ x.d }}">{{ x.txt }}<i>{{ x.tk }}</i></span></sc-if><sc-if value="{{ x.i }}" hint-placeholder-val="{{ false }}"><span class="idx {{ x.cls }}" style="animation-delay:{{ x.d }}"><svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 10l4-4 3 3 7-7"/></svg>{{ x.txt }}</span></sc-if><sc-if value="{{ x.f }}" hint-placeholder-val="{{ true }}"><span class="{{ x.cls }}" style="animation-delay:{{ x.d }}">{{ x.txt }}</span></sc-if></sc-for></div></sc-if></sc-for></div>
 <div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(ellipse 48% 42% at 26% 50%,{{ t.velo }} 35%,transparent 100%)"></div>
 </div>
 
@@ -523,13 +528,19 @@ const T = [
 { nombre: 'Verde', color: '#19a974', fondo: '#f5f8f6', acc: '#0b8457', accOsc: '#0a6b47', accClaro: '#e3f6ec', sobreAcc: '#fff', accSobreOscuro: '#5fe0a8', sombraAcc: 'rgba(25,169,116,.4)', grad: 'linear-gradient(110deg,#19a974,#0b8457 50%,#0a7fa8)', gradOscuro: 'linear-gradient(110deg,#c8f7e1,#3fd39a 45%,#5fd2f5)', b1: 'rgba(63,211,154,.32)', b2: 'rgba(10,143,190,.38)', b3: 'rgba(200,247,225,.5)', hero: '#06140e', heroTexto: '#b9cdc3', dato: 'rgba(200,247,225,.13)', okFondo: 'rgba(63,211,154,.16)', hid: 'hg-verde', velo: 'rgba(6,20,14,.9)', s1: '#0a4a33', chispa: '#c8f7e1' },
 { nombre: 'Naranja', color: '#e88145', fondo: '#fff8f0', acc: '#e88145', accOsc: '#b4531f', accClaro: '#fff1e4', sobreAcc: '#1b120c', accSobreOscuro: '#ffac68', sombraAcc: 'rgba(232,129,69,.45)', grad: 'linear-gradient(110deg,#e88145,#c2410c 55%,#b95f44)', gradOscuro: 'linear-gradient(110deg,#fff1d6,#fdcd54 40%,#e88145)', b1: 'rgba(232,129,69,.34)', b2: 'rgba(253,205,84,.26)', b3: 'rgba(255,214,170,.5)', hero: '#150b05', heroTexto: '#d6c3b4', dato: 'rgba(255,214,170,.13)', okFondo: 'rgba(232,129,69,.2)', hid: 'hg-naranja', velo: 'rgba(21,11,5,.9)', s1: '#6b3216', chispa: '#fff1d6' }
 ];
-const D = ['Cobas Internacional','Inditex','ASML','Azvalor Internacional','Santander','LVMH','Magallanes European Equity','Iberdrola','SAP','Bestinver Internacional','BBVA','Nestlé','True Value','Telefónica','Novo Nordisk','Fundsmith Equity','Repsol','Siemens','Vanguard Global Stock Index','CaixaBank','TotalEnergies','iShares Core MSCI World','Ferrovial','L’Oréal','Carmignac Patrimoine','Amadeus','Airbus','Pictet Global Megatrend','Aena','Hermès','Seilern World Growth','Cellnex','Allianz','Fidelity World','Apple','Amundi MSCI Emerging Markets','Microsoft','Robeco BP Global Premium','Nvidia'];
-const OK = [];
+const FONDOS = ['Cobas Internacional','Azvalor Internacional','Magallanes European Equity','Bestinver Internacional','True Value','Fundsmith Equity','Vanguard Global Stock Index','iShares Core MSCI World','Carmignac Patrimoine','Pictet Global Megatrend','Seilern World Growth','Fidelity World','Amundi MSCI Emerging Markets','Robeco BP Global Premium'];
+const INDICES = ['MSCI World','S&P 500','Nasdaq 100','Euro Stoxx 50','Ibex 35','MSCI Emerging Markets','Stoxx Europe 600'];
+const EMPRESAS = [['Inditex','ITX'],['ASML','ASML'],['Santander','SAN'],['LVMH','MC'],['Iberdrola','IBE'],['SAP','SAP'],['BBVA','BBVA'],['Nestlé','NESN'],['Telefónica','TEF'],['Novo Nordisk','NOVO B'],['Repsol','REP'],['Siemens','SIE'],['CaixaBank','CABK'],['TotalEnergies','TTE'],['Ferrovial','FER'],['L’Oréal','OR'],['Amadeus','AMS'],['Airbus','AIR'],['Aena','AENA'],['Hermès','RMS'],['Cellnex','CLNX'],['Allianz','ALV'],['Apple','AAPL'],['Microsoft','MSFT'],['Nvidia','NVDA']];
+const TIPOS = ['e','f','e','i','e','f'];
 const datos = Array.from({ length: 14 }, (_, r) => {
-  const fila = Array.from({ length: 20 }, (_, k) => D[(r * 7 + k * 5) % D.length]);
-  const t = fila.concat(fila).map((txt, k) => ({ txt, ok: OK.includes(txt) && (k + r) % 3 === 0, no: !(OK.includes(txt) && (k + r) % 3 === 0) }));
+  const fila = Array.from({ length: 20 }, (_, k) => {
+    const tipo = TIPOS[(k + r) % TIPOS.length], n = r * 5 + k * 3, em = EMPRESAS[n % EMPRESAS.length];
+    return { e: tipo === 'e', i: tipo === 'i', f: tipo === 'f', txt: tipo === 'e' ? em[0] : tipo === 'i' ? INDICES[n % INDICES.length] : FONDOS[n % FONDOS.length], tk: tipo === 'e' ? em[1] : '' };
+  });
+  const t = fila.concat(fila).map((x, k) => ({ ...x, cls: (k * 7 + r * 3) % 9 === 0 ? 'brilla' : '', d: '-' + ((k * 13 + r * 7) % 11) + 's' }));
   return { t, ida: r % 2 === 0, vuelta: r % 2 === 1, v: (70 + (r * 13) % 60) + 's' };
 });
+
 const S = [
 { tag: 'RETAIL', titulo: 'Inviertes por tu cuenta', sub: 'Hedge dentro de la app de tu banco', d: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2', url: 'app de tu banco · Hedge' },
 { tag: 'BANCA PRIVADA', titulo: 'Tienes gestora', sub: 'Tus carteras y tu gestora, en una conversación', d: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7M22 21c0-3-1.5-5-4-5.6', url: 'hedge · Lucía M.' },

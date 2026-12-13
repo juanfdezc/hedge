@@ -28,12 +28,18 @@ def js_array(name):
     txt = re.sub(r"'((?:[^'\\]|\\.)*)'", lambda k: json.dumps(k.group(1)), txt)
     txt = re.sub(r",\s*([}\]])", r"\1", txt)
     return json.loads(txt)
-T = js_array('T'); D = js_array('D'); OK = js_array('OK'); S = js_array('S'); F = js_array('F'); FILAS = js_array('filas')
+T = js_array('T'); FONDOS = js_array('FONDOS'); INDICES = js_array('INDICES'); EMPRESAS = js_array('EMPRESAS'); TIPOS = js_array('TIPOS'); S = js_array('S'); F = js_array('F'); FILAS = js_array('filas')
 
+# el fondo del inicio: empresas con su código, fondos e índices (como en el lienzo)
+def pieza(r, k):
+    tipo, n = TIPOS[(k + r) % len(TIPOS)], r * 5 + k * 3
+    nombre, tk = EMPRESAS[n % len(EMPRESAS)]
+    txt = nombre if tipo == 'e' else INDICES[n % len(INDICES)] if tipo == 'i' else FONDOS[n % len(FONDOS)]
+    return {'e': tipo == 'e', 'i': tipo == 'i', 'f': tipo == 'f', 'txt': txt, 'tk': tk if tipo == 'e' else ''}
 datos = []
 for r in range(14):
-    fila = [D[(r * 7 + k * 5) % len(D)] for k in range(20)]
-    t = [{'txt': txt, 'ok': (txt in OK and (k + r) % 3 == 0), 'no': not (txt in OK and (k + r) % 3 == 0)} for k, txt in enumerate(fila + fila)]
+    fila = [pieza(r, k) for k in range(20)]
+    t = [{**x, 'cls': 'brilla' if (k * 7 + r * 3) % 9 == 0 else '', 'd': f'-{(k * 13 + r * 7) % 11}s'} for k, x in enumerate(fila + fila)]
     datos.append({'t': t, 'ida': r % 2 == 0, 'vuelta': r % 2 == 1, 'v': f'{70 + (r * 13) % 60}s'})
 
 class Marca:

@@ -52,9 +52,14 @@ html[data-tema="naranja"] .landing {--l-color:#e88145;--l-fondo:#fff8f0;--l-acc:
 @keyframes l-hzchis{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.landing .hz *{animation:none!important}}
 .landing .datos{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-around;padding:90px 0 120px;font:15px var(--fuente-mono),monospace;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 70%,transparent)}
-.landing .datos .fila{display:flex;width:max-content;white-space:nowrap;gap:42px;animation:l-fluye var(--v,90s) linear infinite}
+.landing .datos .fila{display:flex;align-items:center;width:max-content;white-space:nowrap;gap:42px;animation:l-fluye var(--v,90s) linear infinite}
 .landing .datos .fila.al{animation-direction:reverse}
-.landing .datos .ok{display:inline-flex;width:auto;height:auto;border-radius:6px;padding:1px 8px;font:inherit;font-weight:500}
+.landing .datos .emp{display:inline-flex;align-items:baseline;gap:8px;font:600 15px var(--fuente-texto),sans-serif;letter-spacing:-.01em}
+.landing .datos .emp i{font:500 11px var(--fuente-mono),monospace;font-style:normal;opacity:.75}
+.landing .datos .idx{display:inline-flex;align-items:center;gap:6px}
+.landing .datos .brilla{animation:l-brilla 11s ease-in-out infinite}
+@keyframes l-brilla{0%,62%,100%{color:var(--base)}72%,84%{color:var(--acento)}}
+@media (prefers-reduced-motion:reduce){.landing .datos .fila, .landing .datos .brilla{animation:none}}
 @keyframes l-fluye{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .landing .seto .b{transform-box:fill-box;transform-origin:50% 100%;animation:l-hzresp 4.4s ease-in-out infinite}
 .landing .tel2{width:390px;height:844px;border-radius:44px;background:#f6f6fa;color:#0e1020;box-shadow:0 0 0 10px #050608,0 40px 80px rgba(0,0,0,.45);overflow:hidden;display:flex;flex-direction:column;text-align:left}
