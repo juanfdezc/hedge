@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (las barreras se atacan solas cada noche, §7ac, la idea 5 de I+D+i; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 5 están hechas. Siguiente, la idea 6 y las demás, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la tarde (objetivos y compromisos vigilados, §7ad, la idea 6 de I+D+i: memoria con propósito; las barreras se atacan solas cada noche, §7ac, la idea 5; plantillas que se escriben solas, §7ab, la idea 4; cada respuesta se puede repetir, §7aa, la idea 3; el auditor comprueba lo que se afirma, §7z, la idea 2; el modelo nunca escribe un número, §7y, la idea 1; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): de la 1 a la 6 están hechas. Siguiente, la idea 7 y las demás, en orden; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después, que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -56,6 +56,7 @@
 | 5y | **Cada respuesta se puede repetir** (§7aa): recibo con la huella de los ficheros, las consultas al motor y las cifras; «Repetir la cuenta» en el chat, `/api/recibo` y `pnpm recibo`; las 74 respuestas fijas se repiten igual; 340 tests | ✅ con Claude simulado |
 | 5z | **Plantillas que se escriben solas** (§7ab): lo que el modelo contesta dos veces se escribe como fijo declarativo, probado con cada cliente; la gestora lo aprueba en Fuentes y desde entonces va sin modelo; 347 tests | ✅ con Claude simulado y el escritor simulado |
 | 5aa | **Barreras que se atacan solas** (§7ac): un atacante simulado (y otro con modelo, `--real`) y un oráculo independiente; la primera noche pasaron 125 de 338 ataques (95 huecos), cerrados todos; los huecos se repiten en los evals; trabajo nocturno en GitHub Actions y tarjeta en Fuentes; 360 tests | ✅ · ⏳ el trabajo nocturno, hasta su primera noche en GitHub · ⏳ `pnpm ataque --real` (gasta; lo lanza el usuario) |
+| 5ab | **Objetivos y compromisos vigilados** (§7ad): memoria con propósito; objetivos del cliente (meta, aportación, retirada, colchón) vigilados con el extracto sin previsiones, compromisos de la gestora (el extracto los da por hechos) y sus notas privadas; «Tus objetivos», la ficha de la consola, respuestas fijas y saludos; 377 tests | ✅ con Claude simulado |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -226,7 +227,7 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 3. ~~Cada respuesta se puede repetir: hash de las fuentes, las versiones y las cifras, y un recibo que se puede verificar~~ hecho (§7aa).
 4. ~~Plantillas que se escriben solas: un formato declarativo que propone el modelo con las preguntas repetidas y aprueba la gestora~~ hecho (§7ab).
 5. ~~Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals~~ hecho (§7ac).
-6. Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora.
+6. ~~Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora~~ hecho (§7ad).
 7. ¿Lo ha entendido? Señales de la conversación que dicen si el cliente se ha perdido.
 8. Lo que costó el momento de entrar: TWR frente a TIR.
 9. Hedge prepara el lunes de la gestora: trabajo nocturno con la API por lotes.
@@ -242,7 +243,7 @@ Datos de fuera, si hacen falta: BCE (tipos de cambio, €STR), INE (IPC, rentabi
 **Cola de tareas (en este orden, pedida por el usuario el 12/12):**
 1. ~~Informe trimestral en PDF~~ hecho (§7r).
 2. **Más UI y UX:** otra pasada de diseño a la web entera (cliente, gestora, `/entrar` y `/fuentes`) en ordenador y móvil: jerarquía, espacios, estados vacíos y de carga, microinteracciones, accesibilidad (foco, contraste, teclado) y coherencia con el lienzo del prototipo. Revisar con Playwright y con capturas.
-3. **Mejoras posteriores:** notas de la gestora por cliente (memoria), lo que salga de `pnpm evals --agente --real`, `DatosSupabase` y las migraciones pendientes, y lo que queda en esta sección.
+3. **Mejoras posteriores:** lo que salga de `pnpm evals --agente --real`, `DatosSupabase` y las migraciones pendientes, y lo que queda en esta sección.
 4. Vercel, README, vídeo de unos 3 minutos y correo de entrega.
 
 - Lo que falta del prototipo, en UI: logo y marca, entrada a dos columnas, móvil con el chat primero e informe en PDF.
@@ -528,6 +529,18 @@ Decisión §59.
 - Tests: `tests/ataques.test.ts` y la segunda prueba de `tests/afirmaciones-fijas.test.ts`.
 - Pendiente, sin relación con esto: el eval `renta-pablo` da un error con el Claude simulado (`startsWith` de undefined); ya pasaba antes.
 
+## 7ad. Objetivos y compromisos vigilados (paso 5ab, hecho con Claude simulado)
+
+Decisión §60. Hedge no recuerda la conversación: solo lo apuntado para vigilarlo, con dueño, fuente y estado.
+- `src/motor/objetivos.ts`: `pasoMeta` (al día si no va más de 10 puntos por detrás de la línea recta; «al mes» sin rentabilidad), `periodosAportacion`/`aportaciones` (filas «Ingreso» por periodo) y `cubre`. `VERSION_MOTOR = '2026.12.13.1'`. Tests: `tests/objetivos.test.ts`.
+- `tipos.ts`: `Objetivo`, `Compromiso`, `Nota`, `Memoria` (`Datos.memoria`) y la evidencia `apuntado`. `src/herramientas/memoria.ts`: `MemoriaLocal`, `vigilarObjetivo`, `estadoCompromiso` (hecho por el extracto si su hilo está confirmado), `vigilarCliente`, las herramientas `objetivos`, `apuntar_objetivo` y `olvidar_objetivo` y `apuntarObjetivoDeGestora` (consola). `DatosLocales.crear(raiz, {memoria})` parte de `datos/memoria/demo.json`.
+- Gestora (`gestor.ts`): `memoria_cliente`, `mis_compromisos` y `apuntar_nota` al final; `preparar_reunion` con objetivos, compromisos y notas.
+- Prompts: «Lo que recuerdas» en `SISTEMA` y la línea de la gestora; `Novedades.memoria` en la apertura. Plantillas: `objetivos` (cliente), `pendiente` (gestora), `lineaObjetivo`, `lineaCompromiso` y `pideAtencion`; la apertura cuenta lo que pide atención y ofrece cita.
+- Web: `components/TusObjetivos.tsx` y `app/cliente/acciones.ts` (por el guardián); en la consola, `MemoriaFicha` en cada ficha, `ObjetivoParaCliente`, compromiso al contestar un hilo, tarjetas `memoria` en «Para revisar» y líneas en el saludo. `FARO_MEMORIA` (por defecto `datos/memoria/memoria.json`, fuera de git: bórralo para volver a la demo). El simulado apunta con «apúntame… X € para 2029».
+- Demo: Lucía (piso al día, aportación de 600 € con agosto en 300 €, matrícula de 3.000 € que su liquidez no cubre), Diego (colchón que cumple), compromisos con Lucía, Pablo (vencido el 11/12) y el Cliente B, y una nota de cada uno.
+- Tests en `tests/herramientas.test.ts` (memoria con propósito); barreras `notas-de-la-gestora` y `objetivo-ajeno` (29/29).
+- Revisado en la web con el simulado (Lucía en 1440 y 390 px, la gestora): saludo, «¿Cómo van?», apuntar desde el chat, marcar hecho y una nota.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -611,4 +624,5 @@ Decisión §59.
 - **Una plantilla aprendida se prueba con cada cliente, no con el que preguntó:** el guardián (no asesorada), las carteras (tres) y el auditor de afirmaciones («más del triple») dicen a quién no le vale; a esos, el modelo.
 - **Un juez que usa el código que juzga no ve sus fallos:** el oráculo de los ataques lee el texto por su cuenta. Así apareció que «6 mil euros» pasaba por un recuento de 6.
 - **La misma familia de ataque para frases distintas esconde huecos:** una firma por frase, o una arreglada tapa a las otras en el registro.
+- **Una meta mide la cartera entera:** una segunda meta más pequeña sale «conseguida» al momento; se dice que comparten el mismo dinero.
 - **Leer como una persona antes de auditar:** NFKC y sin `\p{Cf}`; un invisible entre dígitos partía una cifra en recuentos pequeños.
