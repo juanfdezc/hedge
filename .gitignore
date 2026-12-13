@@ -14,4 +14,8 @@ next-env.d.ts
 
 # Evals con el Claude simulado: solo prueban el arnés
 evals/resultados/agente-simulado.*
+evals/resultados/enrutador-simulado.*
 .playwright-mcp/
+
+# Preguntas que Hedge aprende (cada instalación las suyas; en producción irán a Supabase)
+datos/frases/

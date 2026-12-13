@@ -88,7 +88,11 @@ export const APERTURA = '[Acabo de abrir Hedge. No he escrito nada todavía.]';
 export interface Novedades {
   /** ISO de la visita anterior, o null si es la primera. */
   ultimaVisita: string | null;
-  extractos: { fichero: string; cuando: string; movimientos: number; confirmaPropuesta: boolean }[];
+  extractos: {
+    fichero: string; cuando: string; movimientos: number; confirmaPropuesta: boolean;
+    /** Lo nuevo que trae, para contarlo sin modelo: sus carteras, la fecha del primer movimiento nuevo y sus filas. */
+    nuevos?: { carteras: string[]; desde: string; filas: number[] };
+  }[];
   /** Citas del calendario del banco en los próximos días (null si el gestor no deja avisar de eventos). */
   citas: number | null;
   dias: number;

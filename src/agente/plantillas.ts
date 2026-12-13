@@ -6,7 +6,8 @@ import {
 import { VERSION_MOTOR } from '../motor';
 import { auditar, enOrdenDelTexto } from './auditor';
 import { bloqueDe } from './graficos';
-import type { Conversacion, Evento, Opcion, Respuesta } from './bucle';
+import { type Conversacion, type Evento, type Opcion, rastroEnrutador, type Respuesta, type Via } from './bucle';
+import type { OpcionMenu, Ruta } from './enrutador';
 import { APERTURA, type Novedades } from './prompt';
 
 /**
@@ -15,7 +16,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f4';
+export const VERSION_PLANTILLAS = '2026-12-13.f5';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -975,6 +976,11 @@ const plantillaDeCliente = (id: string) => {
   return [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].find((x) => x.id === id);
 };
 
+/** Las respuestas fijas que valen para este cliente, con su pregunta: el menú del enrutador (las dinámicas, ficha y hora, no). */
+export function menuCliente(ficha: FichaCliente): OpcionMenu[] {
+  return [...PLANTILLAS_CLIENTE, ...OCULTAS_CLIENTE].filter((p) => sirve(p, ficha)).map((p) => ({ id: p.id, pregunta: p.pregunta }));
+}
+
 /** Los botones del chat del cliente, según el servicio y el tipo de cliente. Enviar una propuesta va al modelo: hay que confirmar qué quiere decir. */
 /** Lo de cada época del año va delante: antes del 31/12, lo que aún cuenta; de abril a junio, la Renta. */
 const DE_TEMPORADA: [meses: number[], plantilla: string][] = [[[11, 12], 'cierre_fiscal'], [[4, 5, 6], 'renta']];
@@ -993,6 +999,10 @@ export function sugerenciasCliente(ficha: FichaCliente, hoy?: string): Sugerenci
 /** Opciones comunes de un turno fijo. */
 interface OpcionesFijas {
   alEvento?: (e: Evento) => void;
+  /** Por dónde se llegó a la respuesta fija (botón, intención, pregunta aprendida o enrutador), para la traza. */
+  via?: Via;
+  /** Si la eligió el enrutador: su modelo, sus tokens y lo que dijo. */
+  ruta?: Ruta;
 }
 
 /** Un turno sin modelo: llama a las herramientas, redacta con la plantilla, audita y lo guarda en la historia como cualquier otro. */
@@ -1013,7 +1023,8 @@ async function turnoFijo(
   if (!t.apertura) conv.evidencias.usuario.push(t.pregunta);
   const traza: Respuesta['traza'] = {
     modelo: MODELO_PLANTILLA, versionPrompt: VERSION_PLANTILLAS, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
-    uso: { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0,
+    uso: { entrada: op.ruta?.uso.entrada ?? 0, salida: op.ruta?.uso.salida ?? 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0,
+    ...(op.via ? { via: op.via } : {}), ...(op.ruta ? { enrutador: rastroEnrutador(op.ruta) } : {}),
   };
   const rs: Resultados = new Map();
   for (const [i, [nombre, entrada]] of t.llamadas.entries()) {
@@ -1107,12 +1118,26 @@ export async function responderPlantilla(conv: Conversacion, id: string, op: Opc
  * «Mientras no mirabas», sin modelo: lo que ha pasado desde la última visita (extractos que ha mandado la entidad y lo que
  * viene en el calendario del banco), con las cifras de las herramientas. La aplicación decide si hay algo que contar.
  */
+/** Un movimiento del extracto en una línea clara: qué, de qué producto y cuánto. */
+const DICHO: Record<string, string> = {
+  Ingreso: 'Ingreso', Retirada: 'Retirada', Compra: 'Compra de', Venta: 'Venta de', 'Traspaso salida': 'Traspaso desde', 'Traspaso entrada': 'Traspaso hacia',
+  Dividendo: 'Dividendo de', Cupón: 'Cupón de', Interés: 'Intereses', Comisión: 'Comisión', Desdoblamiento: 'Desdoblamiento de', 'Posición inicial': 'Posición inicial en',
+};
+function lineaMovimiento(m: Obj): string {
+  const que = DICHO[m.tipo] ?? m.tipo;
+  const producto = m.isin && m.producto ? ` ${m.producto}` : '';
+  return `- ${fecha(m.fecha).slice(0, 5)}: ${que}${producto}, ${eur(String(m.importe).replace(/^-/, ''))}.`;
+}
+
 export async function responderApertura(conv: Conversacion, n: Novedades, op: OpcionesPlantilla): Promise<Respuesta> {
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}) };
   const ficha = await op.datos.cliente(op.cliente);
   const llamadas: [string, Record<string, unknown>][] = [];
   if (n.extractos.length || n.citas) llamadas.push(['resumen_cartera', {}]);
   if (n.citas) llamadas.push(['eventos', { dias: n.dias }]);
+  // Lo nuevo de cada extracto: sus movimientos, leídos con la misma herramienta que cualquier otra pregunta.
+  const nuevos = n.extractos.flatMap((e) => (e.nuevos ? e.nuevos.carteras.map((cartera) => ({ cartera, desde: e.nuevos!.desde, filas: new Set(e.nuevos!.filas) })) : []));
+  for (const x of nuevos) llamadas.push(['movimientos', { cartera: x.cartera, desde: x.desde }]);
   // Si su cartera se aleja del perfil y puede verlo, Faro le ofrece cómo volver: un «sí» lo calcula.
   const ofreceVolver = (rs: Resultados) => !!ok(rs, 'eventos')?.desvios?.length && !!ficha && plantillaValida('volver', ficha);
   return turnoFijo(conv, {
@@ -1123,6 +1148,11 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
       if (n.extractos.length) {
         const confirma = n.extractos.some((e) => e.confirmaPropuesta);
         partes.push(`**Tu banco ha mandado un extracto nuevo**${confirma ? ' y ya trae lo que le propusiste a tu gestor' : ''}.${r ? ` Con él, tu cartera vale ${eur(r.carteras[0].valor)} a ${fecha(r.carteras[0].fechaDatos)}.` : ''}`);
+        const lineas = nuevos.flatMap((x) => (ok(rs, `movimientos:${x.cartera}`)?.movimientos ?? []).filter((m: Obj) => x.filas.has(m.fila)));
+        if (lineas.length) {
+          const MAX = 6;
+          partes.push(`**Lo nuevo del extracto:**\n${lineas.slice(0, MAX).map(lineaMovimiento).join('\n')}${lineas.length > MAX ? `\n- Y ${lineas.length - MAX} movimientos más.` : ''}`);
+        }
       }
       const e = ok(rs, 'eventos');
       for (const d of e?.desvios ?? []) {
@@ -1343,12 +1373,22 @@ export function sugerenciasGestora(pendiente?: string, reunionCon?: { alias: str
   ];
 }
 
+/** La pregunta que contesta una respuesta fija (para enseñar lo aprendido a quien lo revisa). */
+export function preguntaFija(para: 'cliente' | 'gestora', id: string): string | null {
+  return (para === 'cliente' ? plantillaDeCliente(id)?.pregunta : plantillaGestora(id)?.pregunta) ?? null;
+}
+
+/** El menú del enrutador de la gestora: sus respuestas fijas (la reunión, que lleva un cliente, no). */
+export const menuGestora = (): OpcionMenu[] => PLANTILLAS_GESTORA.map((p) => ({ id: p.id, pregunta: p.pregunta }));
+
 export const plantillaGestora = (id: string) => {
   const r = /^reunion:([a-z0-9-]{1,40})$/.exec(id);
   return r ? reunion(r[1]!) : PLANTILLAS_GESTORA.find((p) => p.id === id) ?? null;
 };
 
 export interface OpcionesPlantillaGestora extends OpcionesFijas {
+  /** Lo que escribió la gestora, si no pulsó el botón: queda en la historia con sus palabras. */
+  pregunta?: string;
   hoy: string;
   datos: Datos;
   gestor: string;
@@ -1360,5 +1400,5 @@ export async function responderPlantillaGestor(conv: Conversacion, id: string, o
   const p = plantillaGestora(id);
   if (!p) throw new Error(`No hay respuesta fija «${id}»`);
   const ctx: ContextoGestor = { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy };
-  return turnoFijo(conv, { pregunta: p.pregunta, apertura: false, llamadas: p.llamadas(op.clientes), ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), redactar: (rs) => p.redactar(rs) }, op);
+  return turnoFijo(conv, { pregunta: op.pregunta ?? p.pregunta, apertura: false, llamadas: p.llamadas(op.clientes), ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), redactar: (rs) => p.redactar(rs) }, op);
 }

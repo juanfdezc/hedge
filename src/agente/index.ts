@@ -6,3 +6,5 @@ export * from './plantillas';
 export * from './carriles';
 export * from './intencion';
 export * from './grafico';
+export * from './enrutador';
+export * from './aprendidas';

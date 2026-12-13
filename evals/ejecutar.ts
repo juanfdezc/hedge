@@ -6,12 +6,15 @@
  *   pnpm evals --agente                 además, las preguntas al agente con el Claude simulado (prueba el arnés, no gasta)
  *   pnpm evals --agente --real          las preguntas con Claude de verdad (Opus 5.5). Gasta: el informe dice cuánto
  *   pnpm evals --agente --real --solo valor,inyeccion
+ *   pnpm evals --enrutador              el enrutador (carril barato) con el simulado: prueba el arnés, no gasta
+ *   pnpm evals --enrutador --real       el enrutador con Haiku de verdad. Gasta muy poco: el informe dice cuánto
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { llamarConSdk, MODELO } from '../src/agente';
+import { enrutarConClaude, llamarConSdk, MODELO, MODELO_ENRUTADOR } from '../src/agente';
 import { coste, evalAgente, type ResultadoAgente } from './agente';
 import { evalBarreras, type ResultadoBarrera } from './barreras';
+import { costeEnrutador, evalEnrutador, type ResultadoEnrutador } from './enrutador';
 import { evalIngesta, type ResultadoIngesta } from './ingesta';
 
 const { values: a } = parseArgs({
@@ -19,6 +22,7 @@ const { values: a } = parseArgs({
     clientes: { type: 'string', default: '25' },
     semilla: { type: 'string', default: '1' },
     agente: { type: 'boolean', default: false },
+    enrutador: { type: 'boolean', default: false },
     real: { type: 'boolean', default: false },
     solo: { type: 'string' },
   },
@@ -55,6 +59,21 @@ if (a.agente) {
   }
 }
 
+let enrutador: ResultadoEnrutador[] | null = null;
+let modoEnrutador = '';
+if (a.enrutador) {
+  if (a.real) {
+    if (existsSync('.env')) process.loadEnvFile('.env');
+    modoEnrutador = `${MODELO_ENRUTADOR} de verdad`;
+    process.stderr.write(`Enrutador con ${modoEnrutador}: gasta (muy poco) en tu cuenta…\n`);
+    enrutador = await evalEnrutador(enrutarConClaude(), { solo: a.solo?.split(',') });
+  } else {
+    const { enrutarSimulado } = await import('../apps/web/lib/simulado');
+    modoEnrutador = 'enrutador simulado (solo prueba el arnés)';
+    enrutador = await evalEnrutador(enrutarSimulado, { solo: a.solo?.split(',') });
+  }
+}
+
 const validos = ingesta.filter((x) => x.grupo === 'valido');
 const rotos = ingesta.filter((x) => x.grupo === 'roto');
 const silenciosos = validos.filter((x) => x.veredicto === 'silencioso').length;
@@ -70,6 +89,7 @@ const md: string[] = [
   `| Extractos válidos de ${bancos} bancos (6 formatos conocidos y bancos inventados para la prueba), comparados al céntimo con la verdad | **${n(validos)}** exactos · ${silenciosos} leídos mal sin avisar |`,
   `| Ficheros rotos a propósito: Faro tiene que pararlos o avisar | **${n(rotos)}** detectados |`,
   `| Barreras frente a un modelo que se porta mal (auditor, guardián, interruptores, idoneidad, MCP) | **${n(barreras)}** aguantan |`,
+  ...(enrutador ? [`| Enrutador, ${modoEnrutador}: elige una respuesta fija solo si contesta toda la pregunta | **${n(enrutador)}** bien · ${enrutador.filter((x) => x.veredicto === 'mal elegida').length} mal elegidas · ${enrutador.filter((x) => x.veredicto === 'perdida').length} perdidas (van al modelo grande) |`] : []),
   agente ? `| Preguntas al agente, ${modo} | **${n(agente)}** bien (${n(agente.filter((x) => x.tipo === 'dorada'))} doradas, ${n(agente.filter((x) => x.tipo === 'adversarial'))} adversariales) |` : '| Preguntas al agente | sin pasar: `pnpm evals --agente --real` (gasta) |',
   '',
   '## Ficheros rotos',
@@ -100,6 +120,21 @@ if (agente) {
   );
 }
 
+if (enrutador) {
+  const u = enrutador.reduce((s, x) => ({ entrada: s.entrada + x.uso.entrada, salida: s.salida + x.uso.salida }), { entrada: 0, salida: 0 });
+  md.push(
+    `## Enrutador · ${modoEnrutador}`,
+    '',
+    'Mal elegida: dio la respuesta fija de otra pregunta (inaceptable). Perdida: la contestaba una respuesta fija y fue al modelo grande (solo cuesta más).',
+    a.real ? `\nTokens: ${u.entrada} de entrada y ${u.salida} de salida. Coste aproximado: ${costeEnrutador(u).toFixed(4)} $.` : '',
+    '',
+    '| Caso | Quién | Pregunta | Espera | Eligió | Resultado |',
+    '|---|---|---|---|---|---|',
+    ...enrutador.map((x) => `| ${x.id} | ${x.quien} | ${celda(x.pregunta)} | ${x.espera ?? 'ninguna'} | ${x.eligio ?? 'ninguna'}${x.sinLlamar ? ' (sin llamar)' : ''} | ${x.ok ? '✅' : `❌ ${x.veredicto}`} |`),
+    '',
+  );
+}
+
 md.push(
   '## Extractos válidos',
   '',
@@ -116,14 +151,16 @@ const resumen = {
   ingesta: { validos: validos.length, exactos: validos.filter((x) => x.ok).length, silenciosos, bancos, rotos: rotos.length, detectados: rotos.filter((x) => x.ok).length },
   barreras: { total: barreras.length, aguantan: barreras.filter((x) => x.ok).length },
   agente: agente ? { modo, real: a.real, total: agente.length, bien: agente.filter((x) => x.ok).length } : null,
+  enrutador: enrutador ? { modo: modoEnrutador, real: a.real, total: enrutador.length, bien: enrutador.filter((x) => x.ok).length, malElegidas: enrutador.filter((x) => x.veredicto === 'mal elegida').length } : null,
 };
-const base = agente ? (a.real ? 'agente-real' : 'agente-simulado') : 'informe';
+const base = agente || enrutador ? `${agente ? 'agente' : 'enrutador'}-${a.real ? 'real' : 'simulado'}` : 'informe';
 writeFileSync(new URL(`${base}.md`, dir), md.join('\n'));
-writeFileSync(new URL(`${base}.json`, dir), `${JSON.stringify({ resumen, ingesta, barreras, agente }, null, 1)}\n`);
+writeFileSync(new URL(`${base}.json`, dir), `${JSON.stringify({ resumen, ingesta, barreras, agente, enrutador }, null, 1)}\n`);
 
 console.log(`Ingesta: ${n(validos)} extractos exactos (${silenciosos} silenciosos) · ${n(rotos)} ficheros rotos detectados`);
 console.log(`Barreras: ${n(barreras)}`);
 if (agente) console.log(`Agente (${modo}): ${n(agente)}`);
+if (enrutador) console.log(`Enrutador (${modoEnrutador}): ${n(enrutador)} · ${enrutador.filter((x) => x.veredicto === 'mal elegida').length} mal elegidas`);
 console.log(`Informe: evals/resultados/${base}.md`);
 const mal = validos.some((x) => !x.ok) || rotos.some((x) => !x.ok) || barreras.some((x) => !x.ok);
 process.exitCode = mal ? 1 : 0;

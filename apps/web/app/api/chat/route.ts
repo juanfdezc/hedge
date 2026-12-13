@@ -1,11 +1,11 @@
 import {
-  llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
+  enrutarConClaude, llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
   responderCliente, responderPlantilla, responderPlantillaGestor, textoOferta,
 } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
-import { conversaciones, controlesDe, datos, novedadesPara } from '@/lib/servidor';
+import { conversaciones, controlesDe, datos, frasesAprendidas, novedadesPara } from '@/lib/servidor';
 import { clientesDe, leerSesion } from '@/lib/sesion';
-import { llamarSimulado } from '@/lib/simulado';
+import { enrutarSimulado, llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +68,9 @@ export async function POST(req: Request) {
         const comun = {
           hoy: new Date().toISOString().slice(0, 10),
           llamar: simulado() ? llamarSimulado : llamarConSdk(),
+          // El carril barato: un modelo pequeño elige una respuesta fija para lo escrito; FARO_ENRUTADOR=no lo apaga.
+          ...(process.env.FARO_ENRUTADOR === 'no' ? {} : { enrutar: simulado() ? enrutarSimulado : enrutarConClaude() }),
+          frases: frasesAprendidas(),
           alEvento(e: Parameters<NonNullable<Parameters<typeof responder>[2]['alEvento']>>[0]) {
             if (e.tipo === 'texto') enviar('texto', { delta: e.delta });
             else if (e.tipo === 'herramienta') enviar('herramienta', { id: e.id, nombre: e.nombre, entrada: e.entrada });
@@ -99,7 +102,7 @@ export async function POST(req: Request) {
             // Lo que Faro acaba de ofrecer: el chat lo enseña como botón, que responde sin modelo.
             oferta: !gestora && conv.oferta ? { plantilla: conv.oferta, texto: textoOferta(conv.oferta) } : null,
             opciones: !gestora ? conv.opciones ?? [] : [],
-            traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: r.traza.modelo === MODELO_PLANTILLA || !simulado() ? r.traza.modelo : 'simulado' },
+            traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: r.traza.modelo === MODELO_PLANTILLA || !simulado() ? r.traza.modelo : 'simulado', via: r.traza.via, enrutador: r.traza.enrutador?.modelo ?? null },
           });
         }
       } catch (err) {

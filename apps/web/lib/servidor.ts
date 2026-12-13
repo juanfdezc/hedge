@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Conversacion, Novedades } from 'faro/agente';
+import { type Conversacion, FrasesAprendidas, type Novedades } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, type Novedad, porSuCuenta } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { registrarCliente } from './sesion';
@@ -26,6 +26,8 @@ interface Estado {
   ultimaVez?: number;
   /** Clientes que han entrado o se han puesto al día con un fichero de la entidad, con su hora. */
   novedades?: (Novedad & { cuando: string })[];
+  /** Las preguntas que Hedge aprende: el enrutador las propone y la entidad las aprueba en Fuentes. */
+  frases?: FrasesAprendidas;
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -44,6 +46,9 @@ estado.fuentes ??= new CarpetaEntidad(resolve(RAIZ, process.env.FARO_ENTRADA ?? 
   ...(process.env.FARO_CLAUDE === 'simulado' ? {} : { proponer: (muestra: string, correccion?: string) => proponerConClaude()(muestra, correccion) }),
 });
 estado.novedades ??= [];
+// FARO_FRASES cambia el fichero (por defecto datos/frases/aprendidas.json).
+estado.frases ??= new FrasesAprendidas(resolve(RAIZ, process.env.FARO_FRASES ?? 'datos/frases/aprendidas.json'));
+export const frasesAprendidas = () => estado.frases!;
 export const fuentes = () => estado.fuentes!;
 export const novedades = () => estado.novedades!;
 
@@ -104,7 +109,10 @@ export async function novedadesPara(sesion: string, cliente: string): Promise<No
   const desde = inicioVisita(sesion, cliente);
   const extractos = novedades()
     .filter((n) => n.alias === cliente && !n.nuevo && (!desde || n.cuando > desde))
-    .map((n) => ({ fichero: n.fichero, cuando: n.cuando, movimientos: n.movimientos.length, confirmaPropuesta: n.confirmados.length > 0 }));
+    .map((n) => ({
+      fichero: n.fichero, cuando: n.cuando, movimientos: n.movimientos.length, confirmaPropuesta: n.confirmados.length > 0,
+      ...(n.movimientos.length ? { nuevos: { carteras: n.carteras, desde: n.movimientos.map((m) => m.fecha).sort()[0]!, filas: n.movimientos.map((m) => m.fila) } } : {}),
+    }));
   let citas: number | null = null;
   // El calendario es del banco: a quien invierte por su cuenta no se le avisa de él (no tiene «su banco» que opine).
   const ficha = await (await datos()).cliente(cliente);

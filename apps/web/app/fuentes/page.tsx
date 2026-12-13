@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
-import { datos, fuentes, RAIZ } from '@/lib/servidor';
+import { type FraseAprendida, preguntaFija } from 'faro/agente';
+import { datos, frasesAprendidas, fuentes, RAIZ } from '@/lib/servidor';
+import { decidirFrase } from './acciones';
 import { leerSesion, usuario } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
@@ -66,6 +68,8 @@ export default async function Fuentes() {
 
         <PruebaLectura ultimo={ultimoInforme()} />
 
+        <Aprendidas frases={frasesAprendidas().todas()} />
+
         {f.errorFichas && <div className="tarjeta" style={{ background: '#FDECEE', color: 'var(--rojo)', fontSize: 14 }}>{f.errorFichas}</div>}
         {!ficheros.length && <div className="tarjeta" style={{ color: 'var(--gris)', fontSize: 14 }}>La carpeta está vacía. Cuando la entidad deje un extracto, aparecerá aquí.</div>}
 
@@ -121,5 +125,70 @@ export default async function Fuentes() {
         </p>
       </div>
     </div>
+  );
+}
+
+/** Un botón que aprueba o descarta una pregunta aprendida (acción del servidor, sin JavaScript en el navegador). */
+function Decidir({ f, estado, texto, oscuro }: { f: FraseAprendida; estado: 'aprobada' | 'descartada'; texto: string; oscuro?: boolean }) {
+  return (
+    <form action={decidirFrase}>
+      <input type="hidden" name="para" value={f.para} />
+      <input type="hidden" name="frase" value={f.frase} />
+      <input type="hidden" name="estado" value={estado} />
+      <button className={oscuro ? 'boton oscuro' : 'boton'} type="submit">{texto}</button>
+    </form>
+  );
+}
+
+const PARA = { cliente: 'Un cliente', gestora: 'La gestora' } as const;
+
+/**
+ * Lo que Hedge aprende de lo que le escriben. Un modelo pequeño propone qué respuesta fija contesta una pregunta nueva; una
+ * persona lo aprueba y, desde entonces, esa pregunta se contesta sin ningún modelo. Lo que se descarta va al modelo grande.
+ */
+function Aprendidas({ frases }: { frases: FraseAprendida[] }) {
+  const propuestas = frases.filter((f) => f.estado === 'propuesta');
+  const aprobadas = frases.filter((f) => f.estado === 'aprobada');
+  const descartadas = frases.filter((f) => f.estado === 'descartada');
+  const fila = (f: FraseAprendida, botones: React.ReactNode) => (
+    <li key={`${f.para}|${f.frase}`} className="frase-aprendida">
+      <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+        <p style={{ fontSize: 15, fontWeight: 600 }}>«{f.ejemplo}»</p>
+        <p style={{ marginTop: 3, fontSize: 14, color: 'var(--gris)' }}>
+          → se contesta como «{preguntaFija(f.para, f.plantilla) ?? f.plantilla}» · {PARA[f.para]} · {f.veces === 1 ? 'una vez' : `${f.veces} veces`}
+        </p>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>{botones}</div>
+    </li>
+  );
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <h2 style={{ fontSize: 19, fontWeight: 700 }}>Preguntas que Hedge está aprendiendo</h2>
+        <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 760 }}>
+          Cuando alguien pregunta con otras palabras algo que ya tiene respuesta fija, un modelo pequeño lo reconoce y la respuesta sale
+          con las cifras del motor, como si hubiera pulsado el botón. Si la apruebas, esa pregunta se contestará siempre así, sin ningún
+          modelo. Si la descartas, la contestará el modelo grande.
+        </p>
+      </div>
+      {!frases.length && <p style={{ fontSize: 14, color: 'var(--gris)' }}>Todavía nada: aparecerán aquí las preguntas que el modelo pequeño haya reconocido.</p>}
+      {propuestas.length > 0 && (
+        <ul className="frases-aprendidas">
+          {propuestas.map((f) => fila(f, <><Decidir f={f} estado="aprobada" texto="Aprobar" oscuro /><Decidir f={f} estado="descartada" texto="Descartar" /></>))}
+        </ul>
+      )}
+      {aprobadas.length > 0 && (
+        <details open={!propuestas.length}>
+          <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>{aprobadas.length === 1 ? 'Una aprobada' : `${aprobadas.length} aprobadas`}: se contestan sin modelo</summary>
+          <ul className="frases-aprendidas">{aprobadas.map((f) => fila(f, <Decidir f={f} estado="descartada" texto="Quitar" />))}</ul>
+        </details>
+      )}
+      {descartadas.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--gris)' }}>{descartadas.length === 1 ? 'Una descartada' : `${descartadas.length} descartadas`}: las contesta el modelo grande</summary>
+          <ul className="frases-aprendidas">{descartadas.map((f) => fila(f, <Decidir f={f} estado="aprobada" texto="Aprobar" />))}</ul>
+        </details>
+      )}
+    </section>
   );
 }

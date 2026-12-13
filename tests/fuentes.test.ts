@@ -2,6 +2,7 @@ import { appendFileSync, copyFileSync, mkdtempSync, readFileSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { nuevaConversacion, responderApertura } from '../src/agente';
 import { CarpetaEntidad, DatosLocales, ejecutarHerramienta } from '../src/herramientas';
 
 const corpus = (f: string) => new URL(`../datos/corpus/${f}`, import.meta.url).pathname;
@@ -20,7 +21,7 @@ describe('Fuentes de la entidad: la carpeta que Faro sincroniza sola', () => {
 
     // La entidad completa la ficha: entra el cliente.
     writeFileSync(join(dir, 'fichas.json'), JSON.stringify({ clientes: [{ fichero: 'banco-atlantico.csv', nombre: 'Ana P.', perfil: 'moderado', servicio: 'no_asesorada' }] }));
-    expect(await carpeta.sincronizar(datos)).toEqual([{ alias: 'ana-p', nombre: 'Ana P.', fichero: 'banco-atlantico.csv', nuevo: true, movimientos: [], confirmados: [] }]);
+    expect(await carpeta.sincronizar(datos)).toEqual([{ alias: 'ana-p', nombre: 'Ana P.', fichero: 'banco-atlantico.csv', nuevo: true, movimientos: [], confirmados: [], carteras: ['ana-p'] }]);
     expect(carpeta.ficheros()[0]).toMatchObject({ estado: 'cargado', motivo: null });
     const r = await ejecutarHerramienta('resumen_cartera', {}, { datos, cliente: 'ana-p' });
     expect(r.ok && r.cifras.find((c) => c.id === 'resumen.ana-p.valor')?.valor).toBe('28910.04');
@@ -30,7 +31,7 @@ describe('Fuentes de la entidad: la carpeta que Faro sincroniza sola', () => {
 
     // Llega el extracto de nuevo, con los mismos movimientos: se pone al día, con la misma cartera y nada nuevo.
     appendFileSync(join(dir, 'banco-atlantico.csv'), '\r\n');
-    expect(await carpeta.sincronizar(datos)).toEqual([{ alias: 'ana-p', nombre: 'Ana P.', fichero: 'banco-atlantico.csv', nuevo: false, movimientos: [], confirmados: [] }]);
+    expect(await carpeta.sincronizar(datos)).toEqual([{ alias: 'ana-p', nombre: 'Ana P.', fichero: 'banco-atlantico.csv', nuevo: false, movimientos: [], confirmados: [], carteras: ['ana-p'] }]);
     expect((await datos.cliente('ana-p'))!.carteras.map((k) => k.id)).toEqual(['ana-p']);
   });
 
@@ -69,6 +70,22 @@ describe('Fuentes de la entidad: la carpeta que Faro sincroniza sola', () => {
     expect(h!.mensajes.at(-1)).toMatchObject({ de: 'faro', evidencia: { fichero: 'ana.csv', filas: [expect.any(Number), expect.any(Number)] } });
     expect((await datos.avisosCliente('ana-p')).map((m) => m.de)).toEqual(['faro']);
     expect(await fechaDatos()).toBe('2026-12-16');
+
+    // Al entrar, Hedge le cuenta lo nuevo del extracto, movimiento a movimiento, sin modelo y con cifras auditadas.
+    const fechas = n2!.movimientos.map((m) => m.fecha).sort();
+    const a = await responderApertura(nuevaConversacion(), {
+      ultimaVisita: null, dias: 7, citas: null,
+      extractos: [{ fichero: 'ana.csv', cuando: '2026-12-16T09:00:00.000Z', movimientos: 2, confirmaPropuesta: true, nuevos: { carteras: n2!.carteras, desde: fechas[0]!, filas: n2!.movimientos.map((m) => m.fila) } }],
+    }, { datos, cliente: 'ana-p', hoy: '2026-12-16' });
+    expect(a.auditoria.huerfanos).toEqual([]);
+    expect(a.texto).toContain('**Lo nuevo del extracto:**\n- 14/12: Traspaso desde Fidelity MSCI World Index Fund P-ACC-EUR, 2.000,00 €.\n- 16/12: Traspaso hacia Vanguard Euro Government Bond Index Fund Investor EUR Acc, 2.000,00 €.');
+    // Cada importe cita su propia fila, aunque los dos valgan lo mismo.
+    expect(a.cifrasCitadas.filter((c) => /^movimientos\.fila\./.test(c.id)).map((c) => c.etiqueta)).toEqual([
+      'Traspaso salida del 14/12/2026 (Fidelity MSCI World Index Fund P-ACC-EUR)',
+      'Traspaso entrada del 16/12/2026 (Vanguard Euro Government Bond Index Fund Investor EUR Acc)',
+    ]);
+    // Lo anterior al extracto nuevo no se cuenta como nuevo.
+    expect(a.texto).not.toContain('30/10');
   });
 
   it('una ficha mal escrita se dice, y un fichero ilegible queda como error sin cargar nada', async () => {

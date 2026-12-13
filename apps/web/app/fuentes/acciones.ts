@@ -1,6 +1,8 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { evalIngesta } from 'faro/evals';
+import { frasesAprendidas } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
 export interface PruebaLectura {
@@ -47,4 +49,19 @@ export async function probarLectura(): Promise<PruebaLectura> {
     ejemplos: ejemplos.map((x) => ({ cliente: x.cliente.replace(/ \(semilla \d+\)/, ''), banco: x.banco, movimientos: x.movimientos, ok: x.ok, veredicto: x.veredicto })),
     casosRotos: rotos.map((x) => ({ que: x.banco, ok: x.ok, detalle: x.detalle })),
   };
+}
+
+/**
+ * Aprobar o descartar una pregunta que propuso el enrutador. Aprobada, se contesta con su respuesta fija sin ningún modelo;
+ * descartada, va al modelo grande. Lo decide una persona de la entidad, nunca un modelo.
+ */
+export async function decidirFrase(formulario: FormData): Promise<void> {
+  const s = await leerSesion();
+  if (!s || s.rol !== 'gestor') throw new Error('Solo el gestor puede hacer esto.');
+  const para = formulario.get('para');
+  const frase = formulario.get('frase');
+  const estado = formulario.get('estado');
+  if ((para !== 'cliente' && para !== 'gestora') || typeof frase !== 'string' || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
+  frasesAprendidas().decidir(para, frase, estado);
+  revalidatePath('/fuentes');
 }

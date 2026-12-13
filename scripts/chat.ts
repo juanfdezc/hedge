@@ -1,20 +1,23 @@
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
-import { llamarConSdk, nuevaConversacion, responderCliente } from '../src/agente';
+import { enrutarConClaude, FrasesAprendidas, llamarConSdk, nuevaConversacion, responderCliente } from '../src/agente';
 import { DatosLocales, textoEvidencia } from '../src/herramientas';
 
-const AYUDA = `pnpm chat [--cliente lucia-m|pablo-r|cliente-b] [--esfuerzo low|medium|high] [--pregunta "…"]
+const AYUDA = `pnpm chat [--cliente lucia-m|pablo-r|cliente-b] [--esfuerzo low|medium|high] [--pregunta "…"] [--sin-enrutador]
 
 Habla con Faro en la terminal, con los datos locales de datos/.
 Necesita credenciales de Claude: ANTHROPIC_API_KEY en .env, o \`ant auth login\`.
-Con --pregunta responde una sola vez y sale. Escribe "salir" para terminar.`;
+Con --pregunta responde una sola vez y sale. Escribe "salir" para terminar.
+Lo que el código no reconoce lo mira antes un modelo pequeño (el enrutador) por si una respuesta fija lo contesta;
+lo que elige queda en datos/frases/aprendidas.json para aprobarlo en Fuentes. --sin-enrutador lo salta.`;
 
 const { values } = parseArgs({
   options: {
     cliente: { type: 'string', default: 'lucia-m' },
     esfuerzo: { type: 'string', default: 'medium' },
     pregunta: { type: 'string' },
+    'sin-enrutador': { type: 'boolean' },
     ayuda: { type: 'boolean', short: 'h' },
   },
 });
@@ -34,12 +37,15 @@ if (!ficha) {
 }
 const conv = nuevaConversacion();
 const llamar = llamarConSdk();
+const enrutar = values['sin-enrutador'] ? undefined : enrutarConClaude();
+const frases = new FrasesAprendidas('datos/frases/aprendidas.json');
+const CARRIL = { boton: 'botón', intencion: 'respuesta fija (el código la reconoce)', aprendida: 'respuesta fija (pregunta aprendida)', enrutador: 'respuesta fija (elegida por el enrutador)', modelo: 'modelo' } as const;
 const hoy = new Date().toISOString().slice(0, 10);
 
 async function preguntar(texto: string) {
   process.stdout.write('\nFaro: ');
   const r = await responderCliente(conv, texto, {
-    datos, cliente: ficha!.alias, llamar, hoy, esfuerzo: values.esfuerzo as 'low' | 'medium' | 'high',
+    datos, cliente: ficha!.alias, llamar, hoy, esfuerzo: values.esfuerzo as 'low' | 'medium' | 'high', frases, ...(enrutar ? { enrutar } : {}),
     alEvento(e) {
       // En la terminal, un gráfico es una línea con su título: el chat de la web lo dibuja.
       if (e.tipo === 'texto') process.stdout.write(e.delta.replace(/```grafico\n(.*)\n```/g, (_m, j: string) => gris(`[gráfico: ${(JSON.parse(j) as { titulo: string }).titulo}]`)));
@@ -52,7 +58,7 @@ async function preguntar(texto: string) {
   console.log('\n');
   for (const c of r.cifrasCitadas) console.log(gris(`  [${c.valor} ${c.unidad}] ${c.etiqueta} ← ${c.evidencias.map(textoEvidencia).join(' · ')}`));
   const u = r.traza.uso;
-  console.log(gris(`  ${r.traza.llamadas.length} herramientas · ${r.traza.vueltas} vueltas · ${r.traza.reescrituras} reescrituras · ${u.entrada}+${u.cacheLeida} caché / ${u.salida} tokens · ${(r.traza.ms / 1000).toFixed(1)} s`));
+  console.log(gris(`  ${CARRIL[r.traza.via ?? 'modelo']}${r.traza.enrutador ? ` · enrutador ${r.traza.enrutador.modelo}: ${r.traza.enrutador.plantilla ?? 'ninguna'}` : ''} · ${r.traza.llamadas.length} herramientas · ${r.traza.vueltas} vueltas · ${r.traza.reescrituras} reescrituras · ${u.entrada}+${u.cacheLeida} caché / ${u.salida} tokens · ${(r.traza.ms / 1000).toFixed(1)} s`));
 }
 
 try {

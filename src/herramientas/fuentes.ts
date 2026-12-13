@@ -52,6 +52,8 @@ export interface Novedad {
   movimientos: Movimiento[];
   /** Propuestas que este extracto confirma (ya trae sus operaciones). */
   confirmados: string[];
+  /** Las carteras que trae el fichero (sus movimientos nuevos son de estas). */
+  carteras: string[];
 }
 
 export interface OpcionesFuentes {
@@ -111,7 +113,7 @@ export class CarpetaEntidad {
         for (const k of informe.carteras) ahora.push(...((await datos.movimientos(k.id))?.movimientos ?? []));
         const movimientos = informe.reemplaza ? movimientosNuevos(informe.previos ?? [], ahora) : [];
         const confirmados = await confirmarConExtracto(datos, informe.alias, nombre, movimientos);
-        novedades.push({ alias: informe.alias, nombre: informe.nombre ?? informe.alias, fichero: nombre, nuevo: !informe.reemplaza, movimientos, confirmados });
+        novedades.push({ alias: informe.alias, nombre: informe.nombre ?? informe.alias, fichero: nombre, nuevo: !informe.reemplaza, movimientos, confirmados, carteras: informe.carteras.map((k) => k.id) });
       }
     }
     // Un fichero que la entidad ha retirado deja de listarse; el cliente sigue con lo último que se cargó.

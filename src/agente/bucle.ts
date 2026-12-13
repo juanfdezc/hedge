@@ -11,6 +11,8 @@ import { VERSION_MOTOR } from '../motor';
 import { type Auditoria, auditar, avisoAuditor, enOrdenDelTexto, type Evidencias, type Voz } from './auditor';
 import { fichaCliente, SISTEMA, VERSION_PROMPT } from './prompt';
 import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-gestor';
+import type { Enrutar, Ruta } from './enrutador';
+import type { FrasesAprendidas } from './aprendidas';
 
 export const MODELO = 'claude-opus-5-5';
 const BETAS = ['server-side-fallback-2026-07-01'];
@@ -60,6 +62,9 @@ export interface LlamadaTraza {
   ms: number;
 }
 
+/** Por dónde llegó la respuesta: un botón, una pregunta que el código reconoce, una pregunta aprendida, el enrutador o el modelo. */
+export type Via = 'boton' | 'intencion' | 'aprendida' | 'enrutador' | 'modelo';
+
 export interface Respuesta {
   texto: string;
   /** Cifras que el texto cita, con su evidencia: la interfaz las enseña como chips. */
@@ -77,6 +82,9 @@ export interface Respuesta {
     parada: string | null;
     uso: { entrada: number; salida: number; cacheLeida: number; cacheEscrita: number };
     ms: number;
+    via?: Via;
+    /** Lo que eligió el modelo pequeño antes (también si al final contestó el grande). Sus tokens van sumados en `uso`. */
+    enrutador?: Pick<Ruta, 'modelo' | 'plantilla' | 'cubre' | 'ms' | 'memoria'>;
   };
 }
 
@@ -99,6 +107,12 @@ export interface OpcionesAgente extends Contexto {
   alEvento?: (e: Evento) => void;
   /** Faro abre la conversación («Mientras no mirabas»): la pregunta es APERTURA y esto, la nota de sistema con las novedades. */
   apertura?: string;
+  /** El carril barato: un modelo pequeño que elige una respuesta fija para lo escrito (`enrutador.ts`). Sin él, al modelo grande. */
+  enrutar?: Enrutar;
+  /** Las preguntas aprendidas (`aprendidas.ts`): las aprobadas se contestan sin ningún modelo. */
+  frases?: FrasesAprendidas;
+  /** Lo que eligió el enrutador antes de llegar aquí, para la traza. */
+  previo?: Ruta;
 }
 
 const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
@@ -192,6 +206,9 @@ export interface OpcionesGestor {
   hoy: string;
   esfuerzo?: 'low' | 'medium' | 'high';
   alEvento?: (e: Evento) => void;
+  enrutar?: Enrutar;
+  frases?: FrasesAprendidas;
+  previo?: Ruta;
 }
 
 /**
@@ -241,7 +258,7 @@ interface Puesto {
   voz: Voz;
 }
 
-async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void }, p: Puesto): Promise<Respuesta> {
+async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void; previo?: Ruta }, p: Puesto): Promise<Respuesta> {
   const t0 = Date.now();
   conv.evidencias.turno = conv.evidencias.cifras.length;
   const emitir = op.alEvento ?? (() => {});
@@ -255,7 +272,8 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   if (!p.apertura) conv.evidencias.usuario.push(pregunta);
   const traza: Respuesta['traza'] = {
     modelo: MODELO, versionPrompt: p.versionPrompt, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
-    uso: { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0,
+    uso: { entrada: op.previo?.uso.entrada ?? 0, salida: op.previo?.uso.salida ?? 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0, via: 'modelo',
+    ...(op.previo ? { enrutador: rastroEnrutador(op.previo) } : {}),
   };
   const cerrar = (texto: string, auditoria: Auditoria): Respuesta => {
     traza.ms = Date.now() - t0;
@@ -358,3 +376,8 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   conv.mensajes.push({ role: 'assistant', content: texto });
   return cerrar(texto, auditar(texto, conv.evidencias));
 }
+
+/** Lo que se guarda en la traza de lo que hizo el enrutador. */
+export const rastroEnrutador = (r: Ruta): NonNullable<Respuesta['traza']['enrutador']> => ({
+  modelo: r.modelo, plantilla: r.plantilla, cubre: r.cubre, ms: r.ms, ...(r.memoria ? { memoria: true } : {}),
+});

@@ -1,5 +1,5 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import type { Llamar } from 'faro/agente';
+import { type Enrutar, type Llamar, normalizar } from 'faro/agente';
 import { CLASE, eur, fecha, pct, perfil } from './formato';
 
 /**
@@ -277,3 +277,19 @@ function redactar(rs: Resultado[]): string {
   }
   return partes.join(' ');
 }
+
+/**
+ * Enrutador simulado: unas pocas pistas por palabras para probar en la web el carril barato y las preguntas aprendidas sin
+ * API. El de verdad es un modelo pequeño (`enrutarConClaude`). Como aquel, solo elige del menú, y el código lo comprueba.
+ */
+const PISTAS: [RegExp, string][] = [
+  [/^(que tal|como) (van|va|estan|esta) (mis inversiones|mi dinero|mis ahorros|lo mio)$/, 'como_voy'],
+  [/^(que|cuanto) (comisiones|gastos) (me|pago|estoy)/, 'costes'],
+  [/^(quien|que cliente|a quien) (me necesita|necesita algo|tengo que llamar hoy)/, 'atencion'],
+  [/^(cuanto|que) tengo en (dolares|otras monedas|otras divisas)$/, 'divisas'],
+];
+export const enrutarSimulado: Enrutar = async (pregunta, menu) => {
+  const q = normalizar(pregunta);
+  const id = PISTAS.find(([re, p]) => re.test(q) && menu.some((o) => o.id === p))?.[1] ?? null;
+  return { plantilla: id, cubre: id ? 'toda' : 'nada', modelo: 'simulado', uso: { entrada: 0, salida: 0 }, ms: 0 };
+};

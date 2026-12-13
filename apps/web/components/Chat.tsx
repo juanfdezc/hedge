@@ -14,7 +14,7 @@ type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: '
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
 interface CifraCitada { id: string; etiqueta: string; valor: string; unidad: string; fuente: string; explicacion?: string[]; evidencias?: Evidencia[]; calculo?: string }
 interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
-interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string }
+interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string; via?: string; enrutador?: string | null }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
 interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string }
 interface Turno {
@@ -526,7 +526,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             {gestor && t.traza && (
               <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, color: t.traza.bloqueada ? 'var(--naranja)' : 'var(--cian-osc)', background: t.traza.bloqueada ? 'var(--naranja-claro)' : 'var(--cian-claro)', padding: '7px 12px', borderRadius: 12 }}>
                 <span className="punto" style={t.traza.bloqueada ? { background: 'var(--naranja)' } : undefined} />
-                {t.traza.modelo.startsWith('sin modelo') && 'Respuesta fija, sin modelo · '}
+                {t.traza.via === 'enrutador' ? `Respuesta fija, elegida por ${t.traza.enrutador ?? 'un modelo pequeño'} · `
+                  : t.traza.via === 'aprendida' ? 'Respuesta fija, pregunta aprendida, sin modelo · '
+                    : t.traza.modelo.startsWith('sin modelo') && 'Respuesta fija, sin modelo · '}
                 {t.traza.llamadas.length} {t.traza.llamadas.length === 1 ? 'consulta' : 'consultas'} al motor · {t.cifras.length} {t.cifras.length === 1 ? 'cifra citada' : 'cifras citadas'}, todas con fuente
                 {t.traza.reescrituras > 0 && ` · ${t.traza.reescrituras} ${t.traza.reescrituras === 1 ? 'reescritura' : 'reescrituras'}`}
                 {t.traza.bloqueada && ' · respuesta bloqueada por el auditor'} · {(t.traza.ms / 1000).toFixed(1).replace('.', ',')} s
