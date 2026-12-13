@@ -58,7 +58,7 @@ describe('consulta: Lucía (cuadra con el motor y con el Excel)', () => {
     const r = ok(await llamar('lucia-m', 'movimientos', { tipo: 'Ingreso', desde: '2026-01-01', hasta: '2026-12-31' }));
     const ingresos = (r.datos.totales as Record<string, { numero: number; importe: string }>).Ingreso!;
     expect(ingresos.numero).toBe(10);
-    expect(ingresos.importe).toBe(valor(r, 'movimientos.total.Ingreso'));
+    expect(ingresos.importe).toBe(valor(r, 'movimientos.total.ingreso'));
   });
 
   it('rentabilidad: TIR como XIRR (comprobada aparte en Python: 22,02 % anual, 20,83 % en 347 días)', async () => {

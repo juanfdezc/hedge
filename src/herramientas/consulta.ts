@@ -11,6 +11,9 @@ import { CLASES, type ContextoResuelto, definir, ErrorHerramienta, type Evidenci
 const TODOS = ['asesorada', 'no_asesorada', 'discrecional'] as const;
 const cartera = z.string().describe('Id de la cartera (ver resumen_cartera). Si el cliente solo tiene una, se puede omitir.');
 
+/** «Traspaso salida» → «traspaso_salida»: una referencia sin espacios ni tildes, que el modelo pueda citar ({…}). */
+const idDeTipo = (tipo: string) => tipo.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
 /** Aviso que acompaña a cualquier cartera cuyo tipo de servicio es un supuesto. */
 export const avisoServicio = (ctx: ContextoResuelto) =>
   ctx.cartera?.servicioSupuesto ? [`El banco no indica el tipo de servicio de la ${ctx.cartera.nombre}: se trata como ${ctx.cartera.servicio.replace('_', ' ')} (supuesto).`] : [];
@@ -192,7 +195,7 @@ export const movimientos = definir({
       porTipo.set(m.tipo, t);
     }
     const totales = Object.fromEntries(
-      [...porTipo].map(([tipo, t]) => [tipo, { numero: t.n, importe: r.eur(`total.${tipo}`, `Total de ${tipo.toLowerCase()} en el periodo`, t.importe, [excel(c.fichero, t.filas)]) }]),
+      [...porTipo].map(([tipo, t]) => [tipo, { numero: t.n, importe: r.eur(`total.${idDeTipo(tipo)}`, `Total de ${tipo.toLowerCase()} en el periodo`, t.importe, [excel(c.fichero, t.filas)]) }]),
     );
     return {
       datos: {
