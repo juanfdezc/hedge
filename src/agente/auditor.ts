@@ -84,7 +84,9 @@ EJECUTAR.push(
   /\b(?:sold|bought|executed)\b/giu,
 );
 const ENVIAR = [
-  new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:enviado|mandado|contestado|respondido)\b`, 'giu'),
+  new RegExp(String.raw`${NO}\b(?:ya )?(?:he|hemos)\s+(?:enviado|mandado|contestado|respondido|avisado|llamado|comunicado|notificado)\b`, 'giu'),
+  // Con el cliente en medio: «ya le he avisado», «se lo he dicho», «les hemos escrito» (decisión 63).
+  new RegExp(String.raw`${NO}\b(?:ya\s+)?(?:le|les|se\s+l[oa]s?)\s+(?:he|hemos)\s+(?:enviado|mandado|contestado|respondido|avisado|escrito|llamado|comunicado|notificado|informado|dicho|explicado|recordado)\b`, 'giu'),
   new RegExp(String.raw`\b(?:mensaje|respuesta|correo|borrador|contestaci[oó]n)\s+(?:enviad|mandad)[oa]\b`, 'giu'),
   new RegExp(String.raw`${NO}\b(?:acabo de|ya le he|ya se lo he)\s+(?:escrito|enviado|mandado|contestado)|\b(?:le|les)\s+acabo de (?:escribir|contestar|enviar|mandar)\b|\bacabo de (?:escribirle|contestarle|enviarle|mandarle)\b`, 'giu'),
 ];
