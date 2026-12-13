@@ -1,7 +1,7 @@
 /**
  * Hedge, el seto con ojos (decisión 49). `estado` cambia la animación: respira y parpadea en reposo,
  * se agita más deprisa cuando piensa y se queda gris y quieto en pausa.
- * El relleno es un degradado global (DefinicionesMarca) que cambia con el tema verde o naranja.
+ * El relleno es un degradado global (DefinicionesMarca) que cambia con el tema verde, naranja o GPTadvisor.
  */
 export function Mascota({ estado = 'quieto', tam = 48, className = '', style }: { estado?: 'quieto' | 'piensa' | 'dormido'; tam?: number; className?: string; style?: React.CSSProperties }) {
   const dormido = estado === 'dormido';
@@ -52,6 +52,7 @@ export function DefinicionesMarca() {
       <defs>
         {g('hz-verde', '#3fd39a', '#19a974', '#0a8fbe')}
         {g('hz-naranja', '#fdcd54', '#e88145', '#cf7571')}
+        {g('hz-gptadvisor', '#d33d82', '#6a4ff0', '#0a8fbe')}
         {g('hz-gris', '#c9cbd8', '#a3a6ba', '#8a8da6')}
       </defs>
     </svg>

@@ -6,7 +6,7 @@ import './landing.css';
 
 /**
  * La portada de Hedge (decisión 49). El HTML sale del lienzo del diseño, con cada variante marcada:
- * data-pon="seg:1" elige, y data-on / data-off enseñan o esconden según lo elegido. El tema (verde o naranja)
+ * data-pon="seg:1" elige, y data-on / data-off enseñan o esconden según lo elegido. El tema (verde, naranja o GPTadvisor)
  * va en <html data-tema> y se recuerda en el navegador, igual que en el resto de la web.
  */
 export function Portada({ entrar }: { entrar: { href: string; texto: string } | null }) {
@@ -25,9 +25,9 @@ export function Portada({ entrar }: { entrar: { href: string; texto: string } | 
       if (!b || !el.contains(b)) return;
       const [grupo, i] = b.dataset.pon!.split(':');
       if (grupo === 'tema') {
-        const t = i === '1' ? 'naranja' : 'verde';
-        if (t === 'naranja') document.documentElement.dataset.tema = t;
-        else delete document.documentElement.dataset.tema;
+        const t = (['verde', 'naranja', 'gptadvisor'] as const)[Number(i)] ?? 'verde';
+        if (t === 'verde') delete document.documentElement.dataset.tema;
+        else document.documentElement.dataset.tema = t;
         try { localStorage.setItem('hedge-tema', t); } catch { /* solo esta visita */ }
       } else if (grupo && i) {
         el.dataset[grupo] = i;

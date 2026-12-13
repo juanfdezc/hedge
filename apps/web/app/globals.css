@@ -1,4 +1,4 @@
-/* Lenguaje visual del prototipo (decisión 9) con la marca Hedge (decisión 49): verde por defecto y naranja como alternativa. */
+/* Lenguaje visual del prototipo (decisión 9) con la marca Hedge (decisión 49): verde por defecto; naranja y GPTadvisor como alternativas (decisión 54). */
 :root {
   --tinta: #0e1020;
   --fondo: #f6f6fa;
@@ -62,6 +62,32 @@ html[data-tema='naranja'] {
   --seto-fondo: #6b3216;
   --tinte-1: #ffeedd;
   --tinte-2: #fff6e0;
+}
+/* Los colores de gptadvisor.com: violeta, rosa y cian sobre su tinta (decisión 54). */
+html[data-tema='gptadvisor'] {
+  --acento: #6a4ff0;
+  --acento-osc: #5136d6;
+  --acento-claro: #eeeafe;
+  --sobre-acento: #fff;
+  --acento-noche: #8d7bff;
+  --sombra-acento: rgba(106, 79, 240, 0.4);
+  --hz-relleno: url(#hz-gptadvisor);
+  --hz-color: #6a4ff0;
+  --chispa: #e6e0ff;
+  --degradado-marca: linear-gradient(100deg, #d33d82, #6a4ff0 45%, #0a8fbe);
+  --degradado-noche: linear-gradient(110deg, #ff78b4, #8d7bff 45%, #5fe0ff);
+  --degradado: linear-gradient(120deg, #d33d82, #6a4ff0 50%, #0a8fbe);
+  --noche: #0a0c16;
+  --noche-texto: #a2a7c4;
+  --halo-1: rgba(106, 79, 240, 0.3);
+  --halo-2: rgba(10, 143, 190, 0.3);
+  --halo-3: rgba(211, 61, 130, 0.2);
+  --dato: rgba(170, 178, 240, 0.13);
+  --ok-noche: rgba(106, 79, 240, 0.2);
+  --velo: rgba(10, 12, 22, 0.9);
+  --seto-fondo: #2a1f6b;
+  --tinte-1: #eeeafe;
+  --tinte-2: #fbe8f1;
 }
 
 * { box-sizing: border-box; }
@@ -481,7 +507,7 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .informe-gestora small { color: var(--gris); font-size: 12.5px; line-height: 1.4; }
 .informe-gestora .boton { display: inline-flex; align-items: center; min-height: 38px; font-size: 14px; text-decoration: none; }
 
-/* Selector verde o naranja (TemaMarca.tsx). */
+/* Selector del color de la marca: verde, naranja o GPTadvisor (TemaMarca.tsx). */
 .tema-marca { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: #fff; box-shadow: var(--sombra-boton); }
 .tema-marca button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: none; color: var(--gris); font: 600 12px var(--fuente-texto); padding: 6px 11px; cursor: pointer; }
 .tema-marca button[aria-checked='true'] { background: var(--tinta); color: #fff; }
@@ -492,3 +518,5 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .tema-marca.compacto button { padding: 7px; }
 .tema-marca.compacto button i { width: 11px; height: 11px; }
 .tema-marca.compacto button[aria-checked='true'] { background: var(--acento-claro); box-shadow: inset 0 0 0 1.5px var(--acento); }
+/* Con tres colores, en el móvil el selector se estrecha para dejar sitio al servicio de la cabecera. */
+@media (max-width: 480px) { .tema-marca.compacto { gap: 0; padding: 2px; } .tema-marca.compacto button { padding: 6px; } }

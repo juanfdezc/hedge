@@ -241,13 +241,22 @@ mostrar = []
 for g in ('seg', 'fu'):
     for i in range(3):
         mostrar.append(f'.landing:not([data-{g}="{i}"]) [data-on="{g}:{i}"], .landing[data-{g}="{i}"] [data-off="{g}:{i}"]')
-mostrar.append('html[data-tema="naranja"] .landing [data-on="tema:0"], html:not([data-tema="naranja"]) .landing [data-on="tema:1"]')
-mostrar.append('html:not([data-tema="naranja"]) .landing [data-off="tema:0"], html[data-tema="naranja"] .landing [data-off="tema:1"]')
+# el tema va en <html data-tema>: el primero (verde) es el de siempre, sin atributo; los demás, por su nombre
+TEMAS_WEB = ['verde', 'naranja', 'gptadvisor']
+assert len(T) == len(TEMAS_WEB)
+otros = TEMAS_WEB[1:]
+def es_tema(i):
+    return 'html' + ''.join(f':not([data-tema="{x}"])' for x in otros) if i == 0 else f'html[data-tema="{TEMAS_WEB[i]}"]'
+def no_es_tema(i):
+    return [f'html[data-tema="{x}"]' for x in otros] if i == 0 else [f'html:not([data-tema="{TEMAS_WEB[i]}"])']
+for i in range(len(TEMAS_WEB)):
+    mostrar.append(', '.join(f'{h} .landing [data-on="tema:{i}"]' for h in no_es_tema(i)))
+    mostrar.append(f'{es_tema(i)} .landing [data-off="tema:{i}"]')
 
 cabecera = f"""/* Portada de Hedge (decisión 49). Generada desde el lienzo del diseño: cada regla va con ámbito .landing
    y las animaciones llevan el prefijo l- para no chocar con las de la app. */
 .landing {{{vars_tema(T[0])};background:var(--l-fondo);font-family:var(--fuente-texto),system-ui,sans-serif;color:#0e1020;overflow-x:clip}}
-html[data-tema="naranja"] .landing {{{vars_tema(T[1])}}}
+{chr(10).join(f'html[data-tema="{TEMAS_WEB[i]}"] .landing {{{vars_tema(T[i])}}}' for i in range(1, len(T)))}
 .landing-raiz {{width:100%;max-width:1440px;margin:0 auto;box-sizing:border-box;overflow:hidden;background:var(--l-fondo)}}
 .landing a {{color:inherit}}
 .landing [data-pon] {{cursor:pointer}}

@@ -15,8 +15,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={`${texto.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        {/* El tema (verde o naranja) se pone antes de pintar para que no parpadee. */}
-        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('hedge-tema');if(t==='naranja')document.documentElement.dataset.tema=t}catch(e){}" }} />
+        {/* El tema (verde, naranja o GPTadvisor) se pone antes de pintar para que no parpadee. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('hedge-tema');if(t==='naranja'||t==='gptadvisor')document.documentElement.dataset.tema=t}catch(e){}" }} />
       </head>
       <body>
         <DefinicionesMarca />
