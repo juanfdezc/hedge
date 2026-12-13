@@ -37,3 +37,27 @@ export async function olvidarObjetivo(f: FormData) {
   await herramienta(alias, 'olvidar_objetivo', { id: txt(f.get('id')) });
   revalidatePath('/cliente');
 }
+
+/**
+ * El cliente pone un vigía desde «Tus avisos» (decisión 73). Pasa por el guardián, como en el chat. Es suyo: su gestora no lo ve.
+ */
+export async function ponerVigia(_antes: Hecho | null, f: FormData): Promise<Hecho> {
+  const alias = await cliente();
+  const que = txt(f.get('que'));
+  const [metrica, clase] = que.split(':');
+  const entrada: Record<string, unknown> = { metrica, cuando: txt(f.get('cuando')) === 'menor' ? 'menor' : 'mayor', umbral: num(f.get('umbral')) };
+  if (clase) entrada.clase = clase;
+  if (txt(f.get('cartera'))) entrada.cartera = txt(f.get('cartera'));
+  if (txt(f.get('producto'))) entrada.producto = txt(f.get('producto'));
+  const r = await herramienta(alias, 'apuntar_vigia', entrada);
+  if (!r.ok) return { ok: false, mensaje: r.mensaje };
+  revalidatePath('/cliente');
+  return { ok: true, mensaje: 'Puesto. Hedge lo comprobará con cada extracto.' };
+}
+
+/** Quitar un vigía: deja de comprobarse y se borra. */
+export async function quitarVigia(f: FormData) {
+  const alias = await cliente();
+  await herramienta(alias, 'quitar_vigia', { id: txt(f.get('id')) });
+  revalidatePath('/cliente');
+}

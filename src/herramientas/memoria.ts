@@ -5,9 +5,10 @@ import { z } from 'zod';
 import { aportaciones, CERO, cubre, D, pasoMeta, procesarMovimientos, valorar } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
 import { apuntado, excel, pdf, Registro } from './cifras';
+import { vigilarVigias } from './vigias';
 import {
   type CarteraInfo, type Cifra, type Compromiso, type CompromisoNuevo, type ContextoResuelto, type Datos, definir, ErrorHerramienta, type Evidencia, type Hilo,
-  type Memoria, type Nota, type Objetivo, type ObjetivoNuevo, type OrigenMemoria, type TipoObjetivo,
+  type Memoria, type Nota, type Objetivo, type ObjetivoNuevo, type OrigenMemoria, type TipoObjetivo, type Vigia, type VigiaNuevo,
 } from './tipos';
 
 /**
@@ -27,6 +28,8 @@ interface FicheroMemoria {
   objetivos: Objetivo[];
   compromisos: Compromiso[];
   notas: Nota[];
+  /** Los vigías del cliente (decisión 73). Opcional: los ficheros de antes no lo traen. */
+  vigias?: Vigia[];
 }
 
 /** La memoria en el proceso, y en un fichero si se le da uno (fuera de git: es de cada instalación). */
@@ -68,6 +71,27 @@ export class MemoriaLocal implements Memoria {
     const [o] = this.f.objetivos.splice(i, 1);
     this.guardar();
     return o!;
+  }
+
+  async vigias(cliente: string) {
+    return (this.f.vigias ?? []).filter((v) => v.cliente === cliente).map((v) => structuredClone(v));
+  }
+
+  async apuntarVigia(v: VigiaNuevo) {
+    const todos = (this.f.vigias ??= []);
+    const nuevo: Vigia = { ...v, id: this.id('vig', todos), creado: new Date().toISOString() };
+    todos.push(nuevo);
+    this.guardar();
+    return structuredClone(nuevo);
+  }
+
+  async quitarVigia(cliente: string, id: string) {
+    const todos = this.f.vigias ?? [];
+    const i = todos.findIndex((v) => v.id === id && v.cliente === cliente);
+    if (i < 0) return null;
+    const [v] = todos.splice(i, 1);
+    this.guardar();
+    return v!;
   }
 
   async compromisos(filtro: { cliente?: string; gestor?: string } = {}) {
@@ -259,7 +283,7 @@ export function estadoCompromiso(c: Compromiso, hilos: Hilo[], hoy: string, reg?
 export type CompromisoVigilado = ReturnType<typeof estadoCompromiso>;
 
 /** Todo lo que Hedge vigila de un cliente: sus objetivos y los compromisos de su gestora con él (sin las notas, que son de ella). */
-export async function vigilarCliente(ctx: ContextoResuelto, reg: Registro, regCompromisos = new Registro('compromiso')) {
+export async function vigilarCliente(ctx: ContextoResuelto, reg: Registro, regCompromisos = new Registro('compromiso'), regVigias = new Registro('vigia')) {
   const mem = memoriaDe(ctx.datos);
   const hoy = hoyDe(ctx);
   const objetivos = [];
@@ -267,7 +291,7 @@ export async function vigilarCliente(ctx: ContextoResuelto, reg: Registro, regCo
   const hilos = await ctx.datos.hilos({ cliente: ctx.ficha.alias });
   const compromisos = (await mem.compromisos({ cliente: ctx.ficha.alias })).map((c) => estadoCompromiso(c, hilos, hoy, regCompromisos)).filter((c) => c.estado !== 'retirado')
     .sort((a, b) => a.vence.localeCompare(b.vence));
-  return { hoy, objetivos, compromisos };
+  return { hoy, objetivos, compromisos, vigias: await vigilarVigias(ctx, regVigias) };
 }
 
 /**
@@ -294,7 +318,8 @@ export const objetivos = definir({
   async ejecutar(_e, ctx) {
     const reg = new Registro('objetivo');
     const regC = new Registro('compromiso');
-    const v = await vigilarCliente(ctx, reg, regC);
+    const regV = new Registro('vigia');
+    const v = await vigilarCliente(ctx, reg, regC, regV);
     const avisos = [RECUERDA];
     if (v.objetivos.length) {
       avisos.push('«Al mes» es lo que faltaría aportar si la cartera no ganara ni perdiera nada: no es una previsión. «Al día» quiere decir que no va más de 10 puntos por detrás de una línea recta entre el punto de partida y la meta.');
@@ -303,7 +328,7 @@ export const objetivos = definir({
     } else avisos.push('No tiene objetivos apuntados. Si quiere, puede apuntar uno diciéndolo (con su importe y su fecha) o en «Tus objetivos».');
     if (v.compromisos.length) avisos.push('Los compromisos los escribió su gestora: transmítelos tal cual, con su fecha.');
     if (comparten(v.objetivos)) avisos.push(COMPARTEN);
-    return { datos: { ...v, recuerda: RECUERDA, ...(comparten(v.objetivos) ? { comparten: COMPARTEN } : {}) }, cifras: [...reg.cifras, ...regC.cifras], avisos };
+    return { datos: { ...v, recuerda: RECUERDA, ...(comparten(v.objetivos) ? { comparten: COMPARTEN } : {}) }, cifras: [...reg.cifras, ...regC.cifras, ...regV.cifras], avisos };
   },
 });
 

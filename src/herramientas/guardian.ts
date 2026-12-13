@@ -18,6 +18,7 @@ import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamie
 import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
 import { semaforoRecompra } from './recompra';
 import { antesDeFirmar } from './firmar';
+import { apuntarVigia, quitarVigia, vigias } from './vigias';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from './tipos';
@@ -29,7 +30,7 @@ export const HERRAMIENTAS: HerramientaAlguna[] = [
   objetivos, apuntarObjetivo, olvidarObjetivo, queSignifica, analizarFondo, estiloFondo, buscarEnFondo,
   fondoFrenteIndice, solapamientoFondos, rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo,
   // Decisión 71 en adelante.
-  semaforoRecompra, antesDeFirmar,
+  semaforoRecompra, antesDeFirmar, vigias, apuntarVigia, quitarVigia,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };

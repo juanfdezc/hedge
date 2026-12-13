@@ -1,5 +1,5 @@
 import type { BetaMessage, BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { type Enrutar, type Escribir, escribirCifra, lineaCompromiso, lineaObjetivo, type Llamar, normalizar } from 'faro/agente';
+import { type Enrutar, type Escribir, escribirCifra, lineaCompromiso, lineaObjetivo, lineaVigia, type Llamar, normalizar } from 'faro/agente';
 import { CLASE, eur, fecha, pct, perfil } from './formato';
 
 /**
@@ -54,6 +54,10 @@ export const llamarSimulado: Llamar = async (params, alTexto) => {
     return usar([['derivar_a_gestor', { motivo: 'pide_gestor', resumen: ultimaPregunta(params.messages).slice(0, 1200).padEnd(10, '.') }]]);
   }
   // Lo que Hedge recuerda (decisión 60): «apúntame…» apunta un objetivo si trae su importe; «¿cómo van mis objetivos?» los mira.
+  // Vigías (decisión 73): «avísame si mi renta variable pasa del 80 %» pone uno; «¿ha saltado algún aviso?» los mira.
+  const vigia = !resultados ? vigiaDe(ultimaPregunta(params.messages)) : null;
+  if (vigia) return usar([['apuntar_vigia', vigia]]);
+  if (!resultados && /mis avisos|alg[uú]n aviso|mis vig[ií]as|mis alertas|ha saltado/.test(pregunta)) return usar([['vigias', {}]]);
   const nuevo = !resultados ? objetivoDe(ultimaPregunta(params.messages)) : null;
   if (nuevo) return usar([['apuntar_objetivo', nuevo]]);
   if (!resultados && /objetivo|\bmetas?\b|recuerdas|qu[eé] sabes de m[ií]|promet|compromis/.test(pregunta)) return usar([['objetivos', {}]]);
@@ -318,6 +322,13 @@ function redactar(rs: Resultado[]): string {
       continue;
     }
     const d = r.datos!;
+    if (d.vigia || Array.isArray(d.vigias) && !Array.isArray(d.objetivos)) {
+      const lista = d.vigia ? [d.vigia] : d.vigias;
+      if (d.vigia) partes.push('Puesto. Lo comprobaré con cada extracto y lo verás en «Tus avisos»; tu gestora no lo ve.');
+      partes.push(lista.length ? lista.map((v: any) => lineaVigia(v).replace(/\*\*/g, '')).join(' ') : 'No tienes ningún aviso puesto.');
+      partes.push('Solo comparo con los datos de hoy: no preveo nada.');
+      continue;
+    }
     if (d.apuntado) {
       partes.push(`Apuntado. Lo vigilaré con tu extracto y lo verás en «Tus objetivos»; puedes olvidarlo cuando quieras. ${lineaObjetivo(d.apuntado, false).replace(/\*\*/g, '')}`);
       continue;
@@ -479,6 +490,20 @@ export const escribirSimulado: Escribir = async (m) => ({
  * «Apúntame que quiero tener 40.000 € para 2030», «quiero ahorrar 300 € al mes», «necesito sacar 2.000 € el 01/06/2027»:
  * lo que entiende el simulado. Sin importe no apunta nada (como el de verdad, preguntaría).
  */
+/** «Avísame si mi renta variable pasa del 80 %» o «si mi liquidez baja de 1.000 €»: el vigía que pide, o null si falta el número. */
+function vigiaDe(texto: string): Record<string, unknown> | null {
+  const t = texto.toLowerCase();
+  if (!/av[ií]sa(me)?\b|vig[ií]la(me)?\b|alerta(me)?\b/.test(t) || !/\bsi\b|cuando/.test(t)) return null;
+  const cuando = /baja|cae|menos de|por debajo|pierde/.test(t) ? 'menor' : 'mayor';
+  const porc = /(\d{1,3})(?:,(\d))?\s*%/.exec(t);
+  const euros = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:€|euros)/.exec(t);
+  const clase = /renta variable|bolsa|acciones/.test(t) ? 'renta_variable' : /renta fija|bonos/.test(t) ? 'renta_fija' : /\boro\b/.test(t) ? 'oro' : null;
+  if (porc && clase) return { metrica: 'peso_clase', clase, cuando, umbral: Number(`${porc[1]}.${porc[2] ?? '0'}`) };
+  if (euros && /liquidez|efectivo|sin invertir/.test(t)) return { metrica: 'liquidez', cuando, umbral: Number(`${euros[1]!.replace(/\./g, '')}.${euros[2] ?? '0'}`) };
+  if (euros && /cartera|inversiones|mi dinero/.test(t)) return { metrica: 'valor', cuando, umbral: Number(`${euros[1]!.replace(/\./g, '')}.${euros[2] ?? '0'}`) };
+  return null;
+}
+
 function objetivoDe(texto: string): Record<string, unknown> | null {
   const t = texto.toLowerCase();
   if (!/ap[uú]nta|vig[ií]la|quiero (ahorrar|tener|juntar|aportar|sacar|retirar)|necesito (sacar|retirar|tener)|mi objetivo es/.test(t)) return null;

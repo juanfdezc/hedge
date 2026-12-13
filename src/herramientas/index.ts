@@ -26,3 +26,4 @@ export * from './empresas';
 export * from './openfigi';
 export * from './recompra';
 export * from './firmar';
+export * from './vigias';

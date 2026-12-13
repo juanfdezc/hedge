@@ -105,5 +105,26 @@
       "texto": "Patrimonio familiar: decide con su hermano. Muy sensible a las comisiones.",
       "creado": "2026-11-26T09:20:00.000Z"
     }
+  ],
+  "vigias": [
+    {
+      "id": "vig-1",
+      "cliente": "lucia-m",
+      "cartera": "lucia",
+      "metrica": "peso_clase",
+      "clase": "renta_variable",
+      "cuando": "mayor",
+      "umbral": "80.0",
+      "creado": "2026-11-20T09:12:00.000Z"
+    },
+    {
+      "id": "vig-2",
+      "cliente": "lucia-m",
+      "cartera": "lucia",
+      "metrica": "liquidez",
+      "cuando": "menor",
+      "umbral": "1000.00",
+      "creado": "2026-11-20T09:14:00.000Z"
+    }
   ]
 }

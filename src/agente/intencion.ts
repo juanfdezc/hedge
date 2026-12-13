@@ -185,6 +185,12 @@ const INTENCIONES: Intencion[] = [
     frases: ['antes de firmar', 'si firmo', 'firmar la propuesta', 'la propuesta de mi banco', 'la propuesta que he subido', 'la propuesta del banco', 'lo que me propone mi banco', 'lo que me proponen'],
     admite: ['que', 'cambia', 'pasa', 'pasaria', 'cuesta', 'costaria', 'me', 'firmo', 'firmar', 'firme', 'debo', 'saber', 'mirar', 'analiza', 'analizame', 'revisa', 'revisame', 'he', 'subido', 'propuesta', 'banco', 'gestora', 'gestor', 'lo', 'supone', 'implica'],
   },
+  // Los vigías del cliente (decisión 73): «¿ha saltado algún aviso?». Poner uno nuevo lleva un número y va al modelo.
+  {
+    plantilla: 'vigias',
+    frases: ['mis avisos', 'mis vigias', 'algun aviso', 'alguno de mis avisos', 'que avisos tengo', 'avisos tengo puestos', 'mis alertas', 'alguna alerta'],
+    admite: ['ha', 'han', 'saltado', 'salta', 'que', 'tengo', 'puestos', 'puestas', 'como', 'van', 'estan', 'hay', 'cuales', 'son', 'dime', 'ensename', 'tienes'],
+  },
   // El semáforo de recompra (decisión 71).
   {
     plantilla: 'recompra',

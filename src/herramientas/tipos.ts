@@ -433,8 +433,36 @@ export interface Nota {
   creado: string;
 }
 
+/**
+ * Un vigía del cliente (decisión 73): «avísame si mi renta variable pasa del 80 %». Es suyo: lo pone él, lo ve él y lo quita
+ * él. El código lo comprueba con los datos del día; no prevé nada.
+ */
+export type MetricaVigia = 'peso_clase' | 'peso_producto' | 'resultado_producto' | 'valor' | 'liquidez';
+export interface VigiaNuevo {
+  cliente: string;
+  /** La cartera que mira (siempre una). */
+  cartera: string;
+  metrica: MetricaVigia;
+  /** peso_clase: qué clase de activo. */
+  clase?: Clase;
+  /** peso_producto y resultado_producto: qué producto. */
+  isin?: string;
+  /** Avisa cuando el dato pasa por encima (mayor) o baja por debajo (menor) del umbral. */
+  cuando: 'mayor' | 'menor';
+  /** En la unidad de la métrica: % (pesos y resultado) o euros (valor y liquidez), como texto. */
+  umbral: string;
+}
+export interface Vigia extends VigiaNuevo {
+  id: string;
+  creado: string;
+}
+
 /** Dónde vive la memoria. Hoy, en memoria del proceso o en un fichero; mañana, en `agent.*` de Supabase con la misma interfaz. */
 export interface Memoria {
+  /** Los vigías del cliente: solo él los ve (decisión 73). */
+  vigias(cliente: string): Promise<Vigia[]>;
+  apuntarVigia(v: VigiaNuevo): Promise<Vigia>;
+  quitarVigia(cliente: string, id: string): Promise<Vigia | null>;
   objetivos(cliente: string): Promise<Objetivo[]>;
   apuntarObjetivo(o: ObjetivoNuevo): Promise<Objetivo>;
   /** Solo los del cliente: el id de otro responde igual que uno que no existe. */

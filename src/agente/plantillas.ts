@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f17';
+export const VERSION_PLANTILLAS = '2026-12-13.f18';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1168,13 +1168,45 @@ export function lineaCompromiso(c: Obj, para: 'cliente' | 'gestora' = 'cliente')
  * Lo apuntado que merece abrir la conversación (decisión 60): sus objetivos que piden atención y, de lo que le prometió su
  * gestora, lo que ya ha pasado de fecha y lo hecho desde su última visita. `d` son los datos de la herramienta objetivos.
  */
-export function pideAtencion(d: Obj | null | undefined, ultimaVisita: string | null): { objetivos: Obj[]; compromisos: Obj[] } {
-  if (!d) return { objetivos: [], compromisos: [] };
+export function pideAtencion(d: Obj | null | undefined, ultimaVisita: string | null): { objetivos: Obj[]; compromisos: Obj[]; vigias: Obj[] } {
+  if (!d) return { objetivos: [], compromisos: [], vigias: [] };
   return {
+    // Sus vigías que han saltado con los datos de hoy (decisión 73).
+    vigias: ((d.vigias ?? []) as Obj[]).filter((v) => v.atencion),
     objetivos: (d.objetivos as Obj[]).filter((o) => o.atencion),
     compromisos: (d.compromisos as Obj[]).filter((c) => c.estado === 'vencido' || (c.estado === 'hecho' && (!ultimaVisita || c.cuando >= ultimaVisita.slice(0, 10)))),
   };
 }
+
+/** Un vigía en una línea: lo que pidió vigilar, el dato de hoy y cuánto queda (o por cuánto ha saltado). */
+export function lineaVigia(v: Obj): string {
+  if (v.estado === 'sin_datos') return `**${v.titulo}.** ${v.motivo}`;
+  const n = (x: string) => (v.unidad === 'eur' ? eur(x) : pct(x));
+  const margen = v.unidad === 'eur' ? eur(v.margen) : `${String(v.margen).replace('.', ',')} puntos`;
+  return v.estado === 'saltado'
+    ? `**${v.titulo}: ha saltado.** Hoy está en ${n(v.ahora)} y tu umbral es ${n(v.umbral)}: lo pasa por ${margen}.`
+    : `**${v.titulo}:** tranquilo. Hoy está en ${n(v.ahora)} y tu umbral es ${n(v.umbral)}: quedan ${margen}.`;
+}
+
+const VIGIAS: Plantilla = {
+  id: 'vigias',
+  pregunta: '¿Ha saltado alguno de mis avisos?',
+  para: () => true,
+  movimientos: true,
+  llamadas: () => [['vigias', {}]],
+  redactar(rs, ficha) {
+    const d = ok(rs, 'vigias');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'vigias')}`;
+    const lista = d.vigias as Obj[];
+    if (!lista.length) return `No tienes ningún aviso puesto. Dime qué quieres que vigile y con qué número (que tu renta variable pase de un porcentaje, que tu liquidez baje de un importe, que un producto pierda más de un tanto) o ponlo en «Tus avisos». Son tuyos${porSuCuenta(ficha) ? '' : ': tu gestora no los ve'}.`;
+    const saltados = lista.filter((v) => v.atencion);
+    return [
+      saltados.length ? `${saltados.length === 1 ? 'Ha saltado uno' : `Han saltado ${saltados.length}`} de tus ${lista.length === 1 ? 'avisos' : `${lista.length} avisos`}:` : `Ninguno de tus avisos ha saltado:`,
+      [...saltados, ...lista.filter((v) => !v.atencion)].map((v) => `- ${lineaVigia(v)}`).join('\n'),
+      `Los comparo con los datos de hoy cada vez que llega un extracto: no preveo nada y no te digo qué hacer.${porSuCuenta(ficha) ? '' : ' Son tuyos: tu gestora no los ve.'}`,
+    ].join('\n\n');
+  },
+};
 
 const RECUERDO = 'Solo recuerdo lo que está apuntado aquí: no guardo lo que hablamos.';
 
@@ -1604,7 +1636,7 @@ function firmarDe(id?: string): Plantilla {
   };
 }
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe()];
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
@@ -1907,6 +1939,7 @@ export async function responderApertura(conv: Conversacion, n: Novedades, op: Op
       }
       const m = memoria(rs);
       if (m.objetivos.length) partes.push(`**Tus objetivos:**\n${m.objetivos.map((o) => `- ${lineaObjetivo(o, false)}`).join('\n')}`);
+      if (m.vigias.length) partes.push(`**Tus avisos:**\n${m.vigias.map((v) => `- ${lineaVigia(v)}`).join('\n')}`);
       if (m.compromisos.length) partes.push(`**Lo que te prometió tu gestora:**\n${m.compromisos.map((c) => lineaCompromiso(c)).join('\n')}`);
       const conCitas = !!e?.proximos.length;
       // Si al final no hay nada que contar (por ejemplo, el calendario no está disponible para este cliente), no se finge.

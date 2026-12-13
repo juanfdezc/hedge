@@ -4,6 +4,7 @@ import { nombreTrimestre, trimestreDe } from 'faro/herramientas';
 import type { Posicion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from './PedirAFaro';
 import { type Capsula, type Mov, type Producto, TuCartera } from './TuCartera';
+import { TusAvisos } from './TusAvisos';
 import { TusObjetivos } from './TusObjetivos';
 
 type Obj = Record<string, any>;
@@ -146,7 +147,7 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
   const movimientos: Mov[] = (movs?.movimientos ?? []).slice(-8).reverse()
     .map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, producto: m.producto, importe: m.importe }));
   // Lo que Hedge recuerda (decisión 60): sus objetivos vigilados y lo que le ha prometido su gestora.
-  const memoria = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[]; comparten?: string }>(cliente, 'objetivos');
+  const memoria = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[]; vigias?: Obj[]; comparten?: string }>(cliente, 'objetivos');
   return (
     <>
     <TuCartera
@@ -158,6 +159,8 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
         : { titulo: varias ? 'Informe de tus carteras' : 'Informe de tu cartera', detalle: `En PDF: la foto a ${fecha(k.fechaDatos)}, con cada cifra y de dónde sale.` }) : null}
     />
     {memoria && <TusObjetivos objetivos={memoria.objetivos} compromisos={memoria.compromisos} porSuCuenta={porSuCuenta} fechaDatos={k.fechaDatos ?? null} {...(memoria.comparten ? { comparten: memoria.comparten } : {})} />}
+    {/* Sus vigías (decisión 73): solo con extracto, que es con lo que se comprueban. Son suyos: la gestora no los ve. */}
+    {memoria && !varias && k.aportadoNeto && <TusAvisos vigias={memoria.vigias ?? []} carteras={[{ id: k.id, nombre: k.nombre }]} productos={productos.map((p) => ({ isin: p.isin, nombre: p.nombre }))} conGestora={!porSuCuenta} />}
     </>
   );
 }

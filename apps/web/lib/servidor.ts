@@ -164,7 +164,7 @@ export async function novedadesPara(sesion: string, cliente: string): Promise<No
   // Lo apuntado que pide atención (decisión 60): un objetivo que se tuerce o algo que prometió su gestora.
   const vigilado = await ejecutarHerramienta('objetivos', {}, { datos: await datos(), cliente, controles: c });
   const atencion = pideAtencion(vigilado.ok ? vigilado.datos : null, desde);
-  const memoria = atencion.objetivos.length + atencion.compromisos.length;
+  const memoria = atencion.objetivos.length + atencion.compromisos.length + atencion.vigias.length;
   if (!extractos.length && !citas && !memoria) return null;
   return { ultimaVisita: desde, extractos, citas, dias: DIAS_APERTURA, ...(memoria ? { memoria } : {}) };
 }
