@@ -502,3 +502,29 @@ Formato: fecha · decisión · por qué.
     - **La portada** (§49): bloques que aparecen al llegar, cifras que cuentan desde cero y dos piezas nuevas: «Súbele la ficha de un fondo» y «Hedge trabaja de noche», cinco pasos de la noche de la gestora (extractos, mercado, ataques, notas y el lunes) que avanzan al bajar con el panel quieto, como en las referencias (taxio.es, gptadvisor.com y tuyo.com). Cuatro funciones más y cuatro cifras (32 herramientas, 74 respuestas sin IA, 431 pruebas y 150 ataques cada noche). Las cifras de los ejemplos son de la demo (Lucía, el Cliente B y un fondo inventado). El lienzo lo enseña todo quieto; la web pone `.revela` y mueve lo marcado con `data-r`.
     - Fuera, por ahora: leer el PDF de un fondo que pasa el banco con el mismo lector (hoy la entidad pasa el CSV de fichas), OAuth para conectar Hedge a ChatGPT y a la app de Gemini (el token fijo vale para Claude, Cursor, VS Code, Gemini CLI, Copilot Studio y Le Chat) y una versión de pago (subir fondos sería un buen candidato).
     `VERSION_PROMPT = '2026-12-13.7'`, `VERSION_PROMPT_GESTOR = '2026-12-13.g5'`, `VERSION_PLANTILLAS = '2026-12-13.f10'`.
+
+66. **Toda la ficha de un fondo y la voz con Gemini Transcribe** (13/12). El usuario pidió que Hedge identifique «absolutamente todo» de una ficha y conteste bien, y para el audio «lo que menos cueste y lo más profesional posible».
+    - **El detalle de la ficha, con código** (`src/ingesta/fondo-detalle.ts`, `leerDetalle`):
+        - los escenarios del KID (tensión, desfavorable, moderado y favorable, con el importe y el % al año de cada plazo);
+        - la rentabilidad de cada año, en filas o sacada de un gráfico de barras, y la acumulada (1, 3 y 6 meses, en el año, 1, 3, 5 y 10 años y desde el inicio), del fondo y de su índice;
+        - la composición: principales posiciones, sectores, países, clases de activo, divisas y ratings;
+        - los datos sueltos: valor liquidativo, patrimonio, lanzamiento, volatilidad, Sharpe, beta, tracking error, inversión mínima, número de posiciones, comisión de gestión y de depósito, duración, TIR de la cartera, rating medio, depositario, gestor, país, categoría, estructura, artículo SFDR y si acumula o reparte.
+      Cada número conserva los decimales del documento y lleva su página y su frase.
+    - **Un reparto que no suma no se usa:** si pasa de 100 (101 con redondeos), se dice en los avisos, como con el informe del banco (§50). Un título de lista solo cuenta si empieza su línea: si no, una frase como «la distribución por rating del fondo es…» se tomaba por una tabla.
+    - **Con fichas de verdad** (el KID de Vanguard Emerging Markets Bond y la ficha mensual de Cobas Internacional, leídos como texto): los escenarios de Vanguard salen exactos y de Cobas todo lo de la ficha. Tres trampas, arregladas:
+        - «Otros gastos corrientes 0,02 %» se tomaba por el coste del fondo;
+        - «Comisión gestión» y «Distribución activos», sin «de»;
+        - «El depositario de VIS es…».
+    - **El nombre en una ficha comercial** no lleva etiqueta: es el título («… FI · Ficha mensual»). Se toma la primera línea con forma de nombre de fondo.
+    - **`buscar_en_fondo`** (cliente y gestora, al final de los catálogos): para lo que la ficha dice y el análisis no trae («¿qué pasa si la gestora quiebra?», «¿usa derivados?»). BM25 por página sobre el texto de la ficha, como `buscar_informes` (§33); devuelve el trozo literal con su página y apunta sus porcentajes y euros. Si no está, lo dice: el prompt pide no completarlo con lo que sabe el modelo. Lo subido por otro no se encuentra.
+    - **La respuesta fija `fondo:<id>`** enseña todo lo leído en tablas: escenarios («son ilustraciones que la ley obliga a dar, no una previsión»), rentabilidades («no garantizan las futuras»), cada reparto con sus seis primeras filas y «Más datos del fondo». Cierra con «puedes preguntarme cualquier otra cosa de la ficha».
+    - **Herramientas:** 33 del cliente y 35 de la gestora, todas con el guardián delante. Para Claude es un número normal: las definiciones van en la parte cacheada del prompt y el catálogo ya se filtra por tipo de servicio y de cliente. Si crece mucho más, la búsqueda de herramientas del API las cargaría a demanda.
+    - **La voz** (`src/voz`, `/api/voz`): el navegador graba en WAV (16 kHz, mono, como mucho 60 s) y el servidor lo pasa a texto con Gemini Transcribe 1 (`gemini-transcribe-1`, salió el 10/12):
+        - en español, en modo SMART (quita muletillas y corrige lo que uno se desdice) y con un vocabulario propio (TIR, ETF, MSCI World, azValor… y los nombres de los fondos de los datos);
+        - unos 0,003 $ por minuto: una pregunta de 15 segundos cuesta menos de una milésima de dólar.
+      Dos vías con la misma petición:
+        - `GEMINI_API_KEY` (AI Studio), para probar;
+        - Vertex AI en una región de la UE (`FARO_VOZ_PROYECTO`, `FARO_VOZ_REGION`), con la cuenta de servicio de Cloud Run: para producción, con los datos en Europa y el contrato de Google Cloud.
+      El texto vuelve a la caja del chat y no se envía hasta que la persona lo revisa. El audio no se guarda, el modelo de Hedge nunca lo recibe y lo transcrito no es una instrucción. Límites: sesión, 60 por hora y 2,7 MB. Sin nada configurado, el dictado del navegador de antes (§65). Si el modelo de `FARO_VOZ_MODELO` no admite la configuración de transcripción, se repite una vez sin ella.
+    - **Por qué no Gemini para el agente:** el agente usa lo propio del API de Claude (herramientas estrictas, pensamiento adaptativo, respaldo en el servidor, caché, la API por lotes y salidas estructuradas). Un adaptador a Gemini sería mucho trabajo y no probaría el producto que se entrega. La clave de AI Studio sirve para la voz.
+    `VERSION_PROMPT = '2026-12-13.8'`, `VERSION_PROMPT_GESTOR = '2026-12-13.g6'`, `VERSION_PLANTILLAS = '2026-12-13.f11'`.
