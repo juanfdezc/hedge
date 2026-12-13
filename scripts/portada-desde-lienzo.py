@@ -278,6 +278,8 @@ for w in range(900, 1440, 20):
 RESPONSIVO = """
 .landing-raiz{width:1440px;max-width:none;overflow:visible}
 @media (max-width:1439px){.landing-raiz{margin:0}}
+/* El margen de la cabecera se queda dentro del cielo: si no, se cuela hasta el body y deja una franja clara arriba. */
+.landing #inicio{display:flow-root}
 /* En pantallas anchas, los fondos de cada sección llegan hasta el borde. */
 .landing section[style*="background:var(--l-hero)"]{box-shadow:0 0 0 100vmax var(--l-hero);clip-path:inset(0 -100vmax)}
 .landing section[style*="background:#fff"]{box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax)}
