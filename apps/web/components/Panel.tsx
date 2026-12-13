@@ -9,6 +9,7 @@ import { TusObjetivos } from './TusObjetivos';
 type Obj = Record<string, any>;
 const CLASES = ['renta_variable', 'renta_fija', 'liquidez', 'alternativos', 'oro'];
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const COLOR_SERVICIO: Record<string, string> = { asesorada: 'var(--acento)', no_asesorada: 'var(--cian)', discrecional: 'var(--tinta)' };
 const mes = (iso: string) => `${MES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 function Euros({ v, tam }: { v: string; tam: number | string }) {
@@ -30,13 +31,24 @@ function Linea({ puntos }: { puntos: { fecha: string; valor: string; aportado: s
   const y = (v: number) => M + (1 - (v - min) / (max - min || 1)) * (H - 2 * M);
   const camino = (k: 'valor' | 'aportado') => puntos.map((p, j) => `${j ? 'L' : 'M'}${x(j).toFixed(1)},${y(Number(p[k])).toFixed(1)}`).join(' ');
   const valor = camino('valor');
+  const fin = y(Number(puntos.at(-1)!.valor));
   return (
-    <figure style={{ margin: '18px 0 0' }} aria-label="Cómo ha ido tu cartera, mes a mes">
-      <svg viewBox={`0 0 ${W} ${H}`} className="linea-hero" preserveAspectRatio="none" role="img">
-        <path d={`${valor} L${x(puntos.length - 1)},${H} L${x(0)},${H} Z`} fill="var(--acento)" opacity="0.08" />
-        <path d={camino('aportado')} fill="none" stroke="var(--gris-claro)" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
-        <path className="trazo-hero" d={valor} fill="none" stroke="var(--acento)" strokeWidth="3" vectorEffect="non-scaling-stroke" pathLength={1} />
-      </svg>
+    <figure style={{ margin: '20px 0 0' }} aria-label="Cómo ha ido tu cartera, mes a mes">
+      <div className="lienzo-hero">
+        <svg viewBox={`0 0 ${W} ${H}`} className="linea-hero" preserveAspectRatio="none" role="img">
+          <defs>
+            <linearGradient id="area-hero" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--acento)" stopOpacity="0.16" />
+              <stop offset="1" stopColor="var(--acento)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path className="area-hero" d={`${valor} L${x(puntos.length - 1)},${H} L${x(0)},${H} Z`} fill="url(#area-hero)" />
+          <path d={camino('aportado')} fill="none" stroke="var(--gris-claro)" strokeWidth="1.5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+          <path className="trazo-hero" d={valor} fill="none" stroke="var(--acento)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} />
+        </svg>
+        {/* El punto de hoy va fuera del SVG: dentro se deformaría al estirarlo. */}
+        <i className="hoy-hero" style={{ left: `${(x(puntos.length - 1) / W) * 100}%`, top: `${(fin / H) * 100}%` }} aria-hidden="true" />
+      </div>
       <figcaption className="mono pie-hero">
         <span>{mes(puntos[0]!.fecha)}</span>
         <span className="leyenda-hero">
@@ -62,28 +74,48 @@ export async function Hero({ cliente, nombre }: { cliente: string; nombre: strin
   const evo = varias ? null : await datosPanel<{ puntos: { fecha: string; valor: string; aportado: string }[] }>(cliente, 'evolucion');
   const anual = rent && Number(rent.dias) >= 365;
   const valor = varias ? resumen.valorTotal! : k.valor;
+  const plazo = anual ? 'al año' : `en ${rent?.dias} días`;
   return (
     <section className="tarjeta hero">
       {/* «Cliente B» es un alias, no un nombre: entonces, solo «Hola». */}
-      <p style={{ fontSize: 15, color: 'var(--gris)' }}>Hola{/^cliente\b/i.test(nombre) ? '' : `, ${nombre.split(' ')[0]}`}. {varias ? 'Tus carteras valen' : 'Tu cartera vale'}</p>
+      <p className="saludo-hero">Hola{/^cliente\b/i.test(nombre) ? '' : `, ${nombre.split(' ')[0]}`}. {varias ? 'Tus carteras valen' : 'Tu cartera vale'}</p>
       <div style={{ marginTop: 4 }}><Euros v={valor} tam={valor.length > 9 ? 'clamp(34px, 9vw, 42px)' : 'clamp(40px, 11vw, 54px)'} /></div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-        {!varias && k.resultado && (
-          <span className="chip" style={{ background: k.resultado.startsWith('-') ? 'var(--naranja-claro)' : 'var(--cian-claro)', color: k.resultado.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
-            {eur(k.resultado, true)} desde que empezaste
-          </span>
-        )}
-        {rent?.tirAnual && <span className="chip">{rent.productos ? 'Tu dinero: ' : ''}{anual ? `${pct(rent.tirAnual)} al año` : `${pct(rent.tirPeriodo)} en ${rent.dias} días`}</span>}
-        {/* Lo de sus productos (TWR), separado de lo de su dinero: al tocarlo, Hedge explica la diferencia sin modelo. */}
-        {rent?.productos && (
-          <PedirAFaro texto="¿Me ha salido bien el momento de aportar?" plantilla="momento" className="chip chip-boton">
-            Tus productos: {pct(anual ? rent.productos.anual : rent.productos.periodo)}{anual ? ' al año' : ''} <span aria-hidden="true">›</span>
-          </PedirAFaro>
-        )}
-        {varias && resumen.carteras.map((c) => <span key={c.id} className="chip">{SERVICIO[c.servicio]} · {eur(c.valor)}</span>)}
-      </div>
+      {!varias && k.resultado && (
+        <p className={`resultado-hero${k.resultado.startsWith('-') ? ' baja' : ''}`}>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2 L10.5 9.5 H1.5 Z" fill="currentColor" /></svg>
+          <b>{eur(k.resultado, true)}</b> desde que empezaste
+        </p>
+      )}
+      {/* Lo de su dinero (TIR) y lo de sus productos (TWR), lado a lado: al tocar el segundo, Hedge explica la diferencia sin modelo. */}
+      {rent?.tirAnual && (
+        <div className="datos-hero">
+          <div>
+            <span>{rent.productos ? 'Tu dinero' : 'Rentabilidad'}</span>
+            <b>{pct(anual ? rent.tirAnual : rent.tirPeriodo)}</b>
+            <small>{plazo}</small>
+          </div>
+          {rent.productos && (
+            <PedirAFaro texto="¿Me ha salido bien el momento de aportar?" plantilla="momento" className="dato-boton">
+              <span>Tus productos <i aria-hidden="true">›</i></span>
+              <b>{pct(anual ? rent.productos.anual : rent.productos.periodo)}</b>
+              <small>{plazo}</small>
+            </PedirAFaro>
+          )}
+        </div>
+      )}
+      {/* Con varias carteras: una barra con lo que pesa cada una (sin cifras: el detalle está debajo, en «Tus carteras»). */}
+      {varias && (
+        <div className="carteras-hero">
+          <div className="barra-carteras" aria-hidden="true">
+            {resumen.carteras.map((c) => <i key={c.id} style={{ flexGrow: Number(c.valor), background: COLOR_SERVICIO[c.servicio] }} />)}
+          </div>
+          <ul>
+            {resumen.carteras.map((c) => <li key={c.id}><span className="punto" style={{ background: COLOR_SERVICIO[c.servicio] }} />{SERVICIO[c.servicio]}</li>)}
+          </ul>
+        </div>
+      )}
       {evo && evo.puntos.length >= 4 && <Linea puntos={evo.puntos} />}
-      <p className="mono" style={{ marginTop: 12, fontSize: 11, color: 'var(--gris)' }}>Datos a {fecha(k.fechaDatos)} · {k.fuente}</p>
+      <p className="mono fuente-hero">Datos a {fecha(k.fechaDatos)} · {k.fuente}</p>
     </section>
   );
 }

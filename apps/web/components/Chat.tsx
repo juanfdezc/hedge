@@ -532,21 +532,32 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
   // El cliente ve tres sugerencias, las que aún no ha usado; la gestora, todas en una fila que se desliza.
   const usadas = new Set(turnos.map((t) => t.pregunta));
   const visibles = gestor ? sugerencias : sugerencias.filter((s) => !usadas.has(s.texto)).slice(0, 3);
+  // Sin conversación, las sugerencias van en el centro, como tarjetas; después, en la fila de abajo.
+  const vacio = !gestor && !turnos.length;
   const estado = ocupado
     ? (actual?.apertura ? 'Mirando qué ha cambiado…' : actual?.pasos.length ? (gestor ? 'Mirando las carteras…' : 'Mirando tu cartera…') : 'Pensando…')
     : gestor ? 'Te ayuda con las carteras de tus clientes, con la fuente de cada cifra' : 'Te responde con cifras de tu cartera, cada una con su fuente';
 
   return (
     <main className={`tarjeta ${gestor ? '' : 'chat-cliente'}`} style={{ flex: '1 1 auto', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%', minHeight: 0 }}>
-      <div className="cabeza-chat" style={{ minHeight: 84, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '14px 24px', borderBottom: '1px solid var(--linea)' }}>
-        <Mascota estado={ocupado ? 'piensa' : 'quieto'} />
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 180px', minWidth: 0 }}>
-          <b style={{ fontWeight: 700, fontSize: 17 }}>Hedge</b>
-          <span style={{ fontSize: 13, color: 'var(--gris)' }} aria-live="polite">{estado}</span>
+      <div className="cabeza-chat">
+        <Mascota estado={ocupado ? 'piensa' : 'quieto'} tam={42} />
+        <div className="quien-chat">
+          <span className="nombre-chat">
+            <b>Hedge</b>
+            {simulado && <span className="mono etiqueta-simulado" title="La demo usa un Claude simulado: no gasta API. El guardián y el auditor son los de verdad.">CLAUDE SIMULADO · SIN API</span>}
+          </span>
+          <span className="estado-chat" aria-live="polite">{estado}</span>
         </div>
-        {simulado && <span className="mono" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 10, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>CLAUDE SIMULADO · SIN API</span>}
-        <span className="nota-chat" style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--gris)', maxWidth: 340, textAlign: 'right' }}>{nota}</span>
-        {gestor && <BotonesFaro />}
+        <span className="nota-chat">{nota}</span>
+        <span className="botones-chat">
+          {turnos.length > 0 && (
+            <button className="boton-cabeza icono" disabled={ocupado} onClick={nueva} title="Nueva conversación" aria-label="Nueva conversación">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /></svg>
+            </button>
+          )}
+          {gestor && <BotonesFaro />}
+        </span>
       </div>
 
       <div ref={caja} className="conversacion" style={{ position: 'relative', flex: 1, minHeight: 0, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
@@ -590,14 +601,19 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           </div>
         )}
 
-        {!gestor && !turnos.length && (
-          <div style={{ margin: 'auto 0', maxWidth: 560 }}>
-            <p style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.2 }}>
-              Pregúntame lo que quieras de <em className="gr">tu cartera</em>.
-            </p>
-            <p style={{ marginTop: 10, fontSize: 15, color: 'var(--gris)', lineHeight: 1.5 }}>
-              Las cifras las calcula el motor del banco, no yo. Toca cualquier cifra subrayada para ver de dónde sale.
-            </p>
+        {vacio && (
+          <div className="inicio-chat entra">
+            <Mascota tam={68} />
+            <p className="titulo">Pregúntame lo que quieras de <em className="gr">tu cartera</em>.</p>
+            <p className="sub">Las cifras las calcula el motor del banco, no yo. Toca cualquier cifra subrayada para ver de dónde sale.</p>
+            <div className="tarjetas-inicio">
+              {visibles.map((s) => (
+                <button key={s.texto} disabled={ocupado} onClick={() => preguntar(s.texto, s.plantilla)}>
+                  <span>{s.texto}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -696,20 +712,23 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
       </div>
 
       <div className="barra-pregunta">
-        <div className="sugerencias-fila" style={{ display: 'flex', flexWrap: 'nowrap', gap: 10 }}>
-          {visibles.map((s) => (
-            <button key={s.texto} className="sug" disabled={ocupado} onClick={() => preguntar(s.texto, s.plantilla)}>{s.texto}</button>
-          ))}
-          {turnos.length > 0 && <button className="sug" disabled={ocupado} onClick={nueva} style={{ marginLeft: 'auto', color: 'var(--gris)' }}>Nueva conversación</button>}
-        </div>
-        <form onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }} style={{ display: 'flex', gap: 10, alignItems: 'center', borderRadius: 30, padding: '6px 6px 6px 8px', background: '#fff', boxShadow: '0 1px 2px rgba(14,16,32,.06), 0 10px 28px rgba(14,16,32,.08)' }}>
+        {!vacio && visibles.length > 0 && (
+          <div className="sugerencias-fila" style={{ display: 'flex', flexWrap: 'nowrap', gap: 8 }}>
+            {visibles.map((s) => (
+              <button key={s.texto} className="sug" disabled={ocupado} onClick={() => preguntar(s.texto, s.plantilla)}>{s.texto}</button>
+            ))}
+          </div>
+        )}
+        <form className="caja-pregunta" onSubmit={(e) => { e.preventDefault(); void preguntar(pregunta); }}>
           <SubirFondo desactivado={ocupado} alSubir={(texto, plantilla) => void preguntar(texto, plantilla)}
             alFallar={(error, fichero) => setTurnos((ts) => [...ts, { pregunta: `He subido «${fichero}».`, texto: '', pasos: [], reescrituras: [], cifras: [], hecho: true, error }])} />
           <label htmlFor="faro-q" className="oculto">Pregunta a Hedge</label>
-          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregunta por un cliente…' : 'Escribe tu pregunta…'} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, fontSize: 15, color: 'var(--tinta)', background: 'transparent', height: 48, fontFamily: 'inherit' }} />
+          <input id="faro-q" ref={entrada} value={pregunta} onChange={(e) => setPregunta(e.target.value)} maxLength={2000} placeholder={gestor ? 'Pregunta por un cliente…' : 'Escribe tu pregunta…'} autoComplete="off" />
           <Dictar desactivado={ocupado} alDictar={(texto, final) => { setPregunta(texto); if (final) entrada.current?.focus(); }} />
-          <button className="boton primario" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta" style={{ width: 48, height: 48, padding: 0, borderRadius: 24, background: 'var(--degradado)' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          <button className="enviar" disabled={ocupado || !pregunta.trim()} aria-label="Enviar la pregunta">
+            {ocupado
+              ? <span className="girando" aria-hidden="true" />
+              : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>}
           </button>
         </form>
       </div>

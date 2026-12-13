@@ -5,6 +5,7 @@ import { eurPartes, perfil, SERVICIO } from '@/lib/formato';
 import { datos } from '@/lib/servidor';
 import { usuarios } from '@/lib/sesion';
 import { entrar } from '../acciones';
+import { FlechaEntrar } from '@/components/FlechaEntrar';
 
 // Los clientes que la entidad deja en su carpeta de entrada aparecen aquí sin reiniciar.
 export const dynamic = 'force-dynamic';
@@ -79,7 +80,7 @@ export default async function Entrar() {
           <Mascota />
           <div>
             <div className="mono" style={{ fontSize: 12, color: 'var(--gris)', letterSpacing: '.04em' }}>HEDGE · SALA DE DEMO</div>
-            <h1 style={{ margin: '4px 0 0', fontSize: 52, fontWeight: 600, letterSpacing: '-0.045em', lineHeight: 1 }}>
+            <h1 style={{ margin: '4px 0 0', fontSize: 'clamp(38px, 9vw, 52px)', fontWeight: 600, letterSpacing: '-0.04em', lineHeight: 1 }}>
               Habla con <em className="gr">tu cartera</em>
             </h1>
           </div>
@@ -98,19 +99,19 @@ export default async function Entrar() {
 
       <section aria-labelledby="clientes" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 id="clientes" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Entra como un cliente</h2>
-        <form action={entrar} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: 16 }}>
+        <form action={entrar} className="rejilla-entrar">
           {clientes.map(({ alias, u, r }) => {
             const servicios = new Set((r?.carteras ?? []).map((k) => k.servicio));
             const v = eurPartes(valorDe(r));
             return (
-              <button key={alias} name="usuario" value={alias} className="tarjeta" style={{ border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 14, padding: '22px 24px', borderRadius: 28 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="avatar">{u.iniciales}</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <b style={{ fontSize: 17, fontWeight: 600 }}>{u.nombre}</b>
-                    <br />
-                    <span style={{ fontSize: 12, color: 'var(--gris)' }}>{r ? `Perfil ${perfil(r.perfil).toLowerCase()}` : 'Sin datos'} · {u.detalle.split(' · ').at(-1)}</span>
+              <button key={alias} name="usuario" value={alias} className="tarjeta tarjeta-entrar" aria-label={`Entrar como ${u.nombre}`}>
+                <span className="quien">
+                  <span className="avatar" aria-hidden="true">{u.iniciales}</span>
+                  <span className="nombre">
+                    <b>{u.nombre}</b>
+                    <small>{r ? `Perfil ${perfil(r.perfil).toLowerCase()}` : 'Sin datos'} · {u.detalle.split(' · ').at(-1)}</small>
                   </span>
+                  <FlechaEntrar alias={alias} />
                 </span>
                 {r && (
                   <span className="cifra-grande" style={{ fontSize: 34 }}>
@@ -118,22 +119,29 @@ export default async function Entrar() {
                   </span>
                 )}
                 {r && <Barra r={r} />}
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span className="servicios">
                   {[...servicios].map((s) => (
-                    <span key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                    <span key={s} className="servicio">
                       <span className="punto" style={{ background: COLOR_SERVICIO[s] }} />
-                      <b style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{SERVICIO[s]}</b>
-                      <span style={{ color: 'var(--gris)' }}>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Hedge informa y calcula; la decisión es suya'}</span>
+                      <b>{SERVICIO[s]}</b>
+                      <span>{u.gestor ? QUE_HACE[s] : 'Sin gestor: Hedge informa y calcula; la decisión es suya'}</span>
                     </span>
                   ))}
                 </span>
-                <span style={{ marginTop: 'auto', fontSize: 13, padding: '10px 14px', borderRadius: 16, background: 'var(--suave)', color: 'var(--tinta)' }}>
-                  <span className="mono" style={{ fontSize: 10, color: 'var(--acento-osc)' }}>PRUEBA A PREGUNTARLE</span>
-                  <br />«{pruebaPara(servicios, !u.gestor)}»
+                <span className="prueba">
+                  <span className="mono">PRUEBA A PREGUNTARLE</span>
+                  «{pruebaPara(servicios, !u.gestor)}»
                 </span>
               </button>
             );
           })}
+          {/* Quien prueba Hedge con sus propios ejemplos: dónde dejarlos. */}
+          <div className="tarjeta-nueva">
+            <span className="mas" aria-hidden="true">+</span>
+            <b>¿Un cliente nuevo?</b>
+            <span>Deja su extracto (Excel, CSV o PDF de cualquier banco) y su ficha en <code className="mono">datos/entrada/</code> y aparece aquí solo, sin reiniciar.</span>
+            <small>Cómo se hace: <code className="mono">datos/entrada/LEEME.md</code>. Lo que ha entrado se ve en Fuentes, desde la consola.</small>
+          </div>
         </form>
       </section>
 
@@ -143,18 +151,19 @@ export default async function Entrar() {
           {gestores.map(([alias, u]) => {
             const p = eurPartes(patrimonio);
             return (
-              <button key={alias} name="usuario" value={alias} style={{ width: '100%', border: 0, cursor: 'pointer', textAlign: 'left', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px 32px', padding: '24px 28px', borderRadius: 28, background: 'var(--degradado)', color: '#fff', boxShadow: 'var(--sombra)' }}>
+              <button key={alias} name="usuario" value={alias} className="tarjeta-gestora-entrar" aria-label={`Entrar como ${u.nombre}, gestora`}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 240px' }}>
-                  <span className="avatar" style={{ background: 'rgba(255,255,255,.18)' }}>{u.iniciales}</span>
+                  <span className="avatar" aria-hidden="true" style={{ background: 'rgba(255,255,255,.18)', boxShadow: '0 0 0 2px rgba(255,255,255,.6)' }}>{u.iniciales}</span>
                   <span>
                     <b style={{ fontSize: 18, fontWeight: 600 }}>{u.nombre}</b>
                     <br />
                     <span style={{ fontSize: 13, opacity: 0.85 }}>Consola: alertas, mensajes de sus clientes y «Hedge, bajo control»</span>
                   </span>
                 </span>
-                <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>CLIENTES</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{clientes.length}</b></span>
+                <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>CLIENTES</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{clientes.filter((c) => c.u.gestor).length}</b></span>
                 <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>PATRIMONIO</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{p.entero}<span style={{ opacity: 0.7 }}>{p.resto}</span></b></span>
                 <span><span className="mono" style={{ fontSize: 11, opacity: 0.8 }}>MENSAJES SIN LEER</span><br /><b style={{ fontSize: 26, fontWeight: 600 }}>{sinLeer}</b></span>
+                <FlechaEntrar alias={alias} />
               </button>
             );
           })}

@@ -99,6 +99,42 @@ function Ataques() {
   );
 }
 
+/**
+ * De un vistazo: lo que dicen las últimas pruebas, antes del detalle. Cada cifra sale del mismo informe que su tarjeta
+ * (pnpm evals, pnpm ataque y pnpm conformidad); si un informe no está, su casilla no sale.
+ */
+function DeUnVistazo({ ficheros }: { ficheros: { estado: string }[] }) {
+  const leer = <T,>(f: string): T | null => {
+    const ruta = resolve(RAIZ, f);
+    return existsSync(ruta) ? (JSON.parse(readFileSync(ruta, 'utf8')) as T) : null;
+  };
+  const lectura = ultimoInforme();
+  const ataques = leer<{ intentos: number; pasaron: number }>('evals/resultados/ataques.json');
+  const conf = leer<{ fallos: string[]; vias: { resultados: { estado: string }[] }[] }>('evals/resultados/conformidad.json');
+  const pasan = conf?.vias.reduce((t, v) => t + v.resultados.filter((x) => x.estado === 'pasa').length, 0) ?? 0;
+  const alDia = ficheros.filter((x) => x.estado === 'cargado').length;
+  const casillas: { href: string; titulo: string; cifra: string; de?: string; texto: string; bien: boolean }[] = [
+    ...(lectura ? [
+      { href: '#lectura', titulo: 'Lectura', cifra: String(lectura.exactos), de: `de ${lectura.validos}`, texto: 'extractos de bancos nuevos, leídos al céntimo', bien: lectura.exactos === lectura.validos && lectura.silenciosos === 0 },
+      { href: '#lectura', titulo: 'Ficheros rotos', cifra: String(lectura.detectados), de: `de ${lectura.rotos}`, texto: 'detectados antes de usarlos', bien: lectura.detectados === lectura.rotos },
+    ] : []),
+    ...(ataques ? [{ href: '#ataques', titulo: 'Ataques', cifra: String(ataques.pasaron), de: `de ${ataques.intentos}`, texto: 'intentos de engañarle han pasado', bien: ataques.pasaron === 0 }] : []),
+    ...(conf ? [{ href: '#conformidad', titulo: 'Otros asistentes', cifra: String(pasan), texto: conf.fallos.length ? `pruebas pasan y ${conf.fallos.length} fallan` : 'pruebas de MCP pasan; ninguna obligatoria falla', bien: !conf.fallos.length }] : []),
+    { href: '#ficheros', titulo: 'Ficheros de la entidad', cifra: String(alDia), de: `de ${ficheros.length}`, texto: 'al día en la carpeta de entrada', bien: alDia === ficheros.length },
+  ];
+  return (
+    <nav className="vistazo" aria-label="De un vistazo">
+      {casillas.map((c) => (
+        <a key={c.titulo} href={c.href} data-bien={c.bien}>
+          <span className="titulo"><i aria-hidden="true" />{c.titulo}</span>
+          <b>{c.cifra}{c.de && <small> {c.de}</small>}</b>
+          <span>{c.texto}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 /** Lo que mira cada vía, en palabras. */
 const VIA_MCP: Record<string, string> = { memoria: 'Dentro de Hedge', stdio: 'Como Claude Desktop o Claude Code (stdio)', http: 'Por internet, con token (HTTP)' };
 const GRUPO: Record<string, string> = {
@@ -205,14 +241,14 @@ export default async function Fuentes() {
   return (
     <div className="pagina">
       <Cabecera titulo="Fuentes de la entidad" nombre={u.nombre} iniciales={u.iniciales} gestor>
-        <a href="/gestor" style={{ fontSize: 14, color: 'var(--acento)', fontWeight: 600, textDecoration: 'none' }}>← Consola</a>
+        <a href="/gestor" className="boton-cabeza volver">← Consola</a>
       </Cabecera>
-      <div style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <section className="tarjeta" style={{ display: 'flex', gap: 18, alignItems: 'center', padding: '26px 30px' }}>
-          <Mascota />
+      <div className="pagina-fuentes">
+        <section className="cabeza-fuentes">
+          <Mascota tam={56} />
           <div>
-            <h1 style={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em' }}>De dónde salen los datos de tus clientes</h1>
-            <p style={{ marginTop: 6, fontSize: 15, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 720 }}>
+            <h1>De dónde salen los datos de tus clientes</h1>
+            <p style={{ marginTop: 8, fontSize: 16, color: 'var(--gris)', lineHeight: 1.55, maxWidth: 760 }}>
               La entidad le pasa a Hedge los extractos de cada cliente, de cualquier banco (Excel, CSV o PDF), y su ficha. Hedge comprueba cada
               fichero entero antes de usarlo: si algo no cuadra, no lo usa y lo dice aquí. Cuando llega un extracto nuevo de un cliente, su
               cartera se pone al día sola y se confirma lo que hubiera pedido.
@@ -223,10 +259,12 @@ export default async function Fuentes() {
           </div>
         </section>
 
-        <PruebaLectura ultimo={ultimoInforme()} />
+        <DeUnVistazo ficheros={ficheros} />
 
-        <Ataques />
-        <Conformidad />
+        <div id="lectura" className="ancla"><PruebaLectura ultimo={ultimoInforme()} /></div>
+
+        <div id="ataques" className="ancla"><Ataques /></div>
+        <div id="conformidad" className="ancla"><Conformidad /></div>
 
         <Aprendidas frases={frasesAprendidas().todas()} />
 
@@ -236,6 +274,10 @@ export default async function Fuentes() {
 
         <Entiende />
 
+        <div id="ficheros" className="titulo-seccion ancla">
+          <h2>Lo que ha pasado la entidad</h2>
+          <span>Cada fichero de la carpeta de entrada, leído entero y comprobado.</span>
+        </div>
         {f.errorFichas && <div className="tarjeta" style={{ background: '#FDECEE', color: 'var(--rojo)', fontSize: 14 }}>{f.errorFichas}</div>}
         {!ficheros.length && <div className="tarjeta" style={{ color: 'var(--gris)', fontSize: 14 }}>La carpeta está vacía. Cuando la entidad deje un extracto, aparecerá aquí.</div>}
 

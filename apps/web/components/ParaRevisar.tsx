@@ -41,6 +41,7 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
         {vivas.map((t) => (
           <article key={t.id} className="tarjeta entra">
             <b className="nombre">{t.cliente}</b>
+            <button className="descartar" onClick={() => setFuera((f) => [...f, t.id])} title="Descartar" aria-label={`Descartar lo de ${t.cliente}`}>×</button>
             <div className="etiquetas">
               {t.etiquetas.map((e) => (
                 <span key={e.texto} className="mono" style={{ background: TONO[e.tono].fondo, color: TONO[e.tono].tinta }}>{e.texto}</span>
@@ -51,7 +52,6 @@ export function ParaRevisar({ tarjetas }: { tarjetas: Tarjeta[] }) {
             <div className="dato"><span>Hedge propone</span><p>{t.propone}</p></div>
             <div className="botones">
               {t.accion && <button className="boton oscuro" onClick={() => pedir(t.accion!)}>{t.accion.texto}</button>}
-              <button className="boton" onClick={() => setFuera((f) => [...f, t.id])}>Descartar</button>
             </div>
           </article>
         ))}

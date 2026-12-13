@@ -135,21 +135,22 @@ export default async function Gestor() {
               <button className="sw" role="switch" aria-checked={!general} aria-label={general ? 'Reactivar Hedge con todos tus clientes' : 'Pausar Hedge con todos tus clientes'}><i /></button>
               <span><b>{general ? 'Hedge en pausa' : 'Hedge activo'}</b><small>{general ? 'con todos tus clientes' : 'Páralo con todos a la vez'}</small></span>
             </form>
+            {/* El color quiere decir «hay algo que hacer»: a cero, la cifra se queda en gris. */}
             <div className="kpis-gestora">
-              <div style={{ background: 'var(--acento)', color: 'var(--sobre-acento)', boxShadow: '0 10px 24px var(--sombra-acento)' }}>
-                <span style={{ opacity: 0.82 }}>Sin leer</span>
+              <div data-tono={sinLeer ? 'acento' : undefined}>
+                <span>Sin leer</span>
                 <b>{sinLeer}</b>
-                <span style={{ opacity: 0.82 }}>mensajes de clientes</span>
+                <span>mensajes de clientes</span>
               </div>
-              <div style={{ background: 'var(--naranja-claro)' }}>
-                <span style={{ color: '#7A2E0A' }}>Por contestar</span>
-                <b style={{ color: 'var(--naranja)' }}>{abiertos.length}</b>
-                <span style={{ color: '#7A2E0A' }}>de tus clientes</span>
+              <div data-tono={abiertos.length ? 'aviso' : undefined}>
+                <span>Por contestar</span>
+                <b>{abiertos.length}</b>
+                <span>de tus clientes</span>
               </div>
-              <div style={{ background: 'var(--tinta)', color: '#fff' }}>
-                <span style={{ color: '#A9AECB' }}>Fuera de perfil</span>
-                <b>{fueraDePerfil} <small style={{ fontSize: 16, color: '#A9AECB' }}>de {clientes.filter((c) => c.rv).length}</small></b>
-                <span style={{ color: '#A9AECB' }}>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</span>
+              <div data-tono={fueraDePerfil ? 'oscuro' : undefined}>
+                <span>Fuera de perfil</span>
+                <b>{fueraDePerfil} <small>de {clientes.filter((c) => c.rv).length}</small></b>
+                <span>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</span>
               </div>
             </div>
           </section>
