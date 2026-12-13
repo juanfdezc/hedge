@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Conversacion, FrasesAprendidas, type Novedades } from 'faro/agente';
+import { type Conversacion, FrasesAprendidas, type Novedades, type Recibo } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, type Novedad, porSuCuenta } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { registrarCliente } from './sesion';
@@ -16,6 +16,8 @@ interface Estado {
   controles: Map<string, Controles>;
   /** «Pausar Faro»: el gestor lo para con todos sus clientes de un toque. */
   pausaGeneral?: boolean;
+  /** Los recibos de las respuestas (decisión 57), por su huella: para repetir la cuenta desde el chat. */
+  recibos?: Map<string, Recibo>;
   /** Última vez que cada cliente abrió su página, para «Mientras no mirabas». */
   visitas?: Map<string, string>;
   /** Por sesión, la visita anterior a la que empezó con ella (recargar la página no la cambia). */
@@ -51,6 +53,15 @@ estado.frases ??= new FrasesAprendidas(resolve(RAIZ, process.env.FARO_FRASES ?? 
 export const frasesAprendidas = () => estado.frases!;
 export const fuentes = () => estado.fuentes!;
 export const novedades = () => estado.novedades!;
+
+/** Guarda el recibo de una respuesta (en memoria: como mucho los 2.000 últimos). */
+export function guardarRecibo(r: Recibo) {
+  const m = (estado.recibos ??= new Map());
+  m.delete(r.id);
+  m.set(r.id, r);
+  if (m.size > 2000) m.delete(m.keys().next().value!);
+}
+export const reciboDe = (id: string) => estado.recibos?.get(id) ?? null;
 
 /** Sincroniza la carpeta de la entidad como mucho cada 3 segundos; las peticiones a la vez esperan a la misma. */
 async function sincronizar(d: DatosLocales) {

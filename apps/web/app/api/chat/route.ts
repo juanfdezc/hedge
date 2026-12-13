@@ -3,7 +3,7 @@ import {
   responderCliente, responderPlantilla, responderPlantillaGestor, textoOferta,
 } from 'faro/agente';
 import { FuentesCliente, textoEvidencia } from 'faro/herramientas';
-import { conversaciones, controlesDe, datos, frasesAprendidas, novedadesPara } from '@/lib/servidor';
+import { conversaciones, controlesDe, datos, frasesAprendidas, novedadesPara, guardarRecibo } from '@/lib/servidor';
 import { clientesDe, leerSesion } from '@/lib/sesion';
 import { enrutarSimulado, llamarSimulado } from '@/lib/simulado';
 
@@ -91,7 +91,10 @@ export async function POST(req: Request) {
           const r: Respuesta = fin;
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).
           const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
+          if (r.recibo) guardarRecibo(r.recibo);
           enviar('fin', {
+            // Con su recibo se puede repetir la cuenta y ver que sale lo mismo (decisión 57).
+            recibo: r.recibo?.id ?? null,
             texto: r.texto,
             // Con cada cifra marcada donde la puso el código: el chat la subraya sin buscarla (decisión 55).
             marcado: r.marcado ?? null,

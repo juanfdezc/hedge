@@ -281,6 +281,18 @@ button { font-family: inherit; }
 
 /* Lo que Faro ofrece: el «sí» ya escrito. */
 .oferta { display: flex; flex-wrap: wrap; gap: 8px; }
+.repetir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; max-width: 720px; }
+.repetir-boton { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--linea, #e3e6e1); border-radius: 999px; background: none; font: inherit; font-size: 13px; color: var(--gris); cursor: pointer; }
+.repetir-boton:hover:not(:disabled) { color: var(--tinta); border-color: var(--acento); }
+.repetir-boton:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.repetir-boton:disabled { cursor: progress; }
+.repetir-boton .punto { background: var(--gris); }
+.repetir-dice { display: inline-flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--cian-osc); }
+.repetir-dice .punto { flex: none; transform: translateY(-1px); }
+.repetir-dice.mal { color: var(--naranja); }
+.repetir-dice.mal .punto { background: var(--naranja); }
+.repetir-huella { font-size: 11px; color: var(--gris); }
+.repetir-huella a { color: inherit; }
 .oferta .boton { min-height: 42px; font-size: 14px; }
 
 /* El recibo de una cifra: qué es, de dónde sale y cómo se calcula. En el móvil, una hoja desde abajo. */

@@ -27,6 +27,8 @@ interface Turno {
   reescrituras: string[][];
   cifras: CifraCitada[];
   traza?: Traza;
+  /** La huella de su recibo: con ella se repite la cuenta (decisión 57). */
+  recibo?: string | null;
   /** Lo que Faro acaba de ofrecer («¿Quieres ver…?»): un botón con el «sí» ya escrito, que responde sin modelo. */
   oferta?: { plantilla: string; texto: string } | null;
   /** Varias respuestas fijas para elegir (las horas libres de su gestora): un botón cada una. */
@@ -98,6 +100,58 @@ function valorDe(c: CifraCitada): string {
 }
 
 /** Pinta el texto con negritas, listas y cada cifra citada como botón que abre su fuente. */
+interface Comprobada {
+  ok: boolean;
+  resumen: string;
+  fuentes: { fichero: string; estado: string }[];
+  llamadas: { estado: string }[];
+  texto: string;
+}
+
+/** Lo que oye el cliente al repetir la cuenta: sin motor ni huellas, con su extracto. */
+function enClaro(c: Comprobada): string {
+  if (c.ok) {
+    const fichero = c.fuentes.length ? (c.fuentes.length === 1 ? 'con el mismo documento de tu banco' : `con los mismos ${c.fuentes.length} documentos de tu banco`) : 'con los mismos datos';
+    return `He repetido la cuenta ${fichero}: sale lo mismo, cifra a cifra${c.texto === 'igual' ? ', y la respuesta también' : ''}.`;
+  }
+  if (c.fuentes.some((f) => f.estado === 'cambiado' || f.estado === 'no_esta')) return 'Al repetir la cuenta no sale igual: tu banco ha mandado datos nuevos desde esta respuesta. Pregúntamelo otra vez y te lo digo con lo de hoy.';
+  return 'Al repetir la cuenta no sale igual. Pregúntamelo otra vez y lo miro de nuevo.';
+}
+
+/**
+ * Repite la cuenta de una respuesta con su recibo (decisión 57): las mismas consultas al motor, los mismos ficheros del
+ * banco y el mismo texto, sin modelo. La gestora ve además la huella y puede descargar el recibo.
+ */
+function RepetirCuenta({ id, gestor }: { id: string; gestor: boolean }) {
+  const [c, setC] = useState<Comprobada | 'mirando' | 'error' | null>(null);
+  const repetir = async () => {
+    setC('mirando');
+    const r = await fetch(`/api/recibo?id=${id}`).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    setC(j?.comprobacion ?? 'error');
+  };
+  const listo = c && typeof c === 'object';
+  return (
+    <div className="repetir entra">
+      {!listo && (
+        <button className="repetir-boton" onClick={repetir} disabled={c === 'mirando'} aria-live="polite">
+          <span className="punto" />{c === 'mirando' ? 'Repitiendo la cuenta…' : c === 'error' ? 'No he podido repetirla. Probar otra vez' : 'Repetir la cuenta'}
+        </button>
+      )}
+      {listo && (
+        <p className={`repetir-dice ${c.ok ? 'bien' : 'mal'}`} role="status">
+          <span className="punto" />{gestor ? c.resumen : enClaro(c)}
+        </p>
+      )}
+      {gestor && (
+        <span className="mono repetir-huella">
+          Recibo {id.slice(0, 12)} · <a href={`/api/recibo?id=${id}&descargar=1`}>descargar</a>
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Texto({ texto, cifras, alCitar }: { texto: string; cifras: CifraCitada[]; alCitar: (c: CifraCitada) => void }) {
   // La cita del calendario que el cliente ha tocado: el gráfico de puntos enciende lo que puede mover.
   const [foco, setFoco] = useState<string | null>(null);
@@ -417,7 +471,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
         else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
         else if (evento === 'fin') {
-          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], hecho: true }));
+          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, recibo: datos.recibo ?? null, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], hecho: true }));
           // Ha dejado un borrador en un hilo: la consola lo enseña en el cuadro de respuesta.
           if (gestor && (datos.traza?.llamadas as { nombre: string; ok: boolean }[] | undefined)?.some((l) => l.nombre === 'borrador_respuesta' && l.ok)) router.refresh();
         }
@@ -574,6 +628,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
                 {t.opciones.map((o) => <button key={o.plantilla} className="boton" disabled={ocupado} onClick={() => preguntar(o.texto, o.plantilla)}>{o.texto}</button>)}
               </div>
             )}
+
+            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta id={t.recibo} gestor={gestor} />}
 
             {gestor && t.hecho && t.cifras.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>
