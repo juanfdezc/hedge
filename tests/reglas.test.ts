@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Movimiento, type Producto, cuotaAhorro, n2, procesarMovimientos, resumenFiscal, sumarMeses } from '../src/motor';
+import {
+  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, n2, procesarMovimientos, resumenFiscal, sumarMeses,
+} from '../src/motor';
 
 const productos: Record<string, Producto> = {
   ETF: { nombre: 'ETF de prueba', tipo: 'etf', cotiza: true, clase: 'renta_variable' },
@@ -82,3 +84,47 @@ describe('Regla de recompra (LIRPF art. 33.5 f y g)', () => {
     expect(n2(resumenFiscal(st, 2026).saldo)).toBe(-10);
   });
 });
+
+describe('saldos negativos de años anteriores (LIRPF art. 49.1.a y b, orden del manual de la Agencia Tributaria)', () => {
+  const p = (ejercicio: number, bloque: 'ganancias' | 'rendimientos', importe: number) => ({ ejercicio, bloque, importe: D(importe) });
+
+  it('cada saldo anterior compensa primero su mismo bloque', () => {
+    const r = integrarConAnteriores(D(1000), D(200), [p(2022, 'ganancias', 300), p(2024, 'rendimientos', 100)], 2026);
+    expect(r.aplicados.map((a) => [a.ejercicio, a.contra, n2(a.importe)])).toEqual([[2024, 'rendimientos', 100], [2022, 'ganancias', 300]]);
+    expect(n2(r.base)).toBe(800);
+    expect(r.quedan).toEqual([]);
+  });
+
+  it('el resto compensa el otro bloque hasta el 25 % de su saldo', () => {
+    const r = integrarConAnteriores(D(1000), D(0), [p(2023, 'rendimientos', 400)], 2026);
+    expect(n2(r.aplicados[0]!.importe)).toBe(250);
+    expect(n2(r.base)).toBe(750);
+    expect(r.quedan.map((q) => [q.ejercicio, n2(q.importe), q.ultimoAnio])).toEqual([[2023, 150, 2027]]);
+  });
+
+  it('ese 25 % se comparte con la compensación del propio año', () => {
+    // Pérdidas de 200 € y rendimientos de 400 €: el año ya usa los 100 € del 25 %; no queda sitio para las de 2023.
+    const r = integrarConAnteriores(D(-200), D(400), [p(2023, 'ganancias', 500)], 2026);
+    expect(n2(r.compensadoAnio)).toBe(100);
+    expect(r.aplicados).toEqual([]);
+    expect(n2(r.base)).toBe(300);
+    expect(r.quedan.map((q) => [q.ejercicio, q.bloque, n2(q.importe), q.ultimoAnio])).toEqual([[2023, 'ganancias', 500, 2027], [2026, 'ganancias', 100, 2030]]);
+  });
+
+  it('del más antiguo al más reciente, y los de hace más de cuatro años ya no valen', () => {
+    const r = integrarConAnteriores(D(500), D(0), [p(2024, 'ganancias', 400), p(2022, 'ganancias', 300), p(2021, 'ganancias', 999)], 2026);
+    expect(r.aplicados.map((a) => [a.ejercicio, n2(a.importe)])).toEqual([[2022, 300], [2024, 200]]);
+    expect(r.caducados.map((c) => c.ejercicio)).toEqual([2021]);
+    expect(r.quedan.map((q) => [q.ejercicio, n2(q.importe)])).toEqual([[2024, 200]]);
+    expect(n2(r.cuota)).toBe(0);
+  });
+});
+
+describe('plan de pensiones (LIRPF arts. 52.1 y 63.1)', () => {
+  it('1.500 € ahorran en la parte estatal el tipo de cada tramo', () => {
+    expect(ahorroEstatalPlan().map((t) => n2(t.ahorro))).toEqual([142.5, 180, 225, 277.5, 337.5, 367.5]);
+    // Más de 1.500 € no reduce más.
+    expect(n2(ahorroEstatalPlan(3000)[0]!.ahorro)).toBe(142.5);
+  });
+});
+

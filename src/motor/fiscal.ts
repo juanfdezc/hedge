@@ -212,3 +212,123 @@ export function simularTraspaso(
     fuente: { filas: [ref.fila, ...consumo.tramos.map((t) => t.fila)], norma: `${NORMA_TRASPASO}; ${NORMA_FIFO}` },
   };
 }
+
+/** Los dos bloques de la base del ahorro (LIRPF art. 49.1): ganancias y pérdidas patrimoniales, y rendimientos del capital mobiliario. */
+export type BloqueAhorro = 'ganancias' | 'rendimientos';
+
+/** Un saldo negativo de un año anterior que queda por compensar (lo dice la declaración del cliente; lo pasa la entidad). */
+export interface PendienteAnterior {
+  /** Año en que se generó. */
+  ejercicio: number;
+  bloque: BloqueAhorro;
+  /** Lo que queda por compensar, en positivo. */
+  importe: Decimal;
+}
+
+/** Cuántos años siguientes se puede compensar un saldo negativo (LIRPF art. 49.1.a y b). */
+export const ANIOS_COMPENSACION = 4;
+export const NORMA_ANTERIORES = 'LIRPF art. 49.1.a y b (saldos negativos de los cuatro años anteriores)';
+
+export interface IntegracionAnual {
+  /** Saldos del año antes de compensar nada. */
+  ganancias: Decimal;
+  rendimientos: Decimal;
+  /** Lo que el saldo negativo de un bloque compensa del otro en el mismo año (máximo el 25 %). */
+  compensadoAnio: Decimal;
+  /** Lo que se compensa este año de cada saldo de años anteriores, y contra qué bloque. */
+  aplicados: { ejercicio: number; bloque: BloqueAhorro; contra: BloqueAhorro; importe: Decimal }[];
+  /** Saldos de años anteriores que ya no se pueden usar (pasaron los cuatro años). */
+  caducados: PendienteAnterior[];
+  /** Lo que queda para los años siguientes, con el último año en que se puede usar (incluye los negativos de este año). */
+  quedan: (PendienteAnterior & { ultimoAnio: number })[];
+  base: Decimal;
+  cuota: Decimal;
+}
+
+/**
+ * Integra y compensa la base del ahorro de un año con los saldos negativos de años anteriores, en el orden del manual de
+ * la Agencia Tributaria (LIRPF art. 49):
+ * 1. en el año, el saldo negativo de un bloque compensa el positivo del otro hasta su 25 %;
+ * 2. los negativos anteriores de cada bloque compensan, del más antiguo al más reciente, el saldo positivo que queda de su
+ *    mismo bloque;
+ * 3. lo que sobre compensa el positivo que quede del otro bloque, con el límite del 25 % de su saldo antes de compensar,
+ *    que comparte con el paso 1.
+ * Solo valen los de los cuatro años anteriores.
+ */
+export function integrarConAnteriores(ganancias: Decimal, rendimientos: Decimal, anteriores: PendienteAnterior[], anio: number): IntegracionAnual {
+  let gp = ganancias;
+  let rcm = rendimientos;
+  let limGp = Decimal.max(gp, 0).mul('0.25');
+  let limRcm = Decimal.max(rcm, 0).mul('0.25');
+  let compensadoAnio = CERO;
+  if (gp.lt(0) && rcm.gt(0)) {
+    compensadoAnio = Decimal.min(gp.neg(), limRcm);
+    gp = gp.add(compensadoAnio);
+    rcm = rcm.sub(compensadoAnio);
+    limRcm = limRcm.sub(compensadoAnio);
+  } else if (rcm.lt(0) && gp.gt(0)) {
+    compensadoAnio = Decimal.min(rcm.neg(), limGp);
+    rcm = rcm.add(compensadoAnio);
+    gp = gp.sub(compensadoAnio);
+    limGp = limGp.sub(compensadoAnio);
+  }
+  const caducados = anteriores.filter((p) => p.ejercicio < anio - ANIOS_COMPENSACION && p.importe.gt(0));
+  const vigentes = anteriores
+    .filter((p) => p.ejercicio >= anio - ANIOS_COMPENSACION && p.ejercicio < anio && p.importe.gt(0))
+    .sort((a, b) => a.ejercicio - b.ejercicio)
+    .map((p) => ({ ...p, resto: p.importe }));
+  const aplicados: IntegracionAnual['aplicados'] = [];
+  const aplicar = (bloque: BloqueAhorro, contra: BloqueAhorro, tope: () => Decimal, restar: (x: Decimal) => void) => {
+    for (const p of vigentes.filter((x) => x.bloque === bloque)) {
+      const x = Decimal.min(p.resto, Decimal.max(tope(), 0));
+      if (x.lte(0)) continue;
+      p.resto = p.resto.sub(x);
+      restar(x);
+      aplicados.push({ ejercicio: p.ejercicio, bloque, contra, importe: x });
+    }
+  };
+  aplicar('rendimientos', 'rendimientos', () => rcm, (x) => { rcm = rcm.sub(x); });
+  aplicar('ganancias', 'ganancias', () => gp, (x) => { gp = gp.sub(x); });
+  aplicar('rendimientos', 'ganancias', () => Decimal.min(gp, limGp), (x) => { gp = gp.sub(x); limGp = limGp.sub(x); });
+  aplicar('ganancias', 'rendimientos', () => Decimal.min(rcm, limRcm), (x) => { rcm = rcm.sub(x); limRcm = limRcm.sub(x); });
+  const quedan: IntegracionAnual['quedan'] = vigentes
+    .filter((p) => p.resto.gt(0))
+    .map((p) => ({ ejercicio: p.ejercicio, bloque: p.bloque, importe: p.resto, ultimoAnio: p.ejercicio + ANIOS_COMPENSACION }));
+  if (gp.lt(0)) quedan.push({ ejercicio: anio, bloque: 'ganancias', importe: gp.neg(), ultimoAnio: anio + ANIOS_COMPENSACION });
+  if (rcm.lt(0)) quedan.push({ ejercicio: anio, bloque: 'rendimientos', importe: rcm.neg(), ultimoAnio: anio + ANIOS_COMPENSACION });
+  const base = Decimal.max(gp, 0).add(Decimal.max(rcm, 0));
+  return { ganancias, rendimientos, compensadoAnio, aplicados, caducados, quedan, base, cuota: cuotaAhorro(base) };
+}
+
+/**
+ * Escala general estatal (LIRPF art. 63.1). La autonómica es de cada comunidad (art. 74): Hedge solo calcula la parte estatal.
+ * `hasta` es el límite superior del tramo; null = sin límite.
+ */
+export const ESCALA_GENERAL_ESTATAL: { hasta: number | null; tipo: string }[] = [
+  { hasta: 12_450, tipo: '0.095' },
+  { hasta: 20_200, tipo: '0.12' },
+  { hasta: 35_200, tipo: '0.15' },
+  { hasta: 60_000, tipo: '0.185' },
+  { hasta: 300_000, tipo: '0.225' },
+  { hasta: null, tipo: '0.245' },
+];
+export const NORMA_ESCALA_ESTATAL = 'LIRPF art. 63.1 (escala general estatal)';
+
+/** Lo que se puede reducir de la base general por aportar a planes de pensiones individuales en un año (LIRPF art. 52.1). */
+export const LIMITE_PLAN_PENSIONES = D(1500);
+export const NORMA_PLAN_PENSIONES =
+  'LIRPF art. 52.1 (como mucho 1.500 € al año y el 30 % de los rendimientos netos del trabajo y de actividades económicas)';
+
+/**
+ * Lo que una aportación a un plan de pensiones ahorra en la parte estatal del IRPF, tramo a tramo: aportación por el tipo
+ * estatal del tramo, si toda la reducción cae en ese tramo. La parte autonómica depende de la comunidad.
+ */
+export function ahorroEstatalPlan(aportacion: Decimal.Value = LIMITE_PLAN_PENSIONES) {
+  const a = Decimal.min(D(aportacion), LIMITE_PLAN_PENSIONES);
+  let desde = 0;
+  return ESCALA_GENERAL_ESTATAL.map((t) => {
+    const tramo = { desde, hasta: t.hasta, tipo: D(t.tipo), ahorro: a.mul(t.tipo) };
+    if (t.hasta !== null) desde = t.hasta;
+    return tramo;
+  });
+}
