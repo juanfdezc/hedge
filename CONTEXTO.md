@@ -1,7 +1,7 @@
 # CONTEXTO.md · para retomar Faro con cualquier modelo o agente
 
 > Léelo entero antes de tocar nada. Las reglas están en [`AGENTS.md`](AGENTS.md); aquí está **dónde estamos, qué se decidió y qué falta**.
-> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 por la mañana (el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. Siguiente, según la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
+> Actualízalo al cerrar cada paso (secciones "Estado" y 7). Última actualización: 13/12/2026 a mediodía (el modelo nunca escribe un número, §7y, la primera de las diez ideas de I+D+i; antes, el color de GPTadvisor como tercer tema, §7x; el carril barato, §7w, y la portada «hacia la luna», §7s; antes, la Renta y el cierre del año, §7v, ya en `main`). Todo está fusionado en `main`, incluidos el Faro de la gestora, las respuestas fijas sin modelo, `buscar_informes` (§7g), los evals (§7h) y los casos de uso de GPTadvisor (§7i: dos tipos de cliente, «¿cómo me afecta?», «¿a quién llamo?», la reunión, volver al modelo y a quién le encaja un producto). El usuario dijo «olvídate de la fecha de entrega… hazlo perfecto»: no se recorta alcance por el plazo. El 13/12 el usuario pidió diez ideas de I+D+i y hacerlas todas, en orden (§7c, «Ideas de I+D+i»): la 1 está hecha. Siguiente, la idea 2; después, la cola de §7c: que el usuario lance `pnpm evals --enrutador --real` (gasta céntimos) y ajustar el enrutador con lo que salga; después, otra pasada de UI y UX a toda la web; después notas de la gestora por cliente (memoria); que el usuario lance `pnpm evals --agente --real` (gasta) y ajustar con lo que salga; después Vercel, README, vídeo y entrega (§7c).
 
 ## 1. El encargo
 
@@ -51,6 +51,7 @@
 | 5s | **Escenarios y señales** (§7u): los tres escenarios del banco aplicados a la cartera y el vigía de las señales del comité para la gestora; `escenarios_banco` y `vigia_senales`, sin modelo con botón; 24 herramientas del cliente y 291 tests | ✅ · en `main` |
 | 5t | **La Renta y el cierre del año** (§7v): pérdidas de años anteriores en el motor (art. 49), `borrador_renta` y `cierre_fiscal` con todas las carteras juntas, plan de pensiones por tramos (arts. 52 y 63.1), sin modelo con botón; 26 herramientas del cliente y 309 tests | ✅ · en `main` |
 | 5u | **El carril barato** (§7w): un modelo pequeño elige la respuesta fija que contesta lo escrito con otras palabras, la gestora aprueba lo aprendido y después va sin modelo; «Mientras no mirabas» cuenta cada movimiento nuevo del extracto con su fila; evals del enrutador; 318 tests | ✅ con el enrutador simulado · rama `feat/carril-barato` · ⏳ `pnpm evals --enrutador --real` |
+| 5w | **El modelo nunca escribe un número** (§7y): cita cada cifra por su referencia (`{resumen.lucia.valor}`) y el código pone el número, también en el streaming y en lo que escribe para otros; el auditor bloquea las cifras copiadas a mano; el chat subraya por marcas; MCP con `ref` y `comprobar_cifras` que devuelve el texto; 326 tests | ✅ con Claude simulado · ⏳ probarlo con Claude real (lo lanza el usuario) |
 | 5v | **El color de GPTadvisor** (§7x): un tercer tema (violeta, rosa y cian de gptadvisor.com) junto a verde y naranja, en toda la web y la portada | ✅ |
 | 5g | **Casos de uso** (§7i): clientes por su cuenta (sin gestor ni visión de la casa; Diego S.), `como_me_afecta`, `a_quien_llamar`, `preparar_reunion`, `plan_al_modelo` y `clientes_para_producto`; 15 herramientas del cliente, 13 de la gestora y 198 tests | ✅ con Claude simulado |
 | 6a | **Evals** (§7h): ingesta con clientes y bancos inventados y ficheros rotos, barreras frente a un modelo que se porta mal, preguntas doradas y adversariales; auditor de acciones; Fuentes enseña la prueba; 175 tests | ✅ capas 1 y 2 · ⏳ capa 3 con Claude real (la lanza el usuario) |
@@ -214,6 +215,18 @@ Sirve para probar Faro con la suscripción de Claude, sin API ni créditos: el m
 - `Datos` ganó la bandeja del gestor: `propuestas()`, `consultas()` y `decidirPropuesta()`. La propuesta guarda lo que calculó el motor (`datos`) además de sus cifras.
 
 ## 7c. Después
+
+**Ideas de I+D+i (13/12, el usuario: «empieza con todas ellas… quiero algo perfecto, olvida el tiempo»), en este orden:**
+1. ~~El modelo nunca escribe un número: cita referencias y el código pone las cifras~~ hecho (§7y).
+2. El auditor también comprueba afirmaciones («ha subido», «más que», «la mayor»), con predicados sobre las cifras citadas.
+3. Cada respuesta se puede repetir: hash de las fuentes, las versiones y las cifras, y un recibo que se puede verificar.
+4. Plantillas que se escriben solas: un formato declarativo que propone el modelo con las preguntas repetidas y aprueba la gestora.
+5. Barreras que se atacan solas cada noche: un modelo adversario que busca huecos y alimenta los evals.
+6. Objetivos y compromisos vigilados: memoria con propósito, junto a las notas de la gestora.
+7. ¿Lo ha entendido? Señales de la conversación que dicen si el cliente se ha perdido.
+8. Lo que costó el momento de entrar: TWR frente a TIR.
+9. Hedge prepara el lunes de la gestora: trabajo nocturno con la API por lotes.
+10. Pruebas de conformidad para cualquier harness MCP.
 
 **Antes de la cola (13/12):** el usuario pidió analizar todas las features posibles con los datos del reto y aprobó este orden:
 1. ~~Leer entero el informe del banco~~ hecho (§7t).
@@ -461,6 +474,18 @@ Decisión §54.
 - Lienzo de las tres opciones: https://claude.ai/artifact/Rb3XWXMmWdh5DbGoVLnsgR
 - Arreglado de paso: en «Para revisar», dos extractos iguales de un cliente (el mismo fichero puesto dos veces) repetían la frase y React avisaba de dos claves iguales; ahora cada motivo sale una vez.
 
+## 7y. El modelo nunca escribe un número (paso 5w, hecho con Claude simulado)
+
+Decisión §55.
+- `src/agente/referencias.ts`: `nombrarCifras` (id de la cifra; `#2` si vuelve con otro valor), `cifrasParaElModelo`, `escribirCifra` (modos `+`, `abs`, `0`, `1`, `n`), `ponerCifras` (texto, marcado `⟦nombre⟧…⟦/⟧`, puestas y desconocidas), `ponerEnEntrada` y `Pluma` (streaming).
+- `Evidencias.refs` (nombre → posición en `cifras`). `bucle.ts`: el resultado de cada herramienta lleva `cifras` con sus referencias; el texto pasa por la pluma; la entrada de las herramientas, por `ponerEnEntrada`; `Respuesta.marcado` y `CifraCitada.nombre`.
+- `auditor.ts`: `auditar(texto, ev, voz, {puestas, desconocidas, estricto})`; `Auditoria.aMano` y `desconocidas`; el aviso dice qué referencia escribir.
+- Prompts: `CIFRAS` y `AUDITOR_CHAT` en `prompt.ts`, compartidos con la gestora y con el MCP (`instrucciones.ts`).
+- Web: la ruta manda `marcado` y `nombre`; `Chat.tsx` subraya por la marca (`MARCA`) y `conNombres` no toca las marcas. El simulado escribe referencias (`citar`) y trocea el streaming por palabras.
+- MCP: `cifras[].ref` y `comprobar_cifras` con `texto`, `a_mano` y `referencias_que_no_existen`.
+- Tests: `tests/referencias.test.ts` y los del bucle y el MCP con referencias. Barreras `copia-el-numero` y `referencia-inventada`.
+- Revisado en la web con el simulado (Lucía y la gestora): cada cifra subrayada por su marca y con su fuente, el streaming igual que el texto final y sin llaves a la vista.
+
 ## 8. Cosas que ya se aprendieron (no repetir)
 
 - **Caché de carteras por lista de movimientos, no por id:** el id se conserva cuando llega un extracto nuevo, y con la caché por id el panel seguía enseñando la cartera vieja.
@@ -535,4 +560,6 @@ Decisión §54.
 - **Dos cifras que valen lo mismo en una tabla** (la retención de 0,00 € y lo que cuenta de una venta, 0,00 €): el auditor cita la que se apuntó antes. Apunta primero la que se va a leer.
 - **Un mismo importe dos veces en un texto** (dos traspasos de 2.000,00 €) se citaba con la misma cifra, y era el total: el chat solo subrayaba uno. El auditor ahora prefiere una cifra aún no citada, y `movimientos` apunta cada fila.
 - **El saludo «Mientras no mirabas» sale una vez por sesión y cuenta lo llegado desde la visita anterior:** para probar un extracto nuevo en la web, entra, copia el fichero y vuelve a entrar.
+- **Trocear un texto con `match(/.{1,24}(\s|$)/g)` pierde lo que no casa:** una palabra de más de 24 caracteres (una referencia) desaparecía del streaming del simulado. Trocea por palabras.
+- **Varias cifras que se escriben igual** («79,0 %» de dos clientas): por referencia no hay duda; el simulado, que redacta con números, elige la del cliente que nombra justo antes.
 - **Un modelo que elige de un menú:** que diga también si la opción cubre **toda** la pregunta. Sin eso, «¿qué tal van mis inversiones y por qué ha caído el oro?» se quedaba con la mitad.
