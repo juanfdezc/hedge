@@ -14,3 +14,4 @@ export * from './recibo';
 export * from './escritas';
 export * from './entendido';
 export * from './sello';
+export * from './cumplimiento';

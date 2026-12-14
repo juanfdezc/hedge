@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, Sellos } from 'faro/agente';
+import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, RegistroCumplimiento, Sellos } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados } from 'faro/lunes';
@@ -39,6 +39,8 @@ interface Estado {
   sellos?: Sellos;
   /** La pregunta de cada respuesta, por la huella de su recibo: el sello la enseña tal como se hizo. */
   preguntas?: Map<string, string>;
+  /** El registro de cumplimiento (decisión 75): un apunte por respuesta, encadenados. */
+  cumplimiento?: RegistroCumplimiento;
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -105,6 +107,12 @@ export const preguntaDe = (recibo: string) => estado.preguntas?.get(recibo) ?? n
 /** Los sellos (decisión 74): en `datos/sellos/sellos.json` (FARO_SELLOS), fuera de git; así un enlace compartido sobrevive a un reinicio. */
 export const sellos = () => (estado.sellos ??= new Sellos(resolve(RAIZ, process.env.FARO_SELLOS ?? 'datos/sellos/sellos.json')));
 export const reciboDe = (id: string) => estado.recibos?.get(id) ?? null;
+
+/**
+ * El registro de cumplimiento (decisión 75): en `datos/cumplimiento/registro.jsonl` (FARO_CUMPLIMIENTO), fuera de git.
+ * Una línea por apunte y solo se añade: sobrevive a un reinicio y se nota si alguien lo toca.
+ */
+export const registroCumplimiento = () => (estado.cumplimiento ??= new RegistroCumplimiento(resolve(RAIZ, process.env.FARO_CUMPLIMIENTO ?? 'datos/cumplimiento/registro.jsonl')));
 
 /** Sincroniza la carpeta de la entidad como mucho cada 3 segundos; las peticiones a la vez esperan a la misma. */
 async function sincronizar(d: DatosLocales) {

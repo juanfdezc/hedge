@@ -5,8 +5,11 @@ import { cookies } from 'next/headers';
  * Usuarios de la demo. El cliente de cada conversación sale de aquí (cookie firmada), nunca del cuerpo de la petición:
  * es lo que en producción haría la autenticación del banco.
  */
+/** Quién entra: el cliente, su gestora o cumplimiento normativo, que revisa lo que Hedge ha dicho y no habla con nadie (decisión 75). */
+export type Rol = 'cliente' | 'gestor' | 'cumplimiento';
+
 export interface Usuario {
-  rol: 'cliente' | 'gestor';
+  rol: Rol;
   nombre: string;
   iniciales: string;
   detalle: string;
@@ -20,6 +23,7 @@ const DEMO: Record<string, Usuario> = {
   'cliente-b': { rol: 'cliente', nombre: 'Cliente B', iniciales: 'B', detalle: 'Asesorada, discrecional y no asesorada · informe PDF', gestor: 'marta-r' },
   'diego-s': { rol: 'cliente', nombre: 'Diego S.', iniciales: 'DS', detalle: 'Por su cuenta, sin gestor · CSV de su neobanco' },
   'marta-r': { rol: 'gestor', nombre: 'Marta R.', iniciales: 'MR', detalle: 'Gestora de los clientes' },
+  'ines-c': { rol: 'cumplimiento', nombre: 'Inés C.', iniciales: 'IC', detalle: 'Cumplimiento normativo de la entidad' },
 };
 // Los clientes que llegan por las fuentes de la entidad (datos/entrada) viven en memoria, como su cartera (lib/servidor.ts).
 const g0 = globalThis as typeof globalThis & { __faroAltas?: Map<string, Usuario> };
@@ -37,10 +41,12 @@ export function registrarCliente(alias: string, nombre: string, detalle: string)
   altas.set(alias, { rol: 'cliente', nombre, iniciales, detalle, gestor: 'marta-r' });
 }
 export type Alias = string;
+/** La página de cada uno. */
+export const inicioDe = (rol: Rol) => (rol === 'gestor' ? '/gestor' : rol === 'cumplimiento' ? '/cumplimiento' : '/cliente');
 
 export interface Sesion {
   usuario: Alias;
-  rol: 'cliente' | 'gestor';
+  rol: Rol;
   /** Identifica la conversación del chat. */
   id: string;
 }

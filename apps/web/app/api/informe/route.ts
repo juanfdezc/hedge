@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
+  // Cumplimiento solo revisa el registro: ni pregunta, ni sube, ni descarga lo de un cliente (decisión 75).
+  if (s.rol === 'cumplimiento') return Response.json({ error: 'Cumplimiento solo revisa el registro.' }, { status: 403 });
   const u = new URL(req.url);
   const cliente = s.rol === 'cliente' ? s.usuario : (u.searchParams.get('cliente') ?? '');
   if (s.rol === 'gestor' && !clientesDe(s.usuario).includes(cliente)) return Response.json({ error: 'No es cliente tuyo.' }, { status: 404 });

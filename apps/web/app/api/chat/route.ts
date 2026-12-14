@@ -1,9 +1,9 @@
 import {
-  enrutarConClaude, escribirConClaude, llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
+  type Conversacion, enrutarConClaude, escribirConClaude, llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
   responderCliente, responderPlantilla, responderPlantillaGestor, textoOferta,
 } from 'faro/agente';
 import { CIFRA_DEL_CLIENTE, FuentesCliente, glosarioDe, terminosEn, textoEvidencia } from 'faro/herramientas';
-import { conversaciones, controlesDe, datos, frasesAprendidas, guardarRecibo, novedadesPara, plantillasEscritas } from '@/lib/servidor';
+import { conversaciones, controlesDe, datos, frasesAprendidas, guardarRecibo, novedadesPara, plantillasEscritas, registroCumplimiento } from '@/lib/servidor';
 import { clientesDe, leerSesion } from '@/lib/sesion';
 import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
 
@@ -26,6 +26,8 @@ const abiertas = new Set<string>();
 export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
+  // Cumplimiento solo revisa el registro: ni pregunta, ni sube, ni descarga lo de un cliente (decisión 75).
+  if (s.rol === 'cumplimiento') return Response.json({ error: 'Cumplimiento solo revisa el registro.' }, { status: 403 });
   const gestora = s.rol === 'gestor';
   const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown; plantilla?: unknown };
   const apertura = cuerpo.apertura === true;
@@ -95,6 +97,12 @@ export async function POST(req: Request) {
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).
           const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
           if (r.recibo) guardarRecibo(r.recibo, novedades ? null : pregunta || null);
+          // Cada respuesta deja su apunte para cumplimiento, tal como la vio quien preguntó (decisión 75).
+          registroCumplimiento().apuntarRespuesta({
+            quien: gestora ? { gestor: s.usuario } : { cliente: s.usuario }, respuesta: r, apertura: !!novedades,
+            // Un botón no trae texto: la pregunta es la que quedó en la conversación.
+            pregunta: novedades ? null : pregunta || ultimaPregunta(conv),
+          });
           enviar('fin', {
             // Con su recibo se puede repetir la cuenta y ver que sale lo mismo (decisión 57).
             recibo: r.recibo?.id ?? null,
@@ -133,6 +141,15 @@ export async function POST(req: Request) {
     },
   });
   return new Response(cuerpoSse, { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
+}
+
+/** Lo último que preguntó la persona, tal como quedó en la historia (un botón deja ahí su pregunta). */
+function ultimaPregunta(conv: Conversacion): string | null {
+  for (let i = conv.mensajes.length - 1; i >= 0; i--) {
+    const m = conv.mensajes[i]!;
+    if (m.role === 'user' && typeof m.content === 'string') return m.content;
+  }
+  return null;
 }
 
 /** Empieza una conversación nueva. */

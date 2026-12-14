@@ -111,6 +111,7 @@ export default async function Entrar() {
     todos.filter(([, u]) => u.rol === 'cliente').map(async ([alias, u]) => ({ alias, u, r: await datosPanel<Resumen>(alias, 'resumen_cartera') })),
   );
   const gestores = todos.filter(([, u]) => u.rol === 'gestor');
+  const cumplimiento = todos.filter(([, u]) => u.rol === 'cumplimiento');
   // Dos tipos de cliente (decisión 35): con gestora, en banca privada; y por su cuenta, sin gestor ni visión de la casa.
   const privados = clientes.filter((c) => c.u.gestor);
   const retail = clientes.filter((c) => !c.u.gestor);
@@ -228,6 +229,35 @@ export default async function Entrar() {
           </div>
         </section>
       )}
+
+      {/* La entidad: quien revisa lo que Hedge ha dicho. No habla con nadie ni ve carteras: solo el registro (decisión 75). */}
+      <section aria-labelledby="entidad" className="bloque-entrar" data-tipo="entidad">
+        <div className="cabeza-bloque">
+          <span className="chip-bloque mono">LA ENTIDAD · CUMPLIMIENTO NORMATIVO</span>
+          <h2 id="entidad">Quien revisa a Hedge</h2>
+          <p>
+            No pregunta ni cambia nada. Ve cada respuesta que Hedge ha dado, qué paró el guardián y qué devolvió el auditor,
+            y repite la cuenta con su recibo. Lo que mira también queda apuntado.
+          </p>
+        </div>
+        <form action={entrar}>
+          {cumplimiento.map(([alias, u]) => (
+            <button key={alias} name="usuario" value={alias} className="tarjeta-cumplimiento-entrar" aria-label={`Entrar como ${u.nombre}, cumplimiento normativo`}>
+              <span className="avatar" aria-hidden="true">{u.iniciales}</span>
+              <span className="quien">
+                <b>{u.nombre}</b>
+                <span>Su registro: cada respuesta con su recibo, lo bloqueado y por qué, y la exportación para una inspección</span>
+              </span>
+              <ul>
+                <li><Si />Repetir la cuenta de cualquier respuesta</li>
+                <li><Si />Exportar el registro (MiFID II)</li>
+                <li><No />Preguntar a Hedge o tocar una cartera</li>
+              </ul>
+              <FlechaEntrar alias={alias} />
+            </button>
+          ))}
+        </form>
+      </section>
     </main>
   );
 }

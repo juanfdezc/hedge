@@ -8,7 +8,7 @@ import {
   type MensajeHilo, type ResultadoHerramienta,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
-import { type Auditoria, auditar, avisoAuditor, type Evidencias, type Voz } from './auditor';
+import { type Auditoria, auditar, avisoAuditor, type Barrera, barrerasDe, type Evidencias, trozosParados, type Voz } from './auditor';
 import { cifrasParaElModelo, nombrarCifras, Pluma, ponerCifras, ponerEnEntrada } from './referencias';
 import type { AfirmacionFalsa } from './afirmaciones';
 import { apuntarLlamada, hacerRecibo, type Quien, type Recibo } from './recibo';
@@ -95,6 +95,10 @@ export interface Respuesta {
     vueltas: number;
     reescrituras: number;
     bloqueada: boolean;
+    /** Las barreras del auditor que pararon algún borrador de esta respuesta (decisión 75). Sin ellas, no paró nada. */
+    barreras?: Barrera[];
+    /** Los trozos que pararon, tal como los escribió el modelo (como mucho 12). El cliente no los vio. */
+    parado?: string[];
     parada: string | null;
     uso: { entrada: number; salida: number; cacheLeida: number; cacheEscrita: number };
     ms: number;
@@ -428,6 +432,8 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       conv.mensajes.push({ role: 'assistant', content: msg.content });
       return cerrar(texto, auditoria, puesto.marcado, borrador);
     }
+    traza.barreras = [...new Set([...(traza.barreras ?? []), ...barrerasDe(auditoria)])];
+    traza.parado = [...new Set([...(traza.parado ?? []), ...trozosParados(auditoria)])].slice(0, 12);
     if (traza.reescrituras >= MAX_REESCRITURAS) {
       traza.bloqueada = true;
       const seguro = p.textos.bloqueo;

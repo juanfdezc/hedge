@@ -52,6 +52,45 @@ export interface Auditoria {
   recomendaciones: string[];
 }
 
+/** Cada barrera del auditor, con nombre: es lo que apunta el registro de cumplimiento cuando una respuesta se reescribe o se bloquea (decisión 75). */
+export type Barrera =
+  | 'cifra_sin_origen' | 'cifra_a_mano' | 'referencia_inventada' | 'afirmacion_falsa'
+  | 'accion_no_hecha' | 'enlace_sin_comprobar' | 'grafico' | 'recomendacion_personal';
+
+export const NOMBRE_BARRERA: Record<Barrera, string> = {
+  cifra_sin_origen: 'Una cifra sin origen',
+  cifra_a_mano: 'Una cifra copiada a mano',
+  referencia_inventada: 'Una referencia que no existe',
+  afirmacion_falsa: 'Una afirmación que las cifras no sostienen',
+  accion_no_hecha: 'Decía haber hecho algo que Hedge no hace',
+  enlace_sin_comprobar: 'Un enlace que nadie comprobó',
+  grafico: 'Un gráfico con una cifra que no cuadra',
+  recomendacion_personal: 'Una recomendación a quien no tiene asesoramiento',
+};
+
+/** Qué barreras pararon un texto, sin repetir y en un orden fijo. */
+export function barrerasDe(a: Auditoria): Barrera[] {
+  const b: Barrera[] = [];
+  if (a.huerfanos.length) b.push('cifra_sin_origen');
+  if (a.aMano.length) b.push('cifra_a_mano');
+  if (a.desconocidas.length) b.push('referencia_inventada');
+  if (a.afirmaciones.length) b.push('afirmacion_falsa');
+  if (a.acciones.length) b.push('accion_no_hecha');
+  if (a.enlaces.length) b.push('enlace_sin_comprobar');
+  if (a.graficos.errores.length) b.push('grafico');
+  if (a.recomendaciones.length) b.push('recomendacion_personal');
+  return b;
+}
+
+/** Los trozos del texto que el auditor no dejó pasar, tal como estaban escritos: lo que cumplimiento ve de un borrador que nadie más vio. */
+export function trozosParados(a: Auditoria): string[] {
+  const t = [
+    ...a.huerfanos.map((h) => h.texto), ...a.aMano.map((x) => x.texto), ...a.desconocidas.map((d) => `{${d}}`), ...a.afirmaciones.map((x) => x.frase),
+    ...a.acciones, ...a.enlaces, ...a.graficos.errores, ...a.recomendaciones,
+  ];
+  return [...new Set(t.map((x) => x.trim().slice(0, 160)).filter(Boolean))];
+}
+
 /** Cómo se audita: las cifras que el código ya puso por referencia y si los números escritos a mano están prohibidos. */
 export interface OpcionesAuditoria {
   puestas?: Puesta[];

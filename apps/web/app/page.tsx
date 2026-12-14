@@ -10,6 +10,6 @@ export const metadata: Metadata = {
 /** La portada: para todos. Con sesión, «Entrar» lleva a su sitio. */
 export default async function Inicio() {
   const s = await leerSesion();
-  const entrar = !s ? null : s.rol === 'gestor' ? { href: '/gestor', texto: 'Ir a mi consola' } : { href: '/cliente', texto: 'Ir a mi cartera' };
+  const entrar = !s ? null : s.rol === 'gestor' ? { href: '/gestor', texto: 'Ir a mi consola' } : s.rol === 'cumplimiento' ? { href: '/cumplimiento', texto: 'Ir al registro' } : { href: '/cliente', texto: 'Ir a mi cartera' };
   return <Portada entrar={entrar} />;
 }

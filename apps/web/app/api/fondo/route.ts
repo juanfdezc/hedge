@@ -18,6 +18,8 @@ const POR_HORA = 30;
 export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
+  // Cumplimiento solo revisa el registro: ni pregunta, ni sube, ni descarga lo de un cliente (decisión 75).
+  if (s.rol === 'cumplimiento') return Response.json({ error: 'Cumplimiento solo revisa el registro.' }, { status: 403 });
   const ahora = Date.now();
   const suyas = (recientes.get(s.id) ?? []).filter((t) => ahora - t < 3_600_000);
   if (suyas.length >= POR_HORA) return Response.json({ error: 'Has subido muchos documentos en poco tiempo. Prueba dentro de un rato.' }, { status: 429 });

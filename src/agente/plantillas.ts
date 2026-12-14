@@ -6,7 +6,7 @@ import {
   type Canal, CIFRA_DEL_CLIENTE, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
-import { auditar, enOrdenDelTexto } from './auditor';
+import { auditar, barrerasDe, enOrdenDelTexto, trozosParados } from './auditor';
 import { bloqueDe } from './graficos';
 import { type Conversacion, type Evento, type Opcion, nuevaConversacion, rastroEnrutador, type Respuesta, type Via } from './bucle';
 import type { OpcionMenu, Ruta } from './enrutador';
@@ -1816,6 +1816,8 @@ async function turnoFijo(
   // Una plantilla con una cifra sin origen es un fallo del código (los tests lo vigilan): no se enseña.
   if (!auditoria.ok) {
     traza.bloqueada = true;
+    traza.barreras = barrerasDe(auditoria);
+    traza.parado = trozosParados(auditoria).slice(0, 12);
     texto = 'No he podido comprobar todas las cifras de la respuesta, así que prefiero no dártela. Pregúntamelo con tus palabras y lo miro de nuevo.';
     auditoria = auditar(texto, conv.evidencias);
   }
