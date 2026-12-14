@@ -47,6 +47,7 @@ pnpm evals                           # evals sin modelo: extractos de bancos inv
 pnpm lunes                           # el lunes de la gestora con el lote simulado; --real usa la API por lotes (gasta, a mitad de precio)
 pnpm evals:claude-code               # los evals del agente por Claude Code y el MCP: dice qué lanzaría; --real gasta de la suscripción de Claude, no de la API
 pnpm conformidad                     # el MCP como lo vería cualquier harness (proceso, stdio, HTTP o --url); --acta califica a un harness de verdad
+pnpm base lista                      # la base local con Docker: arranca Postgres, aplica las migraciones desde cero y siembra la demo (arrancar, aplicar, desde-cero, sembrar, estado, parar)
 pnpm ataque                          # Hedge se ataca a sí mismo (cada noche en GitHub Actions): huecos en evals/ataques/hallados.json. --real gasta
 ```
 
@@ -73,20 +74,21 @@ src/almacen/      las dos puertas de todo lo que Hedge guarda: cajon.ts (documen
 src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesión: una pregunta a la vez, el turno entero o nada), controles.ts,
                   turnos.ts (recibos), visitas.ts, personas.ts (quién es quién en un espacio), sesion.ts (espacio, persona y caducidad, firmados),
                   topes.ts y gasto.ts (lo que cuesta se pide antes de gastar y se cuenta en dólares) y estado.ts (todo junto, hoy en memoria)
+                  base.ts (la conexión a Postgres y las migraciones) y siembra.ts (la demo, cargada en la base por la puerta de la ingesta); aún no los usa la web
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
 apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE) y app/api/mcp;
                   lib/servidor.ts (pide su estado a faro/plataforma; hoy, en memoria),
                   lib/sesion.ts (cookie firmada con espacio y persona; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
-scripts/          portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
+scripts/          base.ts (pnpm base: la base local), portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos), barreras (modelo de guion), preguntas al agente y enrutador;
                   ataques/ (atacante simulado y con modelo, oráculo independiente y los huecos hallados, que se repiten en las barreras);
                   conformidad/ (el servidor MCP visto por cualquier harness y el juez del acta)
 tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
 datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json, ref/ (cartera modelo), fuentes/ (las tipografías del PDF, con su licencia)
                   y reuniones/demo.json (el acta de la demo)
-supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
+supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent y plataforma) con RLS por espacio; supabase/local/ es lo que la base local necesita antes
 supabase/seed/        carga del material del reto
 docs/             arquitectura, decisiones y datos; docs/diseno/ el lienzo aprobado de la portada
 ```
@@ -100,9 +102,11 @@ Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada co
 ## Datos y Supabase
 
 - Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
-- Las tablas solo son accesibles con `service_role`: el navegador nunca habla directamente con la base.
-- Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas.
-- Se escribe a través de `public.faro_importar_extracto` y `public.faro_importar_pdf` (security definer, solo `service_role`). Las capas no se exponen en la API.
+- El navegador nunca habla con la base. Hoy el proyecto solo tiene las dos primeras migraciones y sus tablas solo son accesibles con `service_role`. Las de la plataforma (decisión 86) están probadas en local y **sin aplicar en el proyecto**: se aplican con el sí del usuario.
+- Con la plataforma, la web entra con el rol `faro_app`, que no puede saltarse las políticas: en cada transacción entra a un espacio como una persona (`plataforma.entrar`) y la base solo le deja ver lo de ese espacio y lo que esa persona puede ver. Todo dato de cliente lleva `espacio_id`.
+- Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas. Una tabla para un almacén nuevo: `plataforma.crear_cajon` o `crear_diario`, diciendo de quién es cada documento y quién lo lee; y su caso en `tests/base.test.ts`.
+- Se escribe a través de las funciones `public.faro_*(p jsonb)` (security definer, solo `service_role`): `faro_importar_extracto`, `faro_importar_pdf`, `faro_poner_cliente`… Las capas no se exponen en la API.
+- La base local: `pnpm base lista` (Docker). `pnpm base` no escribe en una base que no sea de este ordenador sin `--en-esa-base`. Los tests de la base (`tests/base.test.ts`) se saltan si no está en marcha.
 - Un ISIN con `clasificacion_supuesta` o una cartera con `servicio_supuesto` tienen que decirse como supuestos al cliente.
 - Credenciales: en `.env` (ignorado por git). Ver `.env.example`. Nunca en el código ni en los commits.
 

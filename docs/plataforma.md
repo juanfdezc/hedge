@@ -53,8 +53,8 @@
 | Qué | Fase |
 |---|---|
 | Que cada almacén de hoy se pueda volver asíncrono sin cambiar su comportamiento | 1 |
-| Límite de conexiones del pooler en el plan del proyecto, y si Cloud Run sale por IPv4 o IPv6 | 2 |
-| Que la pila local de Supabase (con Docker) arranque en esta máquina con las migraciones desde cero | 2 |
+| Límite de conexiones del pooler en el plan del proyecto (se mide al conectar la web). Visto en la documentación: la conexión directa es IPv6 y el repartidor compartido, IPv4; Cloud Run irá por el repartidor en modo transacción | 3 |
+| ~~Que la pila local de Supabase (con Docker) arranque en esta máquina con las migraciones desde cero~~ Hecho con su imagen de Postgres 17 (sin el resto de la pila) | 2 ✅ |
 | Qué versión del protocolo MCP hablan hoy claude.ai, ChatGPT y Gemini, y si el SDK saca una versión para la 2026-07-28 | 6 |
 | Si el servidor OAuth de Supabase acepta el parámetro `resource` (RFC 8707) y los CIMD, y si un usuario anónimo puede dar su consentimiento | 6 (una prueba corta antes de construir) |
 | Cuánto cuesta una rama de Supabase frente a un segundo proyecto para preproducción | 7 |
@@ -288,7 +288,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 |---|---|---|
 | 0 | Este documento | Lo apruebas |
 | 1 ✅ | **Contrato.** Interfaces asíncronas para cada almacén y para el estado de la web; tests de contrato; la sesión con espacio y persona. Además: el modelo por variable, los topes (sobre la interfaz) y los evals con tu suscripción | Nada cambia de comportamiento. Los mismos tests, en verde |
-| 2 | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. Después, en tu proyecto, con tu sí |
+| 2 ✅ (en local) | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. Después, en tu proyecto, con tu sí (**pendiente**) |
 | 3 | **Postgres detrás de la puerta.** `DatosSupabase` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo |
 | 4 | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias |
 | 5 | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados |
@@ -306,6 +306,19 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 - **La ventana «por visita» de los topes es por sesión.** Con espacios (fase 5) pasa a ser por espacio, como dice §11.
 - **Lo que se pide antes de gastar se cuenta aunque luego falle la llamada.** Es a propósito: un error repetido no puede saltarse el tope.
 - **El directorio de personas se lee una vez por petición** y después se consulta sin esperar: así las páginas no hacen una lectura por cada nombre.
+
+### Lo aprendido al hacer la fase 2 (para las siguientes)
+
+- **Hecho, decisión 86:** tres migraciones nuevas, 47 tablas (20 cajones y 4 diarios entre ellas), todas con RLS y 108 políticas; `pnpm base lista` levanta, aplica desde cero y siembra; `tests/base.test.ts` (40) prueba el aislamiento.
+- **Respecto a §5, dos cambios de forma:** los hilos son un cajón (`agent.hilos`, el hilo entero en su JSON), no dos tablas; lo subido son dos cajones (`agent.fondos_subidos` y `agent.propuestas_subidas`), como en el código.
+- **La pila local no es la de Supabase entera:** solo su imagen de Postgres (no hay CLI de Supabase en esta máquina). Trae los roles; la tabla de Storage se crea aparte (`supabase/local/antes.sql`). PostgREST, Auth y Storage se probarán contra el proyecto.
+- **En tu proyecto las dos migraciones aplicadas tienen otra marca de tiempo** (`20261212130336` y `20261212131550`): se reconocen por el nombre. Al aplicar las nuevas se puede usar el conector de Supabase o `pnpm base aplicar --en-esa-base` con `FARO_BASE_URL`.
+- **Para aplicar en tu proyecto hace falta, en este orden y con tu sí:** (1) aplicar las tres migraciones (no borran nada); (2) vaciar lo cargado el 12/12, que es un borrado (D5); (3) sembrar; (4) ponerle contraseña a `faro_app` (`alter role faro_app login password …`, la pones tú).
+- **Conexión:** la directa de Supabase es IPv6 (IPv4 con un añadido de pago); el repartidor compartido es IPv4 y en modo transacción no admite sentencias preparadas. La web usará ese, con una transacción por petición (`plataforma.entrar` es local a la transacción). Un rol propio entra por el repartidor como `faro_app.<ref del proyecto>`: por comprobar en la fase 3.
+- **`service_role` no lee las tablas:** solo ejecuta las funciones `public.faro_*`. Lo que el servicio de ingesta o el de trabajos necesite leer, por una función.
+- **Las políticas con una subconsulta por fila** (movimientos → cartera → cliente) son correctas pero no están medidas con volumen. Se mide en la fase 3; si hace falta, el alias del cliente baja a la tabla de movimientos.
+- **Para la fase 3:** el cajón y el diario de Postgres son dos clases sobre estas tablas (`cambiar` = `select … for update` + `upsert` en una transacción; `todos` ordena por `orden`); `Datos` lee `silver`, `ref.documentos` y `silver.derivados`. La caché por huella del extracto ya tiene de dónde salir (`silver.extractos.id`).
+- **Para la fase 5:** copiar la plantilla es recorrer `plataforma.almacenes` y las tablas con `espacio_id`; caducar ya está (`faro_caducar_espacios`, devuelve las rutas de Storage que borrar).
 
 ## 18. Riesgos
 
