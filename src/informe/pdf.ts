@@ -513,8 +513,13 @@ class Pintor {
   /** El anexo: una nota por cifra, por secciones y en dos columnas. Cada nota es el destino del enlace de su cifra. */
   notas(grupos: GrupoNotas[], tecnica: boolean) {
     const d = this.d;
-    d.addPage();
-    d.y = MARGEN.arriba;
+    // El anexo sigue en la misma hoja si queda sitio de sobra: una hoja casi en blanco antes de las notas no ayuda a nadie.
+    if (this.fondo - d.y < 250) {
+      d.addPage();
+      d.y = MARGEN.arriba;
+    } else {
+      d.y += 16;
+    }
     this.t('De dónde sale cada cifra', MARGEN.izq, d.y, { f: F.b, s: 15 });
     d.font(F.r).fontSize(9).fillColor(C.gris).text(
       this.l(tecnica
@@ -528,7 +533,8 @@ class Pintor {
     d.lineCap('butt');
     const gap = 22;
     const w = (this.ancho - gap) / 2;
-    const arriba = d.y + 14;
+    // Donde empiezan las columnas: bajo la cabecera del anexo en su primera hoja y arriba del todo en las siguientes.
+    let arriba = d.y + 14;
     let colu = 0;
     let y = arriba;
     const alto = (n: Nota) => {
@@ -547,7 +553,8 @@ class Pintor {
       } else {
         d.addPage();
         colu = 0;
-        y = MARGEN.arriba;
+        arriba = MARGEN.arriba;
+        y = arriba;
       }
     };
     for (const g of grupos) {
