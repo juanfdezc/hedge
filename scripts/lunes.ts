@@ -35,8 +35,8 @@ const ctx = { datos, gestor, clientes, hoy };
 const almacen = new AlmacenLunes(resolve(RAIZ, process.env.FARO_LUNES ?? 'datos/lunes'));
 const semana = semanaDe(hoy);
 
-const contar = (l: Lunes) => {
-  const ruta = almacen.guardar(l);
+const contar = async (l: Lunes) => {
+  const ruta = await almacen.guardar(l);
   const del = (d: 'modelo' | 'codigo') => l.clientes.filter((c) => c.nota?.de === d).length;
   console.error(`Lunes del ${semana.desde} para ${gestor}: ${l.clientes.length} clientes, ${del('modelo')} notas ${l.lote?.via === 'simulado' ? 'del lote simulado' : 'del modelo'} y ${del('codigo')} del código. ${l.tranquilos.length} tranquilos.`);
   for (const c of l.clientes) if (c.nota?.porque) console.error(`  ${c.cliente}: ${c.nota.porque}`);
@@ -45,18 +45,18 @@ const contar = (l: Lunes) => {
 };
 
 if (!args.includes('--real')) {
-  contar(await lunesDeUnaVez(ctx, lotesSimulados()));
+  await contar(await lunesDeUnaVez(ctx, lotesSimulados()));
 } else {
   const lotes = lotesClaude();
-  let l = almacen.leer(gestor, semana.desde);
+  let l = await almacen.leer(gestor, semana.desde);
   if (!l || l.estado === 'listo' || args.includes('--de-nuevo')) {
     l = await enviarLunes(await prepararLunes(ctx), lotes, { ...(modelo ? { modelo } : {}), ...(esfuerzo ? { esfuerzo } : {}) });
-    almacen.guardar(l);
+    await almacen.guardar(l);
     console.error(l.lote ? `Lote ${l.lote.id} enviado con ${l.clientes.length} notas. Recógelo con: pnpm lunes --real` : 'Nadie necesita nota esta semana.');
   }
   while (l.estado === 'enviado') {
     const listo = await recogerLunes(l, ctx, lotes);
-    if (listo) { contar(listo); break; }
+    if (listo) { await contar(listo); break; }
     const e = await lotes.estado(l.lote!.id);
     console.error(`El lote aún no ha terminado (${e.detalle}).`);
     if (!args.includes('--esperar')) break;

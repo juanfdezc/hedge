@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
+import type { Cajon } from '../almacen';
 import { auditar, type Auditoria, type Evidencias } from '../agente/auditor';
 import { cifrasParaElModelo, nombrarCifras, ponerCifras, REFERENCIA } from '../agente/referencias';
 import { huella } from '../agente/recibo';
@@ -351,22 +352,34 @@ export async function lunesAlDia(guardado: Lunes | null, ctx: ContextoGestor): P
 // ---------------------------------------------------------------------------------------------------------------------
 // 4. Dónde se guarda (fuera de git): un fichero por gestora y semana.
 
+/** La clave de un lunes: gestora y lunes de su semana. No acepta nada que no sea eso (va a un nombre de fichero). */
+export function claveLunes(gestor: string, desde: string): string {
+  if (!/^[a-z0-9-]+$/.test(gestor) || !/^\d{4}-\d{2}-\d{2}$/.test(desde)) throw new Error('Gestora o semana no válidas.');
+  return `${gestor}-${desde}`;
+}
+
+/**
+ * Con una carpeta: un fichero por gestora y semana, que se lee cada vez (lo escribe `pnpm lunes` y lo lee la web, que son
+ * dos procesos). Con un cajón (src/almacen): un documento por gestora y semana, donde diga el cajón (Postgres en la web).
+ */
 export class AlmacenLunes {
-  constructor(readonly carpeta: string) {}
-  ruta(gestor: string, desde: string) {
-    if (!/^[a-z0-9-]+$/.test(gestor) || !/^\d{4}-\d{2}-\d{2}$/.test(desde)) throw new Error('Gestora o semana no válidas.');
-    return join(this.carpeta, `${gestor}-${desde}.json`);
+  constructor(private readonly donde: string | Cajon<Lunes>) {}
+  /** Dónde queda guardado: la ruta del fichero o, con un cajón, su clave. */
+  ruta(gestor: string, desde: string): string {
+    const clave = claveLunes(gestor, desde);
+    return typeof this.donde === 'string' ? join(this.donde, `${clave}.json`) : clave;
   }
-  leer(gestor: string, desde: string): Lunes | null {
+  async leer(gestor: string, desde: string): Promise<Lunes | null> {
     const r = this.ruta(gestor, desde);
-    if (!existsSync(r)) return null;
-    const l = JSON.parse(readFileSync(r, 'utf8')) as Lunes;
-    return l.version?.startsWith('2026') ? l : null;
+    const l = typeof this.donde === 'string' ? (existsSync(r) ? (JSON.parse(readFileSync(r, 'utf8')) as Lunes) : null) : await this.donde.leer(r);
+    return l?.version?.startsWith('2026') ? l : null;
   }
-  guardar(l: Lunes) {
+  async guardar(l: Lunes): Promise<string> {
     const r = this.ruta(l.gestor, l.semana.desde);
-    mkdirSync(dirname(r), { recursive: true });
-    writeFileSync(r, `${JSON.stringify(l, null, 2)}\n`);
+    if (typeof this.donde === 'string') {
+      mkdirSync(dirname(r), { recursive: true });
+      writeFileSync(r, `${JSON.stringify(l, null, 2)}\n`);
+    } else await this.donde.cambiar(r, () => l);
     return r;
   }
 }

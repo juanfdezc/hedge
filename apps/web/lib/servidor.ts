@@ -83,12 +83,12 @@ estado.lunes ??= new AlmacenLunes(resolve(RAIZ, process.env.FARO_LUNES ?? 'datos
  */
 export async function lunesDe(gestor: string, clientes: string[], hoy = new Date().toISOString().slice(0, 10)): Promise<Lunes & { cambiados: string[] }> {
   const ctx = { datos: await datos(), gestor, clientes, hoy };
-  let guardado = estado.lunes!.leer(gestor, semanaDe(hoy).desde);
+  let guardado = await estado.lunes!.leer(gestor, semanaDe(hoy).desde);
   // Uno preparado con otras reglas (otra versión) ya no vale: sus motivos no son los de ahora.
   if (guardado && guardado.version !== VERSION_LUNES) guardado = null;
   if (!guardado && process.env.FARO_CLAUDE === 'simulado') {
     guardado = await lunesDeUnaVez(ctx, lotesSimulados());
-    estado.lunes!.guardar(guardado);
+    await estado.lunes!.guardar(guardado);
   }
   return lunesAlDia(guardado, ctx);
 }

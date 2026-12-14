@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nuevaConversacion, responderPlantillaGestor } from '../src/agente';
+import { cajonEnMemoria } from '../src/almacen';
 import { DatosLocales, ejecutarHerramientaGestor, semanaDe } from '../src/herramientas';
 import {
-  AlmacenLunes, cerrarLunes, type NotaLunes, enviarLunes, lotesClaude, lotesSimulados, lunesAlDia, lunesDeUnaVez, MODELO_LUNES, notaDelCodigo,
+  AlmacenLunes, cerrarLunes, type Lunes, type NotaLunes, enviarLunes, lotesClaude, lotesSimulados, lunesAlDia, lunesDeUnaVez, MODELO_LUNES, notaDelCodigo,
   type PeticionLote, peticionesLote, prepararLunes, recogerLunes, referenciasEn, SISTEMA_LUNES,
 } from '../src/lunes';
 
@@ -185,10 +186,16 @@ describe('el lote de la noche', () => {
   it('se guarda por gestora y semana, y no acepta rutas raras', async () => {
     const a = new AlmacenLunes(mkdtempSync(join(tmpdir(), 'lunes-')));
     const l = await lunesDeUnaVez(ctx());
-    a.guardar(l);
-    expect(a.leer('marta-r', '2026-12-14')).toEqual(l);
-    expect(a.leer('marta-r', '2026-12-21')).toBeNull();
+    await a.guardar(l);
+    expect(await a.leer('marta-r', '2026-12-14')).toEqual(l);
+    expect(await a.leer('marta-r', '2026-12-21')).toBeNull();
     expect(() => a.ruta('../otra', '2026-12-14')).toThrow();
+    // Lo mismo sobre un cajón (como irá en Postgres).
+    const b = new AlmacenLunes(cajonEnMemoria<Lunes>());
+    await b.guardar(l);
+    expect(await b.leer('marta-r', '2026-12-14')).toEqual(l);
+    expect(await b.leer('marta-r', '2026-12-21')).toBeNull();
+    await expect(b.leer('../otra', '2026-12-14')).rejects.toThrow();
   });
 });
 
