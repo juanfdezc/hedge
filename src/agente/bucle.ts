@@ -18,7 +18,9 @@ import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from './prompt-ges
 import type { Enrutar, Ruta } from './enrutador';
 import type { FrasesAprendidas } from './aprendidas';
 
-export const MODELO = 'claude-opus-5-5';
+import { type Esfuerzo, esfuerzoChat, modeloChat } from './modelos';
+
+export { MODELO } from './modelos';
 const BETAS = ['server-side-fallback-2026-07-01'];
 const MAX_VUELTAS = 8;
 const MAX_REESCRITURAS = 2;
@@ -89,6 +91,8 @@ export interface Respuesta {
   /** Lo que se guarda en agent.trazas. */
   traza: {
     modelo: string;
+    /** El esfuerzo pedido al modelo; las respuestas fijas no lo tienen. */
+    esfuerzo?: Esfuerzo;
     versionPrompt: string;
     versionMotor: string;
     llamadas: LlamadaTraza[];
@@ -125,7 +129,10 @@ export interface OpcionesAgente extends Contexto {
   llamar: Llamar;
   /** AAAA-MM-DD, para la ficha. */
   hoy: string;
-  esfuerzo?: 'low' | 'medium' | 'high';
+  /** Sin él, el de `FARO_ESFUERZO` o medio (`modelos.ts`). */
+  esfuerzo?: Esfuerzo;
+  /** El modelo que contesta. Sin él, el de `FARO_MODELO` o el de por defecto (`modelos.ts`). */
+  modelo?: string;
   alEvento?: (e: Evento) => void;
   /** Faro abre la conversación («Mientras no mirabas»): la pregunta es APERTURA y esto, la nota de sistema con las novedades. */
   apertura?: string;
@@ -242,7 +249,10 @@ export interface OpcionesGestor {
   clientes: string[];
   llamar: Llamar;
   hoy: string;
-  esfuerzo?: 'low' | 'medium' | 'high';
+  /** Sin él, el de `FARO_ESFUERZO` o medio (`modelos.ts`). */
+  esfuerzo?: Esfuerzo;
+  /** El modelo que contesta. Sin él, el de `FARO_MODELO` o el de por defecto (`modelos.ts`). */
+  modelo?: string;
   alEvento?: (e: Evento) => void;
   enrutar?: Enrutar;
   frases?: FrasesAprendidas;
@@ -304,8 +314,10 @@ interface Puesto {
   recibo: { datos: Datos; quien: Quien; hoy?: string };
 }
 
-async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: 'low' | 'medium' | 'high'; alEvento?: (e: Evento) => void; previo?: Ruta }, p: Puesto): Promise<Respuesta> {
+async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar; esfuerzo?: Esfuerzo; modelo?: string; alEvento?: (e: Evento) => void; previo?: Ruta }, p: Puesto): Promise<Respuesta> {
   const t0 = Date.now();
+  const modelo = op.modelo ?? modeloChat();
+  const esfuerzo = op.esfuerzo ?? esfuerzoChat();
   conv.evidencias.turno = conv.evidencias.cifras.length;
   const emitir = op.alEvento ?? (() => {});
   const tools: BetaTool[] = p.herramientas.map((h) => ({
@@ -317,7 +329,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   if (sistema.length) conv.mensajes.push({ role: 'system', content: sistema.join('\n\n') });
   if (!p.apertura) conv.evidencias.usuario.push(pregunta);
   const traza: Respuesta['traza'] = {
-    modelo: MODELO, versionPrompt: p.versionPrompt, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
+    modelo, esfuerzo, versionPrompt: p.versionPrompt, versionMotor: VERSION_MOTOR, llamadas: [], vueltas: 0, reescrituras: 0, bloqueada: false, parada: null,
     uso: { entrada: op.previo?.uso.entrada ?? 0, salida: op.previo?.uso.salida ?? 0, cacheLeida: 0, cacheEscrita: 0 }, ms: 0, via: 'modelo',
     ...(op.previo ? { enrutador: rastroEnrutador(op.previo) } : {}),
   };
@@ -359,12 +371,12 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   while (traza.vueltas < MAX_VUELTAS) {
     traza.vueltas++;
     const params: BetaMessageStreamParams = {
-      model: MODELO,
+      model: modelo,
       max_tokens: 16000,
       betas: BETAS,
       fallbacks: 'default',
       thinking: { type: 'adaptive' },
-      output_config: { effort: op.esfuerzo ?? 'medium' },
+      output_config: { effort: esfuerzo },
       cache_control: { type: 'ephemeral' },
       system: [{ type: 'text', text: p.sistema, cache_control: { type: 'ephemeral' } }],
       tools,

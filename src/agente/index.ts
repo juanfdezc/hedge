@@ -1,5 +1,6 @@
 export * from './auditor';
 export * from './bucle';
+export { ESFUERZO, ESFUERZOS, type Esfuerzo, PRECIOS, type PrecioModelo, costeUso, esfuerzoChat, modeloChat } from './modelos';
 export * from './prompt';
 export * from './prompt-gestor';
 export * from './plantillas';

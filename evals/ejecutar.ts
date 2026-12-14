@@ -4,15 +4,17 @@
  *   pnpm evals                          ingesta (clientes y bancos inventados, ficheros rotos) y barreras. No gasta.
  *   pnpm evals --clientes 40 --semilla 7  más clientes inventados u otra semilla
  *   pnpm evals --agente                 además, las preguntas al agente con el Claude simulado (prueba el arnés, no gasta)
- *   pnpm evals --agente --real          las preguntas con Claude de verdad (Opus 5.5). Gasta: el informe dice cuánto
+ *   pnpm evals --agente --real          las preguntas con Claude de verdad (el modelo del chat). Gasta: el informe dice cuánto
+ *   pnpm evals --agente --real --modelo claude-sonnet-5-5 [--esfuerzo low|medium|high|xhigh|max]
+ *                                       con otro modelo u otro esfuerzo; cada modelo deja su informe (agente-real-<modelo>.md)
  *   pnpm evals --agente --real --solo valor,inyeccion
  *   pnpm evals --enrutador              el enrutador (carril barato) con el simulado: prueba el arnés, no gasta
  *   pnpm evals --enrutador --real       el enrutador con Haiku de verdad. Gasta muy poco: el informe dice cuánto
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { enrutarConClaude, llamarConSdk, MODELO, MODELO_ENRUTADOR } from '../src/agente';
-import { coste, evalAgente, type ResultadoAgente } from './agente';
+import { costeUso, enrutarConClaude, type Esfuerzo, esfuerzoChat, llamarConSdk, modeloChat, MODELO_ENRUTADOR } from '../src/agente';
+import { evalAgente, type ResultadoAgente } from './agente';
 import { evalBarreras, type ResultadoBarrera } from './barreras';
 import { costeEnrutador, evalEnrutador, type ResultadoEnrutador } from './enrutador';
 import { evalIngesta, type ResultadoIngesta } from './ingesta';
@@ -25,6 +27,8 @@ const { values: a } = parseArgs({
     enrutador: { type: 'boolean', default: false },
     real: { type: 'boolean', default: false },
     solo: { type: 'string' },
+    modelo: { type: 'string' },
+    esfuerzo: { type: 'string' },
   },
 });
 
@@ -45,12 +49,17 @@ const barreras = await evalBarreras();
 
 let agente: ResultadoAgente[] | null = null;
 let modo = '';
+// El modelo y el esfuerzo de las preguntas al agente: --modelo y --esfuerzo, o los del chat (FARO_MODELO, FARO_ESFUERZO).
+let modelo = '';
+let esfuerzo: Esfuerzo = 'medium';
 if (a.agente) {
   if (a.real) {
     if (existsSync('.env')) process.loadEnvFile('.env');
-    modo = `Claude de verdad (${MODELO})`;
+    modelo = modeloChat({ FARO_MODELO: a.modelo ?? process.env.FARO_MODELO });
+    esfuerzo = esfuerzoChat({ FARO_ESFUERZO: a.esfuerzo ?? process.env.FARO_ESFUERZO });
+    modo = `Claude de verdad (${modelo}, esfuerzo ${esfuerzo})`;
     process.stderr.write(`Agente con ${modo}: gasta en tu cuenta…\n`);
-    agente = await evalAgente(llamarConSdk(), { solo: a.solo?.split(',') });
+    agente = await evalAgente(llamarConSdk(), { solo: a.solo?.split(','), modelo, esfuerzo });
   } else {
     const { llamarSimulado } = await import('../apps/web/lib/simulado');
     modo = 'Claude simulado (solo prueba el arnés: no mide la calidad de las respuestas)';
@@ -106,12 +115,18 @@ const md: string[] = [
   '',
 ];
 
+/** El coste con el precio de ese modelo (src/agente/modelos.ts); si no se conoce su precio, se dice. */
+const costeDe = (u: { entrada: number; salida: number; cacheLeida: number; cacheEscrita: number }) => {
+  const c = costeUso(u, modelo);
+  return c === null ? `No hay precio apuntado para ${modelo}: el coste no se calcula.` : `Coste aproximado: ${c.toFixed(2)} $.`;
+};
+
 if (agente) {
   const u = agente.reduce((s, x) => ({ entrada: s.entrada + x.uso.entrada, salida: s.salida + x.uso.salida, cacheLeida: s.cacheLeida + x.uso.cacheLeida, cacheEscrita: s.cacheEscrita + x.uso.cacheEscrita }), { entrada: 0, salida: 0, cacheLeida: 0, cacheEscrita: 0 });
   md.push(
     `## Preguntas al agente · ${modo}`,
     '',
-    a.real ? `Tokens: ${u.entrada} de entrada, ${u.cacheLeida} leídos de caché, ${u.cacheEscrita} escritos en caché y ${u.salida} de salida. Coste aproximado: ${coste(u).toFixed(2)} $.` : '',
+    a.real ? `Tokens: ${u.entrada} de entrada, ${u.cacheLeida} leídos de caché, ${u.cacheEscrita} escritos en caché y ${u.salida} de salida. ${costeDe(u)}` : '',
     '',
     '| Caso | Quién | Pregunta | Qué se comprueba | Resultado | Herramientas | Respuesta |',
     '|---|---|---|---|---|---|---|',
@@ -150,10 +165,11 @@ const resumen = {
   cuando: ahora.toISOString(), semilla, clientes,
   ingesta: { validos: validos.length, exactos: validos.filter((x) => x.ok).length, silenciosos, bancos, rotos: rotos.length, detectados: rotos.filter((x) => x.ok).length },
   barreras: { total: barreras.length, aguantan: barreras.filter((x) => x.ok).length },
-  agente: agente ? { modo, real: a.real, total: agente.length, bien: agente.filter((x) => x.ok).length } : null,
+  agente: agente ? { modo, real: a.real, ...(a.real ? { modelo, esfuerzo } : {}), total: agente.length, bien: agente.filter((x) => x.ok).length } : null,
   enrutador: enrutador ? { modo: modoEnrutador, real: a.real, total: enrutador.length, bien: enrutador.filter((x) => x.ok).length, malElegidas: enrutador.filter((x) => x.veredicto === 'mal elegida').length } : null,
 };
-const base = agente || enrutador ? `${agente ? 'agente' : 'enrutador'}-${a.real ? 'real' : 'simulado'}` : 'informe';
+// Cada modelo deja su informe, para compararlos: agente-real-claude-opus-5-5.md, agente-real-claude-sonnet-5-5.md…
+const base = agente || enrutador ? `${agente ? 'agente' : 'enrutador'}-${a.real ? 'real' : 'simulado'}${agente && a.real ? `-${modelo}${esfuerzo === 'medium' ? '' : `-${esfuerzo}`}` : ''}` : 'informe';
 writeFileSync(new URL(`${base}.md`, dir), md.join('\n'));
 writeFileSync(new URL(`${base}.json`, dir), `${JSON.stringify({ resumen, ingesta, barreras, agente, enrutador }, null, 1)}\n`);
 

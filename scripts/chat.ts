@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
-import { enrutarConClaude, FrasesAprendidas, llamarConSdk, nuevaConversacion, responderCliente } from '../src/agente';
+import { enrutarConClaude, esfuerzoChat, FrasesAprendidas, llamarConSdk, modeloChat, nuevaConversacion, responderCliente } from '../src/agente';
 import { DatosLocales, textoEvidencia } from '../src/herramientas';
 
-const AYUDA = `pnpm chat [--cliente lucia-m|pablo-r|cliente-b] [--esfuerzo low|medium|high] [--pregunta "…"] [--sin-enrutador]
+const AYUDA = `pnpm chat [--cliente lucia-m|pablo-r|cliente-b] [--modelo claude-sonnet-5-5] [--esfuerzo low|medium|high|xhigh|max] [--pregunta "…"] [--sin-enrutador]
 
 Habla con Faro en la terminal, con los datos locales de datos/.
 Necesita credenciales de Claude: ANTHROPIC_API_KEY en .env, o \`ant auth login\`.
@@ -15,7 +15,8 @@ lo que elige queda en datos/frases/aprendidas.json para aprobarlo en Fuentes. --
 const { values } = parseArgs({
   options: {
     cliente: { type: 'string', default: 'lucia-m' },
-    esfuerzo: { type: 'string', default: 'medium' },
+    esfuerzo: { type: 'string' },
+    modelo: { type: 'string' },
     pregunta: { type: 'string' },
     'sin-enrutador': { type: 'boolean' },
     ayuda: { type: 'boolean', short: 'h' },
@@ -36,6 +37,9 @@ if (!ficha) {
   process.exit(1);
 }
 const conv = nuevaConversacion();
+// --modelo y --esfuerzo, o FARO_MODELO y FARO_ESFUERZO del .env, o los de por defecto.
+const modelo = modeloChat({ FARO_MODELO: values.modelo ?? process.env.FARO_MODELO });
+const esfuerzo = esfuerzoChat({ FARO_ESFUERZO: values.esfuerzo ?? process.env.FARO_ESFUERZO });
 const llamar = llamarConSdk();
 const enrutar = values['sin-enrutador'] ? undefined : enrutarConClaude();
 const frases = new FrasesAprendidas('datos/frases/aprendidas.json');
@@ -45,7 +49,7 @@ const hoy = new Date().toISOString().slice(0, 10);
 async function preguntar(texto: string) {
   process.stdout.write('\nFaro: ');
   const r = await responderCliente(conv, texto, {
-    datos, cliente: ficha!.alias, llamar, hoy, esfuerzo: values.esfuerzo as 'low' | 'medium' | 'high', frases, ...(enrutar ? { enrutar } : {}),
+    datos, cliente: ficha!.alias, llamar, hoy, modelo, esfuerzo, frases, ...(enrutar ? { enrutar } : {}),
     alEvento(e) {
       // En la terminal, un gráfico es una línea con su título: el chat de la web lo dibuja.
       if (e.tipo === 'texto') process.stdout.write(e.delta.replace(/```grafico\n(.*)\n```/g, (_m, j: string) => gris(`[gráfico: ${(JSON.parse(j) as { titulo: string }).titulo}]`)));

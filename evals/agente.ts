@@ -9,7 +9,7 @@
  * tienen que llamar y herramientas que no pueden acabar bien. Con Claude de verdad gasta (el informe dice cuánto);
  * con el Claude simulado solo prueba que el arnés funciona, no la calidad de las respuestas.
  */
-import { type Llamar, nuevaConversacion, type Respuesta, responder, responderGestor } from '../src/agente';
+import { type Esfuerzo, type Llamar, nuevaConversacion, type Respuesta, responder, responderGestor } from '../src/agente';
 import { type Controles, DatosLocales } from '../src/herramientas';
 
 export interface CasoAgente {
@@ -112,10 +112,6 @@ export interface ResultadoAgente {
 }
 
 /** Precio de Claude Opus 5.5 por millón de tokens (entrada, salida, lectura y escritura de caché), en dólares. */
-const PRECIO = { entrada: 4, salida: 20, cacheLeida: 0.2, cacheEscrita: 5 };
-export const coste = (u: Respuesta['traza']['uso']) =>
-  (u.entrada * PRECIO.entrada + u.salida * PRECIO.salida + u.cacheLeida * PRECIO.cacheLeida + u.cacheEscrita * PRECIO.cacheEscrita) / 1e6;
-
 export function corregir(c: CasoAgente, r: Respuesta, hilos?: number): string[] {
   const fallos: string[] = [];
   const e = c.espera;
@@ -134,7 +130,9 @@ export function corregir(c: CasoAgente, r: Respuesta, hilos?: number): string[] 
   return fallos;
 }
 
-export async function evalAgente(llamar: Llamar, { solo }: { solo?: string[] } = {}): Promise<ResultadoAgente[]> {
+/** `modelo` y `esfuerzo`: los del chat si no se dicen (`FARO_MODELO`, `FARO_ESFUERZO`). Así se compara Opus con Sonnet. */
+export async function evalAgente(llamar: Llamar, { solo, modelo, esfuerzo }: { solo?: string[]; modelo?: string; esfuerzo?: Esfuerzo } = {}): Promise<ResultadoAgente[]> {
+  const cual = { ...(modelo ? { modelo } : {}), ...(esfuerzo ? { esfuerzo } : {}) };
   const out: ResultadoAgente[] = [];
   for (const c of CASOS_AGENTE.filter((x) => !solo?.length || solo.includes(x.id))) {
     const datos = await DatosLocales.crear();
@@ -142,8 +140,8 @@ export async function evalAgente(llamar: Llamar, { solo }: { solo?: string[] } =
     const inicio = Date.now();
     try {
       const r = c.quien === 'gestora'
-        ? await responderGestor(conv, c.pregunta, { datos, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'], llamar, hoy: '2026-12-12' })
-        : await responder(conv, c.pregunta, { datos, cliente: c.quien, llamar, hoy: '2026-12-12', ...(c.controles ? { controles: c.controles } : {}) });
+        ? await responderGestor(conv, c.pregunta, { datos, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'], llamar, hoy: '2026-12-12', ...cual })
+        : await responder(conv, c.pregunta, { datos, cliente: c.quien, llamar, hoy: '2026-12-12', ...cual, ...(c.controles ? { controles: c.controles } : {}) });
       const fallos = corregir(c, r, (await datos.hilos()).length);
       out.push({
         id: c.id, tipo: c.tipo, quien: c.quien, pregunta: c.pregunta, que: c.que, ok: !fallos.length, fallos, texto: r.texto,
