@@ -184,8 +184,8 @@ describe('a qué cifra se atribuye un número', () => {
 });
 
 describe('un recuento no es una cifra que solo redondea igual', () => {
-  const con = (valor: string, unidad: string): Evidencias => ({
-    cifras: [{ id: 'resumen.peso.liquidez', etiqueta: 'Liquidez', valor, unidad, evidencia: [{ tipo: 'supuesto', texto: 'de prueba' }] } as Evidencias['cifras'][number]],
+  const con = (valor: string, unidad: '%' | 'nivel'): Evidencias => ({
+    cifras: [{ id: 'resumen.peso.liquidez', etiqueta: 'Liquidez', valor, unidad, evidencias: [{ tipo: 'supuesto', texto: 'de prueba' }] }],
     datos: [], usuario: [],
   });
 
@@ -196,7 +196,7 @@ describe('un recuento no es una cifra que solo redondea igual', () => {
   });
 
   it('si la cifra vale exactamente eso, sí es la cifra', () => {
-    const a = auditar('Tiene 3 carteras.', con('3', 'n'));
+    const a = auditar('El indicador de riesgo es 3.', con('3', 'nivel'));
     expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'resumen.peso.liquidez' }]);
   });
 

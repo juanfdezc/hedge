@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type Conversacion, type Llamar, MODELO, nuevaConversacion, type Recibo, responder, responderCliente, responderPlantilla } from '../src/agente';
 import { cajonEnMemoria } from '../src/almacen';
 import { DatosLocales } from '../src/herramientas';
-import { type ConversacionGuardada, Conversaciones, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas } from '../src/plataforma';
+import {
+  type ConversacionGuardada, Conversaciones, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas, costeParaTope, LIMITES, limitesDeEntorno, mensajeTope, RECURSOS, SIN_LIMITES, Topes, contarGasto,
+} from '../src/plataforma';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden. */
 function guion(...pasos: { texto?: string; herramientas?: { nombre: string; entrada: unknown }[] }[]): Llamar {
@@ -344,5 +346,164 @@ describe('quién es quién en un espacio', () => {
     expect(inicialesDe('Cliente B')).toBe('CB');
     expect(inicialesDe('óscar de la torre')).toBe('ÓD');
     expect(inicialesDe('  ')).toBe('?');
+  });
+});
+
+describe('los topes de gasto', () => {
+  const dia = { ahora: new Date('2026-12-14T10:00:00Z') };
+  const con = (l: Partial<{ sesion: number; dia: number; usd: number }> = {}) => new Topes(undefined, {
+    porSesion: { ...SIN_LIMITES.porSesion, modelo: l.sesion ?? 2 },
+    porDia: { ...SIN_LIMITES.porDia, modelo: l.dia ?? 3 },
+    usdDia: l.usd ?? Infinity,
+  }, () => dia.ahora);
+
+  it('cada uno tiene su ventana, y el día es de todos', async () => {
+    const t = con();
+    expect(await t.pedir('modelo', 'ana')).toEqual({ ok: true });
+    expect(await t.pedir('modelo', 'ana')).toEqual({ ok: true });
+    // Ana ha llenado la suya; Luis no.
+    expect(await t.pedir('modelo', 'ana')).toEqual({ ok: false, recurso: 'modelo', ventana: 'sesion' });
+    expect(await t.pedir('modelo', 'luis')).toEqual({ ok: true });
+    // Entre los dos han llenado el día: a Luis le queda sitio en la suya, pero no en el día.
+    expect(await t.pedir('modelo', 'luis')).toEqual({ ok: false, recurso: 'modelo', ventana: 'dia' });
+    // Lo que no cupo no se apuntó: ni en la suya ni en el día.
+    expect(await t.lleva('modelo', 'ana')).toBe(2);
+    expect(await t.lleva('modelo', 'luis')).toBe(1);
+    expect((await t.hoy()).recursos.find((r) => r.recurso === 'modelo')).toEqual({ recurso: 'modelo', hoy: 3, tope: 3 });
+    // Otro recurso no se entera.
+    expect(await t.pedir('subida', 'ana')).toEqual({ ok: true });
+  });
+
+  it('al día siguiente vuelve a haber sitio', async () => {
+    const t = con();
+    await t.pedir('modelo', 'ana');
+    await t.pedir('modelo', 'ana');
+    expect((await t.pedir('modelo', 'ana')).ok).toBe(false);
+    dia.ahora = new Date('2026-12-15T00:00:01Z');
+    expect(await t.pedir('modelo', 'ana')).toEqual({ ok: true });
+    expect(await t.lleva('modelo', 'ana')).toBe(1);
+    dia.ahora = new Date('2026-12-14T10:00:00Z');
+  });
+
+  it('a la vez, nadie se cuela: de veinte peticiones juntas pasan las que caben', async () => {
+    const t = con({ sesion: 100, dia: 7 });
+    const todas = await Promise.all(Array.from({ length: 20 }, (_, i) => t.pedir('modelo', `v${i % 4}`)));
+    expect(todas.filter((p) => p.ok)).toHaveLength(7);
+    expect((await t.hoy()).recursos.find((r) => r.recurso === 'modelo')!.hoy).toBe(7);
+    // A quien no le cupo en el día se le devolvió la suya.
+    const suyas = await Promise.all([0, 1, 2, 3].map((i) => t.lleva('modelo', `v${i}`)));
+    expect(suyas.reduce((a, b) => a + b, 0)).toBe(7);
+  });
+
+  it('el presupuesto del día: con el dinero gastado, lo que cuesta ya no se pide; lo que no cuesta, sí', async () => {
+    const t = con({ sesion: 100, dia: 100, usd: 0.5 });
+    expect(await t.pedir('modelo', 'ana')).toEqual({ ok: true });
+    await t.gastar(0.3);
+    expect(await t.pedir('enrutador', 'ana')).toEqual({ ok: true });
+    await t.gastar(0.2);
+    for (const r of ['modelo', 'enrutador', 'escritor', 'mapeo'] as const) expect(await t.pedir(r, 'ana')).toEqual({ ok: false, recurso: r, ventana: 'presupuesto' });
+    // La voz y las subidas no gastan de la clave de Claude.
+    expect(await t.pedir('voz', 'ana')).toEqual({ ok: true });
+    expect(await t.pedir('subida', 'ana')).toEqual({ ok: true });
+    expect(await t.hoy()).toMatchObject({ dia: '2026-12-14', usd: 0.5, usdTope: 0.5 });
+    // Nada, o un gasto negativo, no se apunta.
+    await t.gastar(0);
+    await t.gastar(-3);
+    await t.gastar(Number.NaN);
+    expect((await t.hoy()).usd).toBe(0.5);
+  });
+
+  it('el dinero sale de los tokens y del precio del modelo; un modelo sin precio cuenta como el más caro', async () => {
+    const uso = { entrada: 100_000, salida: 10_000, cacheLeida: 1_000_000, cacheEscrita: 0 };
+    expect(costeParaTope(uso, 'claude-opus-5-5')).toBeCloseTo(0.4 + 0.2 + 0.2, 10);
+    expect(costeParaTope(uso, 'claude-sonnet-5-5')).toBeCloseTo(0.2 + 0.1 + 0.1, 10);
+    expect(costeParaTope({ entrada: 2_000, salida: 100 }, 'claude-haiku-5-5')).toBeCloseTo(0.0002 + 0.00005, 10);
+    expect(costeParaTope(uso, 'claude-uno-que-no-existe')).toBeCloseTo(costeParaTope(uso, 'claude-opus-5-5'), 10);
+    const t = con({ usd: 10 });
+    await t.gastarUso(uso, 'claude-opus-5-5');
+    await t.gastarUso(uso, 'claude-opus-5-5');
+    expect((await t.hoy()).usd).toBeCloseTo(1.6, 6);
+  });
+
+  it('los topes se leen del entorno; lo que no se entiende es un error, no «sin tope»', () => {
+    expect(limitesDeEntorno({})).toEqual(LIMITES);
+    const l = limitesDeEntorno({ FARO_TOPE_MODELO_SESION: '5', FARO_TOPE_MODELO_DIA: 'sin', FARO_TOPE_VOZ_DIA: '0', FARO_TOPE_USD_DIA: '2,50' });
+    expect(l.porSesion.modelo).toBe(5);
+    expect(l.porDia.modelo).toBe(Infinity);
+    expect(l.porDia.voz).toBe(0);
+    expect(l.usdDia).toBe(2.5);
+    expect(l.porSesion.enrutador).toBe(LIMITES.porSesion.enrutador);
+    expect(() => limitesDeEntorno({ FARO_TOPE_MODELO_SESION: 'muchas' })).toThrow(/FARO_TOPE_MODELO_SESION.*entero.*muchas/);
+    expect(() => limitesDeEntorno({ FARO_TOPE_MODELO_DIA: '-1' })).toThrow(/FARO_TOPE_MODELO_DIA/);
+    expect(() => limitesDeEntorno({ FARO_TOPE_SUBIDA_SESION: '2.5' })).toThrow(/entero/);
+    expect(() => limitesDeEntorno({ FARO_TOPE_USD_DIA: 'gratis' })).toThrow(/dólares/);
+  });
+
+  it('con tope cero no pasa nadie, y sin tope pasan todos', async () => {
+    const cero = con({ sesion: 0 });
+    expect(await cero.pedir('modelo', 'ana')).toEqual({ ok: false, recurso: 'modelo', ventana: 'sesion' });
+    expect(await cero.lleva('modelo', 'ana')).toBe(0);
+    const sin = new Topes(undefined, SIN_LIMITES);
+    for (let i = 0; i < 50; i++) expect((await sin.pedir('modelo', 'ana')).ok).toBe(true);
+    expect((await sin.hoy()).recursos.find((r) => r.recurso === 'modelo')).toEqual({ recurso: 'modelo', hoy: 50, tope: null });
+  });
+
+  it('lo que se dice al llegar al tope no lleva cifras y dice qué sigue funcionando', () => {
+    for (const recurso of RECURSOS) for (const ventana of ['sesion', 'dia', 'presupuesto'] as const) {
+      const m = mensajeTope({ ok: false, recurso, ventana });
+      expect(m, `${recurso} ${ventana}`).not.toMatch(/\d/);
+      expect(m.length).toBeGreaterThan(30);
+    }
+    expect(mensajeTope({ ok: false, recurso: 'modelo', ventana: 'sesion' })).toMatch(/los botones y las preguntas que Hedge reconoce no gastan/);
+    expect(mensajeTope({ ok: false, recurso: 'modelo', ventana: 'presupuesto' })).toMatch(/tope diario entre todos/);
+  });
+});
+
+describe('cada llamada a un modelo apunta lo que cuesta', () => {
+  const mensaje = (model: string, usage: Record<string, number | null>) => ({ id: 'm', type: 'message', role: 'assistant', model, content: [], stop_reason: 'end_turn', stop_sequence: null, usage }) as never;
+
+  it('el modelo grande: los tokens de cada vuelta, al precio del modelo que contestó', async () => {
+    const topes = new Topes(undefined, SIN_LIMITES);
+    const g = contarGasto(topes);
+    const llamar = g.llamar(async () => mensaje('claude-sonnet-5-5', { input_tokens: 100_000, output_tokens: 10_000, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: null }));
+    // Se pidió Opus y contestó Sonnet (un fallback): cuenta lo que contestó.
+    await llamar({ model: 'claude-opus-5-5' } as never, () => {});
+    expect((await topes.hoy()).usd).toBeCloseTo(0.4, 6);
+    await llamar({ model: 'claude-opus-5-5' } as never, () => {});
+    expect((await topes.hoy()).usd).toBeCloseTo(0.8, 6);
+  });
+
+  it('una llamada que falla no apunta nada, y el fallo sigue su camino', async () => {
+    const topes = new Topes(undefined, SIN_LIMITES);
+    const llamar = contarGasto(topes).llamar(async () => {
+      throw new Error('sin red');
+    });
+    await expect(llamar({ model: 'claude-opus-5-5' } as never, () => {})).rejects.toThrow('sin red');
+    expect((await topes.hoy()).usd).toBe(0);
+  });
+
+  it('el enrutador: sus tokens, salvo que la elección saliera de lo ya apuntado', async () => {
+    const topes = new Topes(undefined, SIN_LIMITES);
+    const g = contarGasto(topes);
+    const ruta = { plantilla: 'como_voy', cubre: 'toda' as const, modelo: 'claude-haiku-5-5', uso: { entrada: 2_000, salida: 100 }, ms: 5 };
+    expect(await g.enrutar(async () => ruta)('¿qué tal?', [])).toBe(ruta);
+    expect((await topes.hoy()).usd).toBeCloseTo(0.00025, 8);
+    await g.enrutar(async () => ({ ...ruta, memoria: true }))('¿qué tal?', []);
+    expect((await topes.hoy()).usd).toBeCloseTo(0.00025, 8);
+  });
+
+  it('el escritor: un coste por lo alto, antes de llamarlo', async () => {
+    const topes = new Topes(undefined, SIN_LIMITES);
+    const escribir = contarGasto(topes).escribir(async () => ({ texto: 'Tu cartera vale {resumen.$cartera.valor}.' }));
+    expect(await escribir({} as never, 'nombra una fecha')).toEqual({ texto: 'Tu cartera vale {resumen.$cartera.valor}.' });
+    expect((await topes.hoy()).usd).toBeCloseTo(0.05, 6);
+  });
+
+  it('si apuntar falla, la respuesta llega igual y queda avisado', async () => {
+    const roto = { gastarUso: async () => { throw new Error('base sin conexión'); } } as unknown as Topes;
+    const avisos: unknown[] = [];
+    const llamar = contarGasto(roto, (e) => avisos.push(e)).llamar(async () => mensaje('claude-opus-5-5', { input_tokens: 1, output_tokens: 1 }));
+    await expect(llamar({ model: 'claude-opus-5-5' } as never, () => {})).resolves.toMatchObject({ model: 'claude-opus-5-5' });
+    expect(avisos).toHaveLength(1);
   });
 });

@@ -4,7 +4,7 @@ import {
   type Recibo,
 } from 'faro/agente';
 import { CIFRA_DEL_CLIENTE, FuentesCliente, glosarioDe, terminosEn, textoEvidencia } from 'faro/herramientas';
-import { conversaciones, controlesDe, datos, frasesAprendidas, guardarRecibo, novedadesPara, plantillasEscritas, registroCumplimiento } from '@/lib/servidor';
+import { conversaciones, controlesDe, datos, frasesAprendidas, gasto, guardarRecibo, novedadesPara, plantillasEscritas, registroCumplimiento, topeDe } from '@/lib/servidor';
 import { directorio, leerSesion } from '@/lib/sesion';
 import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
 
@@ -77,15 +77,19 @@ export async function POST(req: Request) {
         let fin: Respuesta | null = null;
         const d = await datos();
         const ficha = gestora ? null : await d.cliente(s.usuario);
+        // Cada llamada de verdad a un modelo apunta lo que cuesta (los topes de gasto). El simulado no gasta.
+        const contando = gasto();
         const comun = {
           hoy: new Date().toISOString().slice(0, 10),
-          llamar: simulado() ? llamarSimulado : llamarConSdk(),
+          // Antes de gastar en un modelo se pide sitio: por visita y por día. Lo que no gasta (botones, respuestas fijas) no pide nada.
+          tope: topeDe(s.id),
+          llamar: simulado() ? llamarSimulado : contando.llamar(llamarConSdk()),
           // El carril barato: un modelo pequeño elige una respuesta fija para lo escrito; FARO_ENRUTADOR=no lo apaga.
-          ...(process.env.FARO_ENRUTADOR === 'no' ? {} : { enrutar: simulado() ? enrutarSimulado : enrutarConClaude() }),
+          ...(process.env.FARO_ENRUTADOR === 'no' ? {} : { enrutar: simulado() ? enrutarSimulado : contando.enrutar(enrutarConClaude()) }),
           frases: frasesAprendidas(),
           // Lo que el modelo contesta dos veces se escribe como fijo; si el código no sabe generalizarlo, lo intenta un modelo.
           escritas: plantillasEscritas(),
-          escribir: simulado() ? escribirSimulado : escribirConClaude(),
+          escribir: simulado() ? escribirSimulado : contando.escribir(escribirConClaude()),
           alEvento(e: Parameters<NonNullable<Parameters<typeof responder>[2]['alEvento']>>[0]) {
             if (e.tipo === 'texto') enviar('texto', { delta: e.delta });
             else if (e.tipo === 'herramienta') enviar('herramienta', { id: e.id, nombre: e.nombre, entrada: e.entrada });

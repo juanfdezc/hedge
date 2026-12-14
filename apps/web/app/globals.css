@@ -891,6 +891,22 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .cabeza-fuentes { display: flex; gap: 20px; align-items: flex-start; padding: 20px 6px 4px; }
 .cabeza-fuentes h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.08; }
 .boton-cabeza.volver { display: inline-flex; align-items: center; text-decoration: none; }
+/* Fuentes: los topes de gasto. */
+.gasto-dia { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 16px; padding: 16px 18px; border-radius: 20px; background: var(--fondo); }
+.gasto-dia span { font-size: 14px; color: var(--gris); }
+.gasto-dia b { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--tinta); }
+.gasto-dia b small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--gris-claro); }
+.gasto-dia i, .gasto-lista i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 99px; background: rgba(20, 20, 40, 0.07); overflow: hidden; }
+.gasto-dia em, .gasto-lista em { display: block; height: 100%; border-radius: 99px; background: var(--acento); }
+.gasto-dia[data-lleno='true'] em, .gasto-lista li[data-lleno='true'] em { background: var(--naranja); }
+.gasto-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px 28px; }
+.gasto-lista li { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px 12px; }
+.gasto-lista li > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.gasto-lista b { font-size: 14px; font-weight: 600; color: var(--tinta); }
+.gasto-lista small { font-size: 12.5px; color: var(--gris-claro); }
+.gasto-lista .mono { font-size: 15px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gasto-lista .mono small { font-weight: 500; }
+
 .vistazo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .vistazo a { display: flex; flex-direction: column; gap: 2px; padding: 18px 20px; border-radius: 24px; background: #fff; box-shadow: var(--sombra); text-decoration: none; color: var(--gris); font-size: 13px; line-height: 1.4; transition: transform 0.25s var(--muelle), box-shadow 0.25s; }
 .vistazo a:hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); }

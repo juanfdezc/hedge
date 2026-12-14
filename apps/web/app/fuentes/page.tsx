@@ -6,7 +6,7 @@ import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
 import { type FraseAprendida, type PlantillaEscrita, preguntaFija, probarEscrita } from 'faro/agente';
 import { fecha } from '@/lib/formato';
-import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ } from '@/lib/servidor';
+import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ, topes } from '@/lib/servidor';
 import { type EmpresaAprendida, glosarioDe, resumirDudas } from 'faro/herramientas';
 import { decidirEmpresa, decidirEscrita, decidirFrase } from './acciones';
 import { directorio, leerSesion } from '@/lib/sesion';
@@ -267,6 +267,7 @@ export default async function Fuentes() {
 
         <div id="ataques" className="ancla"><Ataques /></div>
         <div id="conformidad" className="ancla"><Conformidad /></div>
+        <div id="gasto" className="ancla"><Gasto /></div>
 
         <Aprendidas frases={await frasesAprendidas().todas()} />
 
@@ -405,6 +406,52 @@ async function LoQueViene() {
         </div>
       )}
       {bc && <p style={{ fontSize: 12, color: 'var(--gris)' }}>Fechas de decisión, del calendario oficial de cada banco central, bajadas el {fecha(bc.descargado)} con <span className="mono">pnpm publicos</span>.</p>}
+    </section>
+  );
+}
+
+/** Qué es cada cosa que cuenta para los topes, en palabras. */
+const RECURSO: Record<string, [string, string]> = {
+  modelo: ['Preguntas abiertas', 'las contesta el modelo grande'],
+  enrutador: ['Preguntas enrutadas', 'un modelo pequeño elige una respuesta fija'],
+  escritor: ['Respuestas reescritas', 'un modelo las deja como fijas'],
+  mapeo: ['Ficheros con ayuda', 'un modelo ayuda a leerlos'],
+  voz: ['Audios', 'dictados que se pasan a texto'],
+  subida: ['Documentos subidos', 'fichas y propuestas en PDF'],
+};
+
+/**
+ * Los topes de gasto (docs/plataforma.md §11): lo consumido hoy entre todos, frente a su tope. Lo que no gasta (botones y
+ * respuestas fijas) no aparece: no se cuenta.
+ */
+async function Gasto() {
+  const c = await topes().hoy();
+  const dolares = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  const parte = (hoy: number, tope: number | null) => (tope === null || tope <= 0 ? (hoy > 0 ? 100 : 0) : Math.min(100, Math.round((hoy / tope) * 100)));
+  const lleno = c.usdTope !== null && c.usd >= c.usdTope;
+  return (
+    <section className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div>
+        <h2 style={{ fontSize: 19, fontWeight: 700 }}>¿Cuánto puede gastar?</h2>
+        <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 760 }}>
+          Lo que cuesta dinero tiene tope: por visita y, entre todos, por día. Al llegar, Hedge lo dice y sigue contestando con los
+          botones y las respuestas fijas, que no gastan. Los topes se ponen por variable de entorno al desplegar.
+        </p>
+      </div>
+      <div className="gasto-dia" data-lleno={lleno}>
+        <span>Gastado hoy en modelos</span>
+        <b>{dolares(c.usd)}{c.usdTope !== null && <small> de {dolares(c.usdTope)}</small>}</b>
+        {c.usdTope !== null && <i aria-hidden="true"><em style={{ width: `${parte(c.usd, c.usdTope)}%` }} /></i>}
+      </div>
+      <ul className="gasto-lista">
+        {c.recursos.map((r) => (
+          <li key={r.recurso} data-lleno={r.tope !== null && r.hoy >= r.tope}>
+            <span><b>{RECURSO[r.recurso]?.[0] ?? r.recurso}</b><small>{RECURSO[r.recurso]?.[1]}</small></span>
+            <span className="mono">{r.hoy}{r.tope !== null ? <small> de {r.tope}</small> : <small> · sin tope</small>}</span>
+            <i aria-hidden="true"><em style={{ width: `${parte(r.hoy, r.tope)}%` }} /></i>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

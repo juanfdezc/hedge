@@ -1,12 +1,10 @@
 import { configVoz, MAX_BYTES_VOZ, transcribir, vocabulario } from 'faro/voz';
-import { datos } from '@/lib/servidor';
+import { mensajeTope } from 'faro/plataforma';
+import { datos, topes } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 
-/** Transcripciones por sesión en la última hora: cada una cuesta, y una persona no dicta cien preguntas en una hora. */
-const recientes = new Map<string, number[]>();
-const POR_HORA = 60;
 let vocab: string[] | null = null;
 
 /** ¿Transcribe el servidor? Si no, el navegador usa su propio dictado. */
@@ -26,13 +24,12 @@ export async function POST(req: Request) {
   if (s.rol === 'cumplimiento') return Response.json({ error: 'Cumplimiento solo revisa el registro.' }, { status: 403 });
   const c = configVoz();
   if (!c) return Response.json({ error: 'La transcripción no está configurada: usa el dictado del navegador.' }, { status: 501 });
-  const ahora = Date.now();
-  const suyas = (recientes.get(s.id) ?? []).filter((t) => ahora - t < 3_600_000);
-  if (suyas.length >= POR_HORA) return Response.json({ error: 'Has dictado mucho en poco tiempo. Prueba dentro de un rato o escríbelo.' }, { status: 429 });
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES_VOZ) return Response.json({ error: 'Es demasiado largo: como mucho un minuto.' }, { status: 413 });
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.length > MAX_BYTES_VOZ) return Response.json({ error: 'Es demasiado largo: como mucho un minuto.' }, { status: 413 });
-  recientes.set(s.id, [...suyas, ahora]);
+  // Cada transcripción cuesta: tiene su tope por visita y por día (faro/plataforma). Se pide cuando el audio ya es válido.
+  const sitio = await topes().pedir('voz', s.id);
+  if (!sitio.ok) return Response.json({ error: mensajeTope(sitio) }, { status: 429 });
   if (!vocab) {
     const d = await datos();
     const fichas = (await d.fichasProducto?.())?.fichas ?? [];

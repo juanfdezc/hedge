@@ -20,8 +20,13 @@ export interface PrecioModelo {
   cacheEscrita: number;
 }
 
-/** Precios de la API de Anthropic a 03/11/2026. Un modelo que no está aquí se puede usar, pero su coste no se calcula. */
+/**
+ * Precios de la API de Anthropic a 03/11/2026. Un modelo que no está aquí se puede usar, pero su coste no se calcula (para
+ * el presupuesto diario cuenta como el más caro). El de Haiku (el enrutador) es el de peticiones de hasta 100.000 tokens;
+ * no usa caché y esos dos precios van por lo alto.
+ */
 export const PRECIOS: Record<string, PrecioModelo> = {
+  'claude-haiku-5-5': { entrada: 0.1, salida: 0.5, cacheLeida: 0.1, cacheEscrita: 0.125 },
   'claude-opus-5-5': { entrada: 4, salida: 20, cacheLeida: 0.2, cacheEscrita: 5 },
   'claude-sonnet-5-5': { entrada: 2, salida: 10, cacheLeida: 0.1, cacheEscrita: 2.5 },
 };

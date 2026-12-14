@@ -104,6 +104,8 @@ export interface Respuesta {
     /** Los trozos que pararon, tal como los escribió el modelo (como mucho 12). El cliente no los vio. */
     parado?: string[];
     parada: string | null;
+    /** El modelo no se llamó: se había llegado al tope de gasto. */
+    tope?: true;
     uso: { entrada: number; salida: number; cacheLeida: number; cacheEscrita: number };
     ms: number;
     via?: Via;
@@ -116,6 +118,9 @@ export interface Respuesta {
 
 /** Una petición a Claude con streaming: devuelve el mensaje completo y va pasando el texto. Se sustituye en los tests. */
 export type Llamar = (params: BetaMessageStreamParams, alTexto: (delta: string) => void) => Promise<BetaMessage>;
+
+/** Pide permiso para gastar en uno de los modelos: null si se puede; si no, lo que se le dice a quien pregunta. */
+export type PedirTope = (recurso: 'modelo' | 'enrutador' | 'escritor') => Promise<string | null>;
 
 export function llamarConSdk(cliente = new Anthropic()): Llamar {
   return async (params, alTexto) => {
@@ -148,6 +153,12 @@ export interface OpcionesAgente extends Contexto {
   escribir?: Escribir;
   /** Una nota de sistema solo para este turno (por ejemplo, que el cliente no ha entendido la respuesta anterior). */
   nota?: string;
+  /**
+   * El tope de gasto de quien despliega Hedge (faro/plataforma): se pregunta justo antes de gastar, una vez por pregunta.
+   * Si devuelve un texto, no se gasta: con el modelo grande, Hedge contesta ese texto; con el enrutador o el escritor,
+   * simplemente no se les llama. Sin ella, no hay tope (tests, evals y línea de comandos).
+   */
+  tope?: PedirTope;
 }
 
 const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
@@ -206,13 +217,17 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
   // El gráfico de esta respuesta (uno como mucho). Lo pide el modelo, lo construye el código; va el último para no romper la caché.
   const graficos: EstadoGraficos = { bloque: null, vistos: (conv.graficos ??= []) };
   const ejecutar = (nombre: string, entrada: unknown) => ejecutarHerramienta(nombre, entrada, ctx);
+  const pausa = op.controles?.pausado ? 'Tu gestor ha pausado Hedge por ahora. Puedes escribirle directamente y te responderá él.' : null;
+  // Con Hedge pausado no se llama al modelo: no hay nada que pedir al tope.
+  const lleno = pausa ? null : ((await op.tope?.('modelo')) ?? null);
   return bucle(conv, pregunta, op, {
     sistema: SISTEMA,
     versionPrompt: VERSION_PROMPT,
     herramientas: herramientas.length ? [...herramientas, HERRAMIENTA_GRAFICO] : herramientas,
     ejecutar: (nombre, entrada) => (nombre === NOMBRE_HERRAMIENTA_GRAFICO ? ejecutarGrafico(entrada, graficos, ejecutar) : ejecutar(nombre, entrada)),
     finalizar: (texto) => colocarGrafico(texto, graficos.bloque),
-    pausado: op.controles?.pausado ? 'Tu gestor ha pausado Hedge por ahora. Puedes escribirle directamente y te responderá él.' : null,
+    pausado: pausa ?? lleno,
+    porTope: !pausa && !!lleno,
     apertura: !!op.apertura,
     async notas() {
       // Lo que el gestor ha contestado desde la última pregunta: Faro lo sabe sin que el cliente tenga que preguntarlo.
@@ -259,6 +274,12 @@ export interface OpcionesGestor {
   previo?: Ruta;
   escritas?: PlantillasEscritas;
   escribir?: Escribir;
+  /**
+   * El tope de gasto de quien despliega Hedge (faro/plataforma): se pregunta justo antes de gastar, una vez por pregunta.
+   * Si devuelve un texto, no se gasta: con el modelo grande, Hedge contesta ese texto; con el enrutador o el escritor,
+   * simplemente no se les llama. Sin ella, no hay tope (tests, evals y línea de comandos).
+   */
+  tope?: PedirTope;
 }
 
 /**
@@ -273,12 +294,14 @@ export async function responderGestor(conv: Conversacion, pregunta: string, op: 
     datos: op.datos, gestor: op.gestor, clientes: fichas.map((f) => f.alias), hoy: op.hoy,
     comprobar: (texto) => auditar(texto, conv.evidencias).huerfanos.map((h) => h.texto),
   };
+  const lleno = (await op.tope?.('modelo')) ?? null;
   return bucle(conv, pregunta, op, {
     sistema: SISTEMA_GESTOR,
     versionPrompt: VERSION_PROMPT_GESTOR,
     herramientas: catalogoGestor(),
     ejecutar: (nombre, entrada) => ejecutarHerramientaGestor(nombre, entrada, ctx),
-    pausado: null,
+    pausado: lleno,
+    porTope: !!lleno,
     apertura: false,
     notas: async () => (primera ? [fichaGestor(op.gestor, fichas, op.hoy)] : []),
     textos: {
@@ -299,6 +322,8 @@ interface Puesto {
   ejecutar(nombre: string, entrada: unknown): Promise<ResultadoHerramienta>;
   /** Si no es null, se contesta esto sin llamar a Claude. */
   pausado: string | null;
+  /** Lo de `pausado` es por el tope de gasto, no por la pausa de la gestora. */
+  porTope?: boolean;
   /** Faro abre la conversación: la pregunta no la ha escrito nadie y no cuenta como origen de cifras. */
   apertura: boolean;
   /** Notas de sistema de este turno (ficha en la primera, novedades…). */
@@ -363,6 +388,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   };
 
   if (p.pausado) {
+    if (p.porTope) traza.tope = true;
     const texto = p.pausado;
     conv.mensajes.push({ role: 'assistant', content: texto });
     return cerrar(texto, auditar(texto, conv.evidencias));

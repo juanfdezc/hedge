@@ -5,7 +5,7 @@ import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/mess
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   elegir, enrutable, type Enrutar, FrasesAprendidas, type Llamar, menuCliente, menuGestora, mensajeEnrutador, MODELO, MODELO_PLANTILLA, nuevaConversacion,
-  type OpcionMenu, reconocerPregunta, responderCliente, responderGestora, SISTEMA_ENRUTADOR,
+  type OpcionMenu, reconocerPregunta, responderCliente, responderGestora, responderPlantilla, SISTEMA_ENRUTADOR,
 } from '../src/agente';
 import { DatosLocales } from '../src/herramientas';
 import { CASOS_ENRUTADOR, evalEnrutador } from '../evals/enrutador';
@@ -170,5 +170,107 @@ describe('el enrutador: un modelo pequeño que solo elige respuestas fijas', () 
     const n = await evalEnrutador(nunca);
     expect(n.filter((x) => x.veredicto === 'mal elegida')).toEqual([]);
     expect(n.filter((x) => x.veredicto === 'perdida').length).toBe(CASOS_ENRUTADOR.filter((c) => c.espera).length);
+  });
+});
+
+/** El tope de gasto de quien despliega Hedge (faro/plataforma): lo que gasta se pide antes; lo que no gasta, nunca. */
+describe('el tope de gasto en los carriles', () => {
+  const LLENO = 'Hoy ya no puedo contestar más preguntas abiertas. Los botones siguen funcionando.';
+  /** Un tope que apunta lo que se le pide y niega lo que se le diga. */
+  function tope(...sinSitio: string[]) {
+    const pedidos: string[] = [];
+    return { pedidos, tope: async (r: 'modelo' | 'enrutador' | 'escritor') => { pedidos.push(r); return sinSitio.includes(r) ? LLENO : null; } };
+  }
+  const ABIERTA = '¿Por qué crees que mi cartera se ha movido tanto este otoño?';
+
+  it('sin sitio para el modelo, no se le llama: Hedge lo dice, y lo que no gasta sigue funcionando', async () => {
+    const g = grande();
+    const t = tope('modelo');
+    const conv = nuevaConversacion();
+    const r = await responderCliente(conv, ABIERTA, { ...op({ llamar: g.llamar }), tope: t.tope });
+    expect(g.veces()).toBe(0);
+    expect(r.texto).toBe(LLENO);
+    expect(r.traza).toMatchObject({ via: 'modelo', tope: true, vueltas: 0, uso: { entrada: 0, salida: 0 } });
+    expect(r.auditoria.ok).toBe(true);
+    expect(t.pedidos).toEqual(['modelo']);
+    // Una pregunta que el código reconoce y un botón no piden nada: no gastan.
+    const fija = await responderCliente(conv, '¿Cómo voy?', { ...op({ llamar: g.llamar }), tope: t.tope });
+    expect(fija.texto).toContain('28.910,04 €');
+    expect(fija.traza.tope).toBeUndefined();
+    const boton = await responderPlantilla(conv, 'costes', op({ llamar: g.llamar }));
+    expect(boton.texto).toContain('44,84 €');
+    expect(t.pedidos).toEqual(['modelo']);
+    expect(g.veces()).toBe(0);
+  });
+
+  it('se pide una vez por pregunta, aunque el modelo dé varias vueltas', async () => {
+    let n = 0;
+    const llamar: Llamar = async (_p, alTexto) => {
+      n++;
+      const content: unknown[] = n === 1 ? [{ type: 'tool_use', id: 'tu_1', name: 'resumen_cartera', input: {} }] : [{ type: 'text', text: 'Tu cartera vale {resumen.lucia.valor}.', citations: null }];
+      if (n > 1) alTexto('Tu cartera vale {resumen.lucia.valor}.');
+      return {
+        id: `m${n}`, type: 'message', role: 'assistant', model: MODELO, content, stop_reason: n === 1 ? 'tool_use' : 'end_turn', stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+      } as unknown as BetaMessage;
+    };
+    const t = tope();
+    const r = await responderCliente(nuevaConversacion(), ABIERTA, { ...op({ llamar }), tope: t.tope });
+    expect(n).toBe(2);
+    expect(r.texto).toContain('28.910,04 €');
+    expect(r.traza.tope).toBeUndefined();
+    expect(t.pedidos).toEqual(['modelo']);
+  });
+
+  it('sin sitio para el enrutador, no se le pregunta y la pregunta sigue hacia el modelo grande', async () => {
+    const e = enrutador(() => ({ plantilla: 'como_voy', cubre: 'toda' }));
+    const g = grande();
+    const t = tope('enrutador');
+    const frases = new FrasesAprendidas();
+    const r = await responderCliente(nuevaConversacion(), '¿Qué tal van mis inversiones?', { ...op({ llamar: g.llamar, enrutar: e.enrutar, frases }), tope: t.tope });
+    expect(e.preguntas).toEqual([]);
+    expect(g.veces()).toBe(1);
+    expect(r.traza.via).toBe('modelo');
+    expect(r.traza.enrutador).toBeUndefined();
+    expect(t.pedidos).toEqual(['enrutador', 'modelo']);
+    expect(await frases.todas()).toEqual([]);
+  });
+
+  it('con sitio, el enrutador se pide; una frase ya aprobada no pide nada', async () => {
+    const e = enrutador(() => ({ plantilla: 'como_voy', cubre: 'toda' }));
+    const g = grande();
+    const t = tope();
+    const frases = new FrasesAprendidas();
+    const pregunta = '¿Qué tal van mis inversiones?';
+    await responderCliente(nuevaConversacion(), pregunta, { ...op({ llamar: g.llamar, enrutar: e.enrutar, frases }), tope: t.tope });
+    expect(t.pedidos).toEqual(['enrutador']);
+    expect(await frases.decidir('cliente', 'que tal van mis inversiones', 'aprobada')).toMatchObject({ estado: 'aprobada' });
+    const r = await responderCliente(nuevaConversacion(), pregunta, { ...op({ llamar: g.llamar, enrutar: e.enrutar, frases }), tope: t.tope });
+    expect(r.traza.via).toBe('aprendida');
+    expect(t.pedidos).toEqual(['enrutador']);
+    expect(g.veces()).toBe(0);
+  });
+
+  it('con Hedge pausado por la gestora no se pide nada: manda la pausa', async () => {
+    const g = grande();
+    const t = tope('modelo');
+    const r = await responderCliente(nuevaConversacion(), ABIERTA, { ...op({ llamar: g.llamar }), controles: { pausado: true }, tope: t.tope });
+    expect(r.texto).toMatch(/ha pausado Hedge/);
+    expect(r.traza.tope).toBeUndefined();
+    expect(t.pedidos).toEqual([]);
+  });
+
+  it('en el Hedge de la gestora, igual', async () => {
+    const g = grande();
+    const t = tope('modelo');
+    const r = await responderGestora(nuevaConversacion(), '¿Qué le digo a Lucía sobre su renta variable?', { datos, gestor: 'marta-r', clientes: ['lucia-m'], hoy: '2026-12-13', llamar: g.llamar, tope: t.tope });
+    expect(g.veces()).toBe(0);
+    expect(r.texto).toBe(LLENO);
+    expect(r.traza.tope).toBe(true);
+    // Su botón sigue funcionando.
+    const semana = await responderGestora(nuevaConversacion(), '¿Qué tengo esta semana?', { datos, gestor: 'marta-r', clientes: ['lucia-m'], hoy: '2026-12-13', llamar: g.llamar, tope: t.tope });
+    expect(semana.traza.tope).toBeUndefined();
+    expect(semana.texto).toMatch(/semana/i);
+    expect(g.veces()).toBe(0);
   });
 });

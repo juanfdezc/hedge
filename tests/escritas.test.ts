@@ -154,3 +154,38 @@ describe('plantillas que se escriben solas (decisión 58)', () => {
     expect(await new PlantillasEscritas(ruta).aprobada('cliente', PREGUNTA)).toMatchObject({ id: e.id, formato: e.formato });
   });
 });
+
+describe('el escritor y el tope de gasto', () => {
+  const CON_FECHA = 'Con datos a 30/10/2026, tu cartera vale {resumen.lucia.valor}.';
+  const modelo = () => guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: CON_FECHA });
+
+  async function dosVeces(sinSitio: boolean) {
+    let llamado = 0;
+    const pedidos: string[] = [];
+    const escribir: Escribir = async () => {
+      llamado++;
+      return { texto: 'Tu cartera vale {resumen.lucia.valor}.' };
+    };
+    const tope = async (r: 'modelo' | 'enrutador' | 'escritor') => {
+      pedidos.push(r);
+      return r === 'escritor' && sinSitio ? 'No queda sitio.' : null;
+    };
+    for (let i = 0; i < 2; i++) await responderCliente(nuevaConversacion(), PREGUNTA, { ...op(modelo().llamar), escribir, tope });
+    await escritas.esperar();
+    return { llamado, pedidos, escrita: await escritas.buscar('cliente', PREGUNTA) };
+  }
+
+  it('con sitio, el modelo reescribe lo que el código no sabe generalizar', async () => {
+    const r = await dosVeces(false);
+    expect(r.llamado).toBe(1);
+    expect(r.pedidos).toEqual(['modelo', 'modelo', 'escritor']);
+    expect(r.escrita).toMatchObject({ estado: 'propuesta', escritaPor: 'modelo' });
+  });
+
+  it('sin sitio, no se le llama: la respuesta se queda sin escribir como fija', async () => {
+    const r = await dosVeces(true);
+    expect(r.llamado).toBe(0);
+    expect(r.pedidos).toEqual(['modelo', 'modelo', 'escritor']);
+    expect(r.escrita?.estado).not.toBe('propuesta');
+  });
+});

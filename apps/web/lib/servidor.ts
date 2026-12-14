@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, RegistroCumplimiento, Sellos } from 'faro/agente';
+import { FrasesAprendidas, type Novedades, type PedirTope, pideAtencion, PlantillasEscritas, type Recibo, RegistroCumplimiento, Sellos } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
-import { type EstadoWeb, estadoEnMemoria, inicialesDe } from 'faro/plataforma';
+import { contarGasto, type EstadoWeb, estadoEnMemoria, inicialesDe, limitesDeEntorno, mensajeTope } from 'faro/plataforma';
 import { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
 
 /**
@@ -40,16 +40,29 @@ export const RAIZ = process.env.FARO_RAIZ ?? resolve(process.cwd(), '../..');
 if (existsSync(resolve(RAIZ, '.env'))) process.loadEnvFile(resolve(RAIZ, '.env'));
 
 // En desarrollo Next recarga los módulos: el estado vive en globalThis para no perderlo en cada cambio.
+/** Los topes de gasto salen del entorno (FARO_TOPE_…): uno mal escrito para el arranque, no se queda «sin tope». */
+const nuevoEstadoWeb = () => estadoEnMemoria({ personas: PERSONAS_DEMO, limites: limitesDeEntorno() });
+
 const g = globalThis as typeof globalThis & { __faro?: Estado };
 // Lo que Hedge recuerda (decisión 60): FARO_MEMORIA cambia el fichero (por defecto datos/memoria/memoria.json, fuera de git);
 // si aún no existe, parte de la demo (datos/memoria/demo.json).
 const estado: Estado = (g.__faro ??= {
   datos: DatosLocales.crear(RAIZ, { memoria: resolve(RAIZ, process.env.FARO_MEMORIA ?? 'datos/memoria/memoria.json'), dudas: resolve(RAIZ, process.env.FARO_DUDAS ?? 'datos/dudas/dudas.jsonl'), empresas: resolve(RAIZ, process.env.FARO_EMPRESAS ?? 'datos/empresas/aprendidas.json'), actas: resolve(RAIZ, process.env.FARO_REUNIONES ?? 'datos/reuniones/actas.json') }),
-  web: estadoEnMemoria({ personas: PERSONAS_DEMO }),
+  web: nuevoEstadoWeb(),
 });
-// En desarrollo, un estado creado antes de este cambio no trae `web` (o lo trae sin las personas).
-if (!estado.web?.personas) estado.web = estadoEnMemoria({ personas: PERSONAS_DEMO });
+// En desarrollo, un estado creado antes de un cambio no trae `web` (o lo trae sin alguna de sus piezas).
+if (!estado.web?.personas || !estado.web.topes) estado.web = nuevoEstadoWeb();
 export const estadoWeb = () => estado.web;
+
+/** Los topes de gasto (faro/plataforma): lo que cuesta se pide aquí antes de gastar. */
+export const topes = () => estado.web.topes;
+/** Lo que el agente pregunta antes de gastar en un modelo, para quien pregunta: null si cabe; si no, lo que se le dice. */
+export const topeDe = (quien: string): PedirTope => async (recurso) => {
+  const p = await estado.web.topes.pedir(recurso, quien);
+  return p.ok ? null : mensajeTope(p);
+};
+/** Envuelve las llamadas a los modelos para que apunten lo que cuestan. */
+export const gasto = () => contarGasto(estado.web.topes);
 
 // Fuentes de la entidad: FARO_ENTRADA cambia la carpeta (por defecto datos/entrada).
 estado.fuentes ??= new CarpetaEntidad(resolve(RAIZ, process.env.FARO_ENTRADA ?? 'datos/entrada'), {

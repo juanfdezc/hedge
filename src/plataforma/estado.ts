@@ -3,6 +3,7 @@ import type { Novedad } from '../herramientas/fuentes';
 import { Conversaciones } from './conversaciones';
 import { ControlesGestora } from './controles';
 import { type Persona, Personas } from './personas';
+import { type Limites, Topes } from './topes';
 import { Turnos } from './turnos';
 import { Visitas } from './visitas';
 
@@ -24,10 +25,12 @@ export interface EstadoWeb {
   turnos: Turnos;
   visitas: Visitas;
   novedades: Diario<NovedadApuntada>;
+  /** Los topes de gasto: lo que cuesta, contado por quien pide y por día. */
+  topes: Topes;
 }
 
 /** Todo en la memoria del proceso: una sola instancia, y se pierde al reiniciar. */
-export function estadoEnMemoria(op: { personas?: Iterable<readonly [string, Persona]> } = {}): EstadoWeb {
+export function estadoEnMemoria(op: { personas?: Iterable<readonly [string, Persona]>; limites?: Limites } = {}): EstadoWeb {
   return {
     personas: Personas.con(op.personas ?? []),
     conversaciones: new Conversaciones(),
@@ -35,5 +38,6 @@ export function estadoEnMemoria(op: { personas?: Iterable<readonly [string, Pers
     turnos: new Turnos(),
     visitas: new Visitas(),
     novedades: diarioEnMemoria<NovedadApuntada>([], { max: MAX_NOVEDADES }),
+    topes: new Topes(undefined, op.limites),
   };
 }

@@ -1,11 +1,11 @@
 import type { FrasesAprendidas, Para } from './aprendidas';
-import { type Conversacion, type OpcionesAgente, type OpcionesGestor, type Respuesta, responder, responderGestor, type Via } from './bucle';
+import { type Conversacion, type OpcionesAgente, type OpcionesGestor, type PedirTope, type Respuesta, responder, responderGestor, type Via } from './bucle';
 import { enrutable, type Enrutar, type OpcionMenu, type Ruta } from './enrutador';
 import { normalizar, reconocerBoton, reconocerEstilo, reconocerPregunta } from './intencion';
 import {
   menuCliente, menuGestora, plantillaValida, responderEscrita, responderPlantilla, responderPlantillaGestor, responderTemaCita, sugerenciasCliente, sugerenciasGestora,
 } from './plantillas';
-import { autonoma, type PlantillaEscrita, type PlantillasEscritas } from './escritas';
+import { autonoma, type Escribir, type PlantillaEscrita, type PlantillasEscritas } from './escritas';
 import { leerSenal, notaEntendido, type Senal } from './entendido';
 import { buscarEstilo, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, glosarioDe } from '../herramientas';
 
@@ -70,7 +70,7 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
   // «No lo entiendo» depende de lo anterior: no se escribe como fija.
   if (ficha && !senal && op.escritas && autonoma(pregunta, r, conv.evidencias)) {
     const ctx = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy };
-    await op.escritas.observar('cliente', pregunta, r, op.cliente, { ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), ficha, ...(op.escribir ? { escribir: op.escribir } : {}) });
+    await op.escritas.observar('cliente', pregunta, r, op.cliente, { ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), ficha, ...escritor(op) });
   }
   conv.carril = 'modelo';
   conv.ultima = 'modelo';
@@ -96,10 +96,17 @@ export async function responderGestora(conv: Conversacion, pregunta: string, op:
   const r = await responderGestor(conv, pregunta, { ...op, ...(fija.ruta ? { previo: fija.ruta } : {}) });
   if (op.escritas && autonoma(pregunta, r, conv.evidencias)) {
     const ctx = { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy };
-    await op.escritas.observar('gestora', pregunta, r, op.gestor, { ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), ...(op.escribir ? { escribir: op.escribir } : {}) });
+    await op.escritas.observar('gestora', pregunta, r, op.gestor, { ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), ...escritor(op) });
   }
   conv.carril = 'modelo';
   return r;
+}
+
+/** El modelo que reescribe una respuesta como fija, con su tope: sin sitio, no se le llama (y el código lo intenta solo). */
+function escritor(op: { escribir?: Escribir; tope?: PedirTope }): { escribir?: Escribir } {
+  const escribir = op.escribir;
+  if (!escribir) return {};
+  return { escribir: async (m, motivo) => ((await op.tope?.('escritor')) ? null : escribir(m, motivo)) };
 }
 
 /** Una respuesta escrita y aprobada para esta pregunta, si vale para quien pregunta. Si no vale, sigue su camino. */
@@ -126,7 +133,7 @@ interface Fija {
 /** Los carriles 2 y 3: una pregunta aprendida o el enrutador. Ante la duda, nada (y va al modelo grande). */
 async function buscarFija(
   para: Para, conv: Conversacion, pregunta: string, menu: OpcionMenu[], vale: (id: string) => boolean,
-  op: { enrutar?: Enrutar; frases?: FrasesAprendidas },
+  op: { enrutar?: Enrutar; frases?: FrasesAprendidas; tope?: PedirTope },
 ): Promise<Fija> {
   // «¿Y en renta variable?» justo después de una respuesta del modelo sigue lo que se hablaba: lo sigue el modelo.
   if (conv.carril === 'modelo' && /^y /.test(normalizar(pregunta))) return { plantilla: null };
@@ -144,6 +151,8 @@ async function buscarFija(
   }
   const opciones = menu.filter((o) => vale(o.id));
   if (!opciones.length) return { plantilla: null };
+  // El tope de gasto: sin sitio para el enrutador, la pregunta sigue hacia el modelo grande (que tiene el suyo).
+  if (await op.tope?.('enrutador')) return { plantilla: null };
   let ruta: Ruta;
   try {
     ruta = await op.enrutar(pregunta, opciones);
