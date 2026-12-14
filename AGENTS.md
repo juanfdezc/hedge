@@ -63,7 +63,8 @@ src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): gu
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
                   escrita y aprobada → frase aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande),
                   plantillas.ts, aprendidas.ts y escritas.ts (lo que el modelo contesta dos veces, escrito como fijo; lo aprueba la gestora);
-                  recibo.ts (repetir la cuenta), sello.ts (una respuesta compartida por enlace) y cumplimiento.ts (el registro encadenado de cada respuesta)
+                  recibo.ts (repetir la cuenta), sello.ts (una respuesta compartida por enlace), compartir.ts (la gestora comparte una respuesta con su cliente, por el hilo)
+                  y cumplimiento.ts (el registro encadenado de cada respuesta)
 src/lunes/        el lunes de la gestora: lo que decide el código, el lote de la noche, el auditor y el almacén
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
