@@ -29,7 +29,8 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
 ```bash
 pnpm install
 pnpm test        # vitest: motor contra el Excel de Lucía y reglas fiscales con casos sintéticos
-pnpm typecheck   # tsc --noEmit
+pnpm typecheck   # tsc --noEmit (la web tiene el suyo: pnpm --filter @faro/web typecheck)
+pnpm lint        # oxlint con tipos: para, sobre todo, las promesas sin esperar
 pnpm importar --prueba <ficheros>   # lee y valida Excel/PDF sin escribir nada
 pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
 pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R. (ejemplo:diego, ejemplo:carmen, ejemplo:propuesta y ejemplo:calendario, los demás)
@@ -44,6 +45,7 @@ pnpm web                             # la web en el primer puerto libre; FARO_CL
 python3 scripts/portada-desde-lienzo.py   # regenera la portada de la web desde el lienzo (docs/diseno/portada.dc.html)
 pnpm evals                           # evals sin modelo: extractos de bancos inventados y barreras. --agente --real y --enrutador --real gastan (evals/README.md)
 pnpm lunes                           # el lunes de la gestora con el lote simulado; --real usa la API por lotes (gasta, a mitad de precio)
+pnpm evals:claude-code               # los evals del agente por Claude Code y el MCP: dice qué lanzaría; --real gasta de la suscripción de Claude, no de la API
 pnpm conformidad                     # el MCP como lo vería cualquier harness (proceso, stdio, HTTP o --url); --acta califica a un harness de verdad
 pnpm ataque                          # Hedge se ataca a sí mismo (cada noche en GitHub Actions): huecos en evals/ataques/hallados.json. --real gasta
 ```
@@ -66,11 +68,16 @@ src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cif
                   recibo.ts (repetir la cuenta), sello.ts (una respuesta compartida por enlace), compartir.ts (la gestora comparte una respuesta con su cliente, por el hilo)
                   y cumplimiento.ts (el registro encadenado de cada respuesta)
 src/lunes/        el lunes de la gestora: lo que decide el código, el lote de la noche, el auditor y el almacén
+src/almacen/      las dos puertas de todo lo que Hedge guarda: cajon.ts (documentos con clave, cambio de una vez) y diario.ts (solo se añade),
+                  en memoria y en fichero; Postgres será otra implementación con el mismo contrato (tests/contrato/)
+src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesión: una pregunta a la vez, el turno entero o nada), controles.ts,
+                  turnos.ts (recibos), visitas.ts, personas.ts (quién es quién en un espacio), sesion.ts (espacio, persona y caducidad, firmados),
+                  topes.ts y gasto.ts (lo que cuesta se pide antes de gastar y se cuenta en dólares) y estado.ts (todo junto, hoy en memoria)
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
 apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE) y app/api/mcp;
-                  lib/servidor.ts (estado en memoria),
-                  lib/sesion.ts (cookie HMAC), lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
+                  lib/servidor.ts (pide su estado a faro/plataforma; hoy, en memoria),
+                  lib/sesion.ts (cookie firmada con espacio y persona; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
 scripts/          portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos), barreras (modelo de guion), preguntas al agente y enrutador;
@@ -85,6 +92,8 @@ docs/             arquitectura, decisiones y datos; docs/diseno/ el lienzo aprob
 ```
 
 El núcleo no se movió a `packages/`: `src/` es el paquete `faro` del espacio de trabajo y `apps/web` lo importa (`faro/herramientas`, `faro/agente`, `faro/mcp`, `faro/mcp/http`, `faro/motor`). Ver `docs/decisiones.md` §22. La web no calcula cifras: las pide a las herramientas, como el chat.
+
+Un almacén nuevo: sobre un `Cajon` o un `Diario` (`src/almacen`), con métodos asíncronos y su contrato en `tests/contrato/`; nada de `Map` en la memoria del proceso ni ficheros sueltos. El diseño de la plataforma y sus fases, en [`docs/plataforma.md`](docs/plataforma.md).
 
 Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada con `Registro` (en `datos` solo van sueltos los valores leídos tal cual de una fila, con su número de fila), indica `servicios` y `porCartera`, añádela a `HERRAMIENTAS` **al final** (el orden fijo protege la caché del prompt) y escribe su test en `tests/herramientas.test.ts`.
 

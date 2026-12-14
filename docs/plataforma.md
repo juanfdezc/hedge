@@ -1,6 +1,6 @@
 # La plataforma de Hedge · diseño (fase 0)
 
-> **Estado: propuesta. Espera el visto bueno del usuario. No hay código hecho.**
+> **Estado: diseño aprobado el 14/12/2026 («Sí, fase 1»). La fase 1 (el contrato) está hecha: ver §17 y `docs/decisiones.md` §85. La fase 2 espera el sí del usuario.**
 > Escrito el 14/12/2026. Lo que diga «comprobado» lleva su fuente en §2. Lo que no se ha comprobado está en la lista «Por comprobar», con la fase en la que se comprueba.
 
 ## 1. Qué cambia y qué no
@@ -174,6 +174,21 @@ Tres barreras, cada una por su cuenta:
 - **Nada se hace «después de responder».** Lo que hoy ocurre tras la respuesta (observar una pregunta repetida, escribir una plantilla) pasa a la cola de trabajos. Así vale la facturación por petición.
 - **El streaming** (SSE) no necesita afinidad: una respuesta es una sola petición.
 
+### 8b. El historial y lo que Hedge recuerda (propuesta del 14/12, espera tu sí; iría en la fase 4)
+
+Pedido por el usuario desde otra sesión: «no se puede perder conversaciones, tiene que [ser] el agente inteligente». Hoy la conversación va con la cookie y «Nueva conversación» la borra.
+
+- **La conversación es de la persona, no del navegador.** Se guarda por espacio y persona. Vuelve desde otro dispositivo y sigue donde lo dejó.
+- **Varias conversaciones, con su lista.** «Nueva conversación» archiva la anterior en vez de borrarla. Cada una, con su fecha y un título que pone el código (la primera pregunta).
+- **Cada turno se guarda al cerrarse** (§8), con sus cifras, sus fuentes y su recibo. En el historial, una respuesta antigua se ve como se dijo, con la fecha de sus datos, y «Repetir la cuenta» la vuelve a calcular con los de hoy.
+- **Hedge recuerda de qué se habló, nunca las cifras.** Dos piezas:
+  1. Al cerrar una conversación, el código escribe su resumen sin modelo y sin números: qué se preguntó, qué herramientas y respuestas fijas se usaron, qué productos se nombraron, qué quedó ofrecido o pendiente.
+  2. Una herramienta nueva, `conversaciones_anteriores` (al final del catálogo): busca en las conversaciones de ese cliente y devuelve fecha, pregunta y tema, con los números quitados. Para decir una cifra, Hedge vuelve a llamar a la herramienta que la calcula, con los datos de hoy.
+- **Lo garantiza el auditor, no el prompt:** las cifras de otra conversación no están entre las evidencias de esta, así que una cifra «recordada» se bloquea como cualquier número sin origen.
+- **Cómo encaja con la decisión 60** («Hedge no recuerda la conversación: solo lo apuntado para vigilarlo»): cambia la primera mitad. Lo vigilado (objetivos, vigías, compromisos) sigue igual, con dueño, fuente y estado. Lo nuevo es un recuerdo de temas, que el cliente ve entero en su historial y puede borrar.
+- **Quién ve qué: lo mismo que hoy.** La gestora no ve las conversaciones de sus clientes (solo las dudas, sin texto). Cumplimiento ve su registro, como hoy. El historial es del cliente; el de la gestora con su Hedge, de ella.
+- **Por decidir contigo:** cuánto tiempo se guarda una conversación y si el cliente puede borrar una (el apunte de cumplimiento no se borra: es el registro de la entidad).
+
 ## 9. La ingesta
 
 **Una sola puerta**, `ingerir(espacio, fichero, bytes, ficha, origen)`, y varias fuentes delante:
@@ -272,7 +287,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | Fase | Qué | Está hecha cuando |
 |---|---|---|
 | 0 | Este documento | Lo apruebas |
-| 1 | **Contrato.** Interfaces asíncronas para cada almacén y para el estado de la web; tests de contrato; la sesión con espacio y persona. Además: el modelo por variable, los topes (sobre la interfaz) y los evals con tu suscripción | Nada cambia de comportamiento. Los mismos tests, en verde |
+| 1 ✅ | **Contrato.** Interfaces asíncronas para cada almacén y para el estado de la web; tests de contrato; la sesión con espacio y persona. Además: el modelo por variable, los topes (sobre la interfaz) y los evals con tu suscripción | Nada cambia de comportamiento. Los mismos tests, en verde |
 | 2 | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. Después, en tu proyecto, con tu sí |
 | 3 | **Postgres detrás de la puerta.** `DatosSupabase` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo |
 | 4 | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias |
@@ -281,6 +296,16 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | 7 | **Infraestructura.** Imagen, Cloud Run, secretos, entrega continua, trabajos, registros, alertas y copias | Un cambio llega solo a preproducción y, con tu sí, a producción. Se vuelve atrás en un paso |
 | 8 | **Pruebas de verdad.** Conformidad contra lo desplegado, evals reales (Opus y Sonnet), ataque real, carga, revisión de seguridad, Playwright entero y los asistentes de verdad | Los informes, en el repo. Los que gastan los lanzas tú |
 | 9 | README, documentación, vídeo y entrega | — |
+
+### Lo aprendido al hacer la fase 1 (para las siguientes)
+
+- **Dos puertas bastan:** todo lo que Hedge guarda cabe en un cajón (documentos con clave, cambio de una vez) o en un diario (solo se añade). Postgres implementa esas dos y hereda todos los almacenes. Los contratos están en `tests/contrato/`.
+- **Los hilos son documentos enteros** (un hilo con sus mensajes y su historial), no filas sueltas: cada paso es un `cambiar` de una vez. En Postgres, una fila por hilo con su JSON, o tablas con una transacción; el contrato es el mismo.
+- **La caché de carteras va por la identidad de la lista de movimientos:** con Postgres, cada lectura dará una lista nueva. Hará falta otra clave (la huella del extracto) o no cachear entre peticiones.
+- **El turno aún no es atómico entre almacenes:** la conversación se guarda entera o no se guarda, pero el recibo, el apunte de cumplimiento y los topes se escriben por separado. Juntarlos es de la fase 4.
+- **La ventana «por visita» de los topes es por sesión.** Con espacios (fase 5) pasa a ser por espacio, como dice §11.
+- **Lo que se pide antes de gastar se cuenta aunque luego falle la llamada.** Es a propósito: un error repetido no puede saltarse el tope.
+- **El directorio de personas se lee una vez por petición** y después se consulta sin esperar: así las páginas no hacen una lectura por cada nombre.
 
 ## 18. Riesgos
 
