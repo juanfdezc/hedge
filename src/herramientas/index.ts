@@ -29,3 +29,4 @@ export * from './firmar';
 export * from './vigias';
 export * from './acta';
 export * from './entidades';
+export * from './aviso';

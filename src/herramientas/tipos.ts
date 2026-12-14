@@ -319,8 +319,9 @@ export interface CitaHilo {
 export interface HiloNuevo {
   cliente: string;
   cartera: string | null;
-  tipo: 'propuesta' | 'consulta' | 'cita';
-  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro; cita: cita. */
+  /** aviso: lo escribe la gestora a sus clientes, sin que nadie se lo haya pedido (decisión 79). */
+  tipo: 'propuesta' | 'consulta' | 'cita' | 'aviso';
+  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro; cita: cita; aviso: aviso. */
   motivo: string;
   /** Lo que el cliente quiere decir a su gestor, redactado por Faro. */
   texto: string;
@@ -533,6 +534,8 @@ export interface Datos {
   empresasAprendidas?(): import('./empresas').EmpresasAprendidas;
   /** La agenda del gestor de este cliente (null si invierte por su cuenta o la entidad no la comparte). */
   agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
+  /** La gestora escribe a un cliente sin que él lo haya pedido (decisión 79): un hilo nuevo, ya contestado, que le llega al chat. */
+  avisar?(a: { gestor: string; cliente: string; texto: string }): Promise<{ id: string }>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */
   decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }): Promise<Hilo | null>;
   /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */

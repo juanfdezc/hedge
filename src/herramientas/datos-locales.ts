@@ -386,6 +386,17 @@ export class DatosLocales implements Datos {
     return { id };
   }
 
+  async avisar(a: { gestor: string; cliente: string; texto: string }) {
+    const id = `hilo-${this.bandeja.length + 1}`;
+    const cuando = new Date().toISOString();
+    this.bandeja.push({
+      cliente: a.cliente, cartera: null, tipo: 'aviso', motivo: 'aviso', id, estado: 'respondido', creado: cuando, actualizado: cuando,
+      mensajes: [{ id: `${id}.1`, de: 'gestor', quien: a.gestor, texto: a.texto, cuando }],
+      historial: [{ estado: 'respondido', quien: a.gestor, cuando }],
+    });
+    return { id };
+  }
+
   async hilos(filtro: { cliente?: string } = {}) {
     return this.bandeja.filter((h) => !filtro.cliente || h.cliente === filtro.cliente).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
   }
