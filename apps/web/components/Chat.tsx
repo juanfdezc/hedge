@@ -10,6 +10,7 @@ import { BotonesFaro } from './ConsolaGestora';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
 import { Dictar, SubirFondo } from './Adjuntos';
+import { type CifraCompartida, RespuestaCompartida } from './RespuestaCompartida';
 
 type Evidencia = { tipo: 'excel'; fichero: string; filas: number[] } | { tipo: 'pdf'; fichero: string; pagina: number } | { tipo: 'norma' | 'supuesto' | 'entidad'; texto: string } | { tipo: 'apuntado'; quien: string; texto: string } | { tipo: 'publico'; organismo: string; texto: string; url: string };
 /** Una cifra citada: `fuente` es la versión técnica (gestor) y `explicacion`, la misma en palabras (cliente). */
@@ -19,7 +20,7 @@ interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Palabra { id: string; termino: string; definicion: string; forma: string; conCifra: boolean }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string; via?: string; enrutador?: string | null }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
-interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string; videollamada?: string }
+interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string; videollamada?: string; compartida?: { pregunta: string | null; texto: string; comprobada: string; cifras: CifraCompartida[] } }
 interface Turno {
   aviso?: AvisoGestor;
   /** Faro ha abierto la conversación sin que el cliente preguntara («Mientras no mirabas»). */
@@ -32,6 +33,8 @@ interface Turno {
   traza?: Traza;
   /** La huella de su recibo: con ella se repite la cuenta (decisión 57). */
   recibo?: string | null;
+  /** El cliente con el que la gestora puede compartir esta respuesta, si habla solo de él (decisión 84). */
+  compartirCon?: { alias: string; nombre: string } | null;
   /** Lo que Faro acaba de ofrecer («¿Quieres ver…?»): un botón con el «sí» ya escrito, que responde sin modelo. */
   oferta?: { plantilla: string; texto: string } | null;
   /** Varias respuestas fijas para elegir (las horas libres de su gestora): un botón cada una. */
@@ -129,7 +132,7 @@ function enClaro(c: Comprobada): string {
  * Repite la cuenta de una respuesta con su recibo (decisión 57): las mismas consultas al motor, los mismos ficheros del
  * banco y el mismo texto, sin modelo. La gestora ve además la huella y puede descargar el recibo.
  */
-function RepetirCuenta({ id, gestor }: { id: string; gestor: boolean }) {
+function RepetirCuenta({ id, gestor, compartirCon }: { id: string; gestor: boolean; compartirCon?: { alias: string; nombre: string } | null }) {
   const [c, setC] = useState<Comprobada | 'mirando' | 'error' | null>(null);
   const repetir = async () => {
     setC('mirando');
@@ -156,6 +159,7 @@ function RepetirCuenta({ id, gestor }: { id: string; gestor: boolean }) {
         </span>
       )}
       {!gestor && <CompartirConSello recibo={id} />}
+      {gestor && compartirCon && <CompartirConCliente recibo={id} cliente={compartirCon} />}
     </div>
   );
 }
@@ -199,6 +203,49 @@ function CompartirConSello({ recibo }: { recibo: string }) {
       </button>
       {e && typeof e === 'object' && 'error' in e && <span className="repetir-dice mal" role="alert"><span className="punto" />{e.error}</span>}
     </>
+  );
+}
+
+/**
+ * La gestora comparte con su cliente una respuesta de su Hedge (decisión 84). Le llega a su chat, por el hilo, con las
+ * cifras que se tocan; no hay enlace. Qué se puede compartir lo decide el servidor: aquí solo se pide y se enseña el porqué.
+ */
+function CompartirConCliente({ recibo, cliente }: { recibo: string; cliente: { alias: string; nombre: string } }) {
+  const [e, setE] = useState<'cerrado' | 'abierto' | 'enviando' | 'hecho'>('cerrado');
+  const [nota, setNota] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const enviar = async () => {
+    setE('enviando');
+    setError(null);
+    const r = await fetch('/api/compartir', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recibo, nota }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    if (r?.ok) return setE('hecho');
+    setError(j?.error ?? 'No he podido compartirla. Prueba otra vez.');
+    setE('abierto');
+  };
+  if (e === 'hecho') return <p className="repetir-dice bien" role="status"><span className="punto" />Compartida con {cliente.nombre}: la verá en su chat, con la fuente de cada cifra.</p>;
+  if (e === 'cerrado') {
+    return (
+      <button className="repetir-boton" onClick={() => setE('abierto')}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+        Compartir con {cliente.nombre}
+      </button>
+    );
+  }
+  return (
+    <form className="compartir-caja compartir-cliente entra" onSubmit={(ev) => { ev.preventDefault(); void enviar(); }} ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
+      <span className="compartir-icono" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg></span>
+      <span className="compartir-texto"><b>Compartir con {cliente.nombre}</b>Le llega a su chat esta respuesta, con la fuente de cada cifra. Solo si es algo que {cliente.nombre} puede ver por su cuenta.</span>
+      <label className="compartir-nota">
+        <span>Una línea tuya, si quieres</span>
+        <input value={nota} onChange={(ev) => setNota(ev.target.value)} maxLength={600} placeholder="Te lo paso para la reunión del lunes." disabled={e === 'enviando'} />
+      </label>
+      {error && <p className="compartir-error" role="alert">{error}</p>}
+      <span className="compartir-botones">
+        <button type="submit" className="compartir-copiar" disabled={e === 'enviando'}>{e === 'enviando' ? 'Comprobando…' : `Enviar a ${cliente.nombre}`}</button>
+        <button type="button" className="compartir-dejar" onClick={() => { setE('cerrado'); setError(null); }} disabled={e === 'enviando'}>Ahora no</button>
+      </span>
+    </form>
   );
 }
 
@@ -387,12 +434,19 @@ function Aviso({ a }: { a: AvisoGestor }) {
     <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 24, background: 'var(--acento-claro)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span className="punto" style={{ background: 'var(--acento)' }} />
-        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--acento-osc)' }}>{a.sobre ? `${a.quien} te ha contestado sobre ${a.sobre}` : `${a.quien} te ha escrito`}</b>
+        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--acento-osc)' }}>{a.compartida ? `${a.quien} te ha compartido una respuesta` : a.sobre ? `${a.quien} te ha contestado sobre ${a.sobre}` : `${a.quien} te ha escrito`}</b>
         <span className="mono" style={{ fontSize: 10, padding: '2px 8px', borderRadius: 8, background: '#fff', color: 'var(--acento-osc)' }}>GESTIÓN</span>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--acento-osc)' }}>{hora}</span>
       </div>
       {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--acento)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
       <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
+      {a.compartida && (
+        <div className="compartida-chat">
+          <span className="mono">LO QUE HEDGE LE CONTESTÓ A {a.quien.toUpperCase()}{a.compartida.pregunta ? ` · ${a.compartida.pregunta}` : ''}</span>
+          <RespuestaCompartida texto={a.compartida.texto} cifras={a.compartida.cifras} />
+          <p className="compartida-ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Comprobada el {new Date(a.compartida.comprobada).toLocaleDateString('es-ES')} con tus datos: sale igual.</p>
+        </div>
+      )}
       {(a.calendario || a.videollamada) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {a.videollamada && <a className="boton oscuro" href={a.videollamada} target="_blank" rel="noopener noreferrer">Entrar en la videollamada</a>}
@@ -400,7 +454,7 @@ function Aviso({ a }: { a: AvisoGestor }) {
           {a.videollamada && <span className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>{new URL(a.videollamada).hostname}</span>}
         </div>
       )}
-      <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual.{a.sobre ? '' : ' Se lo ha escrito a sus clientes.'} Puedes preguntarme lo que quieras sobre ello.</p>
+      <p style={{ fontSize: 12, color: 'var(--gris)' }}>{a.compartida ? 'La nota es suya; las cifras las ha calculado Hedge con tus documentos. Toca una para ver de dónde sale.' : `Son sus palabras, tal cual.${a.sobre ? '' : ' Se lo ha escrito a sus clientes.'}`} Puedes preguntarme lo que quieras sobre ello.</p>
     </div>
   );
 }
@@ -549,7 +603,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
         else if (evento === 'reescribiendo') actualizar((t) => ({ ...t, texto: '', reescrituras: [...t.reescrituras, datos.huerfanos] }));
         else if (evento === 'fin') {
-          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, recibo: datos.recibo ?? null, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], palabras: datos.palabras ?? [], hecho: true }));
+          actualizar((t) => ({ ...t, texto: datos.marcado ?? datos.texto, cifras: datos.cifras, traza: datos.traza, recibo: datos.recibo ?? null, compartirCon: datos.compartirCon ?? null, oferta: datos.oferta ?? null, opciones: datos.opciones ?? [], palabras: datos.palabras ?? [], hecho: true }));
           // Ha dejado un borrador en un hilo: la consola lo enseña en el cuadro de respuesta.
           if (gestor && (datos.traza?.llamadas as { nombre: string; ok: boolean }[] | undefined)?.some((l) => l.nombre === 'borrador_respuesta' && l.ok)) router.refresh();
         }
@@ -744,7 +798,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               </div>
             )}
 
-            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta id={t.recibo} gestor={gestor} />}
+            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta id={t.recibo} gestor={gestor} compartirCon={t.compartirCon ?? null} />}
 
             {gestor && t.hecho && t.cifras.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>

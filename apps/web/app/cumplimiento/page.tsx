@@ -43,6 +43,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
   const k = resumirCumplimiento(todas);
   const cadena = reg.cadena();
   const accesos = reg.accesos().slice(0, 6);
+  const compartidas = reg.compartidas().slice(0, 8);
   const enlace = (p: { solo?: string; quien?: string }) => {
     const sp = new URLSearchParams({ ...(p.solo ? { solo: p.solo } : {}), ...(p.quien ? { quien: p.quien } : {}) }).toString();
     return sp ? `/cumplimiento?${sp}` : '/cumplimiento';
@@ -148,6 +149,18 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
             </ol>
           )}
         </section>
+
+        {compartidas.length > 0 && (
+          <section className="tarjeta cum-accesos" aria-labelledby="t-compartidas">
+            <h2 id="t-compartidas">Lo que las gestoras han compartido</h2>
+            <p>Una gestora puede pasar a su cliente una respuesta de su Hedge. Solo si habla de ese cliente y es algo que él puede ver por su cuenta; queda quién, a quién, cuál y con qué nota.</p>
+            <ul>
+              {compartidas.map((a) => (
+                <li key={a.n}><span className="mono">#{a.n}</span><b>{usuario(a.quien)?.nombre ?? a.quien}</b><span>compartió con {usuario(a.cliente)?.nombre ?? a.cliente}{a.pregunta ? `: «${a.pregunta}»` : ' una respuesta'}{a.nota ? ` · Nota: «${a.nota}»` : ''}</span><span>{hora(a.cuando)}</span></li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="tarjeta cum-accesos" aria-labelledby="t-accesos">
           <h2 id="t-accesos">Quién ha mirado</h2>

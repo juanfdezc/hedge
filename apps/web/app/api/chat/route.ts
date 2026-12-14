@@ -1,10 +1,11 @@
 import {
   type Conversacion, enrutarConClaude, escribirConClaude, llamarConSdk, MODELO_PLANTILLA, type Novedades, nuevaConversacion, plantillaCliente, plantillaGestora, type Respuesta, responder, responderApertura, responderGestora,
   responderCliente, responderPlantilla, responderPlantillaGestor, textoOferta,
+  type Recibo,
 } from 'faro/agente';
 import { CIFRA_DEL_CLIENTE, FuentesCliente, glosarioDe, terminosEn, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, frasesAprendidas, guardarRecibo, novedadesPara, plantillasEscritas, registroCumplimiento } from '@/lib/servidor';
-import { clientesDe, leerSesion } from '@/lib/sesion';
+import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,14 @@ const abiertas = new Set<string>();
  * mismo guardián y mismo auditor, pero inmediatos, gratis y siempre iguales. Si no hay nada que contar al abrir, o la
  * conversación ya ha empezado, responde 204. Con sesión de gestora, la pregunta va a su Faro (todos sus clientes).
  */
+/** El cliente del que habla una respuesta de la gestora, si habla de uno solo y es suyo. */
+function unSoloCliente(r: Recibo, suyos: string[]) {
+  if (!r.cifras.length || !r.llamadas.length) return null;
+  const de = [...new Set(r.llamadas.map((l) => (l.entrada as { cliente?: unknown } | null)?.cliente))];
+  const alias = de.length === 1 && typeof de[0] === 'string' ? de[0] : null;
+  return alias && suyos.includes(alias) ? { alias, nombre: usuario(alias)?.nombre ?? alias } : null;
+}
+
 export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
@@ -115,6 +124,9 @@ export async function POST(req: Request) {
               explicacion: fuentes?.explicar(c) ?? [],
               evidencias: c.evidencias,
             })),
+            // La gestora puede compartir con su cliente una respuesta que habla solo de él (decisión 84). Aquí solo se dice a
+            // quién iría el botón; si de verdad se puede lo comprueba el núcleo al pulsarlo.
+            compartirCon: gestora && r.recibo && !r.traza.bloqueada ? unSoloCliente(r.recibo, clientesDe(s.usuario)) : null,
             // Lo que Faro acaba de ofrecer: el chat lo enseña como botón, que responde sin modelo.
             oferta: !gestora && conv.oferta ? { plantilla: conv.oferta, texto: textoOferta(conv.oferta) } : null,
             opciones: !gestora ? conv.opciones ?? [] : [],

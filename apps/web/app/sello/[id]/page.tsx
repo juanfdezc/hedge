@@ -1,15 +1,15 @@
 import { comprobarRecibo, rehacerFija } from 'faro/agente';
-import { eur, fecha, pct } from 'faro/formato';
+import { fecha } from 'faro/formato';
 import type { Metadata } from 'next';
 import { Marca, Mascota } from '@/components/Mascota';
 import { GuardarEnPdf, RespuestaCompartida } from '@/components/RespuestaCompartida';
+import { formaCifra } from '@/lib/forma-cifra';
 import { datos, plantillasEscritas, sellos } from '@/lib/servidor';
 
 export const dynamic = 'force-dynamic';
 // Un enlace compartido no se indexa ni deja rastro en el destino al salir de él.
 export const metadata: Metadata = { title: 'Respuesta compartida · Hedge', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
-const valor = (c: { valor: string; unidad: string }) => (c.unidad === 'EUR' ? eur(c.valor) : c.unidad === '%' ? pct(c.valor) : c.unidad === 'pp' ? `${c.valor.replace('.', ',')} puntos` : `${c.valor.replace('.', ',')}${c.unidad && c.unidad !== 'nivel' ? ` ${c.unidad}` : ''}`);
 
 function Fuera({ titulo, texto }: { titulo: string; texto: string }) {
   return (
@@ -42,7 +42,7 @@ export default async function PaginaSello({ params }: { params: Promise<{ id: st
   const c = await comprobarRecibo(s.recibo, d, rehacerFija(d, plantillasEscritas()));
   const cambiado = c.fuentes.some((f) => f.estado === 'cambiado' || f.estado === 'no_esta');
   const hoy = fecha(new Date().toISOString().slice(0, 10));
-  const cifras = s.cifras.map((x) => ({ id: `${x.id}-${x.valor}`, etiqueta: x.etiqueta, forma: valor(x), fuentes: x.fuentes, ...(x.calculo ? { calculo: x.calculo } : {}) }));
+  const cifras = s.cifras.map((x) => ({ id: `${x.id}-${x.valor}`, etiqueta: x.etiqueta, forma: formaCifra(x), fuentes: x.fuentes, ...(x.calculo ? { calculo: x.calculo } : {}) }));
   return (
     <main className="comp-pagina">
       <header className="comp-cabeza">

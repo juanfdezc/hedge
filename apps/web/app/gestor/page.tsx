@@ -95,9 +95,14 @@ export default async function Gestor() {
   const sueltos = hilos.filter((h) => espera(h) && !enSemana.has(h.cliente));
   const anteriores = hilos.filter((h) => !espera(h) && h.tipo !== 'aviso');
   // Un aviso es un hilo por cliente; aquí se lee una vez, con a quién le llegó.
-  const avisos = new Map<string, { texto: string; cuando: string; para: string[] }>();
+  const avisos = new Map<string, { texto: string; cuando: string; para: string[]; compartida?: string | null }>();
   for (const h of hilos.filter((x) => x.tipo === 'aviso')) {
     const m = h.mensajes[0]!;
+    // Una respuesta compartida (decisión 84) es de un solo cliente: va sola, con la pregunta que contestaba.
+    if (m.compartida) {
+      avisos.set(h.id, { texto: m.texto, cuando: m.cuando, para: [nombreDe(h.cliente)], compartida: m.compartida.pregunta ?? '' });
+      continue;
+    }
     const a = avisos.get(m.texto) ?? { texto: m.texto, cuando: m.cuando, para: [] };
     a.para.push(nombreDe(h.cliente));
     avisos.set(m.texto, a);
@@ -125,7 +130,8 @@ export default async function Gestor() {
           <div>
             {[...avisos.values()].map((a) => (
               <div key={a.cuando + a.texto} className="tarjeta aviso-enviado-antes">
-                <span className="mono">AVISO TUYO · {hora(a.cuando)} · A {a.para.length > 6 ? `${a.para.length} CLIENTES` : a.para.join(', ').toUpperCase()}</span>
+                <span className="mono">{a.compartida === undefined ? 'AVISO TUYO' : 'RESPUESTA DE HEDGE QUE COMPARTISTE'} · {hora(a.cuando)} · {a.compartida === undefined ? 'A' : 'CON'} {a.para.length > 6 ? `${a.para.length} CLIENTES` : a.para.join(', ').toUpperCase()}</span>
+                {a.compartida && <p style={{ color: 'var(--gris)' }}>A la pregunta: {a.compartida}</p>}
                 <p>{a.texto}</p>
               </div>
             ))}

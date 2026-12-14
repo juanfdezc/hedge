@@ -925,6 +925,22 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .compartir-dejar { grid-column: 1 / -1; justify-self: start; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12.5px; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .compartir-dejar:hover { color: var(--tinta); }
 
+.compartir-cliente { max-width: 620px; }
+.compartir-nota { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--gris); }
+.compartir-nota input { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--suave); font: inherit; font-size: 14px; color: var(--tinta); outline: none; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .15s; }
+.compartir-nota input:focus { box-shadow: inset 0 0 0 2px var(--acento); }
+.compartir-error { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 14px; background: #fdf0e3; color: #8a4205; font-size: 13px; line-height: 1.45; }
+.compartir-botones { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.compartir-botones .compartir-copiar { min-height: 36px; padding: 6px 18px; }
+.compartir-botones .compartir-copiar:disabled { opacity: .6; cursor: default; }
+.compartir-botones .compartir-dejar { grid-column: auto; }
+.compartida-chat { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 18px; background: #fff; }
+.compartida-chat > .mono { font-size: 10.5px; letter-spacing: .08em; color: var(--acento-osc); overflow-wrap: anywhere; }
+.compartida-chat .sello-texto { font-size: 15px; line-height: 1.6; }
+.compartida-chat .comp-fuente { background: var(--suave); box-shadow: none; }
+.compartida-ok { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--acento-osc); }
+.compartida-ok svg { flex: none; }
+
 .comp-pagina { max-width: 760px; margin: 0 auto; padding: 22px 18px 56px; display: flex; flex-direction: column; gap: 16px; }
 .comp-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 6px; }
 .comp-pdf { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 999px; background: var(--blanco, #fff); box-shadow: var(--sombra-boton, 0 0 0 1px rgba(14,16,32,.1)); font: inherit; font-size: 14px; font-weight: 600; color: var(--tinta); cursor: pointer; }
