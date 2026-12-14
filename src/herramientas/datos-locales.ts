@@ -61,6 +61,21 @@ interface ClienteJson {
   perdidasAnteriores?: PerdidaAnterior[];
 }
 
+/**
+ * La puerta por la que entran datos nuevos (docs/plataforma.md §9): lo que pasa la entidad por su carpeta y lo que sube un
+ * visitante pasan por los mismos tres métodos. Quien la implementa decide dónde queda: en memoria (aquí) o en Postgres.
+ */
+export interface PuertaIngesta extends Datos {
+  /** Guarda el original de un fichero que ha llegado, para poder enseñarlo y repetir las cuentas. */
+  guardarDocumento(fichero: string, bytes: Uint8Array): Promise<void>;
+  /** Quien guarda los originales, los devuelve. */
+  documento(fichero: string): Promise<Documento | null>;
+  /** Da de alta un cliente ya leído y validado, o pone al día sus carteras. `productos`: los que el catálogo no tenía. */
+  agregarCliente(c: AltaCliente, productos?: Catalogo): Promise<void>;
+  /** Un informe del banco que acaba de llegar; devuelve si su calendario ha quedado en uso. */
+  ponerInformeBanco(fichero: string, bytes: Uint8Array, calendario: Calendario | null): Promise<boolean>;
+}
+
 export interface AltaCliente {
   alias: string;
   perfil: Perfil;
@@ -113,7 +128,7 @@ function informe(ruta: string) {
  * Datos desde los ficheros del repo (datos/): los mismos que hay en Supabase.
  * Sirve para los tests y para probar el agente sin red. Los hilos con el gestor se guardan en memoria.
  */
-export class DatosLocales implements Datos {
+export class DatosLocales implements PuertaIngesta {
   private readonly bandeja: Hilo[] = [];
   /** Ficheros originales por nombre: la ruta en datos/ o los bytes de lo que ha llegado después. */
   private readonly docs = new Map<string, string | Uint8Array>();
@@ -124,7 +139,7 @@ export class DatosLocales implements Datos {
   actas: Actas = new ActasLocal();
   /** Los extractos de las carteras que un cliente tiene en otra entidad (decisión 77): son suyos. */
   private externos = new Set<string>();
-  deOtraEntidad(fichero: string) {
+  async deOtraEntidad(fichero: string) {
     return this.externos.has(fichero);
   }
   private aprendidasEmpresas: EmpresasAprendidas | null = null;
@@ -219,7 +234,7 @@ export class DatosLocales implements Datos {
   }
 
   /** Guarda el original de un fichero que ha llegado (alta o extracto nuevo), para poder enseñarlo. */
-  guardarDocumento(fichero: string, bytes: Uint8Array) {
+  async guardarDocumento(fichero: string, bytes: Uint8Array) {
     this.docs.set(fichero, bytes);
   }
 
@@ -311,7 +326,7 @@ export class DatosLocales implements Datos {
    * Alta en caliente de un cliente importado desde la web del gestor (en memoria, como los hilos con el gestor).
    * Las carteras traen sus movimientos ya leídos y validados, o la valoración de un informe que cuadra.
    */
-  agregarCliente(c: AltaCliente, productos: Catalogo = {}) {
+  async agregarCliente(c: AltaCliente, productos: Catalogo = {}) {
     Object.assign(this.catalogo, productos);
     this.clientes = [...this.clientes.filter((x) => x.alias !== c.alias), {
       alias: c.alias, perfil: c.perfil,
@@ -373,7 +388,7 @@ export class DatosLocales implements Datos {
    * Un informe del banco que acaba de pasar la entidad (decisión 80): se puede buscar en él y abrir su página y, si trae
    * un calendario más reciente que el que hay, pasa a ser «Lo que viene». Devuelve si su calendario ha quedado en uso.
    */
-  ponerInformeBanco(fichero: string, bytes: Uint8Array, calendario: Calendario | null): boolean {
+  async ponerInformeBanco(fichero: string, bytes: Uint8Array, calendario: Calendario | null): Promise<boolean> {
     this.docs.set(fichero, bytes);
     if (!this.estrategia.has(fichero)) {
       this.estrategia.add(fichero);

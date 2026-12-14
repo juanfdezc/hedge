@@ -569,7 +569,7 @@ export interface Datos {
   /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */
   memoria?: Memoria;
   /** ¿Es el extracto de una cartera que el cliente tiene en otra entidad (decisión 77)? La gestora no lo abre. */
-  deOtraEntidad?(fichero: string): boolean;
+  deOtraEntidad?(fichero: string): Promise<boolean>;
   /** Las actas de las reuniones (decisión 76): la misma hoja para el cliente y su gestora. */
   actas?: import('./acta').Actas;
   /** Abre un hilo con el gestor (estado nuevo). */

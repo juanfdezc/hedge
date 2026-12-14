@@ -6,7 +6,7 @@ import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto, type Servicio } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
-import { type AltaCliente, type DatosLocales, seccionesDe, valoracionDeInforme } from './datos-locales';
+import { type AltaCliente, type PuertaIngesta, seccionesDe, valoracionDeInforme } from './datos-locales';
 
 /**
  * Lo que ve el gestor al subir un fichero: si se ha podido leer, cómo se ha entendido y qué hay que revisar.
@@ -44,7 +44,7 @@ export interface OpcionesImportar {
 }
 
 /** Si el cliente ya estaba: ids de sus carteras y, en el informe, sus movimientos de antes. */
-async function anteriores(datos: DatosLocales, alias: string, inf: InformeImportacion): Promise<string[] | null> {
+async function anteriores(datos: PuertaIngesta, alias: string, inf: InformeImportacion): Promise<string[] | null> {
   const previo = await datos.cliente(alias);
   if (!previo) return null;
   inf.reemplaza = true;
@@ -60,7 +60,7 @@ const donde = (i: { hoja?: string; fila?: number; pagina?: number; mensaje: stri
  * Lee el extracto o el informe de un cliente que manda la entidad y, si se lee entero y cuadra, lo carga en `datos`.
  * Si el cliente ya existe, sus datos se sustituyen por los nuevos (mismo alias, mismas carteras).
  */
-export async function importarCliente(datos: DatosLocales, contenido: Uint8Array, fichero: string, op: OpcionesImportar = {}): Promise<InformeImportacion> {
+export async function importarCliente(datos: PuertaIngesta, contenido: Uint8Array, fichero: string, op: OpcionesImportar = {}): Promise<InformeImportacion> {
   const inf: InformeImportacion = {
     ok: false, fichero, alias: null, nombre: op.nombre?.trim() || null, contenido: null, via: null, formato: null, filas: 0, carteras: [], falta: [], reemplaza: false, errores: [], avisos: [],
   };
@@ -93,8 +93,8 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
       alias, perfil: perfil!,
       carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero, secciones)] })),
     };
-    datos.guardarDocumento(fichero, contenido);
-    datos.agregarCliente(alta);
+    await datos.guardarDocumento(fichero, contenido);
+    await datos.agregarCliente(alta);
     inf.filas = informe.subcarteras.reduce((n, s) => n + s.posiciones.length, 0);
     inf.alias = alias;
     inf.ok = true;
@@ -134,8 +134,8 @@ export async function importarCliente(datos: DatosLocales, contenido: Uint8Array
   // Con una sola cartera antes y ahora, se conserva su id: los hilos y lo que el gestor tenga apuntado siguen valiendo.
   const id = antes?.length === 1 ? antes[0]! : cliente.alias;
   inf.carteras = [{ id, nombre: cartera.nombre, servicio: cartera.servicio, servicioSupuesto: cartera.servicio_supuesto }];
-  datos.guardarDocumento(fichero, contenido);
-  datos.agregarCliente(
+  await datos.guardarDocumento(fichero, contenido);
+  await datos.agregarCliente(
     { alias: cliente.alias, perfil: cliente.perfil_riesgo as Perfil, carteras: [{ ...inf.carteras[0]!, movimientos: { fichero, movimientos: ex.movimientos } }] },
     Object.fromEntries(productos.map(({ isin, ...ficha }) => [isin, ficha])),
   );

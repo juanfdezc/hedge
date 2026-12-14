@@ -6,7 +6,7 @@ import { sha256 } from '../ingesta/comun';
 import type { AlmacenFormatos, ProponerMapeo } from '../ingesta/mapeo-asistido';
 import type { Movimiento } from '../motor';
 import { confirmarConExtracto, movimientosNuevos } from './confirmar';
-import type { DatosLocales } from './datos-locales';
+import type { PuertaIngesta } from './datos-locales';
 import { importarCliente, type InformeImportacion } from './importar';
 
 /**
@@ -78,7 +78,7 @@ export class CarpetaEntidad {
   }
 
   /** Lee lo nuevo o cambiado de la carpeta. Devuelve los clientes que han entrado o se han puesto al día. */
-  async sincronizar(datos: DatosLocales): Promise<Novedad[]> {
+  async sincronizar(datos: PuertaIngesta): Promise<Novedad[]> {
     this.ultimaSincronizacion = new Date().toISOString();
     const nombres = await readdir(this.dir).catch(() => [] as string[]);
     await this.leerFichas(nombres.includes(FICHAS));
@@ -105,7 +105,7 @@ export class CarpetaEntidad {
           const original = antes && antes.fichero !== nombre && !antes.leido ? await datos.documento(antes.fichero) : null;
           const antesLeido = original ? (await leerCalendarioPdf(original.bytes, { fichero: antes!.fichero })).calendario : null;
           const { calendario: c, conservadas } = conservarRevisado(leido.calendario, antes, antesLeido);
-          const enUso = datos.ponerInformeBanco(nombre, contenido, c);
+          const enUso = await datos.ponerInformeBanco(nombre, contenido, c);
           this.estados.set(nombre, {
             fichero: nombre, huella, leido: new Date().toISOString(), ficha: null, estado: 'cargado', motivo: null,
             calendario: { citas: c.eventos.length, publicado: c.publicado, pagina: c.pagina, enUso, conservadas },

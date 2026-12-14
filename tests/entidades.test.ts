@@ -89,8 +89,8 @@ describe('lo de otra entidad es del cliente: la entidad no lo ve', () => {
   it('el acta de una reunión lleva solo lo de la entidad, y el visor de la gestora no abre el extracto de fuera', async () => {
     const r = ok(await gestora('cerrar_reunion', { cliente: 'carmen-v', resumen: 'Repasamos tu cartera en Orvenza y cómo va el fondo de deuda.', acuerdos: [] }));
     expect((r.datos.acta as any).hoja.map((h: any) => h.cartera)).toEqual(['carmen']);
-    expect(datos.deOtraEntidad('Neobanco Brisa Carmen V.csv')).toBe(true);
-    expect(datos.deOtraEntidad('Movimientos Carmen V.xlsx')).toBe(false);
+    expect(await datos.deOtraEntidad('Neobanco Brisa Carmen V.csv')).toBe(true);
+    expect(await datos.deOtraEntidad('Movimientos Carmen V.xlsx')).toBe(false);
   });
 
   it('con el contexto de la entidad, las herramientas del cliente tampoco la enseñan; y el informe de la gestora, tampoco', async () => {

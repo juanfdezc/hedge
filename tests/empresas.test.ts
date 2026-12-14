@@ -144,7 +144,7 @@ describe('en el solapamiento, con la tabla de empresas de verdad', () => {
 
   it('una acción comprada en el extracto cuenta como «ya la tienes», por su ISIN', async () => {
     const datos = await DatosLocales.crear();
-    datos.agregarCliente({
+    await datos.agregarCliente({
       alias: 'prueba-acciones', perfil: 'moderado',
       carteras: [{
         id: 'prueba-acciones', nombre: 'Cartera de prueba', servicio: 'no_asesorada', servicioSupuesto: false,
