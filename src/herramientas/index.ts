@@ -13,7 +13,7 @@ export { type HojaVisor, hojasParaVisor } from './visor';
 export { catalogoGestor, type ContextoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR, type Motivo, PESO_MOTIVO, semanaDe, type TipoMotivo, UMBRAL_FUERA_DE_PERFIL } from './gestor';
 export { buscar, buscarEnInformes, leerInformeBanco, normalizar, terminos } from './informes';
 export { buscarFicha, type CatalogoFichas, costeAnual, type FichaProducto, leerFichasProducto, RIESGO } from './fichas';
-export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, huecosLibres, MODOS } from './agenda';
+export { agendaDeFichero, aUtc, citaIcs, cuandoTexto, diaTexto, diasDeAtencion, enlaceVideollamada, huecosLibres, MODOS, SERVICIOS_VIDEOLLAMADA } from './agenda';
 export { nombreTrimestre, trimestreDe } from './consulta';
 export { informeDelBanco, SECCIONES_INFORME, type SeccionInforme } from './informe-banco';
 export * from './escenarios';

@@ -9,7 +9,7 @@ import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
-import { type AgendaFichero, agendaDeFichero } from './agenda';
+import { type AgendaFichero, agendaDeFichero, enlaceVideollamada } from './agenda';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
 import { EmpresasAprendidas } from './empresas';
@@ -274,10 +274,14 @@ export class DatosLocales implements Datos {
     return this.agenda_;
   }
 
-  async decidirCita(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }) {
+  async decidirCita(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string; enlace?: string }) {
     const h = this.bandeja.find((x) => x.id === id);
     if (!h?.cita || h.cita.estado !== 'pedida' || !d.texto.trim()) return null;
+    // El enlace solo vale si es de un servicio de videollamada y la cita se confirma: nunca un enlace cualquiera.
+    const enlace = d.decision === 'confirmar' && d.enlace ? enlaceVideollamada(d.enlace) : null;
+    if (enlace && 'error' in enlace) return null;
     h.cita.estado = d.decision === 'confirmar' ? 'confirmada' : 'otra_hora';
+    if (enlace) h.cita.enlace = enlace.enlace;
     return this.responderHilo(id, { quien: d.quien, texto: d.texto });
   }
 

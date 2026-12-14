@@ -1,6 +1,6 @@
 'use server';
 
-import { cuandoTexto, ejecutarHerramientaGestor, enviarAviso, ErrorHerramienta, memoriaDe, MODOS } from 'faro/herramientas';
+import { cuandoTexto, ejecutarHerramientaGestor, enlaceVideollamada, enviarAviso, ErrorHerramienta, memoriaDe, MODOS } from 'faro/herramientas';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
@@ -133,8 +133,22 @@ export async function confirmarCita(formData: FormData) {
   const d = await datos();
   const h = (await d.hilos()).find((x) => x.id === id);
   if (!h?.cita || !esSuyo(h.cliente, s.usuario)) return;
-  const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200) || `Confirmada: ${cuandoTexto(h.cita.inicio)}, ${MODOS[h.cita.modo]}. Hablamos entonces.`;
-  await d.decidirCita?.(id, { quien: s.usuario, decision: 'confirmar', texto });
+  // El enlace de la videollamada (decisión 81): el que pega ella o, si la entidad ha conectado su calendario, el que este crea.
+  // Uno que no sea de un servicio de videollamada no sale.
+  let enlace: string | undefined;
+  if (h.cita.modo === 'videollamada') {
+    const pegado = String(formData.get('enlace') ?? '').trim();
+    const agenda = await d.agendaGestor?.(h.cliente);
+    const dado = pegado || (await agenda?.crearReunion?.({ inicio: h.cita.inicio, fin: h.cita.fin, tema: h.cita.tema, cliente: h.cliente }).catch(() => null)) || '';
+    if (dado) {
+      const v = enlaceVideollamada(dado);
+      // El formulario ya lo comprueba antes de enviar; si aun así llega uno que no vale, no se confirma nada.
+      if ('error' in v) return;
+      enlace = v.enlace;
+    }
+  }
+  const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200) || `Confirmada: ${cuandoTexto(h.cita.inicio)}, ${MODOS[h.cita.modo]}. ${enlace ? 'Te dejo el enlace para entrar. ' : ''}Hablamos entonces.`;
+  await d.decidirCita?.(id, { quien: s.usuario, decision: 'confirmar', texto, ...(enlace ? { enlace } : {}) });
   revalidatePath('/gestor');
 }
 

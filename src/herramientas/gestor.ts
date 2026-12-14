@@ -753,7 +753,7 @@ const misCitas = herramienta({
     const citas = (await ctx.datos.hilos(e.cliente ? { cliente: e.cliente } : {}))
       .filter((h) => ctx.clientes.includes(h.cliente) && h.cita && h.cita.estado !== 'otra_hora' && h.cita.inicio.slice(0, 10) >= hoy)
       .sort((a, b) => a.cita!.inicio.localeCompare(b.cita!.inicio))
-      .map((h) => ({ hilo: h.id, cliente: h.cliente, cuando: cuandoTexto(h.cita!.inicio), inicio: h.cita!.inicio, fin: h.cita!.fin, modo: MODOS[h.cita!.modo], tema: h.cita!.tema, estado: h.cita!.estado === 'pedida' ? 'por confirmar' : 'confirmada' }));
+      .map((h) => ({ hilo: h.id, cliente: h.cliente, cuando: cuandoTexto(h.cita!.inicio), inicio: h.cita!.inicio, fin: h.cita!.fin, modo: MODOS[h.cita!.modo], tema: h.cita!.tema, estado: h.cita!.estado === 'pedida' ? 'por confirmar' : 'confirmada', ...(h.cita!.enlace ? { enlace: h.cita!.enlace } : {}) }));
     return { datos: { citas }, cifras: [], avisos: citas.length ? [] : ['No tienes citas pedidas a través de Hedge desde hoy.'] };
   },
 });

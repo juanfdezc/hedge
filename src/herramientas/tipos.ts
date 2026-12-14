@@ -316,6 +316,8 @@ export interface CitaHilo {
   tema: string;
   /** pedida: espera al gestor (y ocupa la hora); confirmada: está en su agenda; otra_hora: el gestor propone otra y la hora queda libre. */
   estado: 'pedida' | 'confirmada' | 'otra_hora';
+  /** El enlace de la videollamada (Meet, Teams, Zoom…): lo pone el gestor al confirmar, o el calendario de la entidad (decisión 81). */
+  enlace?: string;
 }
 
 export interface HiloNuevo {
@@ -382,6 +384,11 @@ export interface AgendaGestor {
   festivos: string[];
   /** Lo ocupado entre dos días (AAAA-MM-DD, los dos incluidos). */
   ocupado(desde: string, hasta: string): Promise<Franja[]>;
+  /**
+   * Crea la reunión en el calendario de verdad de la entidad y devuelve su enlace (decisión 81): Google Calendar con Meet,
+   * o Microsoft Graph con Teams. Sin conectar en la demo: allí el enlace lo pega la gestora al confirmar.
+   */
+  crearReunion?(c: { inicio: string; fin: string; tema: string; cliente: string }): Promise<string | null>;
 }
 
 /**
@@ -541,7 +548,7 @@ export interface Datos {
   /** La gestora escribe a un cliente sin que él lo haya pedido (decisión 79): un hilo nuevo, ya contestado, que le llega al chat. */
   avisar?(a: { gestor: string; cliente: string; texto: string }): Promise<{ id: string }>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */
-  decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }): Promise<Hilo | null>;
+  decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string; enlace?: string }): Promise<Hilo | null>;
   /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */
   memoria?: Memoria;
   /** ¿Es el extracto de una cartera que el cliente tiene en otra entidad (decisión 77)? La gestora no lo abre. */

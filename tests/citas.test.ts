@@ -124,3 +124,44 @@ describe('citas con la gestora', () => {
     expect(auditar('A las 10:30 durante 30 minutos.', { cifras: [], datos: [], usuario: [] }).ok).toBe(true);
   });
 });
+
+describe('el enlace de la videollamada (decisión 81)', () => {
+  it('solo https, sin credenciales y de un servicio de videollamada', async () => {
+    const { enlaceVideollamada } = await import('../src/herramientas');
+    expect(enlaceVideollamada(' https://meet.google.com/abc-defg-hij ')).toEqual({ enlace: 'https://meet.google.com/abc-defg-hij', servicio: 'meet.google.com' });
+    expect(enlaceVideollamada('https://empresa.zoom.us/j/123456')).toMatchObject({ servicio: 'empresa.zoom.us' });
+    expect(enlaceVideollamada('https://teams.microsoft.com/l/meetup-join/x')).toMatchObject({ servicio: 'teams.microsoft.com' });
+    for (const malo of ['http://meet.google.com/abc', 'https://meet.google.com.malo.example/abc', 'https://malo.example/meet.google.com', 'https://usuario:clave@meet.google.com/abc', 'javascript:alert(1)', 'meet.google.com/abc', 'https://meet.google.com/a b', '']) {
+      expect('error' in enlaceVideollamada(malo), malo).toBe(true);
+    }
+    // La entidad puede dar sus servicios.
+    expect(enlaceVideollamada('https://video.banco.example/sala/1', ['video.banco.example'])).toMatchObject({ servicio: 'video.banco.example' });
+  });
+
+  it('la gestora confirma con el enlace: el cliente lo recibe en sus mensajes y en el fichero de calendario', async () => {
+    const d = await DatosLocales.crear();
+    const c = { datos: d, cliente: 'lucia-m', hoy: HOY };
+    const r = await ejecutarHerramienta('pedir_cita', { inicio: '2026-12-14T10:30', modo: 'videollamada', tema: 'Revisar mi cartera' }, c);
+    expect(r.ok).toBe(true);
+    const id = (await d.hilos({ cliente: 'lucia-m' }))[0]!.id;
+    // Un enlace cualquiera no confirma nada: la cita sigue pedida.
+    expect(await d.decidirCita(id, { quien: 'marta-r', decision: 'confirmar', texto: 'Hecho.', enlace: 'https://malo.example/entra' })).toBeNull();
+    expect((await d.hilos({ cliente: 'lucia-m' }))[0]!.cita).toMatchObject({ estado: 'pedida' });
+    const h = await d.decidirCita(id, { quien: 'marta-r', decision: 'confirmar', texto: 'Confirmada. Te dejo el enlace.', enlace: 'https://meet.google.com/abc-defg-hij' });
+    expect(h?.cita).toMatchObject({ estado: 'confirmada', enlace: 'https://meet.google.com/abc-defg-hij' });
+    const m = await ejecutarHerramienta('mensajes_gestor', {}, c);
+    expect((m as any).datos.hilos[0].cita).toMatchObject({ estado: 'confirmada', modo: 'por videollamada', enlace: 'https://meet.google.com/abc-defg-hij' });
+    const ics = citaIcs(h!, (await d.agendaGestor('lucia-m'))!);
+    expect(ics).toContain('URL:https://meet.google.com/abc-defg-hij');
+    expect(ics).toContain('LOCATION:https://meet.google.com/abc-defg-hij');
+    // La gestora lo ve en sus citas.
+    const mias = await ejecutarHerramientaGestor('mis_citas', {}, { datos: d, gestor: 'marta-r', clientes: ['lucia-m'], hoy: HOY });
+    expect((mias as any).datos.citas[0].enlace).toBe('https://meet.google.com/abc-defg-hij');
+    // Sin enlace, la cita se confirma igual y el .ics no inventa ninguno.
+    const d2 = await DatosLocales.crear();
+    await ejecutarHerramienta('pedir_cita', { inicio: '2026-12-14T10:30', modo: 'videollamada', tema: 'Revisar mi cartera' }, { ...c, datos: d2 });
+    const h2 = await d2.decidirCita((await d2.hilos({ cliente: 'lucia-m' }))[0]!.id, { quien: 'marta-r', decision: 'confirmar', texto: 'Confirmada.' });
+    expect(h2?.cita?.enlace).toBeUndefined();
+    expect(citaIcs(h2!, (await d2.agendaGestor('lucia-m'))!)).not.toMatch(/URL:|LOCATION:/);
+  });
+});

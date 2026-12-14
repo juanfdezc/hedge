@@ -167,7 +167,30 @@ export function aUtc(local: string, zona: string): Date {
   return new Date(comoUtc - desfase(t1));
 }
 
-/** La cita como fichero de calendario (.ics), para añadirla a cualquier calendario. `con`: con quién es, según quién la descarga. Sin enlaces: los pone el gestor. */
+/** Los servicios de videollamada cuyo enlace puede llevar una cita. La entidad puede dar los suyos. */
+export const SERVICIOS_VIDEOLLAMADA = ['meet.google.com', 'teams.microsoft.com', 'teams.live.com', 'zoom.us', 'webex.com', 'whereby.com'];
+
+/**
+ * El enlace de la videollamada de una cita (decisión 81). Lo pone la gestora o el calendario de la entidad, nunca Hedge
+ * ni el modelo. Solo https, sin usuario ni contraseña dentro, y de un servicio de videollamada: así un enlace cualquiera
+ * no llega al cliente con la firma de su gestora.
+ */
+export function enlaceVideollamada(texto: string, servicios: string[] = SERVICIOS_VIDEOLLAMADA): { enlace: string; servicio: string } | { error: string } {
+  const t = texto.trim();
+  if (!t || t.length > 300 || /\s/.test(t)) return { error: 'El enlace de la videollamada no vale: pega solo la dirección, sin espacios.' };
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    return { error: 'El enlace de la videollamada no es una dirección web.' };
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return { error: 'El enlace de la videollamada tiene que empezar por https:// y no llevar usuario ni contraseña.' };
+  const servicio = servicios.find((s) => u.hostname === s || u.hostname.endsWith(`.${s}`));
+  if (!servicio) return { error: `El enlace tiene que ser de un servicio de videollamada (${servicios.slice(0, 3).join(', ')}…).` };
+  return { enlace: u.toString(), servicio: u.hostname };
+}
+
+/** La cita como fichero de calendario (.ics), para añadirla a cualquier calendario. `con`: con quién es, según quién la descarga. Si la gestora puso el enlace de la videollamada, va dentro. */
 export function citaIcs(h: Hilo, a: Pick<AgendaGestor, 'nombre' | 'zona'>, con: string = a.nombre): string {
   const c = h.cita!;
   const ics = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -180,7 +203,8 @@ export function citaIcs(h: Hilo, a: Pick<AgendaGestor, 'nombre' | 'zona'>, con: 
     `DTSTART:${ics(aUtc(c.inicio, a.zona))}`,
     `DTEND:${ics(aUtc(c.fin, a.zona))}`,
     `SUMMARY:${escapar(`Cita con ${con} (${MODOS[c.modo]})`)}`,
-    `DESCRIPTION:${escapar(`Tema: ${c.tema}`)}`,
+    `DESCRIPTION:${escapar(`Tema: ${c.tema}${c.enlace ? `\nVideollamada: ${c.enlace}` : ''}`)}`,
+    ...(c.enlace ? [`LOCATION:${escapar(c.enlace)}`, `URL:${c.enlace}`] : []),
     'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');
 }

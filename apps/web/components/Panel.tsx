@@ -152,10 +152,15 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
   const entidades = await datosPanel<{ total: string; entidades: Obj[]; repetidos: Obj[] }>(cliente, 'todas_mis_entidades');
   // El acta de su última reunión con la gestora (decisión 76): la misma hoja que ve ella.
   const reunion = porSuCuenta ? null : (await datosPanel<{ acta: Obj | null }>(cliente, 'acta_reunion'))?.acta ?? null;
+  // Su próxima cita con la gestora (decisión 81): cuándo, cómo y, si ella lo ha puesto, el enlace para entrar.
+  const hoy = new Date().toISOString().slice(0, 10);
+  const hilos = gestora ? (await datosPanel<{ hilos: { hilo: string; cita?: { inicio: string; cuando: string; modo: string; estado: string; enlace?: string } }[] }>(cliente, 'mensajes_gestor'))?.hilos ?? [] : [];
+  const proxima = hilos.filter((h) => h.cita && h.cita.estado !== 'el gestor propone otra hora' && h.cita.inicio.slice(0, 10) >= hoy).sort((a, b) => a.cita!.inicio.localeCompare(b.cita!.inicio))[0];
+  const cita = proxima?.cita ? { hilo: proxima.hilo, cuando: proxima.cita.cuando, modo: proxima.cita.modo, confirmada: proxima.cita.estado === 'confirmada', ...(proxima.cita.enlace ? { enlace: proxima.cita.enlace } : {}) } : null;
   return (
     <>
     <TuCartera
-      capsulas={capsulas} productos={productos} movimientos={movimientos} gestora={gestora} porSuCuenta={porSuCuenta}
+      capsulas={capsulas} productos={productos} movimientos={movimientos} gestora={gestora} porSuCuenta={porSuCuenta} cita={cita}
       carteras={resumen.carteras.map((c) => ({ id: c.id, nombre: c.nombre, servicio: SERVICIO[c.servicio], valor: c.valor, ...(c.rentabilidadAnioPct ? { rentabilidadAnioPct: c.rentabilidadAnioPct } : {}) }))}
       fuente={`${k.fuente} · datos a ${fecha(k.fechaDatos)}`}
       informe={k.fechaDatos ? (!varias && k.aportadoNeto

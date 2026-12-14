@@ -25,9 +25,11 @@ const verFicha = (p: Producto) => window.dispatchEvent(new CustomEvent('faro:pre
  * «Tu cartera», a la derecha del chat (debajo, en el móvil). Las cifras llegan ya calculadas por las herramientas del motor;
  * aquí solo se ordenan y se pintan. Sin etiquetas del comité: si importa, lo dice Faro en el chat.
  */
-export function TuCartera({ capsulas, productos, movimientos, carteras, gestora, porSuCuenta, fuente, informe }: {
+export function TuCartera({ capsulas, productos, movimientos, carteras, gestora, porSuCuenta, fuente, informe, cita }: {
   capsulas: Capsula[]; productos: Producto[]; movimientos: Mov[]; carteras: CarteraResumen[];
   gestora: string | null; porSuCuenta: boolean; fuente: string;
+  /** Su próxima cita con la gestora, si la hay: con el enlace de la videollamada cuando ella lo ha puesto. */
+  cita?: { hilo: string; cuando: string; modo: string; confirmada: boolean; enlace?: string } | null;
   /** El informe en PDF que se puede descargar: qué periodo cubre. */
   informe: { titulo: string; detalle: string } | null;
 }) {
@@ -139,6 +141,21 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
             <button className="boton oscuro" onClick={() => window.dispatchEvent(new CustomEvent('faro:preguntar', { detail: { texto: 'Quiero una cita con mi gestora', plantilla: 'cita' } }))}>Pedir cita</button>
             <button className="boton" onClick={() => escribir('Quiero decirle a mi gestora que ')}>Escribirle</button>
           </div>
+          {cita && (
+            <div className="proxima-cita" data-confirmada={cita.confirmada}>
+              <span>
+                <b>{cita.confirmada ? 'Tu próxima cita' : 'Has pedido cita'}</b>: {cita.cuando.replace(/^el /, '')}, {cita.modo}.
+                {!cita.confirmada && <small> Falta que {gestora.split(' ')[0]} la confirme.</small>}
+                {cita.confirmada && cita.modo === 'por videollamada' && !cita.enlace && <small> {gestora.split(' ')[0]} te pasará el enlace.</small>}
+              </span>
+              {cita.confirmada && (
+                <span className="botones-cita">
+                  {cita.enlace && <a className="boton oscuro" href={cita.enlace} target="_blank" rel="noopener noreferrer">Entrar en la videollamada</a>}
+                  <a className="boton" href={`/api/cita?hilo=${encodeURIComponent(cita.hilo)}`} download>Al calendario</a>
+                </span>
+              )}
+            </div>
+          )}
         </section>
       ) : porSuCuenta && (
         <section className="tarjeta gestora">

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { esquemaOperacion, simular } from './simulacion';
 import { evaluarIdoneidad } from './idoneidad';
+import { cuandoTexto, MODOS } from './agenda';
 import { definir } from './tipos';
 
 /**
@@ -83,6 +84,8 @@ export const mensajesGestor = definir({
         hilos: hilos.map((h) => ({
           hilo: h.id, tipo: h.tipo, cartera: h.cartera, estado: ESTADO[h.estado], enviado: h.creado.slice(0, 10),
           mensajes: h.mensajes.map((m) => ({ de: m.de, fecha: m.cuando.slice(0, 10), texto: m.texto, ...(m.evidencia ? { extracto: m.evidencia.fichero, filas: m.evidencia.filas } : {}) })),
+          // Una cita: cuándo, cómo y, si el gestor lo ha puesto, el enlace de la videollamada (decisión 81).
+          ...(h.cita ? { cita: { inicio: h.cita.inicio, cuando: cuandoTexto(h.cita.inicio), modo: MODOS[h.cita.modo], tema: h.cita.tema, estado: h.cita.estado === 'pedida' ? 'por confirmar' : h.cita.estado === 'confirmada' ? 'confirmada' : 'el gestor propone otra hora', ...(h.cita.enlace ? { enlace: h.cita.enlace } : {}) } } : {}),
         })),
       },
       cifras: [],

@@ -19,7 +19,7 @@ interface Paso { id: string; nombre: string; ok?: boolean; mensaje?: string }
 interface Palabra { id: string; termino: string; definicion: string; forma: string; conCifra: boolean }
 interface Traza { llamadas: { nombre: string; ok: boolean }[]; reescrituras: number; bloqueada: boolean; auditadas: number; ms: number; modelo: string; via?: string; enrutador?: string | null }
 /** Respuesta del gestor que llega sola al chat: palabras suyas, tal cual, sin pasar por el modelo. */
-interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string }
+interface AvisoGestor { id: string; hilo: string; de: 'gestor' | 'faro'; quien: string; texto: string; cuando: string; sobre: string; original: string; calendario?: string; videollamada?: string }
 interface Turno {
   aviso?: AvisoGestor;
   /** Faro ha abierto la conversación sin que el cliente preguntara («Mientras no mirabas»). */
@@ -392,7 +392,13 @@ function Aviso({ a }: { a: AvisoGestor }) {
       </div>
       {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--acento)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
       <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
-      {a.calendario && <a className="boton" href={a.calendario} download style={{ alignSelf: 'flex-start' }}>Añadir a mi calendario</a>}
+      {(a.calendario || a.videollamada) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {a.videollamada && <a className="boton oscuro" href={a.videollamada} target="_blank" rel="noopener noreferrer">Entrar en la videollamada</a>}
+          {a.calendario && <a className="boton" href={a.calendario} download>Añadir a mi calendario</a>}
+          {a.videollamada && <span className="mono" style={{ fontSize: 11, color: 'var(--gris)' }}>{new URL(a.videollamada).hostname}</span>}
+        </div>
+      )}
       <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual.{a.sobre ? '' : ' Se lo ha escrito a sus clientes.'} Puedes preguntarme lo que quieras sobre ello.</p>
     </div>
   );

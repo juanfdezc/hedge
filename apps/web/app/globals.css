@@ -1156,3 +1156,14 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .aviso-enviado-antes { display: flex; flex-direction: column; gap: 8px; border-radius: 22px; padding: 16px 20px; }
 .aviso-enviado-antes .mono { font-size: 10.5px; letter-spacing: 0.06em; color: var(--gris); }
 .aviso-enviado-antes p { margin: 0; font-size: 15px; line-height: 1.55; }
+
+/* El enlace de la videollamada de una cita (decisión 81): lo pega la gestora al confirmar; el cliente lo ve como botón. */
+.enlace-cita { display: flex; flex-direction: column; gap: 4px; }
+.enlace-cita input { font: inherit; font-size: 13.5px; min-height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--linea); background: #fff; width: 100%; }
+.enlace-cita input:invalid:not(:placeholder-shown) { border-color: var(--rojo); }
+.enlace-cita small { font-size: 12px; color: var(--gris); }
+.gestora > .proxima-cita { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--fondo); font-size: 14px; line-height: 1.45; }
+.proxima-cita[data-confirmada='true'] { background: var(--acento-claro); }
+.proxima-cita small { color: var(--gris); font-size: 13px; }
+.proxima-cita .botones-cita { display: flex; flex-wrap: wrap; gap: 8px; }
+.gestora .proxima-cita .boton { flex: 1 1 0; min-width: 140px; }

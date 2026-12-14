@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import Decimal from 'decimal.js';
-import { type Cifra, compromisosDelCliente, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, soloDeLaEntidad, vigilar } from 'faro/herramientas';
+import { type Cifra, compromisosDelCliente, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, soloDeLaEntidad, vigilar, SERVICIOS_VIDEOLLAMADA } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -392,6 +392,7 @@ function TusCitas({ hilos }: { hilos: Hilo[] }) {
             {c.estado === 'confirmada' && (
               <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <PedirAFaro texto={`Prepárame la reunión con ${nombre}`} plantilla={`reunion:${h.cliente}`}>Prepárame la reunión</PedirAFaro>
+                {c.enlace && <a className="boton oscuro" href={c.enlace} target="_blank" rel="noopener noreferrer">Entrar</a>}
                 <a className="boton" href={`/api/cita?hilo=${encodeURIComponent(h.id)}`} download>Al calendario</a>
               </span>
             )}
@@ -504,6 +505,17 @@ function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: string 
               </span>
             )}
             <textarea key={h.borrador?.cuando ?? 'vacio'} defaultValue={h.borrador?.texto} id={`resp-${h.id}`} name="texto" maxLength={1200} rows={h.borrador ? 4 : 2} placeholder={h.cita?.estado === 'pedida' ? `Confirma sin escribir nada, o escribe la hora que propones a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}` : `Contesta a ${cu?.nombre.split(' ')[0] ?? 'tu cliente'}: le llegará a su chat con Hedge`} style={{ borderRadius: 18, border: '1px solid var(--linea)', padding: '12px 16px', fontFamily: 'inherit', fontSize: 14, resize: 'vertical' }} />
+            {h.cita?.estado === 'pedida' && h.cita.modo === 'videollamada' && (
+              <div className="enlace-cita">
+                <input
+                  type="url" name="enlace" maxLength={300} aria-label="Enlace de la videollamada (opcional)"
+                  placeholder="Pega el enlace de la videollamada (Meet, Teams, Zoom…)"
+                  pattern={`https://([a-zA-Z0-9\\-]+\\.)*(${SERVICIOS_VIDEOLLAMADA.map((x) => x.replace(/\./g, '\\.')).join('|')})/.*`}
+                  title="Tiene que ser un enlace https de Meet, Teams, Zoom, Webex o Whereby"
+                />
+                <small>{cu?.nombre.split(' ')[0] ?? 'Tu cliente'} lo verá como un botón para entrar, en su chat y en su calendario.</small>
+              </div>
+            )}
             {h.cita?.estado !== 'pedida' && (
               <div className="compromiso-hilo">
                 <input name="compromiso" maxLength={200} placeholder={`Si te comprometes a algo, escríbelo (lo leerá ${cu?.nombre.split(' ')[0] ?? 'tu cliente'} y Hedge lo vigila)`} aria-label="Compromiso (opcional)" />
@@ -514,7 +526,7 @@ function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: string 
               {h.cita?.estado === 'pedida' ? (
                 <>
                   <button className="boton primario" formAction={confirmarCita}>Confirmar la cita</button>
-                  <button className="boton" formAction={otraHora}>Proponer otra hora</button>
+                  <button className="boton" formAction={otraHora} formNoValidate>Proponer otra hora</button>
                 </>
               ) : <button className="boton primario">Responder</button>}
               {h.estado === 'nuevo' && <button className="boton" formAction={marcarVisto} style={{ color: 'var(--gris)' }}>Marcar como leído</button>}
