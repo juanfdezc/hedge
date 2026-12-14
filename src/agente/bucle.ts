@@ -319,6 +319,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   const modelo = op.modelo ?? modeloChat();
   const esfuerzo = op.esfuerzo ?? esfuerzoChat();
   conv.evidencias.turno = conv.evidencias.cifras.length;
+  conv.evidencias.turnoLlamadas = conv.evidencias.llamadas?.length ?? 0;
   const emitir = op.alEvento ?? (() => {});
   const tools: BetaTool[] = p.herramientas.map((h) => ({
     name: h.nombre, description: h.descripcion, input_schema: esquemaEstricto(h.esquema) as BetaTool['input_schema'], strict: true, eager_input_streaming: true,

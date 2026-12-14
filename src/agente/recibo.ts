@@ -116,6 +116,9 @@ export async function hacerRecibo(a: {
     const sitio = i === undefined ? null : enLlamada(i);
     if (sitio) referencias[m[1]!] = { llamada: sitio.k, puesto: sitio.puesto };
   }
+  // Todas las consultas de este turno, citen o no una cifra: el texto también sale de ellas (una nota, un nombre, una lista
+  // de clientes). Quien repite la cuenta las repite todas, y quien decide si la respuesta se puede compartir las ve todas.
+  if (a.ev.turnoLlamadas !== undefined) for (let k = a.ev.turnoLlamadas; k < llamadas.length; k++) if (!usadas.includes(k)) usadas.push(k);
   usadas.sort((x, y) => x - y);
   const nueva = (k: number) => usadas.indexOf(k);
   for (const c of cifras) c.llamada = nueva(c.llamada);

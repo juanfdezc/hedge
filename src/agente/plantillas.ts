@@ -1969,6 +1969,7 @@ async function turnoFijo(
   const t0 = Date.now();
   const emitir = op.alEvento ?? (() => {});
   conv.evidencias.turno = conv.evidencias.cifras.length;
+  conv.evidencias.turnoLlamadas = conv.evidencias.llamadas?.length ?? 0;
   conv.mensajes.push({ role: 'user', content: t.pregunta });
   if (!t.apertura) conv.evidencias.usuario.push(t.pregunta);
   const traza: Respuesta['traza'] = {

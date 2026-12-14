@@ -54,6 +54,20 @@ const SOLO_GESTORA: Record<string, string> = {
   todas_mis_entidades: 'lo que tiene en otra entidad',
 };
 
+/** ¿Aparece ese nombre (o alias) en el texto, como palabra entera y sin mirar mayúsculas ni tildes? */
+function nombra(texto: string, nombre: string | undefined): boolean {
+  const plano = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const n = nombre ? plano(nombre).replace(/[.\s]+$/, '').trim() : '';
+  if (n.length < 3) return false;
+  const t = plano(texto);
+  for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) {
+    const antes = t[i - 1] ?? ' ';
+    const despues = t[i + n.length] ?? ' ';
+    if (!/[\p{L}\p{N}-]/u.test(antes) && !/[\p{L}\p{N}-]/u.test(despues)) return true;
+  }
+  return false;
+}
+
 const no = (mensaje: string): never => {
   throw new ErrorHerramienta('no_permitida', mensaje);
 };
@@ -74,6 +88,10 @@ export async function prepararCompartir(datos: Datos, a: ParaCompartir): Promise
   if (!entera) no('No encuentro a ese cliente.');
   const ficha = soloDeLaEntidad(entera!);
   const nombre = a.nombre?.(cliente) ?? cliente;
+  // El texto no puede nombrar a otro cliente suyo, aunque todas las consultas sean de este: lo que el modelo recuerda de
+  // una pregunta anterior («como el Cliente B, que también tiene Repsol») no pasa por ninguna consulta de esta respuesta.
+  const otro = a.clientes.filter((c) => c !== cliente).find((c) => nombra(r.texto, c) || nombra(r.texto, a.nombre?.(c)));
+  if (otro) no(`Esa respuesta nombra a otro cliente (${a.nombre?.(otro) ?? otro}): compartirla enseñaría algo suyo a ${nombre}.`);
   // 2 y 3. Cada consulta, repetida como el cliente y por su guardián; cada cifra citada, igual.
   const controles = await a.controles?.(cliente);
   const ctx = { datos, cliente, soloDeLaEntidad: true, ...(r.hoy ? { hoy: r.hoy } : {}), ...(controles ? { controles } : {}) };

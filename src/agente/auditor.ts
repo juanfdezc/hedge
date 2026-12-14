@@ -160,6 +160,8 @@ export interface Evidencias {
   gestor?: string[];
   /** Dónde empiezan las cifras de este turno: entre dos que encajan, gana la de esta respuesta sobre una de antes. */
   turno?: number;
+  /** Dónde empiezan las consultas de este turno (en `llamadas`): el recibo las lleva todas, citen o no una cifra. */
+  turnoLlamadas?: number;
   /** Los nombres con los que el modelo cita las cifras (referencias.ts). */
   refs?: Referencias;
   /** Cada consulta al motor de la conversación, con las cifras que apuntó: el recibo de una respuesta sale de aquí (recibo.ts). */
@@ -421,7 +423,10 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
     }
     // Si varias cifras encajan al redondear («1,9 %» con 1,9 y con 1,91), la que vale exactamente eso: es la que se cita.
     const cifra = op.estricto && n.unidad === null ? undefined : elegirCifra(n, ev, citadas);
-    if (cifra) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
+    // Un recuento («te esperan 3 clientes») no es una cifra que solo redondea igual (un 3,2 % de una respuesta anterior): se
+    // citaría una fuente que no es la suya. Si vale exactamente eso, sí es la cifra.
+    const recuento = n.unidad === null && n.decimales === 0 && n.valor.abs().lte(12);
+    if (cifra && !(recuento && !new Decimal(cifra.valor).abs().eq(n.valor.abs()))) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
     if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
     if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
@@ -431,7 +436,7 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
       if (d) return { ...n, origen: { tipo: 'dato', herramienta: d.herramienta } };
     }
     // Recuentos pequeños sin unidad ("tus 3 carteras", "5 productos").
-    if (n.unidad === null && n.decimales === 0 && n.valor.abs().lte(12)) return { ...n, origen: { tipo: 'dato', herramienta: 'recuento' } };
+    if (recuento) return { ...n, origen: { tipo: 'dato', herramienta: 'recuento' } };
     return { ...n, origen: null };
   });
   // Las puestas por referencia, con su sitio: así el orden de las cifras es el del texto.

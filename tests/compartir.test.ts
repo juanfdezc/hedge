@@ -1,6 +1,6 @@
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { compartirConCliente, type Llamar, MODELO, nuevaConversacion, prepararCompartir, type Recibo, RegistroCumplimiento, responderGestor } from '../src/agente';
+import { compartirConCliente, type Llamar, MODELO, nuevaConversacion, prepararCompartir, type Recibo, RegistroCumplimiento, responderGestor, responderPlantillaGestor } from '../src/agente';
 import { DatosLocales, ejecutarHerramienta } from '../src/herramientas';
 
 /**
@@ -163,5 +163,75 @@ describe('la gestora comparte una respuesta con su cliente', () => {
     expect(a).toMatchObject({ tipo: 'compartida', n: 2, quien: 'marta-r', cliente: 'lucia-m', nota: 'Para el lunes.' });
     expect(await reg.compartidas()).toHaveLength(1);
     expect(await reg.cadena()).toEqual({ ok: true, apuntes: 2 });
+  });
+});
+
+/**
+ * Hueco hallado el 14/12/2026: el recibo solo llevaba las consultas de las cifras citadas, así que lo que el texto sacaba de
+ * otra consulta (una lista de clientes, una nota de la gestora) no lo veía la barrera. Ahora lleva todas las del turno.
+ */
+describe('lo que no cita ninguna cifra también cuenta', () => {
+  it('«Tu semana», preguntada después de hablar de Lucía, no se comparte con ella: mira a todos sus clientes', async () => {
+    await ejecutarHerramienta('derivar_a_gestor', { motivo: 'pide_gestor', resumen: 'Quiero hablar contigo' }, { datos, cliente: 'lucia-m' });
+    await ejecutarHerramienta('derivar_a_gestor', { motivo: 'pide_gestor', resumen: 'Quiero hablar contigo' }, { datos, cliente: 'cliente-b' });
+    const conv = nuevaConversacion();
+    const op = { datos, gestor: 'marta-r', clientes: SUYOS, hoy: '2026-12-14' };
+    await responderGestor(conv, '¿Cómo va Lucía?', { ...op, llamar: guion(
+      { herramientas: [{ nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }] },
+      { texto: 'La cartera de lucia-m vale {lucia-m.resumen.lucia.valor}.' },
+    ) });
+    const semana = await responderPlantillaGestor(conv, 'semana', op);
+    expect(semana.texto).toMatch(/Te esperan 3 clientes/);
+    expect(semana.texto).toMatch(/pablo-r/);
+    // El «3» es un recuento: no es el 3,2 % de liquidez de Lucía, que salió en la respuesta anterior.
+    expect(semana.cifrasCitadas).toEqual([]);
+    // El recibo lleva la consulta de la semana, aunque no cite ninguna cifra suya…
+    expect(semana.recibo!.llamadas.map((l) => l.nombre)).toEqual(['mi_semana']);
+    // … así que no hay nada que compartir con nadie.
+    await expect(compartir(semana.recibo!)).rejects.toThrow(/no lleva cifras de un cliente|varios clientes o a toda tu cartera/);
+    expect(await datos.avisosCliente('lucia-m')).toEqual([]);
+  });
+
+  it('una consulta que mira a todos sus clientes para la respuesta entera, aunque las cifras citadas sean de una sola', async () => {
+    const recibo = await pregunta(
+      [{ nombre: 'mis_clientes', entrada: {} }, { nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }],
+      'De tus clientes, la que más se ha movido es lucia-m: su cartera vale {lucia-m.resumen.lucia.valor}.',
+    );
+    // Van en paralelo: quedan en el orden en que terminan.
+    expect(recibo.llamadas.map((l) => l.nombre).sort()).toEqual(['mis_clientes', 'resumen_cartera']);
+    await expect(compartir(recibo)).rejects.toThrow(/varios clientes o a toda tu cartera/);
+  });
+
+  it('las notas de la gestora no llegan en prosa: la consulta cuenta aunque no se cite ninguna cifra suya', async () => {
+    const recibo = await pregunta(
+      [{ nombre: 'memoria_cliente', entrada: { cliente: 'lucia-m' } }, { nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }],
+      'Tienes apuntado que lucia-m prefiere hablar por la tarde. Su cartera vale {lucia-m.resumen.lucia.valor}.',
+    );
+    expect(recibo.llamadas.map((l) => l.nombre).sort()).toEqual(['memoria_cliente', 'resumen_cartera']);
+    await expect(compartir(recibo)).rejects.toThrow(/solo ves tú \(tus notas y lo que le has prometido\)/);
+    expect(await datos.avisosCliente('lucia-m')).toEqual([]);
+  });
+
+  it('un texto que nombra a otro cliente no se comparte, aunque todas las consultas sean de este', async () => {
+    const consultas = [{ nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }];
+    const porAlias = await pregunta(consultas, 'La cartera de lucia-m vale {lucia-m.resumen.lucia.valor}. Como pablo-r, tiene casi todo en bolsa.');
+    await expect(compartir(porAlias)).rejects.toThrow(/nombra a otro cliente \(Pablo R\.\)/);
+    const porNombre = await pregunta(consultas, 'La cartera de lucia-m vale {lucia-m.resumen.lucia.valor}. Igual que a Pablo R., le pesa mucho la bolsa.');
+    await expect(compartir(porNombre)).rejects.toThrow(/nombra a otro cliente \(Pablo R\.\)/);
+    // Su propio nombre, y una palabra que solo se parece al de otro, no paran nada.
+    const suya = await pregunta(consultas, 'La cartera de Lucía M. (lucia-m) vale {lucia-m.resumen.lucia.valor}. Pablo Rodríguez no es cliente tuyo.');
+    await expect(compartir(suya)).resolves.toMatchObject({ cliente: 'lucia-m' });
+  });
+
+  it('las consultas de una pregunta anterior no entran en el recibo de esta', async () => {
+    const conv = nuevaConversacion();
+    const op = { datos, gestor: 'marta-r', clientes: SUYOS, hoy: '2026-12-14' };
+    await responderGestor(conv, '¿Quién tengo?', { ...op, llamar: guion({ herramientas: [{ nombre: 'mis_clientes', entrada: {} }] }, { texto: 'Tienes cuatro clientes.' }) });
+    const r = await responderGestor(conv, '¿Y cómo va Lucía?', { ...op, llamar: guion(
+      { herramientas: [{ nombre: 'resumen_cartera', entrada: { cliente: 'lucia-m' } }] },
+      { texto: 'La cartera de lucia-m vale {lucia-m.resumen.lucia.valor}.' },
+    ) });
+    expect(r.recibo!.llamadas.map((l) => l.nombre)).toEqual(['resumen_cartera']);
+    await expect(compartir(r.recibo!)).resolves.toMatchObject({ cliente: 'lucia-m' });
   });
 });

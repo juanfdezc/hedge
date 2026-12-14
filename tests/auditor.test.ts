@@ -182,3 +182,26 @@ describe('a qué cifra se atribuye un número', () => {
     expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'asesorada.central.hasta' }]);
   });
 });
+
+describe('un recuento no es una cifra que solo redondea igual', () => {
+  const con = (valor: string, unidad: string): Evidencias => ({
+    cifras: [{ id: 'resumen.peso.liquidez', etiqueta: 'Liquidez', valor, unidad, evidencia: [{ tipo: 'supuesto', texto: 'de prueba' }] } as Evidencias['cifras'][number]],
+    datos: [], usuario: [],
+  });
+
+  it('«te esperan 3 clientes» no cita un 3,2 % de una respuesta anterior', () => {
+    const a = auditar('Te esperan 3 clientes, por orden.', con('3.2', '%'));
+    expect(a.ok).toBe(true);
+    expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'dato', herramienta: 'recuento' }]);
+  });
+
+  it('si la cifra vale exactamente eso, sí es la cifra', () => {
+    const a = auditar('Tiene 3 carteras.', con('3', 'n'));
+    expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'resumen.peso.liquidez' }]);
+  });
+
+  it('con su unidad, el redondeo sigue valiendo: «un 3 %» es el 3,2 %', () => {
+    const a = auditar('La liquidez es un 3 % de la cartera.', con('3.2', '%'));
+    expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'resumen.peso.liquidez' }]);
+  });
+});
