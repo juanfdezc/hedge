@@ -20,16 +20,16 @@ describe('respuesta con sello', () => {
     expect(cifras.some((c) => c.valor === '161.61')).toBe(true);
     expect(cifras.flatMap((c) => c.fuentes).join(' ')).toMatch(/Tu extracto del banco|Lo que dice la ley/);
     const sellos = new Sellos();
-    const s = sellos.crear({ cliente: 'lucia-m', nombre: 'Lucía M.', pregunta: '¿Qué tengo que declarar en la Renta?', recibo: r.recibo!, cifras });
+    const s = await sellos.crear({ cliente: 'lucia-m', nombre: 'Lucía M.', pregunta: '¿Qué tengo que declarar en la Renta?', recibo: r.recibo!, cifras });
     expect(s.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    const visto = sellos.ver(s.id);
+    const visto = await sellos.ver(s.id);
     expect(visto.estado).toBe('vigente');
     if (visto.estado !== 'vigente') return;
     // Quien lo abre repite la cuenta con el recibo del sello, sin sesión.
     const c = await comprobarRecibo(visto.sello.recibo, datos, rehacerFija(datos));
     expect(c).toMatchObject({ ok: true, integro: true, texto: 'igual' });
     // Un sello por respuesta: compartirla otra vez da el mismo enlace.
-    expect(sellos.crear({ cliente: 'lucia-m', nombre: 'Lucía M.', pregunta: null, recibo: r.recibo!, cifras }).id).toBe(s.id);
+    expect((await sellos.crear({ cliente: 'lucia-m', nombre: 'Lucía M.', pregunta: null, recibo: r.recibo!, cifras })).id).toBe(s.id);
   });
 
   it('un sello tocado deja de cuadrar', async () => {
@@ -51,20 +51,20 @@ describe('respuesta con sello', () => {
     const cifras = (await cifrasSelladas(r.recibo!, datos))!;
     let ahora = new Date('2026-12-13T10:00:00Z');
     const sellos = new Sellos(null, () => ahora);
-    const s = sellos.crear({ cliente: 'lucia-m', nombre: 'Lucía M.', pregunta: null, recibo: r.recibo!, cifras });
+    const s = await sellos.crear({ cliente: 'lucia-m', nombre: 'Lucía M.', pregunta: null, recibo: r.recibo!, cifras });
     expect(s.caduca).toBe('2027-01-12T10:00:00.000Z');
-    expect(sellos.ver('no-es-un-codigo')).toEqual({ estado: 'no_existe' });
-    expect(sellos.ver('A'.repeat(22))).toEqual({ estado: 'no_existe' });
-    expect(sellos.retirar('pablo-r', s.id)).toBe(false);
-    expect(sellos.ver(s.id).estado).toBe('vigente');
-    expect(sellos.de('lucia-m').map((x) => x.id)).toEqual([s.id]);
+    expect(await sellos.ver('no-es-un-codigo')).toEqual({ estado: 'no_existe' });
+    expect(await sellos.ver('A'.repeat(22))).toEqual({ estado: 'no_existe' });
+    expect(await sellos.retirar('pablo-r', s.id)).toBe(false);
+    expect((await sellos.ver(s.id)).estado).toBe('vigente');
+    expect((await sellos.de('lucia-m')).map((x) => x.id)).toEqual([s.id]);
     ahora = new Date('2027-01-12T10:00:01Z');
-    expect(sellos.ver(s.id)).toEqual({ estado: 'caducado' });
-    expect(sellos.de('lucia-m')).toEqual([]);
+    expect(await sellos.ver(s.id)).toEqual({ estado: 'caducado' });
+    expect(await sellos.de('lucia-m')).toEqual([]);
     ahora = new Date('2026-12-14T10:00:00Z');
-    expect(sellos.retirar('lucia-m', s.id)).toBe(true);
+    expect(await sellos.retirar('lucia-m', s.id)).toBe(true);
     // Retirado no enseña nada de la respuesta.
-    expect(sellos.ver(s.id)).toEqual({ estado: 'retirado' });
+    expect(await sellos.ver(s.id)).toEqual({ estado: 'retirado' });
   });
 
   it('si los datos han cambiado desde la respuesta, no se sella', async () => {

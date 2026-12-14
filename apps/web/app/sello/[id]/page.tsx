@@ -31,7 +31,7 @@ function Fuera({ titulo, texto }: { titulo: string; texto: string }) {
  */
 export default async function PaginaSello({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const e = sellos().ver(id);
+  const e = await sellos().ver(id);
   if (e.estado !== 'vigente') {
     if (e.estado === 'retirado') return <Fuera titulo="Esta respuesta ya no está compartida" texto="Quien la compartió la ha retirado. Si la necesitas, pídele que la comparta otra vez." />;
     if (e.estado === 'caducado') return <Fuera titulo="Este enlace ha caducado" texto="Los enlaces duran 30 días. Pídele a quien te lo mandó que comparta la respuesta otra vez." />;

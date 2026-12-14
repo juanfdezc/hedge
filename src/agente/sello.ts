@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
 import type { Cifra, Datos } from '../herramientas';
 import { ejecutarHerramienta, FuentesCliente } from '../herramientas';
 import { CON_EFECTOS, type Recibo } from './recibo';
@@ -78,61 +77,69 @@ export async function cifrasSelladas(r: Recibo, datos: Datos): Promise<CifraSell
   return salida;
 }
 
-/** Los sellos de una instalación: en el proceso y, si se le da una ruta, en un fichero (fuera de git). */
+const FORMA: FormaFichero<Sello> = {
+  leer: (j) => (j as { sellos: Sello[] }).sellos,
+  escribir: (sellos) => ({ version: 1, sellos }),
+  clave: (s) => s.id,
+};
+
+/**
+ * Los sellos, sobre un cajón (src/almacen) con el código del enlace como clave: en memoria, en un fichero (fuera de git) o
+ * en Postgres. Quien abre un enlace no tiene sesión: se busca por su código, que es el secreto.
+ */
 export class Sellos {
-  private lista: Sello[];
+  private readonly cajon: Cajon<Sello>;
 
-  constructor(private readonly ruta: string | null = null, private readonly ahora: () => Date = () => new Date()) {
-    this.lista = ruta && existsSync(ruta) ? (JSON.parse(readFileSync(ruta, 'utf8')) as { sellos: Sello[] }).sellos : [];
-  }
-
-  private guardar() {
-    if (!this.ruta) return;
-    mkdirSync(dirname(this.ruta), { recursive: true });
-    writeFileSync(this.ruta, `${JSON.stringify({ version: 1, sellos: this.lista }, null, 2)}\n`);
+  /** Una ruta: en ese fichero. Null: solo en memoria. O el cajón donde guardarlos. */
+  constructor(donde: string | null | Cajon<Sello> = null, private readonly ahora: () => Date = () => new Date()) {
+    this.cajon = donde === null ? cajonEnMemoria() : typeof donde === 'string' ? cajonEnFichero(donde, FORMA) : donde;
   }
 
   private vigente(s: Sello) {
     return !s.retirado && s.caduca > this.ahora().toISOString();
   }
 
-  /** Crea el sello de una respuesta. Si ya hay uno vigente de la misma respuesta, devuelve ese (un enlace por respuesta). */
-  crear(a: { cliente: string; nombre: string; pregunta: string | null; recibo: Recibo; cifras: CifraSellada[]; dias?: number }): Sello {
-    const ya = this.lista.find((s) => s.cliente === a.cliente && s.recibo.id === a.recibo.id && this.vigente(s));
-    if (ya) return structuredClone(ya);
-    const vivos = this.lista.filter((s) => s.cliente === a.cliente && this.vigente(s));
+  /**
+   * Crea el sello de una respuesta. Si ya hay uno vigente de la misma respuesta, devuelve ese (un enlace por respuesta).
+   * El tope por cliente se mira antes de crear: si dos peticiones del mismo cliente llegan a la vez, puede pasarse en uno.
+   */
+  async crear(a: { cliente: string; nombre: string; pregunta: string | null; recibo: Recibo; cifras: CifraSellada[]; dias?: number }): Promise<Sello> {
+    const vivos = (await this.cajon.todos()).filter((s) => s.cliente === a.cliente && this.vigente(s));
+    const ya = vivos.find((s) => s.recibo.id === a.recibo.id);
+    if (ya) return ya;
     if (vivos.length >= MAX_SELLOS_POR_CLIENTE) throw new Error(`Ya tienes ${MAX_SELLOS_POR_CLIENTE} respuestas compartidas: retira alguna antes de compartir otra.`);
     const creado = this.ahora();
     const sello: Sello = {
       id: randomBytes(16).toString('base64url'), cliente: a.cliente, nombre: a.nombre, pregunta: a.pregunta?.slice(0, 500) ?? null, recibo: a.recibo, cifras: a.cifras,
       creado: creado.toISOString(), caduca: new Date(creado.getTime() + (a.dias ?? DIAS_SELLO) * 864e5).toISOString(),
     };
-    this.lista.push(sello);
-    this.guardar();
-    return structuredClone(sello);
+    return (await this.cajon.cambiar(sello.id, () => sello))!;
   }
 
   /** Lo que ve quien abre el enlace. Un sello retirado o caducado no enseña nada de la respuesta. */
-  ver(id: string): EstadoSello {
-    const s = /^[A-Za-z0-9_-]{22}$/.test(id) ? this.lista.find((x) => x.id === id) : undefined;
+  async ver(id: string): Promise<EstadoSello> {
+    const s = /^[A-Za-z0-9_-]{22}$/.test(id) ? await this.cajon.leer(id) : null;
     if (!s) return { estado: 'no_existe' };
     if (s.retirado) return { estado: 'retirado' };
     if (s.caduca <= this.ahora().toISOString()) return { estado: 'caducado' };
-    return { estado: 'vigente', sello: structuredClone(s) };
+    return { estado: 'vigente', sello: s };
   }
 
   /** El cliente retira un sello suyo: el enlace deja de enseñar la respuesta al momento. */
-  retirar(cliente: string, id: string): boolean {
-    const s = this.lista.find((x) => x.id === id && x.cliente === cliente);
-    if (!s || s.retirado) return false;
-    s.retirado = this.ahora().toISOString();
-    this.guardar();
-    return true;
+  async retirar(cliente: string, id: string): Promise<boolean> {
+    if (!/^[A-Za-z0-9_-]{22}$/.test(id)) return false;
+    let hecho = false;
+    await this.cajon.cambiar(id, (s) => {
+      if (!s || s.cliente !== cliente || s.retirado) return s;
+      hecho = true;
+      return { ...s, retirado: this.ahora().toISOString() };
+    });
+    return hecho;
   }
 
   /** Los sellos vigentes de un cliente, del más nuevo al más viejo (sin el recibo: para listarlos). */
-  de(cliente: string): Pick<Sello, 'id' | 'pregunta' | 'creado' | 'caduca'>[] {
-    return this.lista.filter((s) => s.cliente === cliente && this.vigente(s)).sort((a, b) => b.creado.localeCompare(a.creado))
+  async de(cliente: string): Promise<Pick<Sello, 'id' | 'pregunta' | 'creado' | 'caduca'>[]> {
+    return (await this.cajon.todos()).filter((s) => s.cliente === cliente && this.vigente(s)).sort((a, b) => b.creado.localeCompare(a.creado))
       .map((s) => ({ id: s.id, pregunta: s.pregunta, creado: s.creado, caduca: s.caduca }));
   }
 }
