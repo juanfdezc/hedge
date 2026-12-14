@@ -88,7 +88,7 @@ describe('lo que el código no reconoce: fuente externa y modelo, comprobados', 
 
   it('OpenFIGI primero; el modelo para el resto; lo que nada confirma queda como propuesta', async () => {
     const aprendidas = new EmpresasAprendidas();
-    const reconocedor = new ReconocedorEmpresas(TABLA, aprendidas);
+    const reconocedor = await ReconocedorEmpresas.con(TABLA, aprendidas);
     const r = await reconocerConAyuda(['Repsol, S.A.', 'Golar LNG', 'Alibaba Group', 'BBVA Bancomer', 'Entidad Financiera', 'Inventada Corp'], {
       reconocedor, aprendidas, tabla: TABLA.empresas, fuente: figi, proponer: modelo,
     });
@@ -101,22 +101,26 @@ describe('lo que el código no reconoce: fuente externa y modelo, comprobados', 
     // Al modelo solo le llegan los nombres que ni el código ni OpenFIGI reconocen.
     expect(llamadas.at(-1)).toEqual(['Alibaba Group', 'BBVA Bancomer', 'Entidad Financiera', 'Inventada Corp']);
     // Desde ahora, sin red ni modelo: lo verificado vale; lo propuesto, no, hasta que la gestora lo apruebe.
-    expect(reconocedor.reconocer('Golar LNG Ltd').via).toBe('aprendida');
-    expect(reconocedor.reconocer('BBVA Bancomer').via).toBe('nombre');
-    aprendidas.decidir(aprendidas.buscar('BBVA Bancomer')!.clave, 'aprobada');
-    expect(reconocedor.reconocer('BBVA Bancomer').empresa?.id).toBe('bbva');
-    expect(reconocedor.reconocer('BBVA Bancomer').como).toMatch(/aprobado por la gestora/);
+    // El reconocedor es una foto de lo aprendido cuando se armó: el de antes no sabe nada de esto; uno nuevo, sí.
+    expect(reconocedor.reconocer('Golar LNG Ltd').via).toBe('nombre');
+    const despues = await ReconocedorEmpresas.con(TABLA, aprendidas);
+    expect(despues.reconocer('Golar LNG Ltd').via).toBe('aprendida');
+    expect(despues.reconocer('BBVA Bancomer').via).toBe('nombre');
+    await aprendidas.decidir((await aprendidas.buscar('BBVA Bancomer'))!.clave, 'aprobada');
+    const aprobado = await ReconocedorEmpresas.con(TABLA, aprendidas);
+    expect(aprobado.reconocer('BBVA Bancomer').empresa?.id).toBe('bbva');
+    expect(aprobado.reconocer('BBVA Bancomer').como).toMatch(/aprobado por la gestora/);
   });
 
   it('sin fuente externa nada se da por comprobado: todo lo del modelo espera a la gestora', async () => {
     const aprendidas = new EmpresasAprendidas();
-    const r = await reconocerConAyuda(['Alibaba Group'], { reconocedor: new ReconocedorEmpresas(TABLA, aprendidas), aprendidas, tabla: TABLA.empresas, fuente: null, proponer: modelo });
+    const r = await reconocerConAyuda(['Alibaba Group'], { reconocedor: await ReconocedorEmpresas.con(TABLA, aprendidas), aprendidas, tabla: TABLA.empresas, fuente: null, proponer: modelo });
     expect([r.verificadas, r.propuestas]).toEqual([[], ['Alibaba Group']]);
   });
 
   it('sin modelo ni fuente, solo dice qué no reconoce', async () => {
     const aprendidas = new EmpresasAprendidas();
-    const r = await reconocerConAyuda(['Golar LNG', 'Repsol'], { reconocedor: new ReconocedorEmpresas(TABLA, aprendidas), aprendidas, tabla: TABLA.empresas });
+    const r = await reconocerConAyuda(['Golar LNG', 'Repsol'], { reconocedor: await ReconocedorEmpresas.con(TABLA, aprendidas), aprendidas, tabla: TABLA.empresas });
     expect(r).toEqual({ conocidas: 1, verificadas: [], propuestas: [], sinReconocer: ['Golar LNG'] });
   });
 });

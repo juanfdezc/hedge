@@ -410,7 +410,7 @@ async function LoQueViene() {
 
 async function Entiende() {
   const d = await datos();
-  const r = resumirDudas(d.dudas?.todas() ?? [], await glosarioDe(d));
+  const r = resumirDudas((await d.dudas?.todas()) ?? [], await glosarioDe(d));
   const tipos: [number, string, string][] = [
     [r.porTipo.que_es, 'preguntó qué significa una palabra', 'preguntaron qué significa una palabra'],
     [r.porTipo.toca, 'tocó una palabra subrayada', 'tocaron una palabra subrayada'],
@@ -628,7 +628,7 @@ function DecidirEmpresa({ e, estado, texto, oscuro }: { e: EmpresaAprendida; est
 async function Empresas() {
   const d = await datos();
   const tabla = (await d.empresas())?.empresas ?? [];
-  const todas = d.empresasAprendidas().todas();
+  const todas = await d.empresasAprendidas().todas();
   const nombreDe = (e: EmpresaAprendida) => (e.empresa ? tabla.find((x) => x.id === e.empresa)?.nombre ?? e.empresa : `${e.nueva?.nombre} (${e.nueva?.ticker}, ${e.nueva?.mercado})`);
   const propuestas = todas.filter((e) => e.estado === 'propuesta');
   const valen = todas.filter((e) => e.estado === 'verificada' || e.estado === 'aprobada');

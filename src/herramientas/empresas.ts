@@ -1,5 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
 
 /**
  * Qué empresa es cada nombre (decisión 68). Un mismo valor se escribe de muchas formas: «Acc BBVA», «BBVA SA», «Banco Bilbao
@@ -87,52 +86,47 @@ export interface EmpresaAprendida {
 
 const USABLE: EstadoEmpresa[] = ['verificada', 'aprobada'];
 
+const FORMA: FormaFichero<EmpresaAprendida> = {
+  leer: (j) => (j as { empresas: EmpresaAprendida[] }).empresas,
+  escribir: (empresas) => ({ version: 1, empresas }),
+  clave: (e) => e.clave,
+};
+
+/** Lo aprendido, sobre un cajón (src/almacen): una ruta, null (solo en memoria: tests y evals) o el cajón donde guardarlo. */
 export class EmpresasAprendidas {
-  private porClave = new Map<string, EmpresaAprendida>();
+  private readonly cajon: Cajon<EmpresaAprendida>;
 
-  /** `ruta` null: solo en memoria (tests y evals). */
-  constructor(private readonly ruta: string | null = null) {
-    if (ruta && existsSync(ruta)) for (const x of (JSON.parse(readFileSync(ruta, 'utf8')) as { empresas: EmpresaAprendida[] }).empresas) this.porClave.set(x.clave, x);
+  constructor(donde: string | null | Cajon<EmpresaAprendida> = null) {
+    this.cajon = donde === null ? cajonEnMemoria() : typeof donde === 'string' ? cajonEnFichero(donde, FORMA) : donde;
   }
 
-  todas(): EmpresaAprendida[] {
-    return [...this.porClave.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  async todas(): Promise<EmpresaAprendida[]> {
+    return (await this.cajon.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre));
   }
 
-  buscar(nombre: string): EmpresaAprendida | null {
-    return this.porClave.get(claveEmpresa(nombre)) ?? null;
+  buscar(nombre: string): Promise<EmpresaAprendida | null> {
+    return this.cajon.leer(claveEmpresa(nombre));
   }
 
   /** Lo que vale sin preguntar a nadie. */
-  usable(nombre: string): EmpresaAprendida | null {
-    const a = this.buscar(nombre);
+  async usable(nombre: string): Promise<EmpresaAprendida | null> {
+    const a = await this.buscar(nombre);
     return a && USABLE.includes(a.estado) ? a : null;
   }
 
+  /** Todo lo que vale sin preguntar a nadie: con esto se arma un reconocedor (`ReconocedorEmpresas.con`). */
+  async usables(): Promise<EmpresaAprendida[]> {
+    return (await this.todas()).filter((a) => USABLE.includes(a.estado));
+  }
+
   /** Apunta lo propuesto. Lo ya decidido por la gestora no se pisa. */
-  apuntar(a: Omit<EmpresaAprendida, 'clave' | 'primera'>, ahora = new Date().toISOString()): EmpresaAprendida {
+  async apuntar(a: Omit<EmpresaAprendida, 'clave' | 'primera'>, ahora = new Date().toISOString()): Promise<EmpresaAprendida> {
     const clave = claveEmpresa(a.nombre);
-    const ya = this.porClave.get(clave);
-    if (ya && (ya.estado === 'aprobada' || ya.estado === 'descartada')) return ya;
-    const x: EmpresaAprendida = { ...a, clave, primera: ya?.primera ?? ahora };
-    this.porClave.set(clave, x);
-    this.guardar();
-    return x;
+    return (await this.cajon.cambiar(clave, (ya) => (ya && (ya.estado === 'aprobada' || ya.estado === 'descartada') ? ya : { ...a, clave, primera: ya?.primera ?? ahora })))!;
   }
 
-  decidir(clave: string, estado: 'aprobada' | 'descartada', ahora = new Date().toISOString()): EmpresaAprendida | null {
-    const a = this.porClave.get(clave);
-    if (!a) return null;
-    const d = { ...a, estado, decidida: ahora };
-    this.porClave.set(clave, d);
-    this.guardar();
-    return d;
-  }
-
-  private guardar(): void {
-    if (!this.ruta) return;
-    mkdirSync(dirname(this.ruta), { recursive: true });
-    writeFileSync(this.ruta, `${JSON.stringify({ version: 1, empresas: this.todas() }, null, 2)}\n`);
+  decidir(clave: string, estado: 'aprobada' | 'descartada', ahora = new Date().toISOString()): Promise<EmpresaAprendida | null> {
+    return this.cajon.cambiar(clave, (a) => (a ? { ...a, estado, decidida: ahora } : null));
   }
 }
 
@@ -154,7 +148,16 @@ export class ReconocedorEmpresas {
   /** Claves que la tabla da a dos empresas distintas: no se usan. */
   readonly ambiguas: string[] = [];
 
-  constructor(private readonly catalogo: CatalogoEmpresas | null, private readonly aprendidas: EmpresasAprendidas | null = null) {
+  /** Lo aprendido que vale (verificado o aprobado), por su clave: una foto de cuando se armó el reconocedor. */
+  private aprendidas = new Map<string, EmpresaAprendida>();
+
+  /** El reconocedor con lo aprendido hasta ahora. Lo que se aprenda después pide armar otro. */
+  static async con(catalogo: CatalogoEmpresas | null, aprendidas: EmpresasAprendidas | null = null): Promise<ReconocedorEmpresas> {
+    return new ReconocedorEmpresas(catalogo, (await aprendidas?.usables()) ?? []);
+  }
+
+  constructor(private readonly catalogo: CatalogoEmpresas | null, usables: EmpresaAprendida[] = []) {
+    for (const a of usables) if (USABLE.includes(a.estado)) this.aprendidas.set(a.clave, a);
     for (const e of catalogo?.empresas ?? []) {
       this.porId.set(e.id, e);
       for (const i of e.isins) this.porIsin.set(i, e);
@@ -194,7 +197,7 @@ export class ReconocedorEmpresas {
     }
     const t = this.deLaTabla(nombre);
     if (t) return { empresa: t, clave: t.id, via: 'tabla', como: `por la tabla de empresas (${t.fuente.texto})` };
-    const a = this.aprendidas?.usable(nombre);
+    const a = this.aprendidas.get(claveEmpresa(nombre));
     if (a) {
       const e = a.empresa ? this.porId.get(a.empresa) ?? null : null;
       const clave = e?.id ?? (a.nueva ? idEmpresa(a.nueva.nombre) : a.clave.replace(/\s+/g, '_'));

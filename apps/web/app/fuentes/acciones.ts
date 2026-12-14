@@ -90,6 +90,6 @@ export async function decidirEmpresa(formulario: FormData): Promise<void> {
   const clave = formulario.get('clave');
   const estado = formulario.get('estado');
   if (typeof clave !== 'string' || clave.length > 200 || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
-  (await datos()).empresasAprendidas().decidir(clave, estado);
+  await (await datos()).empresasAprendidas().decidir(clave, estado);
   revalidatePath('/fuentes');
 }

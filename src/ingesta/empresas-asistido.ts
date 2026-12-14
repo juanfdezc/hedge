@@ -71,12 +71,12 @@ export async function reconocerConAyuda(
   const pendientes: string[] = [];
   for (const nombre of [...new Set(nombres.map((n) => n.trim()).filter(Boolean))]) {
     if (op.reconocedor.reconocer(nombre).via !== 'nombre') { res.conocidas++; continue; }
-    if (op.aprendidas.buscar(nombre)) { res.propuestas.push(nombre); continue; }
+    if (await op.aprendidas.buscar(nombre)) { res.propuestas.push(nombre); continue; }
     // 1. La fuente externa, por el nombre.
     const c = op.fuente ? unoSolo((await op.fuente.buscar(nombre).catch(() => [])).filter((x) => seParecen(x.nombre, nombre))) : null;
     if (c) {
       const e = porFigi(c.figi);
-      op.aprendidas.apuntar({
+      await op.aprendidas.apuntar({
         nombre, estado: 'verificada', propuso: op.fuente!.nombre,
         ...(e ? { empresa: e.id } : { nueva: { nombre, ticker: c.ticker, mercado: c.mercado, figi: c.figi, oficial: c.nombre } }),
         porque: `${op.fuente!.nombre} lo da como ${c.nombre} (${c.ticker}, ${c.mercado})`,
@@ -111,7 +111,7 @@ export async function reconocerConAyuda(
       nueva = { ...p.nueva, ...(c ? { figi: c.figi, oficial: c.nombre } : {}) };
       porque = c ? `${modelo} lo da como ${p.nueva.nombre} (${p.nueva.ticker}, ${p.nueva.mercado}), y ${op.fuente!.nombre} lo confirma: ${c.nombre}` : `${modelo} lo da como ${p.nueva.nombre} (${p.nueva.ticker}, ${p.nueva.mercado}); sin confirmar`;
     }
-    op.aprendidas.apuntar({ nombre, estado: verificada ? 'verificada' : 'propuesta', propuso: verificada ? `${modelo}, comprobado con ${op.fuente!.nombre}` : modelo, ...(e ? { empresa: e.id } : { nueva }), porque });
+    await op.aprendidas.apuntar({ nombre, estado: verificada ? 'verificada' : 'propuesta', propuso: verificada ? `${modelo}, comprobado con ${op.fuente!.nombre}` : modelo, ...(e ? { empresa: e.id } : { nueva }), porque });
     (verificada ? res.verificadas : res.propuestas).push(nombre);
   }
   return res;

@@ -19,6 +19,6 @@ export async function POST(req: Request) {
   const ultima = conv?.ultima;
   // Ya la ha visto: si luego dice «no lo entiendo», Hedge no se la vuelve a dar igual.
   if (conv && !conv.explicadas?.includes(termino)) conv.explicadas = [...(conv.explicadas ?? []), termino];
-  d.dudas?.apuntar({ cliente: s.usuario, tipo: 'toca', terminos: [termino], ...(ultima ? { tras: ultima } : {}) });
+  await d.dudas?.apuntar({ cliente: s.usuario, tipo: 'toca', terminos: [termino], ...(ultima ? { tras: ultima } : {}) });
   return new Response(null, { status: 204 });
 }

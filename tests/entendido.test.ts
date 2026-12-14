@@ -118,8 +118,8 @@ describe('¿lo ha entendido? Lo que hace Hedge (decisión 61)', () => {
     expect(r.texto).toMatch(/^\*\*TIR\*\*: Lo que ha rendido tu dinero al año/);
     expect(r.texto).toContain('La tuya: un 22,0 % al año desde que empezaste.');
     expect(r.texto).toContain('en tus 347 días llevas un 20,8 %');
-    expect(datos.dudas.todas()).toMatchObject([{ cliente: 'lucia-m', tipo: 'que_es', terminos: ['tir'] }]);
-    expect(JSON.stringify(datos.dudas.todas())).not.toMatch(/Qué es/);
+    expect(await datos.dudas.todas()).toMatchObject([{ cliente: 'lucia-m', tipo: 'que_es', terminos: ['tir'] }]);
+    expect(JSON.stringify(await datos.dudas.todas())).not.toMatch(/Qué es/);
     // Se repite igual con su recibo.
     expect((await comprobarRecibo(r.recibo!, datos, rehacerFija(datos))).ok).toBe(true);
   });
@@ -143,7 +143,7 @@ describe('¿lo ha entendido? Lo que hace Hedge (decisión 61)', () => {
     expect(r.texto).toMatch(/^Perdona, lo digo más claro\. En mi respuesta salían estas palabras:/);
     expect(r.texto).toContain('¿quieres que pidamos una cita?');
     expect(c.oferta).toBe('cita');
-    const d = datos.dudas.todas().at(-1)!;
+    const d = (await datos.dudas.todas()).at(-1)!;
     expect(d).toMatchObject({ tipo: 'no_entiende', tras: 'hacienda' });
     expect(d.terminos.length).toBeGreaterThan(0);
     // Otra vez «no lo entiendo»: esas palabras ya se le dieron; las que queden, o el modelo con la nota.
@@ -175,7 +175,7 @@ describe('¿lo ha entendido? Lo que hace Hedge (decisión 61)', () => {
     const r2 = await responderCliente(c2, '¿cómo voy?', op(m2.llamar));
     expect(r2.traza.via ?? 'modelo').toBe('modelo');
     expect(JSON.stringify(m2.vistos[0])).toContain('pregunta lo mismo otra vez');
-    expect(datos.dudas.todas().map((d) => d.tipo)).toEqual(['no_entiende', 'repite']);
+    expect((await datos.dudas.todas()).map((d) => d.tipo)).toEqual(['no_entiende', 'repite']);
   });
 
   it('la última respuesta y el resumen, sin clientes', () => {

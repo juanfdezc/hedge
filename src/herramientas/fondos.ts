@@ -534,7 +534,7 @@ export const fondoFrenteIndice = definir({
 
 /** El reconocedor de empresas de este contexto: la tabla y lo aprendido (decisión 68). Nunca llama a un modelo ni a la red. */
 export async function reconocedorDe(ctx: ContextoResuelto): Promise<ReconocedorEmpresas> {
-  return new ReconocedorEmpresas((await ctx.datos.empresas?.()) ?? null, ctx.datos.empresasAprendidas?.() ?? null);
+  return ReconocedorEmpresas.con((await ctx.datos.empresas?.()) ?? null, ctx.datos.empresasAprendidas?.() ?? null);
 }
 
 type Agrupada = { nombres: string[]; peso: Decimal; rec: Reconocida };

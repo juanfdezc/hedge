@@ -59,7 +59,7 @@ async function reconocerEmpresas(d: DatosLocales, doc: DocumentoFondo, cliente: 
   const aprendidas = d.empresasAprendidas();
   try {
     await reconocerConAyuda(await nombresParaReconocer(doc, d, cliente), {
-      reconocedor: new ReconocedorEmpresas({ descripcion: '', generado: '', empresas: tabla }, aprendidas),
+      reconocedor: await ReconocedorEmpresas.con({ descripcion: '', generado: '', empresas: tabla }, aprendidas),
       aprendidas, tabla,
       fuente: process.env.FARO_OPENFIGI === 'no' ? null : openFigi({ clave: process.env.FARO_OPENFIGI_CLAVE }),
       // El modelo, solo si la entidad lo enciende: lo normal es que el ISIN, la tabla y OpenFIGI basten.

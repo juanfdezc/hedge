@@ -34,7 +34,7 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
     // ¿Se ha perdido? Se apunta (sin lo que ha escrito) y, si el código puede, se aclara sin modelo.
     senal = leerSenal(pregunta, conv, await glosarioDe(op.datos));
     if (senal) {
-      op.datos.dudas?.apuntar({
+      await op.datos.dudas?.apuntar({
         cliente: op.cliente, tipo: senal.tipo, terminos: senal.termino ? [senal.termino.id] : senal.terminos.map((t) => t.id),
         ...(senal.palabra ? { palabra: senal.palabra } : {}), ...(conv.ultima ? { tras: conv.ultima } : {}),
       });

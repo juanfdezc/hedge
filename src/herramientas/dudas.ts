@@ -1,5 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { type Diario, diarioEnFichero, diarioEnMemoria } from '../almacen';
 import type { Datos, Glosario } from './tipos';
 
 /**
@@ -24,26 +23,30 @@ export interface Duda {
 }
 
 export interface Dudas {
-  apuntar(d: Omit<Duda, 'cuando'> & { cuando?: string }): void;
-  todas(): Duda[];
+  apuntar(d: Omit<Duda, 'cuando'> & { cuando?: string }): Promise<void>;
+  /** Todas, de la más vieja a la más nueva (para la entidad, sin nombres). */
+  todas(): Promise<Duda[]>;
+  /** Las de un cliente desde un día (ISO), para su gestora. */
+  de(cliente: string, desde: string): Promise<Duda[]>;
 }
 
+/** Como mucho las últimas 5.000: es para ver tendencias, no un archivo. */
+export const MAX_DUDAS = 5000;
+
+/** Las dudas sobre un diario (src/almacen): una ruta (una línea por duda), null (solo en memoria) o el diario donde apuntarlas. */
 export class DudasLocal implements Dudas {
-  private lista: Duda[];
-  constructor(private readonly ruta: string | null) {
-    this.lista = ruta && existsSync(ruta) ? (JSON.parse(readFileSync(ruta, 'utf8')) as { dudas: Duda[] }).dudas : [];
+  private readonly diario: Diario<Duda>;
+  constructor(donde: string | null | Diario<Duda> = null) {
+    this.diario = donde === null ? diarioEnMemoria([], { max: MAX_DUDAS }) : typeof donde === 'string' ? diarioEnFichero(donde, { max: MAX_DUDAS }) : donde;
   }
-  apuntar(d: Omit<Duda, 'cuando'> & { cuando?: string }) {
-    this.lista.push({ ...d, cuando: d.cuando ?? new Date().toISOString() });
-    // Como mucho las últimas 5.000: es para ver tendencias, no un archivo.
-    if (this.lista.length > 5000) this.lista.splice(0, this.lista.length - 5000);
-    if (this.ruta) {
-      mkdirSync(dirname(this.ruta), { recursive: true });
-      writeFileSync(this.ruta, `${JSON.stringify({ dudas: this.lista }, null, 2)}\n`);
-    }
+  async apuntar(d: Omit<Duda, 'cuando'> & { cuando?: string }) {
+    await this.diario.anadir(() => ({ ...d, cuando: d.cuando ?? new Date().toISOString() }));
   }
   todas() {
-    return [...this.lista];
+    return this.diario.todas();
+  }
+  async de(cliente: string, desde: string) {
+    return (await this.diario.todas()).filter((d) => d.cliente === cliente && d.cuando >= desde);
   }
 }
 
@@ -82,7 +85,7 @@ export const DIAS_DUDAS = 90;
 /** Lo que le ha costado entender a un cliente en los últimos 90 días, para su gestora; null si nada. */
 export async function dudasRecientes(datos: Datos, cliente: string, hoy: string | undefined, g: Glosario) {
   const desde = new Date(Date.parse(hoy ?? new Date().toISOString().slice(0, 10)) - DIAS_DUDAS * 86_400_000).toISOString();
-  const suyas = (datos.dudas?.todas() ?? []).filter((d) => d.cliente === cliente && d.cuando >= desde);
+  const suyas = (await datos.dudas?.de(cliente, desde)) ?? [];
   if (!suyas.length) return null;
   const r = resumirDudas(suyas, g);
   return { veces: r.total, perdido: r.total - r.porTipo.que_es - r.porTipo.toca, palabras: r.terminos.slice(0, 5).map((t) => ({ id: t.id, termino: t.termino, veces: t.veces })), desdeDias: DIAS_DUDAS };
