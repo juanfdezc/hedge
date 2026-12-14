@@ -289,7 +289,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | 0 | Este documento | Lo apruebas |
 | 1 ✅ | **Contrato.** Interfaces asíncronas para cada almacén y para el estado de la web; tests de contrato; la sesión con espacio y persona. Además: el modelo por variable, los topes (sobre la interfaz) y los evals con tu suscripción | Nada cambia de comportamiento. Los mismos tests, en verde |
 | 2 ✅ (en local) | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. Después, en tu proyecto, con tu sí (**pendiente**) |
-| 3 | **Postgres detrás de la puerta.** `DatosSupabase` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo |
+| 3 ✅ (en local) | **Postgres detrás de la puerta.** `DatosPostgres` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo. Storage y el repartidor de conexiones, contra tu proyecto (**pendiente**) |
 | 4 | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias |
 | 5 | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados |
 | 6 | **MCP.** Sin estado, accesos en la base, OAuth | `pnpm conformidad` ampliado, sin fallos, también con OAuth |
@@ -316,9 +316,22 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 - **Para aplicar en tu proyecto hace falta, en este orden y con tu sí:** (1) aplicar las tres migraciones (no borran nada); (2) vaciar lo cargado el 12/12, que es un borrado (D5); (3) sembrar; (4) ponerle contraseña a `faro_app` (`alter role faro_app login password …`, la pones tú).
 - **Conexión:** la directa de Supabase es IPv6 (IPv4 con un añadido de pago); el repartidor compartido es IPv4 y en modo transacción no admite sentencias preparadas. La web usará ese, con una transacción por petición (`plataforma.entrar` es local a la transacción). Un rol propio entra por el repartidor como `faro_app.<ref del proyecto>`: por comprobar en la fase 3.
 - **`service_role` no lee las tablas:** solo ejecuta las funciones `public.faro_*`. Lo que el servicio de ingesta o el de trabajos necesite leer, por una función.
-- **Las políticas con una subconsulta por fila** (movimientos → cartera → cliente) son correctas pero no están medidas con volumen. Se mide en la fase 3; si hace falta, el alias del cliente baja a la tabla de movimientos.
+- **Las políticas con una subconsulta por fila** (movimientos → cartera → cliente) son correctas pero no están medidas con volumen. Se mide en la fase 3; si hace falta, el alias del cliente baja a la tabla de movimientos. (Medido en la fase 3: no ha hecho falta; ver abajo.)
 - **Para la fase 3:** el cajón y el diario de Postgres son dos clases sobre estas tablas (`cambiar` = `select … for update` + `upsert` en una transacción; `todos` ordena por `orden`); `Datos` lee `silver`, `ref.documentos` y `silver.derivados`. La caché por huella del extracto ya tiene de dónde salir (`silver.extractos.id`).
 - **Para la fase 5:** copiar la plantilla es recorrer `plataforma.almacenes` y las tablas con `espacio_id`; caducar ya está (`faro_caducar_espacios`, devuelve las rutas de Storage que borrar).
+
+### Lo aprendido al hacer la fase 3 (para las siguientes)
+
+- **Hecho, decisión 87:** el cajón y el diario de Postgres, cada almacén sobre su tabla, `DatosPostgres`, los originales por su huella y la migración `puerta_de_postgres`. Con la demo sembrada, las dos puertas dan lo mismo: cada respuesta fija, con sus cifras y su recibo.
+- **Cómo se usa** (`faro/plataforma/postgres`): `conectar(url, { como: 'faro_app' })` una vez por proceso; por petición, `entradaA(sql, { espacio, persona })`, `new DatosPostgres({ entrada, sistema, originales, escritura })` y `almacenesEn(entrada)`. La web (fase 4) solo tiene que elegir esto en lugar de `DatosLocales` y `estadoEnMemoria`.
+- **`DatosPostgres` es por petición**, no por proceso: recuerda lo leído mientras dura. La caché de carteras entre peticiones (fase 1) necesita otra clave: `silver.extractos.id` del extracto vigente.
+- **`jsonb` reordena las claves de un objeto.** Por eso cada documento lleva también `escrito json`. Quien escriba por SQL a mano en un cajón tiene que poner los dos, o dejar `escrito` en nulo (se lee entonces `doc`).
+- **Una política que llama a una función por fila se nota con volumen.** Medido: 0,6 s para los hilos de un cliente con 10.000 en el espacio. Ahora se calculan una vez por consulta. Una migración que cree un almacén nuevo llama al final a `plataforma.politicas_de_una_vez()`; `tests/base.test.ts` falla si queda alguna fila a fila. `pnpm base medir` lo repite cuando haga falta.
+- **Leer por dueño:** `cajon.todos({ cliente })` entra por el índice. `todos()` sin nada sigue trayendo todo lo que se ve: con 8.000 hilos a la vista son unos 70 ms. La consola de la gestora (fase 4) tendrá que pedir por estado o por páginas, no todo.
+- **Dos permisos distintos para escribir:** lo que llega de la entidad lo escribe `service_role` por `public.faro_*` (`escrituraEn`); lo que cambia una persona (un hilo, un objetivo, una conversación) lo escribe ella como `faro_app`, y la política decide. En la fase 5 la primera será la conexión del servicio de ingesta.
+- **Sin probar contra tu proyecto:** `originalesEnStorage` (solo con un Storage de mentira; las rutas son las de su API REST) y el límite de conexiones del repartidor en modo transacción. Las dos necesitan el proyecto con las migraciones aplicadas.
+- **Para la fase 4:** el turno entero (conversación, recibo, apunte de cumplimiento, topes) en una sola transacción es posible: todos los almacenes aceptan la misma `Entrada`. Falta una `Entrada` que reutilice una transacción ya abierta.
+- **Para la fase 5:** copiar la plantilla tiene que copiar también `escrito` y las filas de `bronze.espacio_ficheros` (los originales no se copian: van por su huella). Lo que sube un visitante ya entra por `plataforma.apuntar_subido`, con tope de 500 por persona.
 
 ## 18. Riesgos
 

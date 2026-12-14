@@ -47,7 +47,7 @@ pnpm evals                           # evals sin modelo: extractos de bancos inv
 pnpm lunes                           # el lunes de la gestora con el lote simulado; --real usa la API por lotes (gasta, a mitad de precio)
 pnpm evals:claude-code               # los evals del agente por Claude Code y el MCP: dice qué lanzaría; --real gasta de la suscripción de Claude, no de la API
 pnpm conformidad                     # el MCP como lo vería cualquier harness (proceso, stdio, HTTP o --url); --acta califica a un harness de verdad
-pnpm base lista                      # la base local con Docker: arranca Postgres, aplica las migraciones desde cero y siembra la demo (arrancar, aplicar, desde-cero, sembrar, estado, parar)
+pnpm base lista                      # la base local con Docker: arranca Postgres, aplica las migraciones desde cero y siembra la demo (arrancar, aplicar, desde-cero, sembrar, estado, medir, parar)
 pnpm ataque                          # Hedge se ataca a sí mismo (cada noche en GitHub Actions): huecos en evals/ataques/hallados.json. --real gasta
 ```
 
@@ -70,11 +70,14 @@ src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cif
                   y cumplimiento.ts (el registro encadenado de cada respuesta)
 src/lunes/        el lunes de la gestora: lo que decide el código, el lote de la noche, el auditor y el almacén
 src/almacen/      las dos puertas de todo lo que Hedge guarda: cajon.ts (documentos con clave, cambio de una vez) y diario.ts (solo se añade),
-                  en memoria y en fichero; Postgres será otra implementación con el mismo contrato (tests/contrato/)
+                  en memoria y en fichero (la de Postgres está en src/plataforma), con el mismo contrato (tests/contrato/); texto.ts limpia el texto que entra
 src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesión: una pregunta a la vez, el turno entero o nada), controles.ts,
                   turnos.ts (recibos), visitas.ts, personas.ts (quién es quién en un espacio), sesion.ts (espacio, persona y caducidad, firmados),
                   topes.ts y gasto.ts (lo que cuesta se pide antes de gastar y se cuenta en dólares) y estado.ts (todo junto, hoy en memoria)
-                  base.ts (la conexión a Postgres y las migraciones) y siembra.ts (la demo, cargada en la base por la puerta de la ingesta); aún no los usa la web
+                  base.ts (la conexión a Postgres y las migraciones) y siembra.ts (la demo, cargada en la base por la puerta de la ingesta);
+                  sobre Postgres (se importa por faro/plataforma/postgres): entrada.ts (cada operación entra a un espacio como una persona),
+                  almacen-postgres.ts (el cajón y el diario), almacenes-postgres.ts (cada almacén sobre su tabla), datos-postgres.ts (la puerta de datos)
+                  y originales.ts (el contenido de cada fichero, por su huella); aún no los usa la web
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
 apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE) y app/api/mcp;
@@ -95,16 +98,18 @@ docs/             arquitectura, decisiones y datos; docs/diseno/ el lienzo aprob
 
 El núcleo no se movió a `packages/`: `src/` es el paquete `faro` del espacio de trabajo y `apps/web` lo importa (`faro/herramientas`, `faro/agente`, `faro/mcp`, `faro/mcp/http`, `faro/motor`). Ver `docs/decisiones.md` §22. La web no calcula cifras: las pide a las herramientas, como el chat.
 
-Un almacén nuevo: sobre un `Cajon` o un `Diario` (`src/almacen`), con métodos asíncronos y su contrato en `tests/contrato/`; nada de `Map` en la memoria del proceso ni ficheros sueltos. El diseño de la plataforma y sus fases, en [`docs/plataforma.md`](docs/plataforma.md).
+Un almacén nuevo: sobre un `Cajon` o un `Diario` (`src/almacen`), con métodos asíncronos y su contrato en `tests/contrato/`; nada de `Map` en la memoria del proceso ni ficheros sueltos. La clave de un documento nuevo se pide al cajón (`crear(prefijo, f)`) y lo de una persona se lee con `todos({ cliente })`, no leyendo todo y filtrando. Su versión de Postgres va en `almacenesEn` (`src/plataforma/almacenes-postgres.ts`) y su caso en `tests/postgres.test.ts`. El diseño de la plataforma y sus fases, en [`docs/plataforma.md`](docs/plataforma.md).
 
 Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada con `Registro` (en `datos` solo van sueltos los valores leídos tal cual de una fila, con su número de fila), indica `servicios` y `porCartera`, añádela a `HERRAMIENTAS` **al final** (el orden fijo protege la caché del prompt) y escribe su test en `tests/herramientas.test.ts`.
 
 ## Datos y Supabase
 
 - Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
-- El navegador nunca habla con la base. Hoy el proyecto solo tiene las dos primeras migraciones y sus tablas solo son accesibles con `service_role`. Las de la plataforma (decisión 86) están probadas en local y **sin aplicar en el proyecto**: se aplican con el sí del usuario.
+- El navegador nunca habla con la base. Hoy el proyecto solo tiene las dos primeras migraciones y sus tablas solo son accesibles con `service_role`. Las cuatro de la plataforma (decisiones 86 y 87) están probadas en local y **sin aplicar en el proyecto**: se aplican con el sí del usuario.
 - Con la plataforma, la web entra con el rol `faro_app`, que no puede saltarse las políticas: en cada transacción entra a un espacio como una persona (`plataforma.entrar`) y la base solo le deja ver lo de ese espacio y lo que esa persona puede ver. Todo dato de cliente lleva `espacio_id`.
-- Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas. Una tabla para un almacén nuevo: `plataforma.crear_cajon` o `crear_diario`, diciendo de quién es cada documento y quién lo lee; y su caso en `tests/base.test.ts`.
+- Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas. Una tabla para un almacén nuevo: `plataforma.crear_cajon` o `crear_diario`, diciendo de quién es cada documento y quién lo lee; al final de esa migración, `select plataforma.politicas_de_una_vez();` (las políticas se calculan una vez por consulta, no por fila); y su caso en `tests/base.test.ts`.
+- Un documento se guarda dos veces: `doc jsonb` (políticas e índices) y `escrito json` (el texto exacto, que es lo que se lee: `jsonb` no conserva el orden de las claves). Lo ponen el cajón, el diario y las funciones `faro_*`.
+- Hedge sobre la base (`faro/plataforma/postgres`): lo que llega de la entidad se escribe por `escrituraEn` (el papel del servicio y las funciones `faro_*`); lo que cambia una persona, como ella, y decide la política. `tests/datos-postgres.test.ts` comprueba que la puerta de Postgres y la de ficheros dan lo mismo.
 - Se escribe a través de las funciones `public.faro_*(p jsonb)` (security definer, solo `service_role`): `faro_importar_extracto`, `faro_importar_pdf`, `faro_poner_cliente`… Las capas no se exponen en la API.
 - La base local: `pnpm base lista` (Docker). `pnpm base` no escribe en una base que no sea de este ordenador sin `--en-esa-base`. Los tests de la base (`tests/base.test.ts`) se saltan si no está en marcha.
 - Un ISIN con `clasificacion_supuesta` o una cartera con `servicio_supuesto` tienen que decirse como supuestos al cliente.
