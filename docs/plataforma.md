@@ -1,6 +1,6 @@
 # La plataforma de Hedge · diseño (fase 0)
 
-> **Estado: diseño aprobado el 14/12/2026 («Sí, fase 1»). La fase 1 (el contrato) está hecha: ver §17 y `docs/decisiones.md` §85. La fase 2 espera el sí del usuario.**
+> **Estado: diseño aprobado el 14/12/2026 («Sí, fase 1»). Hechas las fases 1 (el contrato), 2 (el esquema) y 3 (Postgres detrás de la puerta), estas dos en local: ver §17 y `docs/decisiones.md` §85 a §87. La fase 4 espera el sí del usuario. Añadidas el 14/12, con su sí: las pantallas dentro de la conversación (§10b), en la fase 6.**
 > Escrito el 14/12/2026. Lo que diga «comprobado» lleva su fuente en §2. Lo que no se ha comprobado está en la lista «Por comprobar», con la fase en la que se comprueba.
 
 ## 1. Qué cambia y qué no
@@ -47,6 +47,10 @@
 | MCP: un identificador de estado no vale como autenticación; el estado se guarda ligado al usuario | «security best practices» |
 | El SDK de MCP instalado y el último publicado son el 1.32.2, que llega hasta la especificación 2025-11-25. Ya admite el modo sin sesiones | `node_modules` y el registro de npm |
 | Qué admite cada asistente (cabeceras, OAuth, sin autenticación) | comprobado antes, está en el plan del MCP |
+| *(Añadido el 14/12, al planear las pantallas de §10b.)* El 1.32.2 es el último del paquete `@modelcontextprotocol/sdk`. Hay un SDK nuevo en paquetes aparte (`@modelcontextprotocol/server`, `core` y `client`, 2.5.0 del 8/12/2026) que también habla la 2025-11-25 | registro de npm y el código de `core` 2.5.0 |
+| MCP Apps: una herramienta declara `_meta.ui.resourceUri`, que apunta a un recurso `ui://` (una página HTML). El asistente la pinta dentro de la conversación, en un marco aislado. `_meta.ui.visibility` dice quién puede llamar a la herramienta: el modelo, la pantalla, los dos o ninguno | «MCP Apps» (modelcontextprotocol.io) y la guía de Claude |
+| Claude pide permiso para enseñar una pantalla («Permitir una vez» o «Permitir siempre»). Pintarla dentro de la conversación funciona también con un servidor local en Claude Desktop. Piden un servidor remoto: abrirla sin pedírsela a Claude (desde la página de artefactos), fijarla en la barra lateral, las herramientas que la pantalla ofrece a Claude y las webs incrustadas. Si el conector está en el directorio, abrirla y fijarla piden además una ficha verificada. En Claude, el `ui.domain` de una pantalla remota es un subdominio con hash de `claudemcpcontent.com` | «Get started with MCP Apps» (claude.com/docs) |
+| El SDK de MCP Apps (`@modelcontextprotocol/ext-apps`): la 1.7 va con el SDK instalado (`sdk` ^1.29); la 2.x, la última, pide el SDK nuevo en paquetes | registro de npm |
 
 ### Por comprobar (y cuándo)
 
@@ -57,6 +61,8 @@
 | ~~Que la pila local de Supabase (con Docker) arranque en esta máquina con las migraciones desde cero~~ Hecho con su imagen de Postgres 17 (sin el resto de la pila) | 2 ✅ |
 | Qué versión del protocolo MCP hablan hoy claude.ai, ChatGPT y Gemini, y si el SDK saca una versión para la 2026-07-28 | 6 |
 | Si el servidor OAuth de Supabase acepta el parámetro `resource` (RFC 8707) y los CIMD, y si un usuario anónimo puede dar su consentimiento | 6 (una prueba corta antes de construir) |
+| Si Claude pide permiso cuando una pantalla llama a una herramienta que solo ve la pantalla (una guía de terceros dice que no), y si ChatGPT respeta `visibility` | 6 (con una pantalla de prueba, antes de poner botones con efecto) |
+| Si el SDK nuevo en paquetes y la 2.x de MCP Apps funcionan sin sesiones como el 1.32.2 (D8) | 6 (una prueba corta al empezar) |
 | Cuánto cuesta una rama de Supabase frente a un segundo proyecto para preproducción | 7 |
 | Latencia real entre Cloud Run y la base | 4 (medida, no estimada) |
 
@@ -218,6 +224,37 @@ Pedido por el usuario desde otra sesión: «no se puede perder conversaciones, t
 - **Quién emite los tokens de OAuth** (decisión D4): Supabase Auth como servidor de autorización, con una pantalla nuestra de consentimiento («¿Como quién quieres conectar?»). Antes de construir, una prueba corta de los tres puntos de «Por comprobar». Si alguno falla, el servidor de autorización lo hacemos nosotros.
 - **Conformidad.** `pnpm conformidad` gana una vía con OAuth y las reglas de la especificación nueva, y se pasa contra lo desplegado.
 
+### 10b. Pantallas de Hedge dentro de la conversación (MCP Apps; añadido el 14/12 con el sí del usuario, va en la fase 6)
+
+Hoy, quien usa Hedge desde un asistente solo recibe texto: ni gráficos ni las tarjetas de la web. Con MCP Apps (§2), una herramienta puede llevar una pantalla que el asistente pinta dentro del chat.
+
+**Por qué.**
+- **Las cifras no pasan por el modelo.** Por MCP no hay auditor obligatorio: `comprobar_cifras` es voluntario. Una pantalla se pinta con el resultado de la herramienta (`structuredContent`), no con lo que escribe el modelo. Es la forma más fuerte de cumplir la regla 1 por MCP.
+- **Lo mismo que en la web:** cada cifra se toca y dice de dónde sale, y la gestora tiene sus tarjetas y sus botones.
+
+**Falta una pieza antes: la gestora por MCP.** Hoy un token da acceso a un cliente (`src/mcp/http.ts`). Con los accesos por persona de §10, un acceso de gestora abre su puerta (`ejecutarHerramientaGestor`), con sus herramientas y solo sus clientes. Sin pantallas, también sirve: la gestora puede hablar con su Hedge desde Claude.
+
+**Qué pantallas, en este orden:**
+1. **Del cliente, solo para ver:** el saldo, los gráficos del catálogo (evolución, reparto, costes) y sus productos. No dependen de la fase 4: se pueden probar en local con Claude Desktop.
+2. **De la gestora, solo para ver:** «Tu semana» (cada cliente que la espera, con su nota), la hoja de la reunión y el acta.
+3. **Botones con efecto:** en la gestora, «Confirmar la cita» y «Proponer otra hora»; en el cliente, pedir cita. Solo cuando la web y el MCP lean de la misma base (fase 4): si la gestora confirma en Claude, el cliente lo tiene que ver en la web.
+4. **Abrirla sin pedírsela a Claude y fijarla en la barra lateral:** con el servidor desplegado (fase 7).
+
+**Las reglas:**
+- **La pantalla no calcula**, como la web: formatea lo que da la herramienta. Cada cifra lleva su `ref` y su fuente.
+- **Un botón con efecto es una herramienta que solo ve la pantalla** (`visibility: ['app']`), nunca el modelo. Entra por la misma puerta (`ejecutarHerramienta` o la de la gestora), con el acceso de quien la usa, y el guardián decide igual. Lleva su anotación de efectos (`CON_EFECTOS`). El botón dice qué hace y a quién le llega: si Claude no pide permiso al llamarla (por comprobar, §2), el clic es el único consentimiento.
+- **Lo que Claude puede hacer en una pantalla solo cambia lo que se ve:** elegir un cliente, un periodo o un filtro. Nunca pulsa un botón con efecto.
+- **Lo que la pantalla escribe a Claude** (un mensaje al modelo) lleva referencias, nunca números.
+- **Una página aislada:** no hace peticiones fuera (CSP sin dominios externos), no guarda nada en el navegador y no lleva claves. Todo le llega por la herramienta.
+- **Sin pantalla no cambia nada:** cada herramienta sigue dando su texto y sus cifras. ChatGPT también pinta estas pantallas; Claude Code y Gemini CLI se quedan con el texto.
+- **Hedge sigue sin ejecutar nada:** una cita confirmada no es una operación; las propuestas siguen siendo hilos.
+
+**Cómo se construye.** Cada pantalla es una página HTML que lleva todo dentro (`ui://hedge/<pantalla>`). Se compila aparte, dentro del espacio de trabajo, desde componentes compartidos con la web (el gráfico, la tarjeta de un cliente), con el tema de Hedge y las variables de estilo del asistente. El SDK, según D8.
+
+**Conformidad.** `pnpm conformidad` comprueba que el modelo no ve las herramientas de solo pantalla, que cada `ui://` se sirve y es una página válida y que cada herramienta con pantalla sigue dando texto. Comprueba también que una herramienta de pantalla llamada sin acceso, o por otro cliente, se para. Cada pantalla se prueba además con un anfitrión de prueba.
+
+**Hecha cuando:** en Claude Desktop (local) y en claude.ai (remoto), el cliente ve su saldo y sus gráficos, la gestora ve «Tu semana» y confirma una cita, el cliente la ve en la web, y la conformidad pasa sin fallos.
+
 ## 11. Los topes
 
 - **Un contador en la base**, atómico: suma y comprueba en la misma sentencia. Vale con cualquier número de instancias.
@@ -279,6 +316,7 @@ El ataque nocturno sigue en GitHub Actions: es una prueba, no parte del servicio
 | D5 | Lo cargado en Supabase el 12/12 | Vaciar y sembrar la plantilla por la puerta nueva | Migrarlo en el sitio |
 | D6 | Vida de un espacio de demo | 48 horas, y un máximo de espacios a la vez | Otro plazo |
 | D7 | Preproducción | Un segundo proyecto de Supabase o una rama, según coste | Solo local y producción |
+| D8 | SDK del MCP (añadida el 14/12, por §10b) | El SDK nuevo en paquetes (`@modelcontextprotocol/server`) y la 2.x de MCP Apps, al rehacer el servidor sin estado en la fase 6, tras una prueba corta | Seguir con el 1.32.2 y la 1.7 de MCP Apps: menos cambio, pero las versiones nuevas de MCP Apps salen en la 2.x |
 
 ## 17. Las fases
 
@@ -292,7 +330,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | 3 ✅ (en local) | **Postgres detrás de la puerta.** `DatosPostgres` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo. Storage y el repartidor de conexiones, contra tu proyecto (**pendiente**) |
 | 4 | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias |
 | 5 | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados |
-| 6 | **MCP.** Sin estado, accesos en la base, OAuth | `pnpm conformidad` ampliado, sin fallos, también con OAuth |
+| 6 | **MCP.** Sin estado, accesos en la base, OAuth; la gestora por MCP y las pantallas dentro de la conversación (§10b) | `pnpm conformidad` ampliado, sin fallos, también con OAuth y con las pantallas; lo de «Hecha cuando» de §10b |
 | 7 | **Infraestructura.** Imagen, Cloud Run, secretos, entrega continua, trabajos, registros, alertas y copias | Un cambio llega solo a preproducción y, con tu sí, a producción. Se vuelve atrás en un paso |
 | 8 | **Pruebas de verdad.** Conformidad contra lo desplegado, evals reales (Opus y Sonnet), ataque real, carga, revisión de seguridad, Playwright entero y los asistentes de verdad | Los informes, en el repo. Los que gastan los lanzas tú |
 | 9 | README, documentación, vídeo y entrega | — |
@@ -344,5 +382,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | El servidor OAuth de Supabase está en beta | Prueba corta antes de construir; plan B: propio |
 | La especificación MCP nueva y los asistentes no van a la par | El servidor atiende sin estado con el SDK de hoy y se añade la versión nueva cuando el SDK la traiga |
 | Un fichero hostil | Servicio aparte, límites y cuarentena |
+| Un botón de una pantalla actúa sin que el asistente pida permiso | Solo lo ve la pantalla, pasa por el guardián, dice qué hace y a quién llega, y la conformidad prueba que el modelo no lo ve |
+| MCP Apps cambia deprisa (la 2.x es de este otoño) | La pantalla solo depende del resultado de la herramienta; sin pantalla, todo sigue con texto |
 | Gasto sin control | Topes en la base, presupuesto diario y tu límite en la consola de Anthropic |
 | Una migración que rompe producción | Compatibles hacia atrás, probadas en local y en preproducción, y copia antes de aplicar |
