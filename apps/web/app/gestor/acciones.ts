@@ -4,7 +4,7 @@ import { cuandoTexto, ejecutarHerramientaGestor, enlaceVideollamada, enviarAviso
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { alternarPausaGeneral, cambiarControles, datos } from '@/lib/servidor';
-import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 
 async function gestor() {
   const s = await leerSesion();
@@ -13,14 +13,17 @@ async function gestor() {
 }
 
 /** Solo sus clientes: uno de otro gestor, o uno que invierte por su cuenta, no es suyo. */
-const esSuyo = (c: string, gestor: string) => usuario(c)?.rol === 'cliente' && usuario(c)?.gestor === gestor;
+async function esSuyo(c: string, gestor: string) {
+  const u = (await directorio()).usuario(c);
+  return u?.rol === 'cliente' && u.gestor === gestor;
+}
 
 /** Interruptores de Faro por cliente (decisión 16). Se aplican en el guardián, en el chat y en el MCP de la web. */
 export async function cambiarControl(formData: FormData) {
   const s = await gestor();
   const cliente = String(formData.get('cliente'));
   const control = String(formData.get('control'));
-  if (!esSuyo(cliente, s.usuario) || !['proponer', 'fiscalidad', 'eventos', 'pausado'].includes(control)) return;
+  if (!(await esSuyo(cliente, s.usuario)) || !['proponer', 'fiscalidad', 'eventos', 'pausado'].includes(control)) return;
   // De una vez: dos pestañas de la gestora (o dos gestoras) no se pisan.
   await cambiarControles(cliente, (c) => {
     if (control === 'pausado') return { ...c, pausado: !c.pausado };
@@ -74,7 +77,7 @@ export async function apuntarCompromiso(f: FormData) {
   const cliente = campo(f, 'cliente');
   const texto = campo(f, 'texto').slice(0, 200);
   const vence = campo(f, 'vence');
-  if (!esSuyo(cliente, s.usuario) || texto.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(vence) || vence <= hoy()) return;
+  if (!(await esSuyo(cliente, s.usuario)) || texto.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(vence) || vence <= hoy()) return;
   await memoriaDe(await datos()).apuntarCompromiso({ cliente, gestor: s.usuario, texto, vence, comprobar: 'manual' });
   revalidatePath('/gestor');
 }
@@ -85,16 +88,17 @@ export async function apuntarCompromiso(f: FormData) {
  */
 export interface ReunionSinCerrar { error: string; escrito: Record<string, string> }
 export async function cerrarReunion(_antes: ReunionSinCerrar | null, f: FormData): Promise<ReunionSinCerrar | null> {
+  const dir = await directorio();
   const s = await gestor();
   const cliente = campo(f, 'cliente');
   // Si algo falla, lo escrito vuelve al formulario: no se pierde.
   const escrito = Object.fromEntries([...f.entries()].filter(([k, v]) => typeof v === 'string' && /^(resumen|acuerdo\d|quien\d|para\d)$/.test(k)).map(([k, v]) => [k, String(v)]));
-  if (!esSuyo(cliente, s.usuario)) return { error: 'Ese cliente no es tuyo.', escrito };
+  if (!(await esSuyo(cliente, s.usuario))) return { error: 'Ese cliente no es tuyo.', escrito };
   const acuerdos = [1, 2, 3]
     .map((i) => ({ texto: campo(f, `acuerdo${i}`), quien: campo(f, `quien${i}`) === 'cliente' ? 'cliente' : 'gestora', para: campo(f, `para${i}`) }))
     .filter((a) => a.texto)
     .map(({ para, ...a }) => ({ ...a, ...(para ? { para } : {}) }));
-  const r = await ejecutarHerramientaGestor('cerrar_reunion', { cliente, resumen: campo(f, 'resumen'), acuerdos }, { datos: await datos(), gestor: s.usuario, clientes: clientesDe(s.usuario) });
+  const r = await ejecutarHerramientaGestor('cerrar_reunion', { cliente, resumen: campo(f, 'resumen'), acuerdos }, { datos: await datos(), gestor: s.usuario, clientes: dir.clientesDe(s.usuario) });
   if (!r.ok) return { error: r.motivo === 'entrada_invalida' && /resumen/.test(r.mensaje) ? 'Escribe en un par de frases lo que se habló.' : r.mensaje, escrito };
   revalidatePath('/gestor');
   redirect((r.datos.acta as { enlace: string }).enlace);
@@ -113,7 +117,7 @@ export async function apuntarNota(f: FormData) {
   const s = await gestor();
   const cliente = campo(f, 'cliente');
   const texto = campo(f, 'texto').slice(0, 600);
-  if (!esSuyo(cliente, s.usuario) || texto.length < 3) return;
+  if (!(await esSuyo(cliente, s.usuario)) || texto.length < 3) return;
   if (/\b(contrase[nñ]a|password|pin|cvv)\b|\bES\d{2}[\s\d]{20,}/i.test(texto)) return;
   await memoriaDe(await datos()).apuntarNota({ cliente, gestor: s.usuario, texto });
   revalidatePath('/gestor');
@@ -134,7 +138,7 @@ export async function confirmarCita(formData: FormData) {
   const id = String(formData.get('id'));
   const d = await datos();
   const h = (await d.hilos()).find((x) => x.id === id);
-  if (!h?.cita || !esSuyo(h.cliente, s.usuario)) return;
+  if (!h?.cita || !(await esSuyo(h.cliente, s.usuario))) return;
   // El enlace de la videollamada (decisión 81): el que pega ella o, si la entidad ha conectado su calendario, el que este crea.
   // Uno que no sea de un servicio de videollamada no sale.
   let enlace: string | undefined;
@@ -161,7 +165,7 @@ export async function otraHora(formData: FormData) {
   const texto = String(formData.get('texto') ?? '').trim().slice(0, 1200);
   const d = await datos();
   const h = (await d.hilos()).find((x) => x.id === id);
-  if (!texto || !h?.cita || !esSuyo(h.cliente, s.usuario)) return;
+  if (!texto || !h?.cita || !(await esSuyo(h.cliente, s.usuario))) return;
   await d.decidirCita?.(id, { quien: s.usuario, decision: 'otra_hora', texto });
   revalidatePath('/gestor');
 }
@@ -173,17 +177,18 @@ export interface AvisoEstado { error?: string; texto: string; para: string[]; en
  * (solo sus clientes, sin secretos, y nada que recomiende a quien no tiene una cartera asesorada) las hace el núcleo.
  */
 export async function enviarAvisoClientes(_antes: AvisoEstado | null, f: FormData): Promise<AvisoEstado> {
+  const dir = await directorio();
   const s = await gestor();
   const texto = campo(f, 'texto');
   const para = f.getAll('para').filter((x): x is string => typeof x === 'string');
-  const nombre = (a: string) => usuario(a)?.nombre ?? a;
+  const nombre = (a: string) => dir.usuario(a)?.nombre ?? a;
   try {
-    const r = await enviarAviso(await datos(), { gestor: s.usuario, clientes: clientesDe(s.usuario), para, texto });
+    const r = await enviarAviso(await datos(), { gestor: s.usuario, clientes: dir.clientesDe(s.usuario), para, texto });
     revalidatePath('/gestor');
     return { texto: '', para, enviado: { nombres: r.enviados.map((e) => nombre(e.cliente)), cuando: new Date().toISOString() } };
   } catch (e) {
     if (!(e instanceof ErrorHerramienta)) throw e;
     // El núcleo habla de alias; la gestora lee nombres.
-    return { error: clientesDe(s.usuario).reduce((t, a) => t.replaceAll(a, nombre(a)), e.message), texto, para };
+    return { error: dir.clientesDe(s.usuario).reduce((t, a) => t.replaceAll(a, nombre(a)), e.message), texto, para };
   }
 }

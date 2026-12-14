@@ -5,7 +5,7 @@ import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
 import { sembrarCumplimiento } from '@/lib/cumplimiento-demo';
 import { registroCumplimiento } from '@/lib/servidor';
-import { leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hedge · Cumplimiento normativo' };
@@ -29,9 +29,10 @@ function Estado({ r }: { r: RespuestaApuntada }) {
 }
 
 export default async function Cumplimiento({ searchParams }: { searchParams: Promise<{ solo?: string; quien?: string }> }) {
+  const dir = await directorio();
   const s = await leerSesion();
   if (!s || s.rol !== 'cumplimiento') redirect('/entrar');
-  const u = usuario(s.usuario)!;
+  const u = dir.usuario(s.usuario)!;
   await sembrarCumplimiento();
   const reg = registroCumplimiento();
   const q = await searchParams;
@@ -115,7 +116,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
             </nav>
             <nav className="cum-filtros" aria-label="De quién">
               <a href={enlace({ solo })} aria-current={!quien ? 'true' : undefined}>Cualquiera</a>
-              {personas.map((p) => <a key={p} href={enlace({ solo, quien: p })} aria-current={quien === p ? 'true' : undefined}>{usuario(p)?.nombre ?? p}</a>)}
+              {personas.map((p) => <a key={p} href={enlace({ solo, quien: p })} aria-current={quien === p ? 'true' : undefined}>{dir.usuario(p)?.nombre ?? p}</a>)}
             </nav>
           </div>
           {lista.length === 0 ? <p className="tarjeta cum-vacio">{todas.length === 0 ? 'Aún no hay respuestas. En cuanto alguien pregunte a Hedge, aparecerán aquí.' : 'Ninguna respuesta con ese filtro.'}</p> : (
@@ -124,7 +125,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
                 <li key={r.n} className="tarjeta cum-apunte" data-tono={r.bloqueada ? 'mal' : r.reescrituras || paradasPorGuardian(r).length ? 'aviso' : 'bien'}>
                   <div className="cum-linea">
                     <span className="mono cum-n">#{r.n}</span>
-                    <span className="cum-quien"><b>{usuario(aliasDe(r))?.nombre ?? aliasDe(r)}</b> · {'cliente' in r.quien ? 'cliente' : 'gestora'}</span>
+                    <span className="cum-quien"><b>{dir.usuario(aliasDe(r))?.nombre ?? aliasDe(r)}</b> · {'cliente' in r.quien ? 'cliente' : 'gestora'}</span>
                     <span className="cum-hora">{hora(r.cuando)}</span>
                     {r.ejemplo && <span className="cum-ejemplo" title="La hizo Hedge de verdad, con las mismas barreras, para que la demo no empiece vacía">Ejemplo de la demo</span>}
                     <Estado r={r} />
@@ -156,7 +157,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
             <p>Una gestora puede pasar a su cliente una respuesta de su Hedge. Solo si habla de ese cliente y es algo que él puede ver por su cuenta; queda quién, a quién, cuál y con qué nota.</p>
             <ul>
               {compartidas.map((a) => (
-                <li key={a.n}><span className="mono">#{a.n}</span><b>{usuario(a.quien)?.nombre ?? a.quien}</b><span>compartió con {usuario(a.cliente)?.nombre ?? a.cliente}{a.pregunta ? `: «${a.pregunta}»` : ' una respuesta'}{a.nota ? ` · Nota: «${a.nota}»` : ''}</span><span>{hora(a.cuando)}</span></li>
+                <li key={a.n}><span className="mono">#{a.n}</span><b>{dir.usuario(a.quien)?.nombre ?? a.quien}</b><span>compartió con {dir.usuario(a.cliente)?.nombre ?? a.cliente}{a.pregunta ? `: «${a.pregunta}»` : ' una respuesta'}{a.nota ? ` · Nota: «${a.nota}»` : ''}</span><span>{hora(a.cuando)}</span></li>
               ))}
             </ul>
           </section>
@@ -168,7 +169,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
           {accesos.length === 0 ? <small>Nadie ha abierto todavía ninguna respuesta.</small> : (
             <ul>
               {accesos.map((a) => (
-                <li key={a.n}><span className="mono">#{a.n}</span><b>{usuario(a.quien)?.nombre ?? a.quien}</b><span>{a.que === 'exportacion' ? 'descargó el registro' : `abrió la respuesta #${a.apunte}`}</span><span>{hora(a.cuando)}</span></li>
+                <li key={a.n}><span className="mono">#{a.n}</span><b>{dir.usuario(a.quien)?.nombre ?? a.quien}</b><span>{a.que === 'exportacion' ? 'descargó el registro' : `abrió la respuesta #${a.apunte}`}</span><span>{hora(a.cuando)}</span></li>
               ))}
             </ul>
           )}

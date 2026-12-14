@@ -14,7 +14,7 @@ import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosEntidad } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import { controlesPropios, datos, fuentes, lunesDe, novedades, pausaGeneral } from '@/lib/servidor';
-import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
 import { CerrarReunion } from '@/components/CerrarReunion';
@@ -24,7 +24,8 @@ export const dynamic = 'force-dynamic';
 
 const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado = false }: { cliente: string; control: string; activo: boolean; titulo: string; detalle: string; deshabilitado?: boolean }) {
+async function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado = false }: { cliente: string; control: string; activo: boolean; titulo: string; detalle: string; deshabilitado?: boolean }) {
+  const dir = await directorio();
   return (
     <form action={cambiarControl} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 0', borderTop: '1px solid var(--linea)', opacity: deshabilitado ? 0.55 : 1 }}>
       <input type="hidden" name="cliente" value={cliente} />
@@ -33,20 +34,21 @@ function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado 
         <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{titulo}</span>
         <span style={{ display: 'block', fontSize: 13, color: 'var(--gris)' }}>{detalle}</span>
       </span>
-      <button className="sw" role="switch" aria-checked={activo} aria-label={`${titulo} · ${usuario(cliente)?.nombre ?? cliente}`} disabled={deshabilitado}><i /></button>
+      <button className="sw" role="switch" aria-checked={activo} aria-label={`${titulo} · ${dir.usuario(cliente)?.nombre ?? cliente}`} disabled={deshabilitado}><i /></button>
     </form>
   );
 }
 
 export default async function Gestor() {
+  const dir = await directorio();
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') redirect('/entrar');
   const general = await pausaGeneral();
-  const u = usuario(s.usuario)!;
+  const u = dir.usuario(s.usuario)!;
   const d = await datos();
 
   const glosario = await glosarioDe(d);
-  const clientes = await Promise.all(clientesDe(s.usuario).map(async (alias) => {
+  const clientes = await Promise.all(dir.clientesDe(s.usuario).map(async (alias) => {
     const resumen = await datosEntidad<Resumen>(alias, 'resumen_cartera');
     const comparacion = resumen && resumen.carteras.length === 1 ? await datosEntidad<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
@@ -71,9 +73,9 @@ export default async function Gestor() {
   const abiertos = hilos.filter((h) => h.estado !== 'respondido' && h.estado !== 'confirmado');
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
-  const nombreDe = (a: string) => usuario(a)?.nombre ?? a;
+  const nombreDe = (a: string) => dir.usuario(a)?.nombre ?? a;
   // Su semana (decisiones 63 y 79): solo quien la espera. La preparó de noche la API por lotes; lo que cambió después lo cuenta el código.
-  const lunes = await lunesDe(s.usuario, clientesDe(s.usuario)).catch((e) => { console.error('Tu semana:', e); return null; });
+  const lunes = await lunesDe(s.usuario, dir.clientesDe(s.usuario)).catch((e) => { console.error('Tu semana:', e); return null; });
   const bienvenida = await resumenDeEntrada({ esperan: lunes?.clientes.length ?? 0, sinLeer, porContestar: abiertos.length, memoria: clientes.map((c) => ({ alias: c.alias, ...c.memoria })) });
   const conMensaje = new Set(abiertos.map((h) => h.cliente));
   // Las tres cifras de arriba dicen lo mismo que «Tu semana»: quién la espera. Lo que ya ve en cada ficha (perfil) no va aquí.
@@ -197,7 +199,7 @@ export default async function Gestor() {
         chat={<Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
           nombres={Object.fromEntries(clientes.map((c) => [c.alias, nombreDe(c.alias)]))}
           nota="Analiza y prepara. No envía ni ejecuta nada."
-          sugerencias={sugerenciasGestora(abiertos[0] ? usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined,
+          sugerencias={sugerenciasGestora(abiertos[0] ? dir.usuario(abiertos[0].cliente)?.nombre.split(' ')[0] : undefined,
             ((a) => a ? { alias: a, nombre: nombreDe(a) } : undefined)(abiertos[0]?.cliente ?? clientes[0]?.alias))} />}
       />
     </div>
@@ -213,8 +215,9 @@ const ESTADO_COMPROMISO: Record<string, string> = { vencido: 'Vencido', vence_pr
  * Lo que la gestora tiene apuntado de un cliente, en su ficha: sus compromisos con él (los lee el cliente) y sus notas (solo
  * ella). Los objetivos que el cliente apunta en Hedge son suyos y aquí no salen (decisión 70).
  */
-function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
-  const cu = usuario(alias)!;
+async function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
+  const dir = await directorio();
+  const cu = dir.usuario(alias)!;
   const manana = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   const vivos = m.compromisos.filter((c) => c.estado !== 'retirado');
   return (
@@ -283,8 +286,9 @@ function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
   );
 }
 
-function FichaCliente({ alias, resumen, rv, general, controles: c, pausado, mensaje, memoria }: { alias: string; general: boolean; controles: Controles; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean; memoria: MemoriaCliente }) {
-  const cu = usuario(alias)!;
+async function FichaCliente({ alias, resumen, rv, general, controles: c, pausado, mensaje, memoria }: { alias: string; general: boolean; controles: Controles; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean; memoria: MemoriaCliente }) {
+  const dir = await directorio();
+  const cu = dir.usuario(alias)!;
   const servicios = new Set(resumen?.carteras.map((k) => k.servicio));
   const asesorada = servicios.has('asesorada');
   const apagado = general || !!c.pausado;
@@ -348,7 +352,8 @@ function FichaCliente({ alias, resumen, rv, general, controles: c, pausado, mens
  * así que sale al momento, no cuesta nada y siempre dice lo mismo con los mismos datos.
  */
 async function resumenDeEntrada(n: { esperan: number; sinLeer: number; porContestar: number; memoria: (MemoriaCliente & { alias: string })[] }): Promise<string[]> {
-  const nombre = (a: string) => usuario(a)?.nombre ?? a;
+  const dir = await directorio();
+  const nombre = (a: string) => dir.usuario(a)?.nombre ?? a;
   const lineas: string[] = [];
   if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -378,7 +383,8 @@ async function resumenDeEntrada(n: { esperan: number; sinLeer: number; porContes
 }
 
 /** Sus citas con clientes desde hoy, pedidas a través de Faro: las confirmadas y las que esperan su respuesta. */
-function TusCitas({ hilos }: { hilos: Hilo[] }) {
+async function TusCitas({ hilos }: { hilos: Hilo[] }) {
+  const dir = await directorio();
   const hoy = new Date().toISOString().slice(0, 10);
   const citas = hilos.filter((h) => h.cita && h.cita.estado !== 'otra_hora' && h.cita.inicio.slice(0, 10) >= hoy).sort((a, b) => a.cita!.inicio.localeCompare(b.cita!.inicio));
   if (!citas.length) return null;
@@ -388,7 +394,7 @@ function TusCitas({ hilos }: { hilos: Hilo[] }) {
       <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las que te han pedido tus clientes a través de Hedge, en tus horas libres. Las confirmas tú; Hedge no reserva nada.</p>
       {citas.map((h) => {
         const c = h.cita!;
-        const nombre = usuario(h.cliente)?.nombre ?? h.cliente;
+        const nombre = dir.usuario(h.cliente)?.nombre ?? h.cliente;
         return (
           <div key={h.id} className="fila-cita">
             <span className="mono chip-cita" data-estado={c.estado}>{c.estado === 'pedida' ? 'POR CONFIRMAR' : 'CONFIRMADA'}</span>
@@ -452,8 +458,9 @@ const ESTADO = {
 const MOTIVO: Record<string, string> = { pide_gestor: 'quiere hablar contigo', recomendacion: 'pide una recomendación', faltan_datos: 'faltan datos', queja: 'queja', otro: 'consulta' };
 
 /** Un hilo con un cliente. «dentro» de «Tu semana» va sin su nombre (ya está encima) y abierto, para contestar ahí mismo. */
-function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: string | null; dentro?: boolean }) {
-  const cu = usuario(h.cliente);
+async function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: string | null; dentro?: boolean }) {
+  const dir = await directorio();
+  const cu = dir.usuario(h.cliente);
   const e = ESTADO[h.estado];
   const pide = h.tipo === 'aviso' ? 'le escribiste tú' : h.tipo === 'propuesta' ? 'propone un cambio' : h.tipo === 'cita' ? 'pide una cita' : MOTIVO[h.motivo] ?? 'consulta';
   return (
@@ -477,7 +484,7 @@ function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: string 
           ) : (
           <div key={m.id} style={{ alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start', maxWidth: '82%', display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="mono" style={{ fontSize: 11, color: 'var(--gris)', alignSelf: m.de === 'gestor' ? 'flex-end' : 'flex-start' }}>
-              {m.de === 'gestor' ? (usuario(m.quien)?.nombre ?? m.quien) : `${cu?.nombre ?? h.cliente}, por boca de Hedge`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
+              {m.de === 'gestor' ? (dir.usuario(m.quien)?.nombre ?? m.quien) : `${cu?.nombre ?? h.cliente}, por boca de Hedge`} · {hora(m.cuando)}{m.de === 'gestor' && m.entregado ? ' · visto en su chat' : ''}
             </span>
             <div style={{ fontSize: 15, lineHeight: 1.5, padding: '12px 16px', borderRadius: m.de === 'gestor' ? '20px 20px 6px 20px' : '20px 20px 20px 6px', background: m.de === 'gestor' ? 'var(--tinta)' : 'var(--fondo)', color: m.de === 'gestor' ? '#fff' : undefined }}>{m.texto}</div>
           </div>

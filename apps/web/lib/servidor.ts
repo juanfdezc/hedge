@@ -4,8 +4,8 @@ import { FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, typ
 import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
-import { type EstadoWeb, estadoEnMemoria } from 'faro/plataforma';
-import { registrarCliente } from './sesion';
+import { type EstadoWeb, estadoEnMemoria, inicialesDe } from 'faro/plataforma';
+import { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
 
 /**
  * Lo que este proceso tiene a mano. Los datos salen de datos/ (los mismos que en Supabase). Lo que la web recuerda entre
@@ -45,10 +45,10 @@ const g = globalThis as typeof globalThis & { __faro?: Estado };
 // si aún no existe, parte de la demo (datos/memoria/demo.json).
 const estado: Estado = (g.__faro ??= {
   datos: DatosLocales.crear(RAIZ, { memoria: resolve(RAIZ, process.env.FARO_MEMORIA ?? 'datos/memoria/memoria.json'), dudas: resolve(RAIZ, process.env.FARO_DUDAS ?? 'datos/dudas/dudas.jsonl'), empresas: resolve(RAIZ, process.env.FARO_EMPRESAS ?? 'datos/empresas/aprendidas.json'), actas: resolve(RAIZ, process.env.FARO_REUNIONES ?? 'datos/reuniones/actas.json') }),
-  web: estadoEnMemoria(),
+  web: estadoEnMemoria({ personas: PERSONAS_DEMO }),
 });
-// En desarrollo, un estado creado antes de este cambio no trae `web`.
-estado.web ??= estadoEnMemoria();
+// En desarrollo, un estado creado antes de este cambio no trae `web` (o lo trae sin las personas).
+if (!estado.web?.personas) estado.web = estadoEnMemoria({ personas: PERSONAS_DEMO });
 export const estadoWeb = () => estado.web;
 
 // Fuentes de la entidad: FARO_ENTRADA cambia la carpeta (por defecto datos/entrada).
@@ -105,7 +105,8 @@ async function sincronizar(d: DatosLocales) {
   if (Date.now() - (estado.ultimaVez ?? 0) < 3000) return;
   estado.sincronizando = (async () => {
     for (const n of await estado.fuentes!.sincronizar(d)) {
-      registrarCliente(n.alias, n.nombre, `Datos de la entidad · ${n.fichero}`);
+      // La carpeta de la entidad es la de la banca privada de la demo: sus clientes son de su gestora. A quien ya está, no lo pisa.
+      await estado.web.personas.alta(n.alias, { rol: 'cliente', nombre: n.nombre, iniciales: inicialesDe(n.nombre), detalle: `Datos de la entidad · ${n.fichero}`, gestor: GESTORA_DEMO });
       await estado.web.novedades.anadir(() => ({ ...n, cuando: new Date().toISOString() }));
     }
   })().finally(() => {

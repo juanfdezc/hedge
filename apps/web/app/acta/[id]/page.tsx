@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { Fragment } from 'react';
 import { Marca } from '@/components/Mascota';
 import { datos } from '@/lib/servidor';
-import { clientesDe, inicioDe, leerSesion, usuario } from '@/lib/sesion';
+import { directorio, inicioDe, leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Acta de la reunión · Hedge', robots: { index: false, follow: false } };
@@ -27,13 +27,14 @@ function Hablado({ texto, sueltas }: { texto: string; sueltas: string[] }) {
  * con su fuente; lo que prometió la gestora lleva su estado de hoy. Nadie más la ve.
  */
 export default async function PaginaActa({ params }: { params: Promise<{ id: string }> }) {
+  const dir = await directorio();
   const { id } = await params;
   const s = await leerSesion();
   if (!s) redirect('/entrar');
   const d = await datos();
   const acta = await d.actas.una(id);
   const esCliente = s.rol === 'cliente' && acta?.cliente === s.usuario;
-  const esGestora = s.rol === 'gestor' && acta?.gestor === s.usuario && clientesDe(s.usuario).includes(acta.cliente);
+  const esGestora = s.rol === 'gestor' && acta?.gestor === s.usuario && dir.clientesDe(s.usuario).includes(acta.cliente);
   // El acta de otro responde igual que una que no existe.
   if (!acta || (!esCliente && !esGestora)) {
     return (
@@ -51,8 +52,8 @@ export default async function PaginaActa({ params }: { params: Promise<{ id: str
   // Las cifras de la hoja van las primeras en el registro, en el mismo orden.
   const explicar = (c: Cifra) => (fuentes ? fuentes.explicar(c) : c.evidencias.map(textoEvidencia));
   let n = 0;
-  const cliente = usuario(acta.cliente)?.nombre ?? acta.cliente;
-  const gestora = usuario(acta.gestor)?.nombre ?? acta.gestor;
+  const cliente = dir.usuario(acta.cliente)?.nombre ?? acta.cliente;
+  const gestora = dir.usuario(acta.gestor)?.nombre ?? acta.gestor;
   const nombre = cliente.split(' ')[0];
   return (
     <main className="sello-pagina acta-pagina">

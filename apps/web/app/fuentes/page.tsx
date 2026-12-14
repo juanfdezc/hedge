@@ -9,7 +9,7 @@ import { fecha } from '@/lib/formato';
 import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ } from '@/lib/servidor';
 import { type EmpresaAprendida, glosarioDe, resumirDudas } from 'faro/herramientas';
 import { decidirEmpresa, decidirEscrita, decidirFrase } from './acciones';
-import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 import { Fragment } from 'react';
 
 export const dynamic = 'force-dynamic';
@@ -232,9 +232,10 @@ function Conformidad() {
  * la entidad deja sus extractos y su ficha de clientes en la carpeta de entrada y Faro los sincroniza solo.
  */
 export default async function Fuentes() {
+  const dir = await directorio();
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') redirect('/entrar');
-  const u = usuario(s.usuario)!;
+  const u = dir.usuario(s.usuario)!;
   await datos();
   const f = fuentes();
   const ficheros = f.ficheros();
@@ -552,17 +553,16 @@ function Molde({ texto }: { texto: string }) {
   );
 }
 
-const QUIEN = (q: string) => usuario(q)?.nombre ?? q;
-
 /**
  * Lo que Hedge ha escrito solo (decisión 58): preguntas que el modelo grande ha contestado varias veces, convertidas en
  * respuestas fijas. Cada una, probada con cada cliente de la gestora antes de aprobarla.
  */
 async function Escritas({ gestor }: { gestor: string }) {
+  const dir = await directorio();
   const todas = await plantillasEscritas().paraRevisar();
   const d = await datos();
   const hoy = new Date().toISOString().slice(0, 10);
-  const pruebas = await Promise.all(todas.map((e) => probarEscrita(e, { datos: d, hoy, gestor, clientes: clientesDe(gestor) })));
+  const pruebas = await Promise.all(todas.map((e) => probarEscrita(e, { datos: d, hoy, gestor, clientes: dir.clientesDe(gestor) })));
   const orden = { propuesta: 0, aprobada: 1, descartada: 2 } as Record<string, number>;
   const lista = todas.map((e, i) => ({ e, prueba: pruebas[i]! })).sort((a, b) => orden[a.e.estado]! - orden[b.e.estado]!);
   return (
@@ -598,7 +598,7 @@ async function Escritas({ gestor }: { gestor: string }) {
               {prueba.map((p) => (
                 <li key={p.quien} className={p.vale ? 'vale' : 'no-vale'}>
                   <span className="punto" />
-                  <strong>{QUIEN(p.quien)}</strong>
+                  <strong>{dir.nombre(p.quien)}</strong>
                   {p.vale ? <details><summary>le vale; ver lo que le diría</summary><p>{p.texto}</p></details> : <span>no le vale: {p.motivo?.replace(/\.$/, '')}. Le contesta el modelo.</span>}
                 </li>
               ))}

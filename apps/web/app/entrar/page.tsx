@@ -3,7 +3,7 @@ import { Mascota } from '@/components/Mascota';
 import { datosEntidad, datosPanel } from '@/lib/faro';
 import { eurPartes, perfil, SERVICIO } from '@/lib/formato';
 import { datos } from '@/lib/servidor';
-import { usuarios } from '@/lib/sesion';
+import { directorio, type Usuario } from '@/lib/sesion';
 import { entrar } from '../acciones';
 import { FlechaEntrar } from '@/components/FlechaEntrar';
 
@@ -63,7 +63,6 @@ function Paso({ n, titulo, texto }: { n: string; titulo: string; texto: string }
   );
 }
 
-type Usuario = ReturnType<typeof usuarios>[string];
 const valorDe = (r: Resumen | null) => (r ? (r.valorTotal ?? r.carteras[0]?.valor ?? '0') : '0');
 
 /** La tarjeta de un cliente: quién es, cuánto tiene, qué servicio lleva cada cartera y una pregunta para probarlo. */
@@ -107,8 +106,9 @@ const Si = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" str
 const No = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 
 export default async function Entrar() {
+  const dir = await directorio();
   const d = await datos(); // sincroniza las fuentes de la entidad antes de listar
-  const todos = Object.entries(usuarios());
+  const todos = dir.todas();
   const clientes = await Promise.all(
     todos.filter(([, u]) => u.rol === 'cliente').map(async ([alias, u]) => ({ alias, u, r: await datosPanel<Resumen>(alias, 'resumen_cartera') })),
   );

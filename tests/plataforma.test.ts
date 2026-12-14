@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type Conversacion, type Llamar, MODELO, nuevaConversacion, type Recibo, responder, responderCliente, responderPlantilla } from '../src/agente';
 import { cajonEnMemoria } from '../src/almacen';
 import { DatosLocales } from '../src/herramientas';
-import { type ConversacionGuardada, Conversaciones, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, leerSesionFirmada, secretoDeSesion, Turnos, Visitas } from '../src/plataforma';
+import { type ConversacionGuardada, Conversaciones, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas } from '../src/plataforma';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden. */
 function guion(...pasos: { texto?: string; herramientas?: { nombre: string; entrada: unknown }[] }[]): Llamar {
@@ -294,5 +294,55 @@ describe('la sesión: espacio, persona y caducidad, firmados', () => {
     expect(() => secretoDeSesion({ FARO_SESION_SECRETO: 'corto' }, azar)).toThrow(/32/);
     expect(() => secretoDeSesion({ NODE_ENV: 'production' }, azar)).toThrow(/FARO_SESION_SECRETO/);
     expect(secretoDeSesion({ NODE_ENV: 'development' }, azar).toString()).toBe('al-azar');
+  });
+});
+
+describe('quién es quién en un espacio', () => {
+  const marta: Persona = { rol: 'gestor', nombre: 'Marta R.', iniciales: 'MR', detalle: 'Gestora' };
+  const lucia: Persona = { rol: 'cliente', nombre: 'Lucía M.', iniciales: 'LM', detalle: 'Asesorada', gestor: 'marta-r' };
+  const diego: Persona = { rol: 'cliente', nombre: 'Diego S.', iniciales: 'DS', detalle: 'Por su cuenta' };
+  const demo = () => estadoEnMemoria({ personas: [['lucia-m', lucia], ['diego-s', diego], ['marta-r', marta]] }).personas;
+
+  it('el directorio dice el papel de cada uno y de quién es cada cliente', async () => {
+    const dir = await demo().directorio();
+    expect(dir.usuario('lucia-m')).toEqual(lucia);
+    expect(dir.usuario('nadie')).toBeUndefined();
+    expect(dir.clientes()).toEqual(['lucia-m', 'diego-s']);
+    // Quien invierte por su cuenta no es de ninguna gestora.
+    expect(dir.clientesDe('marta-r')).toEqual(['lucia-m']);
+    expect(dir.clientesDe('diego-s')).toEqual([]);
+    expect(dir.nombre('lucia-m')).toBe('Lucía M.');
+    expect(dir.nombre('nadie')).toBe('nadie');
+    expect(dir.todas().map(([a]) => a)).toEqual(['lucia-m', 'diego-s', 'marta-r']);
+  });
+
+  it('un alta entra en el siguiente directorio, no en el que ya se pidió', async () => {
+    const personas = demo();
+    const antes = await personas.directorio();
+    expect(await personas.alta('ana-p', { rol: 'cliente', nombre: 'Ana P.', iniciales: inicialesDe('Ana P.'), detalle: 'Datos de la entidad', gestor: 'marta-r' })).toBe(true);
+    expect(antes.usuario('ana-p')).toBeUndefined();
+    const despues = await personas.directorio();
+    expect(despues.usuario('ana-p')).toMatchObject({ rol: 'cliente', iniciales: 'AP' });
+    expect(despues.clientesDe('marta-r')).toEqual(['lucia-m', 'ana-p']);
+  });
+
+  it('un alta no pisa a quien ya está: nadie cambia de papel porque llegue un fichero con su alias', async () => {
+    const personas = demo();
+    expect(await personas.alta('marta-r', { rol: 'cliente', nombre: 'Otra', iniciales: 'O', detalle: '', gestor: 'marta-r' })).toBe(false);
+    expect(await personas.persona('marta-r')).toEqual(marta);
+    await expect(personas.alta('../fuera', lucia)).rejects.toThrow(/Alias/);
+    // Lo leído es una copia: tocarlo no cambia el espacio.
+    (await personas.persona('lucia-m'))!.rol = 'gestor';
+    expect((await personas.persona('lucia-m'))!.rol).toBe('cliente');
+    // A la vez, una sola alta gana.
+    const dos = await Promise.all([personas.alta('eva-t', lucia), personas.alta('eva-t', diego)]);
+    expect(dos.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('las iniciales salen del nombre', () => {
+    expect(inicialesDe('Lucía M.')).toBe('LM');
+    expect(inicialesDe('Cliente B')).toBe('CB');
+    expect(inicialesDe('óscar de la torre')).toBe('ÓD');
+    expect(inicialesDe('  ')).toBe('?');
   });
 });

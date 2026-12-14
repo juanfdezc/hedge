@@ -1,7 +1,7 @@
 import { compartirConCliente } from 'faro/agente';
 import { ErrorHerramienta } from 'faro/herramientas';
 import { controlesDe, datos, preguntaDe, reciboDe, registroCumplimiento } from '@/lib/servidor';
-import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,16 +12,17 @@ export const dynamic = 'force-dynamic';
  * comprueba el núcleo. Llega por el hilo, a su chat; no hay enlace. Queda apuntado para cumplimiento.
  */
 export async function POST(req: Request) {
+  const dir = await directorio();
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') return Response.json({ error: 'Solo la gestora puede compartir con sus clientes.' }, { status: 403 });
   const cuerpo = (await req.json().catch(() => null)) as { recibo?: unknown; nota?: unknown } | null;
   const r = typeof cuerpo?.recibo === 'string' ? await reciboDe(cuerpo.recibo) : null;
   if (!r) return Response.json({ error: 'No encuentro esa respuesta. Pregúntalo otra vez y compártela entonces.' }, { status: 404 });
-  const nombre = (c: string) => usuario(c)?.nombre ?? c;
+  const nombre = (c: string) => dir.usuario(c)?.nombre ?? c;
   const pregunta = await preguntaDe(r.id);
   try {
     const hecho = await compartirConCliente(await datos(), {
-      gestor: s.usuario, clientes: clientesDe(s.usuario), recibo: r, pregunta, nombre, controles: controlesDe,
+      gestor: s.usuario, clientes: dir.clientesDe(s.usuario), recibo: r, pregunta, nombre, controles: controlesDe,
       nota: typeof cuerpo?.nota === 'string' ? cuerpo.nota : undefined,
     });
     await registroCumplimiento().apuntarCompartida({ quien: s.usuario, cliente: hecho.cliente, hilo: hecho.hilo, recibo: r.id, pregunta, nota: hecho.nota });
@@ -29,6 +30,6 @@ export async function POST(req: Request) {
   } catch (e) {
     if (!(e instanceof ErrorHerramienta)) throw e;
     // El núcleo habla de alias; la gestora lee nombres.
-    return Response.json({ error: clientesDe(s.usuario).reduce((t, a) => t.replaceAll(a, nombre(a)), e.message) }, { status: 422 });
+    return Response.json({ error: dir.clientesDe(s.usuario).reduce((t, a) => t.replaceAll(a, nombre(a)), e.message) }, { status: 422 });
   }
 }

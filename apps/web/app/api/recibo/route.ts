@@ -1,14 +1,15 @@
 import { comprobarRecibo, type Recibo, rehacerFija } from 'faro/agente';
 import { datos, plantillasEscritas, reciboDe } from '@/lib/servidor';
-import { leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 
 /** ¿Es suyo el recibo? El cliente, los de sus respuestas; la gestora, los suyos y los de sus clientes. */
 async function suyo(r: Recibo) {
+  const dir = await directorio();
   const s = await leerSesion();
   if (!s) return false;
-  if ('cliente' in r.quien) return s.rol === 'cliente' ? r.quien.cliente === s.usuario : usuario(r.quien.cliente)?.gestor === s.usuario;
+  if ('cliente' in r.quien) return s.rol === 'cliente' ? r.quien.cliente === s.usuario : dir.usuario(r.quien.cliente)?.gestor === s.usuario;
   return s.rol === 'gestor' && r.quien.gestor === s.usuario;
 }
 

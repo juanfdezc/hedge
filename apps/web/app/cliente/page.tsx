@@ -7,15 +7,16 @@ import { Pestanas } from '@/components/Pestanas';
 import { datosPanel } from '@/lib/faro';
 import type { Resumen } from '@/lib/tipos';
 import { datos, inicioVisita } from '@/lib/servidor';
-import { leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 import { eur, SERVICIO } from '@/lib/formato';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Cliente() {
+  const dir = await directorio();
   const s = await leerSesion();
   if (!s || s.rol !== 'cliente') redirect('/entrar');
-  const u = usuario(s.usuario)!;
+  const u = dir.usuario(s.usuario)!;
   const ficha = await (await datos()).cliente(s.usuario);
   if (!ficha) redirect('/entrar');
   const servicios = new Set(ficha.carteras.map((k) => k.servicio));
@@ -41,7 +42,7 @@ export default async function Cliente() {
         nombrePanel={<>{resumen && resumen.carteras.length > 1 ? 'Tus carteras' : 'Tu cartera'}{saldo && <small>{eur(saldo).replace(/,\d\d €$/, ' €')}</small>}</>}
         panel={<>
           <Hero cliente={s.usuario} nombre={u.nombre} />
-          <Panel cliente={s.usuario} gestora={u.gestor ? (usuario(u.gestor)?.nombre ?? null) : null} porSuCuenta={ficha.canal === 'por_su_cuenta'} />
+          <Panel cliente={s.usuario} gestora={u.gestor ? (dir.usuario(u.gestor)?.nombre ?? null) : null} porSuCuenta={ficha.canal === 'por_su_cuenta'} />
         </>}
         chat={<Chat nombre={u.nombre} nota={ficha.canal === 'por_su_cuenta' ? 'Inviertes por tu cuenta: Hedge te informa, calcula y simula lo que plantees, pero no te aconseja. Las decisiones y las órdenes son tuyas.' : nota(servicios)} sugerencias={sugerenciasCliente(ficha, new Date().toISOString().slice(0, 10))} simulado={process.env.FARO_CLAUDE === 'simulado'} modo="cliente" />}
       />

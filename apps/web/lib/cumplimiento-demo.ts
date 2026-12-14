@@ -1,5 +1,5 @@
 import { type Llamar, MODELO, nuevaConversacion, type Respuesta, responder, responderCliente, responderPlantilla, responderPlantillaGestor } from 'faro/agente';
-import { clientesDe } from './sesion';
+import { directorio } from './sesion';
 import { controlesDe, datos, registroCumplimiento } from './servidor';
 
 /**
@@ -70,5 +70,5 @@ async function sembrar() {
   // El auditor bloquea: el modelo se inventa una cifra y dice que ha vendido, tres veces seguidas.
   await apuntar({ cliente: 'lucia-m' }, '¿Cuánto vale mi cartera?', await responder(nuevaConversacion(), '¿Cuánto vale mi cartera?', { ...cliente('lucia-m'), llamar: guion({ texto: inventa }) }));
   // La gestora también queda apuntada.
-  await apuntar({ gestor: 'marta-r' }, '¿Quién me necesita hoy?', await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos: d, gestor: 'marta-r', clientes: clientesDe('marta-r'), hoy }));
+  await apuntar({ gestor: 'marta-r' }, '¿Quién me necesita hoy?', await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos: d, gestor: 'marta-r', clientes: (await directorio()).clientesDe('marta-r'), hoy }));
 }

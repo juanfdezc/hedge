@@ -5,7 +5,7 @@ import {
 } from 'faro/agente';
 import { CIFRA_DEL_CLIENTE, FuentesCliente, glosarioDe, terminosEn, textoEvidencia } from 'faro/herramientas';
 import { conversaciones, controlesDe, datos, frasesAprendidas, guardarRecibo, novedadesPara, plantillasEscritas, registroCumplimiento } from '@/lib/servidor';
-import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
+import { directorio, leerSesion } from '@/lib/sesion';
 import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
@@ -25,11 +25,11 @@ const simulado = () => process.env.FARO_CLAUDE === 'simulado';
  * y al terminar la **guarda** entera; si algo falla, la **suelta** como estaba (faro/plataforma).
  */
 /** El cliente del que habla una respuesta de la gestora, si habla de uno solo y es suyo. */
-function unSoloCliente(r: Recibo, suyos: string[]) {
+function unSoloCliente(r: Recibo, suyos: string[], nombre: (alias: string) => string) {
   if (!r.cifras.length || !r.llamadas.length) return null;
   const de = [...new Set(r.llamadas.map((l) => (l.entrada as { cliente?: unknown } | null)?.cliente))];
   const alias = de.length === 1 && typeof de[0] === 'string' ? de[0] : null;
-  return alias && suyos.includes(alias) ? { alias, nombre: usuario(alias)?.nombre ?? alias } : null;
+  return alias && suyos.includes(alias) ? { alias, nombre: nombre(alias) } : null;
 }
 
 export async function POST(req: Request) {
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
   // Cumplimiento solo revisa el registro: ni pregunta, ni sube, ni descarga lo de un cliente (decisión 75).
   if (s.rol === 'cumplimiento') return Response.json({ error: 'Cumplimiento solo revisa el registro.' }, { status: 403 });
   const gestora = s.rol === 'gestor';
+  const dir = await directorio();
   const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown; plantilla?: unknown };
   const apertura = cuerpo.apertura === true;
   const plantilla = typeof cuerpo.plantilla === 'string' ? cuerpo.plantilla : null;
@@ -94,7 +95,7 @@ export async function POST(req: Request) {
           },
         };
         const delCliente = { ...comun, datos: d, cliente: s.usuario, controles: await controlesDe(s.usuario) };
-        const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientesDe(s.usuario) };
+        const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: dir.clientesDe(s.usuario) };
         if (novedades) await responderApertura(conv, novedades, delCliente);
         // La ficha de un producto se pide desde el panel: en la historia queda con el nombre que vio el cliente.
         else if (fija) await (gestora ? responderPlantillaGestor(conv, fija, deLaGestora) : responderPlantilla(conv, fija, { ...delCliente, ...(/^(ficha|cita|termino):/.test(fija) && pregunta && pregunta.length <= 200 ? { pregunta } : {}) }));
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
             })),
             // La gestora puede compartir con su cliente una respuesta que habla solo de él (decisión 84). Aquí solo se dice a
             // quién iría el botón; si de verdad se puede lo comprueba el núcleo al pulsarlo.
-            compartirCon: gestora && r.recibo && !r.traza.bloqueada ? unSoloCliente(r.recibo, clientesDe(s.usuario)) : null,
+            compartirCon: gestora && r.recibo && !r.traza.bloqueada ? unSoloCliente(r.recibo, dir.clientesDe(s.usuario), (a) => dir.nombre(a)) : null,
             // Lo que Faro acaba de ofrecer: el chat lo enseña como botón, que responde sin modelo.
             oferta: !gestora && conv.oferta ? { plantilla: conv.oferta, texto: textoOferta(conv.oferta) } : null,
             opciones: !gestora ? conv.opciones ?? [] : [],
