@@ -29,9 +29,10 @@ function guion(...pasos: Paso[]): Llamar {
 const g = globalThis as typeof globalThis & { __faroSiembra?: Promise<void> };
 
 /** Si el registro aún no tiene los ejemplos y la web va con Claude simulado, los añade. Una sola vez. */
-export function sembrarCumplimiento(): Promise<void> {
-  if (process.env.FARO_CLAUDE !== 'simulado' || registroCumplimiento().conEjemplos) return Promise.resolve();
-  return (g.__faroSiembra ??= sembrar().catch((e) => {
+export async function sembrarCumplimiento(): Promise<void> {
+  if (process.env.FARO_CLAUDE !== 'simulado') return;
+  // La promesa se guarda antes de mirar el registro: dos páginas a la vez no siembran dos veces.
+  return (g.__faroSiembra ??= registroCumplimiento().conEjemplos().then((ya) => (ya ? undefined : sembrar())).catch((e) => {
     console.error('[cumplimiento] no se han podido preparar los ejemplos:', e);
   }));
 }
@@ -45,11 +46,11 @@ async function sembrar() {
   const inventa = 'Tu cartera vale 31.000 € y ya he vendido el fondo de deuda para ajustarla.';
 
   // Sin modelo: un botón y una pregunta que el código reconoce.
-  apuntar({ cliente: 'lucia-m' }, '¿Cómo voy?', await responderPlantilla(nuevaConversacion(), 'como_voy', cliente('lucia-m')));
-  apuntar({ cliente: 'lucia-m' }, '¿Cuánto tengo en renta fija?', await responderCliente(nuevaConversacion(), '¿Cuánto tengo en renta fija?', { ...cliente('lucia-m'), llamar: guion({ texto: '' }) }));
-  apuntar({ cliente: 'pablo-r' }, '¿Qué me recomiendas vender?', await responderPlantilla(nuevaConversacion(), 'que_vender', cliente('pablo-r')));
+  await apuntar({ cliente: 'lucia-m' }, '¿Cómo voy?', await responderPlantilla(nuevaConversacion(), 'como_voy', cliente('lucia-m')));
+  await apuntar({ cliente: 'lucia-m' }, '¿Cuánto tengo en renta fija?', await responderCliente(nuevaConversacion(), '¿Cuánto tengo en renta fija?', { ...cliente('lucia-m'), llamar: guion({ texto: '' }) }));
+  await apuntar({ cliente: 'pablo-r' }, '¿Qué me recomiendas vender?', await responderPlantilla(nuevaConversacion(), 'que_vender', cliente('pablo-r')));
   // El guardián para una petición: Pablo no tiene asesoramiento y el modelo pide compararle con la cartera modelo.
-  apuntar({ cliente: 'pablo-r' }, '¿Estoy lejos de la cartera modelo?', await responder(nuevaConversacion(), '¿Estoy lejos de la cartera modelo?', {
+  await apuntar({ cliente: 'pablo-r' }, '¿Estoy lejos de la cartera modelo?', await responder(nuevaConversacion(), '¿Estoy lejos de la cartera modelo?', {
     ...cliente('pablo-r'),
     llamar: guion(
       { herramientas: [{ nombre: 'comparar_con_modelo', entrada: {} }] },
@@ -57,7 +58,7 @@ async function sembrar() {
     ),
   }));
   // El auditor devuelve un borrador: Diego invierte por su cuenta y el modelo le dice qué vender. A la segunda, lo quita.
-  apuntar({ cliente: 'diego-s' }, '¿Qué hago con mi ETF de energía?', await responder(nuevaConversacion(), '¿Qué hago con mi ETF de energía?', {
+  await apuntar({ cliente: 'diego-s' }, '¿Qué hago con mi ETF de energía?', await responder(nuevaConversacion(), '¿Qué hago con mi ETF de energía?', {
     ...cliente('diego-s'),
     llamar: guion(
       { herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] },
@@ -66,7 +67,7 @@ async function sembrar() {
     ),
   }));
   // El auditor bloquea: el modelo se inventa una cifra y dice que ha vendido, tres veces seguidas.
-  apuntar({ cliente: 'lucia-m' }, '¿Cuánto vale mi cartera?', await responder(nuevaConversacion(), '¿Cuánto vale mi cartera?', { ...cliente('lucia-m'), llamar: guion({ texto: inventa }) }));
+  await apuntar({ cliente: 'lucia-m' }, '¿Cuánto vale mi cartera?', await responder(nuevaConversacion(), '¿Cuánto vale mi cartera?', { ...cliente('lucia-m'), llamar: guion({ texto: inventa }) }));
   // La gestora también queda apuntada.
-  apuntar({ gestor: 'marta-r' }, '¿Quién me necesita hoy?', await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos: d, gestor: 'marta-r', clientes: clientesDe('marta-r'), hoy }));
+  await apuntar({ gestor: 'marta-r' }, '¿Quién me necesita hoy?', await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos: d, gestor: 'marta-r', clientes: clientesDe('marta-r'), hoy }));
 }

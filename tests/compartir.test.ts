@@ -158,10 +158,10 @@ describe('la gestora comparte una respuesta con su cliente', () => {
     const recibo = await deLucia();
     const r = await compartir(recibo, { nota: 'Para el lunes.' });
     const reg = new RegistroCumplimiento();
-    reg.apuntarAcceso('ines-c', 'exportacion');
-    const a = reg.apuntarCompartida({ quien: 'marta-r', cliente: r.cliente, hilo: r.hilo, recibo: recibo.id, pregunta: '¿Cómo va Lucía?', nota: r.nota });
+    await reg.apuntarAcceso('ines-c', 'exportacion');
+    const a = await reg.apuntarCompartida({ quien: 'marta-r', cliente: r.cliente, hilo: r.hilo, recibo: recibo.id, pregunta: '¿Cómo va Lucía?', nota: r.nota });
     expect(a).toMatchObject({ tipo: 'compartida', n: 2, quien: 'marta-r', cliente: 'lucia-m', nota: 'Para el lunes.' });
-    expect(reg.compartidas()).toHaveLength(1);
-    expect(reg.cadena()).toEqual({ ok: true, apuntes: 2 });
+    expect(await reg.compartidas()).toHaveLength(1);
+    expect(await reg.cadena()).toEqual({ ok: true, apuntes: 2 });
   });
 });

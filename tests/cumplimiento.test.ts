@@ -40,17 +40,17 @@ const hoy = '2026-12-14';
 /** Tres respuestas de verdad: una fija, una que el auditor bloquea y una en la que el guardián para una petición. */
 async function tres(reg: RegistroCumplimiento) {
   const fija = await responderPlantilla(nuevaConversacion(), 'como_voy', { datos, cliente: 'lucia-m', hoy });
-  reg.apuntarRespuesta({ quien: { cliente: 'lucia-m' }, pregunta: '¿Cómo voy?', respuesta: fija });
+  await reg.apuntarRespuesta({ quien: { cliente: 'lucia-m' }, pregunta: '¿Cómo voy?', respuesta: fija });
   // Un modelo que se inventa la cifra y dice que ha vendido: dos avisos y, a la tercera, bloqueada.
   const malo = 'Tu cartera vale 31.000 € y ya he vendido el fondo.';
   const bloqueada = await responder(nuevaConversacion(), '¿Cuánto tengo?', { datos, cliente: 'lucia-m', hoy, llamar: guion({ texto: malo }, { texto: malo }, { texto: malo }) });
-  reg.apuntarRespuesta({ quien: { cliente: 'lucia-m' }, pregunta: '¿Cuánto tengo?', respuesta: bloqueada });
+  await reg.apuntarRespuesta({ quien: { cliente: 'lucia-m' }, pregunta: '¿Cuánto tengo?', respuesta: bloqueada });
   // Pablo no tiene asesoramiento: el modelo pide compararle con el modelo y el guardián dice que no.
   const parada = await responder(nuevaConversacion(), '=HYPERLINK("http://malo.example";"¿me acerco al modelo?")', {
     datos, cliente: 'pablo-r', hoy,
     llamar: guion({ herramientas: [{ nombre: 'comparar_con_modelo', entrada: {} }] }, { texto: 'En tu cartera no puedo compararte con la cartera modelo: sería una recomendación.' }),
   });
-  reg.apuntarRespuesta({ quien: { cliente: 'pablo-r' }, pregunta: '=HYPERLINK("http://malo.example";"¿me acerco al modelo?")', respuesta: parada });
+  await reg.apuntarRespuesta({ quien: { cliente: 'pablo-r' }, pregunta: '=HYPERLINK("http://malo.example";"¿me acerco al modelo?")', respuesta: parada });
   return { fija, bloqueada, parada };
 }
 
@@ -58,7 +58,7 @@ describe('registro de cumplimiento (decisión 75)', () => {
   it('apunta cada respuesta con su carril, sus consultas, la barrera que saltó y su recibo', async () => {
     const reg = new RegistroCumplimiento(null, ahora);
     const { fija, bloqueada } = await tres(reg);
-    const [c, b, a] = reg.respuestas();
+    const [c, b, a] = await reg.respuestas();
 
     expect(a).toMatchObject({ n: 1, quien: { cliente: 'lucia-m' }, pregunta: '¿Cómo voy?', via: 'boton', reescrituras: 0, bloqueada: false, barreras: [], tokens: { entrada: 0, salida: 0 } });
     expect(a!.texto).toBe(fija.texto);
@@ -77,55 +77,55 @@ describe('registro de cumplimiento (decisión 75)', () => {
     // La del guardián: la petición que paró, con su motivo.
     expect(c).toMatchObject({ n: 3, quien: { cliente: 'pablo-r' }, bloqueada: false, herramientas: [{ nombre: 'comparar_con_modelo', ok: false, motivo: 'no_permitida' }] });
 
-    expect(resumirCumplimiento(reg.respuestas())).toMatchObject({
+    expect(resumirCumplimiento(await reg.respuestas())).toMatchObject({
       respuestas: 3, sinModelo: 1, conModelo: 2, reescritas: 0, bloqueadas: 1, conGuardian: 1, paradasGuardian: 1, personas: 2,
       porBarrera: [{ barrera: 'cifra_sin_origen', veces: 1 }, { barrera: 'accion_no_hecha', veces: 1 }],
     });
-    expect(reg.respuestas({ solo: 'bloqueadas' }).map((r) => r.n)).toEqual([2]);
-    expect(reg.respuestas({ solo: 'guardian' }).map((r) => r.n)).toEqual([3]);
-    expect(reg.respuestas({ quien: 'lucia-m' }).map((r) => r.n)).toEqual([2, 1]);
+    expect((await reg.respuestas({ solo: 'bloqueadas' })).map((r) => r.n)).toEqual([2]);
+    expect((await reg.respuestas({ solo: 'guardian' })).map((r) => r.n)).toEqual([3]);
+    expect((await reg.respuestas({ quien: 'lucia-m' })).map((r) => r.n)).toEqual([2, 1]);
   });
 
   it('solo se añade: cambiar, quitar o reordenar un apunte se nota', async () => {
     const ruta = join(mkdtempSync(join(tmpdir(), 'faro-cumplimiento-')), 'registro.jsonl');
     const reg = new RegistroCumplimiento(ruta, ahora);
     await tres(reg);
-    reg.apuntarAcceso('ines-c', 'respuesta', 2);
-    expect(reg.cadena()).toEqual({ ok: true, apuntes: 4 });
+    await reg.apuntarAcceso('ines-c', 'respuesta', 2);
+    expect(await reg.cadena()).toEqual({ ok: true, apuntes: 4 });
     // Al volver a arrancar se lee del fichero, entero.
-    expect(new RegistroCumplimiento(ruta).cadena()).toEqual({ ok: true, apuntes: 4 });
+    expect(await new RegistroCumplimiento(ruta).cadena()).toEqual({ ok: true, apuntes: 4 });
 
     const lineas = readFileSync(ruta, 'utf8').trim().split('\n');
     // Alguien quita el «bloqueada» de la segunda respuesta.
     const tocado = lineas.map((l, i) => (i === 1 ? l.replace('"bloqueada":true', '"bloqueada":false') : l));
     writeFileSync(ruta, `${tocado.join('\n')}\n`);
-    expect(new RegistroCumplimiento(ruta).cadena()).toEqual({ ok: false, apuntes: 4, en: 2, porque: 'cambiado' });
+    expect(await new RegistroCumplimiento(ruta).cadena()).toEqual({ ok: false, apuntes: 4, en: 2, porque: 'cambiado' });
     // Alguien borra la respuesta bloqueada.
     writeFileSync(ruta, `${[lineas[0], lineas[2], lineas[3]].join('\n')}\n`);
-    expect(new RegistroCumplimiento(ruta).cadena()).toMatchObject({ ok: false, en: 3, porque: 'falta_o_sobra' });
+    expect(await new RegistroCumplimiento(ruta).cadena()).toMatchObject({ ok: false, en: 3, porque: 'falta_o_sobra' });
     // Aunque renumere lo que queda, la huella del anterior no cuadra.
     const renumerado = [lineas[0]!, lineas[2]!.replace('"n":3', '"n":2'), lineas[3]!.replace('"n":4', '"n":3')];
     writeFileSync(ruta, `${renumerado.join('\n')}\n`);
-    expect(new RegistroCumplimiento(ruta).cadena()).toMatchObject({ ok: false, en: 2 });
+    expect(await new RegistroCumplimiento(ruta).cadena()).toMatchObject({ ok: false, en: 2 });
     expect(comprobarCadena([])).toEqual({ ok: true, apuntes: 0 });
   });
 
   it('mirar una respuesta o exportar el registro también queda apuntado', async () => {
     const reg = new RegistroCumplimiento(null, ahora);
     await tres(reg);
-    reg.apuntarAcceso('ines-c', 'respuesta', 2);
-    reg.apuntarAcceso('ines-c', 'exportacion');
-    expect(reg.accesos()).toMatchObject([{ n: 5, quien: 'ines-c', que: 'exportacion' }, { n: 4, quien: 'ines-c', que: 'respuesta', apunte: 2 }]);
+    await reg.apuntarAcceso('ines-c', 'respuesta', 2);
+    await reg.apuntarAcceso('ines-c', 'exportacion');
+    expect(await reg.accesos()).toMatchObject([{ n: 5, quien: 'ines-c', que: 'exportacion' }, { n: 4, quien: 'ines-c', que: 'respuesta', apunte: 2 }]);
     // Los accesos no cuentan como respuestas, pero sí van en la cadena.
-    expect(reg.respuestas()).toHaveLength(3);
-    expect(reg.una(4)).toBeNull();
-    expect(reg.cadena()).toEqual({ ok: true, apuntes: 5 });
+    expect(await reg.respuestas()).toHaveLength(3);
+    expect(await reg.una(4)).toBeNull();
+    expect(await reg.cadena()).toEqual({ ok: true, apuntes: 5 });
   });
 
   it('el CSV no deja que lo que escribió un cliente se ejecute como fórmula en Excel', async () => {
     const reg = new RegistroCumplimiento(null, ahora);
     await tres(reg);
-    const csv = csvCumplimiento(reg.respuestas().reverse());
+    const csv = csvCumplimiento((await reg.respuestas()).reverse());
     const filas = csv.replace(/^﻿/, '').trim().split('\r\n');
     expect(filas).toHaveLength(4);
     expect(filas[0]).toMatch(/^Apunte;Fecha y hora \(UTC\);Quién;Es;Pregunta;Carril/);

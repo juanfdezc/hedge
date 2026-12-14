@@ -22,21 +22,21 @@ export async function GET(req: Request) {
   const reg = registroCumplimiento();
   const formato = q.get('formato');
   if (formato === 'csv' || formato === 'json') {
-    reg.apuntarAcceso(s.usuario, 'exportacion');
+    await reg.apuntarAcceso(s.usuario, 'exportacion');
     const dia = new Date().toISOString().slice(0, 10);
     if (formato === 'csv') {
-      return new Response(csvCumplimiento(reg.respuestas().reverse()), {
+      return new Response(csvCumplimiento((await reg.respuestas()).reverse()), {
         headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="hedge-registro-${dia}.csv"`, 'cache-control': 'no-store' },
       });
     }
     // En JSON va todo, con cada recibo: cualquiera puede repetir las cuentas con `pnpm recibo` y comprobar la cadena.
-    return new Response(JSON.stringify({ version: 1, exportado: new Date().toISOString(), cadena: reg.cadena(), apuntes: reg.todos() }, null, 2), {
+    return new Response(JSON.stringify({ version: 1, exportado: new Date().toISOString(), cadena: await reg.cadena(), apuntes: await reg.todos() }, null, 2), {
       headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="hedge-registro-${dia}.json"`, 'cache-control': 'no-store' },
     });
   }
-  const r = reg.una(Number(q.get('n')));
+  const r = await reg.una(Number(q.get('n')));
   if (!r) return Response.json({ error: 'No hay ninguna respuesta con ese número.' }, { status: 404 });
-  reg.apuntarAcceso(s.usuario, 'respuesta', r.n);
+  await reg.apuntarAcceso(s.usuario, 'respuesta', r.n);
   return Response.json({ n: r.n, texto: r.texto, herramientas: r.herramientas, versiones: r.versiones, modelo: r.modelo, recibo: r.recibo?.id ?? null, huella: r.huella }, { headers: { 'cache-control': 'no-store' } });
 }
 
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const s = await soloCumplimiento();
   if (!s) return NO();
-  const r = registroCumplimiento().una(Number(new URL(req.url).searchParams.get('n')));
+  const r = await registroCumplimiento().una(Number(new URL(req.url).searchParams.get('n')));
   if (!r?.recibo) return Response.json({ error: 'Esa respuesta no tiene recibo.' }, { status: 404 });
   const d = await datos();
   return Response.json({ comprobacion: await comprobarRecibo(r.recibo, d, rehacerFija(d, plantillasEscritas())) }, { headers: { 'cache-control': 'no-store' } });

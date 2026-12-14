@@ -107,7 +107,7 @@ export async function POST(req: Request) {
           const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
           if (r.recibo) guardarRecibo(r.recibo, novedades ? null : pregunta || null);
           // Cada respuesta deja su apunte para cumplimiento, tal como la vio quien preguntó (decisión 75).
-          registroCumplimiento().apuntarRespuesta({
+          await registroCumplimiento().apuntarRespuesta({
             quien: gestora ? { gestor: s.usuario } : { cliente: s.usuario }, respuesta: r, apertura: !!novedades,
             // Un botón no trae texto: la pregunta es la que quedó en la conversación.
             pregunta: novedades ? null : pregunta || ultimaPregunta(conv),

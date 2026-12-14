@@ -1,5 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { type Diario, diarioEnFichero, diarioEnMemoria } from '../almacen';
 import { type Barrera, NOMBRE_BARRERA } from './auditor';
 import type { Respuesta } from './bucle';
 import { huella, type Recibo } from './recibo';
@@ -178,27 +177,27 @@ export function csvCumplimiento(rs: RespuestaApuntada[]): string {
   return `﻿${[cabecera, ...filas].map((f) => f.map(celda).join(';')).join('\r\n')}\r\n`;
 }
 
-/** El registro de una instalación: en el proceso y, con una ruta, en un fichero de una línea por apunte al que solo se añade. */
+/**
+ * El registro, sobre un diario (src/almacen) al que solo se añade: en memoria, en un fichero de una línea por apunte o en
+ * Postgres. Cada apunte se encadena al anterior de una vez: con dos instancias, la cadena no se parte.
+ */
 export class RegistroCumplimiento {
-  private lista: Apunte[] = [];
+  private readonly diario: Diario<Apunte>;
 
-  constructor(private readonly ruta: string | null = null, private readonly ahora: () => Date = () => new Date()) {
-    if (ruta && existsSync(ruta)) this.lista = readFileSync(ruta, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as Apunte);
+  /** Una ruta: en ese fichero. Null: solo en memoria. O el diario donde apuntar. */
+  constructor(donde: string | null | Diario<Apunte> = null, private readonly ahora: () => Date = () => new Date()) {
+    this.diario = donde === null ? diarioEnMemoria() : typeof donde === 'string' ? diarioEnFichero(donde) : donde;
   }
 
-  private anadir<T extends Apunte>(a: Omit<T, 'n' | 'cuando' | 'anterior' | 'huella'>): T {
-    const base = { ...a, n: this.lista.length + 1, cuando: this.ahora().toISOString(), anterior: this.lista.at(-1)?.huella ?? ORIGEN };
-    const apunte = { ...base, huella: huella(base) } as unknown as T;
-    this.lista.push(apunte);
-    if (this.ruta) {
-      mkdirSync(dirname(this.ruta), { recursive: true });
-      appendFileSync(this.ruta, `${JSON.stringify(apunte)}\n`);
-    }
-    return structuredClone(apunte);
+  private async anadir<T extends Apunte>(a: Omit<T, 'n' | 'cuando' | 'anterior' | 'huella'>): Promise<T> {
+    return (await this.diario.anadir((ultimo, cuantos) => {
+      const base = { ...a, n: cuantos + 1, cuando: this.ahora().toISOString(), anterior: ultimo?.huella ?? ORIGEN };
+      return { ...base, huella: huella(base) } as unknown as Apunte;
+    })) as T;
   }
 
   /** Apunta una respuesta de Hedge tal como salió (también la bloqueada: lo que se apunta es lo que vio el cliente). */
-  apuntarRespuesta(a: { quien: QuienPregunta; pregunta: string | null; respuesta: Respuesta; apertura?: boolean; ejemplo?: boolean }): RespuestaApuntada {
+  apuntarRespuesta(a: { quien: QuienPregunta; pregunta: string | null; respuesta: Respuesta; apertura?: boolean; ejemplo?: boolean }): Promise<RespuestaApuntada> {
     const { respuesta: r } = a;
     return this.anadir<RespuestaApuntada>({
       tipo: 'respuesta', quien: a.quien, canal: 'web', pregunta: a.pregunta?.slice(0, 2000) ?? null,
@@ -213,47 +212,47 @@ export class RegistroCumplimiento {
   }
 
   /** Apunta que alguien de cumplimiento abrió una respuesta o exportó el registro. */
-  apuntarAcceso(quien: string, que: AccesoApuntado['que'], apunte?: number): AccesoApuntado {
+  apuntarAcceso(quien: string, que: AccesoApuntado['que'], apunte?: number): Promise<AccesoApuntado> {
     return this.anadir<AccesoApuntado>({ tipo: 'acceso', quien, que, ...(apunte ? { apunte } : {}) });
   }
 
   /** Apunta que una gestora compartió una respuesta con su cliente. */
-  apuntarCompartida(a: { quien: string; cliente: string; hilo: string; recibo: string; pregunta: string | null; nota: string | null }): CompartidaApuntada {
+  apuntarCompartida(a: { quien: string; cliente: string; hilo: string; recibo: string; pregunta: string | null; nota: string | null }): Promise<CompartidaApuntada> {
     return this.anadir<CompartidaApuntada>({ tipo: 'compartida', ...a, pregunta: a.pregunta?.slice(0, 2000) ?? null });
   }
 
-  compartidas(): CompartidaApuntada[] {
-    return structuredClone(this.lista.filter((a): a is CompartidaApuntada => a.tipo === 'compartida')).reverse();
+  async compartidas(): Promise<CompartidaApuntada[]> {
+    return (await this.diario.todas()).filter((a): a is CompartidaApuntada => a.tipo === 'compartida').reverse();
   }
 
-  todos(): Apunte[] {
-    return structuredClone(this.lista);
+  todos(): Promise<Apunte[]> {
+    return this.diario.todas();
   }
 
   /** Las respuestas, de la más nueva a la más vieja. */
-  respuestas(f: FiltroCumplimiento = {}): RespuestaApuntada[] {
-    return filtrar(structuredClone(this.lista.filter((a): a is RespuestaApuntada => a.tipo === 'respuesta')), f).reverse();
+  async respuestas(f: FiltroCumplimiento = {}): Promise<RespuestaApuntada[]> {
+    return filtrar((await this.diario.todas()).filter((a): a is RespuestaApuntada => a.tipo === 'respuesta'), f).reverse();
   }
 
-  accesos(): AccesoApuntado[] {
-    return structuredClone(this.lista.filter((a): a is AccesoApuntado => a.tipo === 'acceso')).reverse();
+  async accesos(): Promise<AccesoApuntado[]> {
+    return (await this.diario.todas()).filter((a): a is AccesoApuntado => a.tipo === 'acceso').reverse();
   }
 
-  una(n: number): RespuestaApuntada | null {
-    const a = this.lista[n - 1];
-    return a?.tipo === 'respuesta' ? structuredClone(a) : null;
+  async una(n: number): Promise<RespuestaApuntada | null> {
+    const a = (await this.diario.todas())[n - 1];
+    return a?.tipo === 'respuesta' ? a : null;
   }
 
-  get vacio() {
-    return this.lista.length === 0;
+  async vacio(): Promise<boolean> {
+    return (await this.diario.todas()).length === 0;
   }
 
   /** ¿Ya tiene las respuestas de ejemplo de la demo? */
-  get conEjemplos() {
-    return this.lista.some((a) => a.tipo === 'respuesta' && a.ejemplo);
+  async conEjemplos(): Promise<boolean> {
+    return (await this.diario.todas()).some((a) => a.tipo === 'respuesta' && a.ejemplo);
   }
 
-  cadena() {
-    return comprobarCadena(this.lista);
+  async cadena() {
+    return comprobarCadena(await this.diario.todas());
   }
 }

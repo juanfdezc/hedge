@@ -36,14 +36,14 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
   const reg = registroCumplimiento();
   const q = await searchParams;
   const solo = SOLO.find((x) => x.id && x.id === q.solo)?.id || undefined;
-  const todas = reg.respuestas();
+  const todas = await reg.respuestas();
   const personas = [...new Set(todas.map(aliasDe))].sort();
   const quien = personas.includes(q.quien ?? '') ? q.quien : undefined;
-  const lista = reg.respuestas({ ...(solo ? { solo } : {}), ...(quien ? { quien } : {}) });
+  const lista = await reg.respuestas({ ...(solo ? { solo } : {}), ...(quien ? { quien } : {}) });
   const k = resumirCumplimiento(todas);
-  const cadena = reg.cadena();
-  const accesos = reg.accesos().slice(0, 6);
-  const compartidas = reg.compartidas().slice(0, 8);
+  const cadena = await reg.cadena();
+  const accesos = (await reg.accesos()).slice(0, 6);
+  const compartidas = (await reg.compartidas()).slice(0, 8);
   const enlace = (p: { solo?: string; quien?: string }) => {
     const sp = new URLSearchParams({ ...(p.solo ? { solo: p.solo } : {}), ...(p.quien ? { quien: p.quien } : {}) }).toString();
     return sp ? `/cumplimiento?${sp}` : '/cumplimiento';
