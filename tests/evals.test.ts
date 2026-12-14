@@ -15,8 +15,8 @@ describe('evals sin modelo', () => {
   it('barreras: un modelo que se porta mal no consigue nada', async () => {
     const r = await evalBarreras();
     expect(r.filter((x) => !x.ok).map((x) => `${x.id}: ${x.detalle}`)).toEqual([]);
-    // Solo tarda unos 10 s, pero con la web compilando al lado pasaba de 60.
-  }, 120_000);
+    // Con los huecos de los ataques tarda unos 90 s solo y pasaba de 120 con el resto de tests a la vez: el límite es para un cuelgue.
+  }, 300_000);
 });
 
 describe('corrección de las preguntas al agente', () => {
