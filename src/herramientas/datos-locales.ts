@@ -18,7 +18,7 @@ import { type ActaDemo, type Actas, ActasLocal, sembrarActas } from './acta';
 import { DudasLocal, type Dudas } from './dudas';
 import { type CatalogoEstilos, type FondosSubidos, FondosSubidosLocal, leerEstilosFondos } from './fondos';
 import { type PropuestasSubidas, PropuestasSubidasLocal } from './firmar';
-import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, ValoracionInforme } from './tipos';
+import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, RespuestaCompartidaHilo, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
@@ -419,6 +419,17 @@ export class DatosLocales implements Datos {
     this.bandeja.push({
       cliente: a.cliente, cartera: null, tipo: 'aviso', motivo: 'aviso', id, estado: 'respondido', creado: cuando, actualizado: cuando,
       mensajes: [{ id: `${id}.1`, de: 'gestor', quien: a.gestor, texto: a.texto, cuando }],
+      historial: [{ estado: 'respondido', quien: a.gestor, cuando }],
+    });
+    return { id };
+  }
+
+  async compartir(a: { gestor: string; cliente: string; texto: string; compartida: RespuestaCompartidaHilo }) {
+    const id = `hilo-${this.bandeja.length + 1}`;
+    const cuando = new Date().toISOString();
+    this.bandeja.push({
+      cliente: a.cliente, cartera: null, tipo: 'aviso', motivo: 'compartida', id, estado: 'respondido', creado: cuando, actualizado: cuando,
+      mensajes: [{ id: `${id}.1`, de: 'gestor', quien: a.gestor, texto: a.texto, cuando, compartida: a.compartida }],
       historial: [{ estado: 'respondido', quien: a.gestor, cuando }],
     });
     return { id };

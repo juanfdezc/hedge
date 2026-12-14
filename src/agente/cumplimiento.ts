@@ -65,7 +65,25 @@ export interface AccesoApuntado {
   huella: string;
 }
 
-export type Apunte = RespuestaApuntada | AccesoApuntado;
+/** La gestora compartió con su cliente una respuesta de su Hedge (decisión 84): quién, con quién, cuál y cuándo. */
+export interface CompartidaApuntada {
+  tipo: 'compartida';
+  n: number;
+  cuando: string;
+  /** La gestora. */
+  quien: string;
+  cliente: string;
+  hilo: string;
+  /** El recibo de la respuesta compartida. */
+  recibo: string;
+  pregunta: string | null;
+  /** La línea que añadió ella, si añadió alguna. */
+  nota: string | null;
+  anterior: string;
+  huella: string;
+}
+
+export type Apunte = RespuestaApuntada | AccesoApuntado | CompartidaApuntada;
 
 const sinHuella = (a: Apunte) => {
   const { huella: _, ...resto } = a;
@@ -197,6 +215,15 @@ export class RegistroCumplimiento {
   /** Apunta que alguien de cumplimiento abrió una respuesta o exportó el registro. */
   apuntarAcceso(quien: string, que: AccesoApuntado['que'], apunte?: number): AccesoApuntado {
     return this.anadir<AccesoApuntado>({ tipo: 'acceso', quien, que, ...(apunte ? { apunte } : {}) });
+  }
+
+  /** Apunta que una gestora compartió una respuesta con su cliente. */
+  apuntarCompartida(a: { quien: string; cliente: string; hilo: string; recibo: string; pregunta: string | null; nota: string | null }): CompartidaApuntada {
+    return this.anadir<CompartidaApuntada>({ tipo: 'compartida', ...a, pregunta: a.pregunta?.slice(0, 2000) ?? null });
+  }
+
+  compartidas(): CompartidaApuntada[] {
+    return structuredClone(this.lista.filter((a): a is CompartidaApuntada => a.tipo === 'compartida')).reverse();
   }
 
   todos(): Apunte[] {

@@ -294,6 +294,21 @@ export interface MensajeHilo {
   evidencia?: { fichero: string; filas: number[] };
   /** Ya se le ha enseñado al cliente en su chat (mensajes del gestor y de Faro). */
   entregado?: boolean;
+  /** Una respuesta de Hedge que la gestora comparte con su cliente (decisión 84). */
+  compartida?: RespuestaCompartidaHilo;
+}
+
+/**
+ * Lo que le llega al cliente cuando su gestora le comparte una respuesta de su Hedge: el texto, cada cifra con su fuente en
+ * palabras (las del cliente, no las de la gestora) y cuándo se comprobó que, vista como él, sale igual.
+ */
+export interface RespuestaCompartidaHilo {
+  /** El recibo de la respuesta de la gestora. */
+  recibo: string;
+  pregunta: string | null;
+  texto: string;
+  cifras: { id: string; etiqueta: string; valor: string; unidad: string; fuentes: string[]; calculo?: string }[];
+  comprobada: string;
 }
 
 export interface PasoHilo {
@@ -325,7 +340,7 @@ export interface HiloNuevo {
   cartera: string | null;
   /** aviso: lo escribe la gestora a sus clientes, sin que nadie se lo haya pedido (decisión 79). */
   tipo: 'propuesta' | 'consulta' | 'cita' | 'aviso';
-  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro; cita: cita; aviso: aviso. */
+  /** propuesta: por qué; consulta: pide_gestor, recomendacion, faltan_datos, queja u otro; cita: cita; aviso: aviso, o compartida si lleva una respuesta de Hedge. */
   motivo: string;
   /** Lo que el cliente quiere decir a su gestor, redactado por Faro. */
   texto: string;
@@ -547,6 +562,8 @@ export interface Datos {
   agendaGestor?(cliente: string): Promise<AgendaGestor | null>;
   /** La gestora escribe a un cliente sin que él lo haya pedido (decisión 79): un hilo nuevo, ya contestado, que le llega al chat. */
   avisar?(a: { gestor: string; cliente: string; texto: string }): Promise<{ id: string }>;
+  /** La gestora comparte con su cliente una respuesta de su Hedge: un mensaje suyo en un hilo, con la respuesta dentro (decisión 84). */
+  compartir?(a: { gestor: string; cliente: string; texto: string; compartida: RespuestaCompartidaHilo }): Promise<{ id: string }>;
   /** El gestor confirma la cita pedida o propone otra hora; su texto le llega al cliente. */
   decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string; enlace?: string }): Promise<Hilo | null>;
   /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */
