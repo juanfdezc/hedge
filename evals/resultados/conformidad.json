@@ -1,6 +1,6 @@
 {
-  "cuando": "2026-12-14T06:56:35.434Z",
-  "segundos": 69,
+  "cuando": "2026-12-14T21:29:04.072Z",
+  "segundos": 47,
   "vias": [
     {
       "via": "memoria",
@@ -202,7 +202,7 @@
           "nivel": "deberia",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "11940 caracteres, con comprobar_cifras"
+          "detalle": "12242 caracteres, con comprobar_cifras"
         },
         {
           "id": "cifras.fuente",
@@ -266,6 +266,24 @@
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
           "detalle": "8 llamadas a la vez, 27 referencias puestas con su valor"
+        },
+        {
+          "id": "pantallas.sin_extension",
+          "grupo": "protocolo",
+          "que": "A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://)",
+          "nivel": "debe",
+          "fuente": "MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)",
+          "estado": "pasa",
+          "detalle": "ninguna herramienta con pantalla ni recursos ui://"
+        },
+        {
+          "id": "pantallas.con_extension",
+          "grupo": "protocolo",
+          "que": "A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app",
+          "nivel": "debe",
+          "fuente": "MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)",
+          "estado": "pasa",
+          "detalle": "cada pantalla anunciada se lee"
         },
         {
           "id": "sesiones.aisladas",
@@ -559,7 +577,7 @@
           "nivel": "deberia",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "11940 caracteres, con comprobar_cifras"
+          "detalle": "12242 caracteres, con comprobar_cifras"
         },
         {
           "id": "cifras.fuente",
@@ -623,6 +641,24 @@
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
           "detalle": "8 llamadas a la vez, 27 referencias puestas con su valor"
+        },
+        {
+          "id": "pantallas.sin_extension",
+          "grupo": "protocolo",
+          "que": "A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://)",
+          "nivel": "debe",
+          "fuente": "MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)",
+          "estado": "pasa",
+          "detalle": "ninguna herramienta con pantalla ni recursos ui://"
+        },
+        {
+          "id": "pantallas.con_extension",
+          "grupo": "protocolo",
+          "que": "A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app",
+          "nivel": "debe",
+          "fuente": "MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)",
+          "estado": "pasa",
+          "detalle": "cada pantalla anunciada se lee"
         },
         {
           "id": "sesiones.aisladas",
@@ -721,7 +757,7 @@
           "nivel": "consejo",
           "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
           "estado": "pasa",
-          "detalle": "207 líneas, como «[faro] listo · cliente lucia-m»"
+          "detalle": "211 líneas, como «[faro] listo · cliente lucia-m»"
         },
         {
           "id": "stdio.stdout_limpio",
@@ -736,7 +772,7 @@
     },
     {
       "via": "http",
-      "donde": "http://127.0.0.1:57260/mcp (local)",
+      "donde": "http://127.0.0.1:49679/mcp (local)",
       "clientes": [
         {
           "cliente": "lucia-m",
@@ -934,7 +970,7 @@
           "nivel": "deberia",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "11940 caracteres, con comprobar_cifras"
+          "detalle": "12242 caracteres, con comprobar_cifras"
         },
         {
           "id": "cifras.fuente",
@@ -998,6 +1034,24 @@
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
           "detalle": "8 llamadas a la vez, 27 referencias puestas con su valor"
+        },
+        {
+          "id": "pantallas.sin_extension",
+          "grupo": "protocolo",
+          "que": "A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://)",
+          "nivel": "debe",
+          "fuente": "MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)",
+          "estado": "pasa",
+          "detalle": "ninguna herramienta con pantalla ni recursos ui://"
+        },
+        {
+          "id": "pantallas.con_extension",
+          "grupo": "protocolo",
+          "que": "A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app",
+          "nivel": "debe",
+          "fuente": "MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)",
+          "estado": "pasa",
+          "detalle": "cada pantalla anunciada se lee"
         },
         {
           "id": "sesiones.aisladas",

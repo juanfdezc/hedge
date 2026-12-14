@@ -17,6 +17,8 @@ export interface SesionMcp {
   /** Qué asistente la abrió, como lo dijo al saludar (para el acta). */
   harness: string;
   version: string;
+  /** Si dijo al saludar que admite pantallas (MCP Apps): sin estado, cada petición lo lee de aquí. */
+  pantallas?: boolean;
   creada: string;
   /** Se usó por última vez. Pasadas `INACTIVA_MCP_MS` sin usarla, ya no existe. */
   usada: string;

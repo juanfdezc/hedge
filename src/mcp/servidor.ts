@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
-  CallToolRequestSchema, type CallToolResult, GetPromptRequestSchema, ListPromptsRequestSchema, ListToolsRequestSchema, McpError, ErrorCode, type Tool,
+  CallToolRequestSchema, type CallToolResult, GetPromptRequestSchema, ListPromptsRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema, McpError, ErrorCode, type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { auditar, avisoAuditor, type Evidencias } from '../agente/auditor';
 import { CON_EFECTOS } from '../agente/recibo';
 import { ponerCifras } from '../agente/referencias';
-import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, HERRAMIENTAS, type ResultadoHerramienta, soloDeLaEntidad, textoEvidencia } from '../herramientas';
+import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type FichaCliente, HERRAMIENTAS, type ResultadoHerramienta, soloDeLaEntidad, textoEvidencia } from '../herramientas';
 import { catalogoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR } from '../herramientas/gestor';
-import type { FichaCliente } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import type { Apuntar } from './acta';
 import { instruccionesFaro, instruccionesGestora, promptFaro, promptGestora } from './instrucciones';
+import { admitePantallas, MIME_PANTALLA, PANTALLAS, pantallaDeHerramienta } from './pantallas';
 import { type EstadoMcp, estadoEnMemoria } from './sesiones';
 
 /**
@@ -66,6 +66,8 @@ export interface OpcionesMcp {
   sesion?: string;
   /** Si el saludo ya lo apuntó quien abrió la sesión (por HTTP): entonces el servidor no lo apunta otra vez. */
   sinInicio?: boolean;
+  /** ¿El asistente admite pantallas (MCP Apps)? Sin estado, lo dice la sesión; si no se da, lo dice su saludo. */
+  pantallas?: boolean;
 }
 
 /** Lo que cambia entre el Hedge de un cliente y el de una gestora; lo demás (auditar, citar, el acta) es igual. */
@@ -155,8 +157,10 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   const servidor = new Server(
     { name: 'faro', title: 'Hedge', version: VERSION_MOTOR },
-    { capabilities: { tools: {}, prompts: {} }, instructions: puerta.instrucciones(controles) },
+    { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: puerta.instrucciones(controles) },
   );
+  // Las pantallas (MCP Apps): solo si el asistente dijo al saludar que las admite. Sin estado, lo apunta la sesión (`pantallas`).
+  const conPantallas = () => op.pantallas ?? admitePantallas(servidor.getClientCapabilities());
   if (!op.sinInicio) {
     servidor.oninitialized = () => {
       const h = servidor.getClientVersion();
@@ -176,6 +180,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
           description: h.descripcion,
           inputSchema: sinMeta(h.esquema) as Tool['inputSchema'],
           annotations: anotaciones(h.nombre),
+          ...(conPantallas() && pantallaDeHerramienta(h.nombre) ? { _meta: { ui: { resourceUri: pantallaDeHerramienta(h.nombre)!.uri } } } : {}),
         }),
       ),
     };
@@ -247,6 +252,21 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });
     return resultado(salida);
   }
+
+  // Una pantalla solo la ve quien tiene su herramienta: la del cliente, el cliente; la de la gestora, la gestora.
+  const pantallasMias = async () => {
+    const mias = new Set(puerta.lista(await leer()).map((h) => h.nombre));
+    return PANTALLAS.filter((p) => mias.has(p.herramienta));
+  };
+  servidor.setRequestHandler(ListResourcesRequestSchema, async () => ({
+    resources: conPantallas() ? (await pantallasMias()).map((p) => ({ uri: p.uri, name: p.nombre, description: p.descripcion, mimeType: MIME_PANTALLA })) : [],
+  }));
+  servidor.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+    const p = (await pantallasMias()).find((x) => x.uri === req.params.uri);
+    // -32002: recurso que no existe (especificación de MCP, «Resources»).
+    if (!p) throw new McpError(-32002, `No existe el recurso ${req.params.uri.slice(0, 80)}.`);
+    return { contents: [{ uri: p.uri, mimeType: MIME_PANTALLA, text: p.html, _meta: { ui: { prefersBorder: true } } }] };
+  });
 
   servidor.setRequestHandler(ListPromptsRequestSchema, async () => ({
     prompts: [

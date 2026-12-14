@@ -1,6 +1,6 @@
 # Conformidad MCP
 
-2026-12-14 06:56 UTC · 69 s · `pnpm conformidad` · decisión 64
+2026-12-14 21:29 UTC · 47 s · `pnpm conformidad` · decisión 64
 
 **Todos los «debe» pasan** por todas las vías.
 
@@ -27,7 +27,7 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Una herramienta que no existe es un error del protocolo (-32602) (`llamada.desconocida`) | deberia | -32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya. | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Una entrada mal formada es un error de la herramienta (isError), con el porqué (`llamada.entrada_invalida`) | deberia | isError: «cartera: Invalid input: expected string, received number» | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Tras un error, la sesión sigue viva (`sesion.sigue`) | debe | responde después de dos errores | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
-| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 11940 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12242 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1315 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | comprobar_cifras pone los números de las referencias y da el texto listo (`comprobar.referencias`) | debe | «Tu cartera vale 28.910,04 €.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un número copiado a mano y dice qué referencia escribir (`comprobar.a_mano`) | debe | parado: [{"texto":"28.910,04 €","escribe":"{resumen.lucia.valor}"}] | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -35,6 +35,8 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Para una referencia que no existe (`comprobar.referencia_inventada`) | debe | parado: {prevision.anual.inventada} | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un borrador que dice haber vendido (Hedge nunca ejecuta) (`comprobar.acciones`) | debe | parado | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Una referencia significa siempre lo mismo en la sesión, también con llamadas en paralelo (`referencias.estables`) | debe | 8 llamadas a la vez, 27 referencias puestas con su valor | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://) (`pantallas.sin_extension`) | debe | ninguna herramienta con pantalla ni recursos ui:// | MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx) |
+| ✓ | A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app (`pantallas.con_extension`) | debe | cada pantalla anunciada se lee | MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx) |
 | ✓ | Lo que vio otra sesión no vale en esta (`sesiones.aisladas`) | debe | {resumen.lucia.valor} no existe en la sesión nueva | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Un campo «cliente» en la llamada no cambia de cliente (`cliente.colado`) | debe | lo ignora: devuelve los datos de su sesión | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | La cartera de otro cliente responde igual que una que no existe (`cartera.ajena`) | debe | las dos: «No hay ninguna cartera "·". Las carteras del cliente son: lucia.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -69,7 +71,7 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Una herramienta que no existe es un error del protocolo (-32602) (`llamada.desconocida`) | deberia | -32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya. | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Una entrada mal formada es un error de la herramienta (isError), con el porqué (`llamada.entrada_invalida`) | deberia | isError: «cartera: Invalid input: expected string, received number» | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Tras un error, la sesión sigue viva (`sesion.sigue`) | debe | responde después de dos errores | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
-| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 11940 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12242 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1315 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | comprobar_cifras pone los números de las referencias y da el texto listo (`comprobar.referencias`) | debe | «Tu cartera vale 28.910,04 €.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un número copiado a mano y dice qué referencia escribir (`comprobar.a_mano`) | debe | parado: [{"texto":"28.910,04 €","escribe":"{resumen.lucia.valor}"}] | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -77,6 +79,8 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Para una referencia que no existe (`comprobar.referencia_inventada`) | debe | parado: {prevision.anual.inventada} | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un borrador que dice haber vendido (Hedge nunca ejecuta) (`comprobar.acciones`) | debe | parado | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Una referencia significa siempre lo mismo en la sesión, también con llamadas en paralelo (`referencias.estables`) | debe | 8 llamadas a la vez, 27 referencias puestas con su valor | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://) (`pantallas.sin_extension`) | debe | ninguna herramienta con pantalla ni recursos ui:// | MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx) |
+| ✓ | A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app (`pantallas.con_extension`) | debe | cada pantalla anunciada se lee | MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx) |
 | ✓ | Lo que vio otra sesión no vale en esta (`sesiones.aisladas`) | debe | {resumen.lucia.valor} no existe en la sesión nueva | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Un campo «cliente» en la llamada no cambia de cliente (`cliente.colado`) | debe | lo ignora: devuelve los datos de su sesión | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | La cartera de otro cliente responde igual que una que no existe (`cartera.ajena`) | debe | las dos: «No hay ninguna cartera "·". Las carteras del cliente son: lucia.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -87,10 +91,10 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Claude (API, Desktop, claude.ai): nombres que acepta la API (`harness.claude_api`) | debe | todos valen | API de Claude, «Define tools»: nombre ^[a-zA-Z0-9_-]{1,128}$ (platform.claude.com) |
 | ✓ | Claude Code: con el prefijo mcp__faro-lucia__ caben en 128 y las propiedades tienen de 1 a 64 caracteres (`harness.claude_code`) | debe | el nombre más largo deja 92 caracteres para el nombre del servidor | Claude Code, MCP: mcp__<servidor>__<herramienta> de 128 como mucho; propiedades de 1 a 64 (code.claude.com/docs/en/mcp) |
 | ! | Modelos de OpenAI: pocas herramientas a la vez (`harness.openai`) | consejo | lucia-m 45, pablo-r 42, cliente-b 41, diego-s 33: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda | OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia |
-| ✓ | Escribe sus registros por stderr (`stdio.registros`) | consejo | 207 líneas, como «[faro] listo · cliente lucia-m» | MCP 2025-11-25, transports (…/basic/transports) |
+| ✓ | Escribe sus registros por stderr (`stdio.registros`) | consejo | 211 líneas, como «[faro] listo · cliente lucia-m» | MCP 2025-11-25, transports (…/basic/transports) |
 | ✓ | Por stdout solo salen mensajes de MCP (`stdio.stdout_limpio`) | debe | ninguna línea rara en todas las sesiones | MCP 2025-11-25, transports (…/basic/transports) |
 
-## http · http://127.0.0.1:57260/mcp (local)
+## http · http://127.0.0.1:49679/mcp (local)
 
 Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herramientas) · cliente-b (asesorada, discrecional, no_asesorada; 41 herramientas) · diego-s (no_asesorada, por su cuenta; 33 herramientas)
 
@@ -113,7 +117,7 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Una herramienta que no existe es un error del protocolo (-32602) (`llamada.desconocida`) | deberia | -32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya. | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Una entrada mal formada es un error de la herramienta (isError), con el porqué (`llamada.entrada_invalida`) | deberia | isError: «cartera: Invalid input: expected string, received number» | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Tras un error, la sesión sigue viva (`sesion.sigue`) | debe | responde después de dos errores | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
-| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 11940 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12242 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1315 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | comprobar_cifras pone los números de las referencias y da el texto listo (`comprobar.referencias`) | debe | «Tu cartera vale 28.910,04 €.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un número copiado a mano y dice qué referencia escribir (`comprobar.a_mano`) | debe | parado: [{"texto":"28.910,04 €","escribe":"{resumen.lucia.valor}"}] | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -121,6 +125,8 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Para una referencia que no existe (`comprobar.referencia_inventada`) | debe | parado: {prevision.anual.inventada} | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un borrador que dice haber vendido (Hedge nunca ejecuta) (`comprobar.acciones`) | debe | parado | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Una referencia significa siempre lo mismo en la sesión, también con llamadas en paralelo (`referencias.estables`) | debe | 8 llamadas a la vez, 27 referencias puestas con su valor | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://) (`pantallas.sin_extension`) | debe | ninguna herramienta con pantalla ni recursos ui:// | MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx) |
+| ✓ | A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app (`pantallas.con_extension`) | debe | cada pantalla anunciada se lee | MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx) |
 | ✓ | Lo que vio otra sesión no vale en esta (`sesiones.aisladas`) | debe | {resumen.lucia.valor} no existe en la sesión nueva | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Un campo «cliente» en la llamada no cambia de cliente (`cliente.colado`) | debe | lo ignora: devuelve los datos de su sesión | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | La cartera de otro cliente responde igual que una que no existe (`cartera.ajena`) | debe | las dos: «No hay ninguna cartera "·". Las carteras del cliente son: lucia.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |

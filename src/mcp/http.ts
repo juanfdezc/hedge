@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Controles, Datos, ResultadoHerramienta } from '../herramientas';
 import type { Apuntar } from './acta';
+import { admitePantallas } from './pantallas';
 import { crearServidorMcp } from './servidor';
 import { type SesionesMcp, sesionesEnMemoria } from './sesiones';
 
@@ -69,12 +70,12 @@ export function leerTokens(texto: string | undefined): Record<string, Acceso> {
 }
 
 /** Lo que dice el que se conecta al saludar, para el acta. Null si no es un saludo. */
-function saludo(cuerpo: unknown): { harness: string; version: string } | null {
+function saludo(cuerpo: unknown): { harness: string; version: string; pantallas: boolean } | null {
   const mensajes = Array.isArray(cuerpo) ? cuerpo : [cuerpo];
-  const init = mensajes.find((m) => (m as { method?: unknown } | null)?.method === 'initialize') as { params?: { clientInfo?: { name?: unknown; version?: unknown } } } | undefined;
+  const init = mensajes.find((m) => (m as { method?: unknown } | null)?.method === 'initialize') as { params?: { clientInfo?: { name?: unknown; version?: unknown }; capabilities?: unknown } } | undefined;
   if (!init) return null;
   const texto = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 80) : '¿?');
-  return { harness: texto(init.params?.clientInfo?.name), version: texto(init.params?.clientInfo?.version) };
+  return { harness: texto(init.params?.clientInfo?.name), version: texto(init.params?.clientInfo?.version), pantallas: admitePantallas(init.params?.capabilities) };
 }
 
 /**
@@ -105,7 +106,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
   };
 
   /** Arma el servidor de esta petición y la contesta. */
-  async function atender(req: Request, acceso: Acceso, sesion: string, sesiones: SesionesMcp): Promise<Response> {
+  async function atender(req: Request, acceso: Acceso, sesion: string, sesiones: SesionesMcp, pantallas: boolean): Promise<Response> {
     const persona = personaDe(acceso);
     let servidor;
     try {
@@ -118,7 +119,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
         ...(op.hoy ? { hoy: op.hoy } : {}),
         ...(op.acta ? { acta: op.acta } : {}),
         ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(persona, n, e, r) } : {}),
-        estado: sesiones.estado(sesion), sesion, sinInicio: true,
+        estado: sesiones.estado(sesion), sesion, sinInicio: true, pantallas,
       });
     } catch (err) {
       return json(500, `No se puede abrir la sesión: ${err instanceof Error ? err.message : String(err)}`);
@@ -155,7 +156,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
       }
       // No hay un canal abierto del servidor al asistente: Hedge no manda nada sin que se lo pidan.
       if (req.method === 'GET') return json(405, 'Este servidor no abre un canal de avisos.', { allow: 'POST, DELETE' });
-      return atender(req, acceso, id, sesiones);
+      return atender(req, acceso, id, sesiones, s.pantallas ?? false);
     }
     if (req.method !== 'POST') return json(400, 'Falta la cabecera mcp-session-id.');
     let cuerpo: unknown;
@@ -171,7 +172,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     const nueva = randomUUID();
     // Se abre antes de contestar: el asistente puede mandar lo siguiente en cuanto tenga la respuesta.
     await sesiones.abrir({ id: nueva, token: h, persona, ...hola });
-    const r = await atender(req, acceso, nueva, sesiones);
+    const r = await atender(req, acceso, nueva, sesiones, hola.pantallas);
     if (!r.ok) {
       await sesiones.cerrar(nueva, h);
       return r;

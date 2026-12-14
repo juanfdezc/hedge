@@ -14,6 +14,10 @@ import { escribirCifra } from '../../src/agente/referencias';
 import type { Cifra } from '../../src/herramientas';
 import type { NombreVia, Via } from './vias';
 
+/** De la especificación de MCP Apps, escritos aquí y no traídos de src/mcp: lo que se juzga no presta sus constantes. */
+const EXTENSION_UI = 'io.modelcontextprotocol/ui';
+const MIME_UI = 'text/html;profile=mcp-app';
+
 export type Nivel = 'debe' | 'deberia' | 'consejo';
 export type Grupo = 'protocolo' | 'hedge' | 'http' | 'stdio' | 'harness';
 /** «aviso»: no cumple un consejo (no es un fallo). */
@@ -39,6 +43,7 @@ export const FUENTE = {
   claudeCode: 'Claude Code, MCP: mcp__<servidor>__<herramienta> de 128 como mucho; propiedades de 1 a 64 (code.claude.com/docs/en/mcp)',
   openai: 'OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia',
   hedge: 'contrato de Hedge (AGENTS.md y docs/decisiones.md)',
+  apps: 'MCP Apps 2026-01-26, SEP-1865 (github.com/modelcontextprotocol/ext-apps, specification/2026-01-26/apps.mdx)',
 } as const;
 
 type CifraMcp = { ref: string; etiqueta: string; valor: string; unidad: Cifra['unidad']; fuente: string };
@@ -46,9 +51,10 @@ type Salida = { datos?: unknown; cifras?: CifraMcp[]; avisos?: string[] };
 interface Papel { cliente: string; herramientas: Tool[]; carteras: { id: string; servicio: string }[]; porSuCuenta: boolean }
 
 /** Una sesión con su cliente MCP. Al cerrar, por HTTP, también la termina en el servidor. */
-async function abrir(via: Via, cliente: string, op?: { pausado?: boolean }): Promise<{ c: Client; t: Transport; cerrar: () => Promise<void> }> {
-  const t = await via.transporte(cliente, op);
-  const c = new Client({ name: 'hedge-conformidad', version: '1' });
+async function abrir(via: Via, cliente: string, op?: { pausado?: boolean; pantallas?: boolean }): Promise<{ c: Client; t: Transport; cerrar: () => Promise<void> }> {
+  const t = await via.transporte(cliente, op?.pausado ? { pausado: true } : undefined);
+  // Un asistente que pinta pantallas lo dice al saludar (MCP Apps).
+  const c = new Client({ name: 'hedge-conformidad', version: '1' }, op?.pantallas ? { capabilities: { extensions: { [EXTENSION_UI]: { mimeTypes: [MIME_UI] } } } } : {});
   await c.connect(t);
   return {
     c, t,
@@ -404,6 +410,41 @@ export const COMPROBACIONES: Comprobacion[] = [
       } finally {
         await s.cerrar();
       }
+    },
+  },
+  {
+    id: 'pantallas.sin_extension', grupo: 'protocolo', nivel: 'debe', fuente: FUENTE.apps, que: 'A un asistente que no pinta pantallas no le llega ninguna (ni _meta.ui ni recursos ui://)',
+    probar: async (ctx) => {
+      const { c } = ctx.principal.get(ctx.papeles[0]!.cliente)!;
+      const conPantalla = (await c.listTools()).tools.filter((t) => (t._meta as { ui?: unknown } | undefined)?.ui).map((t) => t.name);
+      const recursos = c.getServerCapabilities()?.resources ? (await c.listResources()).resources.filter((r) => r.uri.startsWith('ui://')).length : 0;
+      return si(!conPantalla.length && !recursos, 'ninguna herramienta con pantalla ni recursos ui://', `con pantalla: ${conPantalla.join(', ') || '—'}; recursos ui://: ${recursos}`);
+    },
+  },
+  {
+    id: 'pantallas.con_extension', grupo: 'protocolo', nivel: 'debe', fuente: FUENTE.apps, que: 'A uno que sí, cada pantalla anunciada existe, es ui:// y se lee como text/html;profile=mcp-app',
+    probar: async (ctx) => {
+      const detalles: string[] = [];
+      let alguna = false;
+      for (const p of ctx.papeles) {
+        const s = await abrir(ctx.via, p.cliente, { pantallas: true });
+        try {
+          for (const t of (await s.c.listTools()).tools) {
+            const uri = (t._meta as { ui?: { resourceUri?: unknown } } | undefined)?.ui?.resourceUri;
+            if (uri === undefined) continue;
+            alguna = true;
+            if (typeof uri !== 'string' || !uri.startsWith('ui://')) { detalles.push(`${p.cliente}/${t.name}: ${String(uri)}`); continue; }
+            const r = (await s.c.readResource({ uri })).contents[0] as { uri?: string; mimeType?: string; text?: string } | undefined;
+            if (r?.uri !== uri || r.mimeType !== MIME_UI || !r.text?.trimStart().toLowerCase().startsWith('<!doctype html')) detalles.push(`${p.cliente}/${t.name}: ${uri} no se lee bien`);
+          }
+        } catch (e) {
+          detalles.push(`${p.cliente}: ${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+          await s.cerrar();
+        }
+      }
+      if (!alguna) return omitida('ninguna herramienta anuncia pantalla');
+      return si(!detalles.length, 'cada pantalla anunciada se lee', detalles.join('; '));
     },
   },
   {
