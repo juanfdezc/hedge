@@ -1294,3 +1294,26 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .tu-espacio > p { flex: 1 1 380px; margin: 0; font-size: 14px; line-height: 1.5; color: var(--gris); }
 .tu-espacio > p b { color: var(--tinta); font-weight: 600; }
 .tu-espacio .aviso-espacio { flex-basis: 100%; color: #b3261e; }
+
+/* /entrar: subir un cliente de ejemplo (fase 5 de la plataforma). */
+.subir-ejemplo { justify-content: flex-start; }
+.subir-ejemplo > .boton { align-self: flex-start; margin-top: 6px; }
+.form-ejemplo { display: grid; gap: 10px; margin-top: 6px; }
+.form-ejemplo label { display: grid; gap: 4px; font-size: 13px; color: var(--gris); }
+.form-ejemplo input, .form-ejemplo select { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--linea); background: #fff; font: inherit; font-size: 14px; color: var(--tinta); }
+.form-ejemplo input[type='file'] { padding: 8px 10px; }
+.form-ejemplo small { font-size: 12px; }
+.form-ejemplo .error-ejemplo, .errores-ejemplo { color: #b3261e; font-size: 13px; }
+.botones-ejemplo { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.lista-ejemplos { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.lista-ejemplos > li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--linea); }
+.linea-ejemplo { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.linea-ejemplo b { font-size: 14px; }
+.estado-ejemplo { font-size: 11px; letter-spacing: 0.04em; color: var(--gris); }
+.lista-ejemplos > li[data-estado='listo'] .estado-ejemplo { color: var(--acento); }
+.lista-ejemplos > li[data-estado='no_entra'] .estado-ejemplo { color: #b3261e; }
+.fichero-ejemplo { font-size: 12px; color: var(--gris); overflow-wrap: anywhere; }
+.errores-ejemplo { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.forma-tarjeta { display: contents; }
+.subir-ejemplo, .form-ejemplo, .form-ejemplo label { min-width: 0; }
+.form-ejemplo input, .form-ejemplo select { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }

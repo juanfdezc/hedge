@@ -80,6 +80,8 @@ export interface PuertaIngesta extends Datos {
 export interface AltaCliente {
   alias: string;
   perfil: Perfil;
+  /** Si es nuevo: de banca privada (por defecto) o por su cuenta. A uno que ya estaba no se le cambia: lo cuida la entidad. */
+  canal?: 'banca_privada' | 'por_su_cuenta';
   carteras: {
     id: string;
     nombre: string;
@@ -328,7 +330,7 @@ export class DatosLocales implements PuertaIngesta {
     const antes = new Map((previo?.carteras ?? []).map((k) => [k.id, k]));
     this.clientes = [...this.clientes.filter((x) => x.alias !== c.alias), {
       alias: c.alias, perfil: c.perfil,
-      ...(previo?.perfilEscala ? { perfilEscala: previo.perfilEscala } : {}), ...(previo?.canal ? { canal: previo.canal } : {}),
+      ...(previo?.perfilEscala ? { perfilEscala: previo.perfilEscala } : {}), ...(previo?.canal ? { canal: previo.canal } : c.canal ? { canal: c.canal } : {}),
       ...(previo?.perdidasAnteriores ? { perdidasAnteriores: previo.perdidasAnteriores } : {}),
       carteras: c.carteras.map((k) => {
         if (k.movimientos) this.movs.set(k.id, k.movimientos);

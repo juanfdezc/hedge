@@ -4,10 +4,16 @@
  */
 import { type Escribir, TRABAJO_ESCRIBIR, type TrabajoEscribir } from '../agente/escritas';
 import { ejecutarHerramienta, ejecutarHerramientaGestor } from '../herramientas';
+import { aliasDe } from '../ingesta/comun';
+import { esFallo, leerAislado, type OpcionesAislado } from '../ingesta/aislado';
+import type { FormatoGuardado } from '../ingesta/mapeo-asistido';
+import { cajonEnPostgres } from './almacen-postgres';
 import type { Sql } from './base';
-import { almacenesEn } from './almacenes-postgres';
-import { DatosPostgres } from './datos-postgres';
+import { almacenesEn, TABLAS } from './almacenes-postgres';
+import { DatosPostgres, escrituraEn } from './datos-postgres';
+import { type Ejemplo, TRABAJO_INGERIR } from './ejemplos';
 import { entradaA } from './entrada';
+import { inicialesDe } from './personas';
 import type { Originales } from './originales';
 import type { Hacer } from './trabajos';
 
@@ -17,7 +23,14 @@ export interface OpcionesTrabajos {
   originales?: Originales;
   /** El modelo que escribe una fija cuando el código no sabe generalizarla. Sin él, solo el código. */
   escribir?: Escribir;
+  /** Quien escribe lo que llega (la puerta de la ingesta): sin él, no se pueden dar de alta los clientes de ejemplo. */
+  servicio?: Sql;
+  /** La gestora de los clientes de ejemplo de banca privada. */
+  gestora?: string;
+  /** Los límites del proceso que lee cada fichero subido. */
+  lector?: OpcionesAislado;
   hoy?: () => string;
+  ahora?: () => Date;
 }
 
 export function trabajosDeHedge(op: OpcionesTrabajos): Record<string, Hacer> {
@@ -41,6 +54,58 @@ export function trabajosDeHedge(op: OpcionesTrabajos): Record<string, Hacer> {
         const ctx = { datos, cliente: quien, controles: await a.controles().de(quien), hoy: hoy() };
         await a.escritas().escribirAhora(clave, { ejecutar: (n, x) => ejecutarHerramienta(n, x, ctx), ficha, ...escribir });
       }
+    },
+    // Un cliente de ejemplo que ha subido un visitante: se lee en otro proceso y, si entra, se da de alta en su espacio.
+    async [TRABAJO_INGERIR](w) {
+      if (!w.espacio) throw new Error('Un ejemplo sin espacio.');
+      if (!op.servicio || !op.originales) throw new Error('El trabajador no tiene la puerta de la ingesta ni los originales.');
+      const ahora = () => (op.ahora?.() ?? new Date()).toISOString();
+      const sistema = entradaA(op.app, { espacio: w.espacio, persona: null });
+      const a = almacenesEn(sistema);
+      const ejemplos = a.ejemplos();
+      const { id } = w.carga as { id: string };
+      const ej = await ejemplos.uno(id);
+      // Ya leído (un trabajo repetido tras una caída): no se vuelve a dar de alta.
+      if (!ej || ej.estado === 'listo' || ej.estado === 'no_entra') return;
+      await ejemplos.cambiar(id, (e) => ({ ...e, estado: 'leyendo' }));
+      const fin = (cambios: Partial<Ejemplo>) => ejemplos.cambiar(id, (e) => ({ ...e, ...cambios, leido: ahora() }));
+
+      const bytes = await op.originales.leer(ej.sha256);
+      if (!bytes) return void (await fin({ estado: 'no_entra', errores: ['El fichero ya no está guardado. Súbelo otra vez.'] }));
+      const datos = new DatosPostgres({ entrada: sistema, sistema, originales: op.originales, escritura: escrituraEn(op.servicio) });
+      // Su alias, sin chocar con nadie del espacio (otra «Lucía M.» sería «lucia-m-2»).
+      const dir = await a.personas().directorio();
+      const base = aliasDe(ej.ficha.nombre).slice(0, 40).replace(/-+$/, '') || 'cliente';
+      let alias = base;
+      for (let n = 2; dir.usuario(alias) || (await datos.cliente(alias)); n++) alias = `${base}-${n}`;
+      const porSuCuenta = ej.ficha.tipo === 'por_su_cuenta';
+      const formatos = await cajonEnPostgres<FormatoGuardado>(sistema, TABLAS.formatos).todos();
+      const r = await leerAislado({
+        fichero: ej.fichero, contenido: Buffer.from(bytes).toString('base64'), alias, nombre: ej.ficha.nombre, perfil: ej.ficha.perfil,
+        servicio: ej.ficha.tipo === 'por_su_cuenta' ? 'no_asesorada' : ej.ficha.tipo, catalogo: await datos.productos(), formatos,
+      }, op.lector);
+      if (esFallo(r)) return void (await fin({ estado: 'no_entra', errores: [r.mensaje] }));
+      const { informe } = r;
+      const leido = { contenido: informe.contenido, filas: informe.filas, via: informe.via, avisos: informe.avisos.slice(0, 20) };
+      if (!r.alta) {
+        const falta = informe.falta.map((f) => (f === 'perfil' ? 'Falta su perfil de riesgo.' : 'Falta su nombre.'));
+        const errores = [...informe.errores, ...falta].slice(0, 20);
+        return void (await fin({ ...leido, estado: 'no_entra', errores: errores.length ? errores : ['No se ha podido leer entero.'] }));
+      }
+      // Por su cuenta, todo es no asesorado (lo que no lo sea no se da de alta así).
+      if (porSuCuenta && r.alta.cliente.carteras.some((k) => k.servicio !== 'no_asesorada')) {
+        return void (await fin({ ...leido, estado: 'no_entra', errores: ['El informe trae carteras con gestor (asesorada o discrecional): súbelo como cliente con gestora.'] }));
+      }
+      await datos.guardarDocumento(r.alta.fichero, bytes);
+      await datos.agregarCliente({ ...r.alta.cliente, canal: porSuCuenta ? 'por_su_cuenta' : 'banca_privada' }, r.alta.productos);
+      await a.personas().alta(alias, {
+        rol: 'cliente', nombre: ej.ficha.nombre, iniciales: inicialesDe(ej.ficha.nombre), detalle: `Cliente de ejemplo · ${ej.fichero}`,
+        ...(porSuCuenta ? {} : { gestor: op.gestora ?? 'marta-r' }),
+      });
+      await a.novedades().anadir(() => ({
+        alias, nombre: ej.ficha.nombre, fichero: r.alta!.fichero, nuevo: true, movimientos: [], confirmados: [], carteras: r.alta!.cliente.carteras.map((k) => k.id), cuando: ahora(),
+      }));
+      await fin({ ...leido, estado: 'listo', alias, errores: [] });
     },
   };
 }

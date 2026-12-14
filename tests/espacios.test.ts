@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ficherosRotos } from '../evals/ingesta';
 import { FONDOS_INVENTADOS as F, DETALLE_ATALAYA, kidCompleto } from '../evals/kids';
 import { nuevaConversacion, responderPlantilla } from '../src/agente';
 import { ejecutarHerramienta } from '../src/herramientas';
@@ -7,9 +10,12 @@ import { leerDocumentoFondo } from '../src/ingesta/fondo';
 import { DemasiadosEspacios, firmarVisita, type Hedge, leerVisitaFirmada, type Plataforma } from '../src/plataforma';
 import { abrirCompartida } from '../src/plataforma/almacenes-postgres';
 import { caducarEspacios } from '../src/plataforma/espacios';
+import { colaDeServicio } from '../src/plataforma/cola-postgres';
+import { type FichaEjemplo, fichaDeEjemplo, MAX_EJEMPLOS } from '../src/plataforma/ejemplos';
+import { trabajosDeHedge } from '../src/plataforma/trabajos-de-hedge';
 import { plataformaEnPostgres } from '../src/plataforma/hedge-postgres';
 import { originalesEnMemoria } from '../src/plataforma/originales';
-import { type BaseDePruebas, hayBase, prepararBase } from './ayuda/base';
+import { type BaseDePruebas, hayBase, prepararBase, RAIZ } from './ayuda/base';
 
 /**
  * La fase 5 de la plataforma (decisión 89): cada visitante, su espacio. Se prueba por cada puerta de la web (el chat,
@@ -181,5 +187,112 @@ describe.skipIf(!hay)('un espacio por visitante, puerta por puerta', () => {
     expect(await originales.leer((await b.admin<{ sha256: string }[]>`select sha256 from bronze.ficheros limit 1`)[0]!.sha256)).not.toBeNull();
     expect((await como(V2, 'lucia-m').conversaciones.lista('lucia-m'))).toEqual([]);
     expect(await p.espacioVivo(V2)).not.toBeNull();
+  });
+});
+
+describe.skipIf(!hay)('un cliente de ejemplo que sube un visitante', () => {
+  let b: BaseDePruebas;
+  let p: Plataforma;
+  let V: string;
+  let otro: string;
+  const originales = originalesEnMemoria();
+  const como = (espacio: string, persona: string | null): Hedge => p.para({ espacio, persona });
+  const bytesDe = (ruta: string) => new Uint8Array(readFileSync(join(RAIZ, ruta)));
+  const trabajar = async () => {
+    const hechos: string[] = [];
+    const cola = colaDeServicio(b.admin);
+    const hacer = trabajosDeHedge({ app: b.app, servicio: b.admin, originales, gestora: 'marta-r' });
+    for (let r = await cola.unaVez(hacer); r; r = await cola.unaVez(hacer)) hechos.push(`${r.tipo}:${r.fin}${r.error ? ` ${r.error}` : ''}`);
+    return hechos;
+  };
+  const subir = (ruta: string, ficha: FichaEjemplo, espacio = V) => como(espacio, null).subirEjemplo(ruta.split('/').at(-1)!, bytesDe(ruta), ficha);
+
+  beforeAll(async () => {
+    b = await prepararBase('faro_pruebas_ejemplos', { sembrar: true, originales });
+    p = plataformaEnPostgres({ app: b.app, originales });
+    V = (await p.abrirEspacio()).espacio;
+    otro = (await p.abrirEspacio()).espacio;
+  }, 300_000);
+  afterAll(async () => {
+    await b?.cerrar();
+  });
+
+  it('se sube, se lee aparte y entra en su espacio como cliente de la gestora; en los demás no existe', async () => {
+    const s = await subir('datos/ejemplos/Movimientos Pablo R.xlsx', { nombre: 'Ana Ejemplo', perfil: 'moderado', tipo: 'no_asesorada' });
+    if (!s.ok) throw new Error(s.motivo);
+    expect(s.ejemplo).toMatchObject({ estado: 'esperando', tipoFichero: 'xlsx', fichero: 'Movimientos Pablo R.xlsx' });
+    expect(await trabajar()).toEqual(['ingerir_ejemplo:hecho']);
+    const ej = (await como(V, null).ejemplos.uno(s.ejemplo.id))!;
+    expect(ej).toMatchObject({ estado: 'listo', alias: 'ana-ejemplo', contenido: 'movimientos', errores: [] });
+    expect(ej.filas).toBeGreaterThan(10);
+    const dir = await como(V, null).personas.directorio();
+    expect(dir.usuario('ana-ejemplo')).toMatchObject({ rol: 'cliente', nombre: 'Ana Ejemplo', gestor: 'marta-r' });
+    expect(dir.clientesDe('marta-r')).toContain('ana-ejemplo');
+    // Sus cifras, por el motor, como las de cualquiera: las de Pablo, que es el mismo extracto.
+    const r = await ejecutarHerramienta('resumen_cartera', {}, { datos: como(V, 'ana-ejemplo').datos, cliente: 'ana-ejemplo', controles: {}, hoy: HOY });
+    expect(r.ok && r.cifras.find((c) => c.id.endsWith('.valor'))?.valor).toBe('14996.42');
+    // Ni el otro visitante ni la plantilla saben nada de ella.
+    expect((await como(otro, null).personas.directorio()).usuario('ana-ejemplo')).toBeFalsy();
+    expect(await como(otro, null).datos.cliente('ana-ejemplo')).toBeNull();
+    expect(await como(b.plantilla, null).datos.cliente('ana-ejemplo')).toBeNull();
+    expect(await como(otro, null).ejemplos.todos()).toEqual([]);
+  });
+
+  it('por su cuenta: sin gestora, y sin las herramientas de la banca privada', async () => {
+    const s = await subir('datos/ejemplos/Movimientos Diego S.csv', { nombre: 'Bruno Ejemplo', perfil: 'dinamico', tipo: 'por_su_cuenta' });
+    if (!s.ok) throw new Error(s.motivo);
+    await trabajar();
+    expect((await como(V, null).ejemplos.uno(s.ejemplo.id))?.estado).toBe('listo');
+    expect((await como(V, null).personas.directorio()).usuario('bruno-ejemplo')?.gestor).toBeUndefined();
+    expect((await como(V, 'bruno-ejemplo').datos.cliente('bruno-ejemplo'))?.canal).toBe('por_su_cuenta');
+    const r = await ejecutarHerramienta('derivar_a_gestor', { motivo: 'pide_gestor', resumen: 'Quiere hablar con un gestor de su cartera.' }, { datos: como(V, 'bruno-ejemplo').datos, cliente: 'bruno-ejemplo', controles: {}, hoy: HOY });
+    expect(r.ok).toBe(false);
+  });
+
+  it('un nombre que ya existe en el espacio no pisa a nadie', async () => {
+    const s = await subir('datos/ejemplos/Movimientos Pablo R.xlsx', { nombre: 'Lucía M.', perfil: 'moderado', tipo: 'asesorada' });
+    if (!s.ok) throw new Error(s.motivo);
+    await trabajar();
+    expect((await como(V, null).ejemplos.uno(s.ejemplo.id))?.alias).toBe('lucia-m-2');
+    const lucia = await ejecutarHerramienta('resumen_cartera', {}, { datos: como(V, 'lucia-m').datos, cliente: 'lucia-m', controles: {}, hoy: HOY });
+    expect(lucia.ok && lucia.cifras.find((c) => c.id === 'resumen.lucia.valor')?.valor).toBe('28910.04');
+  });
+
+  it('un fichero roto no entra: se dice por qué, con su fila, y no se da de alta nada', async () => {
+    const roto = (await ficherosRotos(1)).find((r) => r.id === 'venta-de-mas')!;
+    const s = await como(V, null).subirEjemplo('roto.csv', roto.bytes, { nombre: 'Carla Rota', perfil: 'moderado', tipo: 'no_asesorada' });
+    if (!s.ok) throw new Error(s.motivo);
+    await trabajar();
+    const ej = (await como(V, null).ejemplos.uno(s.ejemplo.id))!;
+    expect(ej.estado).toBe('no_entra');
+    expect(ej.errores.join(' ')).toMatch(/fila \d+: .*solo hay/);
+    expect(await como(V, null).datos.cliente('carla-rota')).toBeNull();
+    expect((await como(V, null).personas.directorio()).usuario('carla-rota')).toBeFalsy();
+  });
+
+  it('lo que no es un extracto ni se guarda ni se encola; y hay un máximo por espacio', async () => {
+    const trabajos = async () => (await b.admin<{ n: number }[]>`select count(*)::int as n from plataforma.trabajos where espacio_id = ${V}`)[0]!.n;
+    const antes = await trabajos();
+    const bomba = await como(V, null).subirEjemplo('x.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0]), { nombre: 'Xavi', perfil: 'moderado', tipo: 'asesorada' });
+    expect(bomba).toEqual({ ok: false, motivo: expect.stringMatching(/Excel antiguo/) });
+    expect(await trabajos()).toBe(antes);
+    expect(fichaDeEjemplo({ nombre: '1', perfil: 'moderado', tipo: 'asesorada' })).toMatch(/nombre/);
+    expect(fichaDeEjemplo({ nombre: 'Ana', perfil: 'temerario', tipo: 'asesorada' })).toMatch(/perfil/);
+    expect(fichaDeEjemplo({ nombre: 'Ana', perfil: 'moderado', tipo: 'gestionada' })).toMatch(/cómo invierte/);
+    expect(fichaDeEjemplo({ nombre: '  Ana\u0000   López ', perfil: 'moderado', tipo: 'asesorada' })).toEqual({ nombre: 'Ana López', perfil: 'moderado', tipo: 'asesorada' });
+    while ((await como(V, null).ejemplos.todos()).length < MAX_EJEMPLOS) {
+      const s = await subir('datos/ejemplos/Movimientos Diego S.csv', { nombre: 'Otro', perfil: 'moderado', tipo: 'no_asesorada' });
+      expect(s.ok).toBe(true);
+    }
+    expect(await subir('datos/ejemplos/Movimientos Diego S.csv', { nombre: 'Uno más', perfil: 'moderado', tipo: 'no_asesorada' })).toEqual({ ok: false, motivo: expect.stringMatching(/empieza de cero/) });
+    // Un trabajo repetido (tras una caída) no da de alta dos veces.
+    const hechos = await trabajar();
+    expect(hechos.every((h) => h === 'ingerir_ejemplo:hecho')).toBe(true);
+  });
+
+  it('con un solo espacio (o en ficheros) no se suben ejemplos desde la web', async () => {
+    const uno = plataformaEnPostgres({ app: b.app, originales, espacio: b.plantilla });
+    expect(await uno.para({ espacio: b.plantilla, persona: null }).subirEjemplo('a.csv', new Uint8Array([65]), { nombre: 'Ana', perfil: 'moderado', tipo: 'asesorada' }))
+      .toEqual({ ok: false, motivo: expect.stringMatching(/visitante/) });
   });
 });

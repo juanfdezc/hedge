@@ -77,7 +77,8 @@ async function plataformaEspacio(): Promise<string> {
 }
 
 const cola = colaDeServicio(servicio);
-const hacer = trabajosDeHedge({ app, originales, ...(escribir ? { escribir } : {}) });
+// Los clientes de ejemplo que suben los visitantes los escribe el servicio, por la puerta de la ingesta.
+const hacer = trabajosDeHedge({ app, servicio, originales, gestora: GESTORA_DEMO, ...(escribir ? { escribir } : {}) });
 
 let caducadoEn = 0;
 async function pasada(): Promise<void> {

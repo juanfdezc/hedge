@@ -14,3 +14,4 @@ export * from './fondo';
 export * from './fondo-detalle';
 export * from './empresas-asistido';
 export * from './propuesta';
+export { comprobarSubida, type Comprobado, MAX_SUBIDA, type TipoSubido } from './seguridad';

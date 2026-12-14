@@ -16,6 +16,7 @@ import { cajonEnPostgres, diarioEnPostgres } from './almacen-postgres';
 import type { Sql } from './base';
 import { type ConversacionGuardada, Conversaciones } from './conversaciones';
 import { ControlesGestora } from './controles';
+import { type Ejemplo, Ejemplos } from './ejemplos';
 import { type Entrada, entradaDePlataforma } from './entrada';
 import { MAX_NOVEDADES, type NovedadApuntada } from './estado';
 import { type PersonaGuardada, Personas } from './personas';
@@ -31,7 +32,7 @@ export const TABLAS = {
   empresasAprendidas: 'ref.empresas_aprendidas', formatos: 'ref.formatos', frases: 'agent.frases', escritas: 'agent.escritas',
   compartidas: 'agent.compartidas', lunes: 'agent.lunes', cumplimiento: 'agent.cumplimiento', mcpActas: 'agent.mcp_actas',
   personas: 'sec.personas', controles: 'sec.controles', conversaciones: 'agent.conversaciones', turnos: 'agent.turnos', carpeta: 'agent.carpeta',
-  visitas: 'agent.visitas', novedades: 'agent.novedades', consumo: 'plataforma.consumo',
+  visitas: 'agent.visitas', novedades: 'agent.novedades', consumo: 'plataforma.consumo', ejemplos: 'agent.ejemplos',
 } as const;
 
 /**
@@ -77,6 +78,8 @@ export function almacenesEn(e: Entrada, op: { guardarOriginal?: (fichero: string
     novedades: () => diarioEnPostgres<NovedadApuntada>(e, TABLAS.novedades, { max: MAX_NOVEDADES }),
     /** Lo que se sabe de la carpeta de la entidad (lo escribe el trabajador; la web lo enseña). */
     carpeta: () => cajon<EstadoCarpeta>(TABLAS.carpeta),
+    /** Los clientes de ejemplo que ha subido el visitante (los escribe el sistema). */
+    ejemplos: () => new Ejemplos(cajon<Ejemplo>(TABLAS.ejemplos)),
   };
 }
 export type AlmacenesPostgres = ReturnType<typeof almacenesEn>;

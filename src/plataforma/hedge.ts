@@ -15,13 +15,14 @@ import { FrasesAprendidas } from '../agente/aprendidas';
 import { RegistroCumplimiento } from '../agente/cumplimiento';
 import { PlantillasEscritas } from '../agente/escritas';
 import { Sellos } from '../agente/sello';
-import type { Diario } from '../almacen';
+import { cajonEnMemoria, type Diario } from '../almacen';
 import { CarpetaEntidad, type EstadoCarpeta, type Novedad, type OpcionesFuentes } from '../herramientas/fuentes';
 import { DatosLocales } from '../herramientas/datos-locales';
 import type { Datos } from '../herramientas/tipos';
 import { AlmacenLunes } from '../lunes';
 import type { Conversaciones, Turno } from './conversaciones';
 import type { ControlesGestora } from './controles';
+import { type Ejemplo, Ejemplos, type FichaEjemplo } from './ejemplos';
 import type { Quien } from './entrada';
 import { estadoEnMemoria, type NovedadApuntada } from './estado';
 import { inicialesDe, type Persona, type Personas } from './personas';
@@ -48,6 +49,13 @@ export interface Hedge {
   readonly cumplimiento: RegistroCumplimiento;
   /** Lo que se sabe de la carpeta de la entidad (Fuentes y la consola): qué ha entrado y qué no. Solo lo ve la entidad. */
   carpeta(): Promise<EstadoCarpeta | null>;
+  /** Los clientes de ejemplo que ha subido quien visita este espacio, y cómo va su lectura. */
+  readonly ejemplos: Ejemplos;
+  /**
+   * Sube un cliente de ejemplo: mira qué es el fichero por sus bytes, guarda el original por su huella y deja un trabajo
+   * que lo lee aparte. Solo con espacios por visitante (en Postgres); lo pide el sistema del espacio.
+   */
+  subirEjemplo(fichero: string, bytes: Uint8Array, ficha: FichaEjemplo): Promise<{ ok: true; ejemplo: Ejemplo } | { ok: false; motivo: string }>;
   /**
    * Cierra un turno: la conversación, el recibo, el apunte de cumplimiento y lo que haya quedado para la cola, de una vez.
    * False si la cesión ya no era de ese turno (entonces no se guarda nada).
@@ -137,7 +145,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
   const cumplimiento = new RegistroCumplimiento(r('cumplimiento'));
   const { FormatosLocales } = await import('../ingesta/mapeo-asistido');
   const carpeta = new CarpetaEntidad(r('entrada'), { formatos: new FormatosLocales(r('formatos')), ...op.fuentes });
-  const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento };
+  const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento, ejemplos: new Ejemplos(cajonEnMemoria()) };
   return {
     modo: 'ficheros',
     espacios: 'uno',
@@ -149,6 +157,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
     para: (quien) => ({
       quien, ...comun,
       carpeta: async () => carpeta.foto(),
+      subirEjemplo: async () => ({ ok: false, motivo: 'Subir clientes de ejemplo desde la web necesita la base de datos (FARO_DATOS=postgres). En ficheros, deja el extracto y su ficha en datos/entrada/.' }),
       // En ficheros no hay cola: lo que haya que escribir como fija se escribe aquí, en segundo plano.
       cerrarTurno: (turno, c) => cerrarTurnoEn({
         ...comun,

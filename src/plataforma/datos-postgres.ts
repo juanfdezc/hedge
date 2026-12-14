@@ -429,7 +429,7 @@ export class DatosPostgres implements PuertaIngesta {
 
     await escritura.hacer(async (llamar) => {
       await llamar('faro_poner_cliente', {
-        espacio: this.espacio, alias: c.alias, perfil: c.perfil, perfil_escala: previo?.perfilEscala ?? null, canal: previo?.canal ?? 'banca_privada',
+        espacio: this.espacio, alias: c.alias, perfil: c.perfil, perfil_escala: previo?.perfilEscala ?? null, canal: previo?.canal ?? c.canal ?? 'banca_privada',
         perdidas_escritas: JSON.stringify(previo?.perdidasAnteriores ?? []), solo_estas: true,
         carteras: c.carteras.map((k) => ({
           clave: k.id, nombre: k.nombre, servicio: k.servicio, servicio_supuesto: k.servicioSupuesto, entidad: antes.get(k.id)?.entidad ?? null, externa: antes.get(k.id)?.externa ?? false,

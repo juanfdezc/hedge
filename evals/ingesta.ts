@@ -265,6 +265,18 @@ async function conSaldoDe(b: ReturnType<typeof bancoInventado>, filas: Mov[], sa
   return cod === 'latin1' ? new Uint8Array(Buffer.from(texto, 'latin1')) : new TextEncoder().encode(texto);
 }
 
+/** Los ficheros rotos, ya hechos: lo que se le sube a la web para comprobar que los para (tests/aislado.test.ts). */
+export async function ficherosRotos(semilla = 1): Promise<{ id: string; que: string; espera: 'error' | 'aviso'; texto: RegExp; bytes: Uint8Array }[]> {
+  const out: { id: string; que: string; espera: 'error' | 'aviso'; texto: RegExp; bytes: Uint8Array }[] = [];
+  for (const r of ROTOS) {
+    let bytes: Uint8Array | null = null;
+    for (let s = semilla; s < semilla + 50 && !bytes; s++) bytes = await r.hacer(clienteInventado(s, CATALOGO));
+    if (!bytes) throw new Error(`No hay cliente para el caso ${r.id}`);
+    out.push({ id: r.id, que: r.que, espera: r.espera, texto: r.texto, bytes });
+  }
+  return out;
+}
+
 async function rotos(semilla: number): Promise<ResultadoIngesta[]> {
   const out: ResultadoIngesta[] = [];
   for (const r of ROTOS) {

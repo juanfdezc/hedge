@@ -6,6 +6,7 @@ import { datos, plataforma } from '@/lib/servidor';
 import { directorio, leerVisita, type Usuario } from '@/lib/sesion';
 import { empezarDeCero, entrar } from '../acciones';
 import { FlechaEntrar } from '@/components/FlechaEntrar';
+import { SubirEjemplo } from '@/components/SubirEjemplo';
 
 // Los clientes que la entidad deja en su carpeta de entrada aparecen aquí sin reiniciar.
 export const dynamic = 'force-dynamic';
@@ -189,16 +190,21 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
             <li><i style={{ background: COLOR_SERVICIO.discrecional }} /><b>Discrecional</b> explica lo que decide la gestora</li>
           </ul>
         </div>
-        <form action={entrar} className="rejilla-entrar">
-          {privados.map((c) => <TarjetaCliente key={c.alias} {...c} />)}
-          {/* Quien prueba Hedge con sus propios ejemplos: dónde dejarlos. */}
-          <div className="tarjeta-nueva">
+        {/* Un formulario por tarjeta (no uno para todas): el de subir un ejemplo no puede ir dentro de otro. */}
+        <div className="rejilla-entrar">
+          {privados.map((c) => (
+            <form key={c.alias} action={entrar} className="forma-tarjeta">
+              <TarjetaCliente {...c} />
+            </form>
+          ))}
+          {/* Quien prueba Hedge con sus propios ejemplos: con espacios por visitante, los sube aquí; si no, en la carpeta. */}
+          {porVisitante ? <SubirEjemplo /> : <div className="tarjeta-nueva">
             <span className="mas" aria-hidden="true">+</span>
             <b>¿Un cliente nuevo?</b>
             <span>Deja su extracto (Excel, CSV o PDF de cualquier banco) y su ficha en <code className="mono">datos/entrada/</code> y aparece aquí solo, sin reiniciar.</span>
             <small>Cómo se hace: <code className="mono">datos/entrada/LEEME.md</code>. Lo que ha entrado se ve en Fuentes, desde la consola.</small>
-          </div>
-        </form>
+          </div>}
+        </div>
 
         <div className="sub-bloque">
           <div className="cabeza-sub">

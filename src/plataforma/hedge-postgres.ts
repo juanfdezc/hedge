@@ -6,7 +6,11 @@ import type { CarpetaEntidad, EstadoCarpeta, Novedad } from '../herramientas/fue
 import { almacenesEn, topesEn } from './almacenes-postgres';
 import type { Sql } from './base';
 import { DatosPostgres, escrituraEn } from './datos-postgres';
-import { entradaA, type Quien } from './entrada';
+import { encolarEn } from './cola-postgres';
+import { comprobarSubida } from '../ingesta/seguridad';
+import { cortar } from '../almacen/texto';
+import { MAX_EJEMPLOS, TRABAJO_INGERIR } from './ejemplos';
+import { entradaA, entradaEn, type Quien } from './entrada';
 import { apuntarLlegados, DemasiadosEspacios, type Hedge, type Plataforma } from './hedge';
 import type { Originales } from './originales';
 import type { Limites } from './topes';
@@ -44,6 +48,7 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       throw e;
     }));
   const ahora = op.ahora ? { ahora: op.ahora } : {};
+  const porVisitante = op.porVisitante ?? !op.espacio;
 
   function para(quien: Quien): Hedge {
     const e = entradaA(op.app, quien);
@@ -56,11 +61,30 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       personas: a.personas(), conversaciones: a.conversaciones(), controles: a.controles(), turnos: a.turnos(), visitas: a.visitas(), novedades: a.novedades(),
       frases: a.frases(), escritas: a.escritas().conCola((w) => void pendientes.push(w)), sellos: a.sellos(), lunes: a.lunes(), cumplimiento: a.cumplimiento(),
       carpeta: () => a.carpeta().leer(CLAVE_CARPETA),
+      ejemplos: a.ejemplos(),
+      async subirEjemplo(fichero, bytes, ficha) {
+        if (!porVisitante) return { ok: false, motivo: 'Subir clientes de ejemplo es para los espacios de visitante.' };
+        if (!op.originales) return { ok: false, motivo: 'Este servidor no tiene dónde guardar ficheros.' };
+        const c = comprobarSubida(bytes);
+        if (!c.ok) return { ok: false, motivo: c.motivo };
+        if ((await a.ejemplos().todos()).length >= MAX_EJEMPLOS) {
+          return { ok: false, motivo: `Ya has subido ${MAX_EJEMPLOS} clientes de ejemplo. Si quieres probar otros, empieza de cero.` };
+        }
+        const { sha256 } = await op.originales.poner(bytes);
+        // El ejemplo y su trabajo, de una vez: o quedan los dos o ninguno.
+        const ejemplo = await e.tx(async (t) => {
+          const ej = await almacenesEn(entradaEn(t, quien), ahora).ejemplos().nuevo({
+            fichero: cortar(fichero.replace(/[\\/]/g, '_'), 120) || 'fichero', tipoFichero: c.tipo, sha256, bytes: bytes.byteLength, ficha, creado: (op.ahora?.() ?? new Date()).toISOString(),
+          });
+          await encolarEn(t, [{ tipo: TRABAJO_INGERIR, carga: { id: ej.id } }]);
+          return ej;
+        });
+        return { ok: true, ejemplo };
+      },
       cerrarTurno: (turno, c) => cerrarTurnoEnPostgres(op.app, quien, turno, { ...c, trabajos: [...(c.trabajos ?? []), ...pendientes.splice(0)] }, ahora),
     };
   }
 
-  const porVisitante = op.porVisitante ?? !op.espacio;
   return {
     modo: 'postgres',
     espacios: porVisitante ? 'por_visitante' : 'uno',
