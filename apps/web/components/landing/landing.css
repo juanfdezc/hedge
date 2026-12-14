@@ -340,6 +340,11 @@ html[data-tema="gptadvisor"] .landing {--l-color:#6a4ff0;--l-fondo:#f6f6fa;--l-a
 .landing .mk-nota .mono{display:block;font-size:10px;letter-spacing:1px;color:var(--ao);margin-bottom:3px}
 .landing .mk-etq{font-size:10px;letter-spacing:.6px;padding:3px 9px;border-radius:999px;background:#fff4ea;color:#7a2e0a;white-space:nowrap}
 .landing .mk-etq.p{background:#fde8f1;color:#a3245f}
+.landing .mk-hilo{display:flex;flex-direction:column;gap:8px;border-radius:16px;padding:12px 14px;background:#f3f3f9;font-size:13.5px;line-height:1.5}
+.landing .mk-hilo .mono{font-size:10px;letter-spacing:.6px;color:#575c7a}
+.landing .mk-hilo p{margin:0;padding:9px 12px;border-radius:14px;background:#fff}
+.landing .mk-hilo>div{display:flex;align-items:center;gap:10px}
+.landing .mk-resp{flex:1;min-width:0;padding:8px 12px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #ececf4;color:#9a9db5;font-size:13px}
 .landing .mk-mot{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:baseline;font-size:13px;color:#575c7a;line-height:1.45}
 .landing .mk-top{flex:none;display:flex;align-items:center;gap:8px;padding:4px 14px 10px}
 .landing .mk-top > svg{flex:none}
