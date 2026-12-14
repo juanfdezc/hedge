@@ -20,6 +20,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint --type-aware --format unix src scripts evals tests apps/web/app apps/web/lib apps/web/components",
     "importar": "tsx scripts/importar.ts",
     "ejemplo": "tsx scripts/ejemplo.ts",
     "ejemplo:diego": "tsx scripts/ejemplo-diego.ts",
@@ -56,6 +57,8 @@
     "@types/node": "^26.6.12",
     "@types/pdfkit": "^0.17.7",
     "ajv": "8.20.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

@@ -62,7 +62,7 @@ export async function decidirFrase(formulario: FormData): Promise<void> {
   const frase = formulario.get('frase');
   const estado = formulario.get('estado');
   if ((para !== 'cliente' && para !== 'gestora') || typeof frase !== 'string' || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
-  frasesAprendidas().decidir(para, frase, estado);
+  await frasesAprendidas().decidir(para, frase, estado);
   revalidatePath('/fuentes');
 }
 

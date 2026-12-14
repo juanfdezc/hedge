@@ -267,7 +267,7 @@ export default async function Fuentes() {
         <div id="ataques" className="ancla"><Ataques /></div>
         <div id="conformidad" className="ancla"><Conformidad /></div>
 
-        <Aprendidas frases={frasesAprendidas().todas()} />
+        <Aprendidas frases={await frasesAprendidas().todas()} />
 
         <Escritas gestor={s.usuario} />
 

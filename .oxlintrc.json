@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off", "suspicious": "off", "pedantic": "off", "style": "off", "perf": "off", "restriction": "off", "nursery": "off" },
+  "plugins": ["typescript"],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": false }]
+  },
+  "ignorePatterns": ["node_modules", ".next", "apps/web/components/landing", "evals/resultados"]
+}

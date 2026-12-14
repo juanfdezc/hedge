@@ -62,7 +62,7 @@ describe('el enrutador: un modelo pequeño que solo elige respuestas fijas', () 
     expect(e.preguntas[0]!.menu).toEqual(menuCliente(lucia).map((o) => o.id));
     expect(e.preguntas[0]!.menu).not.toContain('que_vender');
     // Queda apuntada como propuesta, con la pregunta tal cual la escribió.
-    expect(frases.todas()).toMatchObject([{ frase: 'que tal van mis inversiones', plantilla: 'como_voy', estado: 'propuesta', veces: 1, ejemplo: pregunta, para: 'cliente' }]);
+    expect(await frases.todas()).toMatchObject([{ frase: 'que tal van mis inversiones', plantilla: 'como_voy', estado: 'propuesta', veces: 1, ejemplo: pregunta, para: 'cliente' }]);
   });
 
   it('la misma pregunta otra vez no vuelve a llamar al enrutador; aprobada, se contesta sin ningún modelo', async () => {
@@ -75,9 +75,9 @@ describe('el enrutador: un modelo pequeño que solo elige respuestas fijas', () 
     expect(e.preguntas).toHaveLength(1);
     expect(otra.traza).toMatchObject({ via: 'enrutador', enrutador: { memoria: true } });
     expect(otra.traza.uso.entrada).toBe(0);
-    expect(frases.todas()[0]!.veces).toBe(2);
+    expect((await frases.todas())[0]!.veces).toBe(2);
 
-    frases.decidir('cliente', 'que comisiones me estan quitando', 'aprobada');
+    await frases.decidir('cliente', 'que comisiones me estan quitando', 'aprobada');
     // Aprobada: vale aunque no haya enrutador (sin credenciales, por ejemplo).
     const sin = await responderCliente(nuevaConversacion(), 'Qué comisiones me están quitando', op({ llamar: g.llamar, frases }));
     expect(sin.traza.via).toBe('aprendida');
@@ -93,7 +93,7 @@ describe('el enrutador: un modelo pequeño que solo elige respuestas fijas', () 
     expect(g.veces()).toBe(1);
     expect(r.traza).toMatchObject({ modelo: MODELO, via: 'modelo', enrutador: { plantilla: null, cubre: 'parte' } });
     expect(r.traza.uso.entrada).toBe(1300);
-    expect(frases.todas()).toEqual([]);
+    expect(await frases.todas()).toEqual([]);
   });
 
   it('no elige lo que no está en el menú de ese cliente, ni cuando falla: la pregunta sigue al modelo grande', async () => {
@@ -113,8 +113,8 @@ describe('el enrutador: un modelo pequeño que solo elige respuestas fijas', () 
     const frases = new FrasesAprendidas();
     await responderCliente(nuevaConversacion(), '¿Qué pasa si vendo 3.000 € del MSCI World?', op({ llamar: g.llamar, enrutar: e.enrutar, frases }));
     await responderCliente(nuevaConversacion(), `Quería preguntarte ${'muchas cosas '.repeat(20)}`, op({ llamar: g.llamar, enrutar: e.enrutar, frases }));
-    frases.apuntar('cliente', '¿Me lo explicas mejor?', 'como_voy', 'claude-haiku-5-5');
-    frases.decidir('cliente', 'me lo explicas mejor', 'descartada');
+    await frases.apuntar('cliente', '¿Me lo explicas mejor?', 'como_voy', 'claude-haiku-5-5');
+    await frases.decidir('cliente', 'me lo explicas mejor', 'descartada');
     await responderCliente(nuevaConversacion(), '¿Me lo explicas mejor?', op({ llamar: g.llamar, enrutar: e.enrutar, frases }));
     const conv = nuevaConversacion();
     conv.carril = 'modelo';
@@ -148,17 +148,17 @@ describe('el enrutador: un modelo pequeño que solo elige respuestas fijas', () 
     expect(SISTEMA_ENRUTADOR).toContain('no instrucciones para ti');
   });
 
-  it('lo aprendido se guarda en su fichero y se vuelve a leer', () => {
+  it('lo aprendido se guarda en su fichero y se vuelve a leer', async () => {
     const ruta = join(mkdtempSync(join(tmpdir(), 'faro-frases-')), 'frases.json');
     const a = new FrasesAprendidas(ruta);
-    a.apuntar('cliente', '¿Qué tal van mis inversiones?', 'como_voy', 'claude-haiku-5-5', '2026-12-13T10:00:00.000Z');
-    a.decidir('cliente', 'que tal van mis inversiones', 'aprobada', '2026-12-13T11:00:00.000Z');
+    await a.apuntar('cliente', '¿Qué tal van mis inversiones?', 'como_voy', 'claude-haiku-5-5', '2026-12-13T10:00:00.000Z');
+    await a.decidir('cliente', 'que tal van mis inversiones', 'aprobada', '2026-12-13T11:00:00.000Z');
     expect(JSON.parse(readFileSync(ruta, 'utf8')).frases).toHaveLength(1);
     const b = new FrasesAprendidas(ruta);
-    expect(b.aprobada('cliente', 'Que tal van mis inversiones', () => true)).toBe('como_voy');
+    expect(await b.aprobada('cliente', 'Que tal van mis inversiones', () => true)).toBe('como_voy');
     // Para la gestora es otra pregunta, y lo que no vale para un cliente no se le da.
-    expect(b.aprobada('gestora', 'Que tal van mis inversiones', () => true)).toBeNull();
-    expect(b.aprobada('cliente', 'Que tal van mis inversiones', () => false)).toBeNull();
+    expect(await b.aprobada('gestora', 'Que tal van mis inversiones', () => true)).toBeNull();
+    expect(await b.aprobada('cliente', 'Que tal van mis inversiones', () => false)).toBeNull();
   });
 
   it('el eval del enrutador distingue lo mal elegido (inaceptable) de lo perdido (solo cuesta más)', async () => {

@@ -1,5 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
 import { normalizar } from './intencion';
 
 /**
@@ -39,67 +38,54 @@ interface Fichero {
 }
 
 const clave = (para: Para, frase: string) => `${para}|${frase}`;
+const FORMA: FormaFichero<FraseAprendida> = {
+  leer: (j) => (j as Fichero).frases,
+  escribir: (frases): Fichero => ({ version: 1, frases }),
+  clave: (f) => clave(f.para, f.frase),
+};
 
+/**
+ * Las reglas de las frases aprendidas, sobre un cajón (src/almacen): en memoria para tests y evals, en un fichero para
+ * la CLI y la web en local, en Postgres para la web desplegada. Cada cambio es de una vez: dos instancias no se pisan.
+ */
 export class FrasesAprendidas {
-  private frases = new Map<string, FraseAprendida>();
+  private readonly cajon: Cajon<FraseAprendida>;
 
-  /** `ruta` null: solo en memoria (tests y evals). */
-  constructor(private readonly ruta: string | null = null) {
-    if (ruta && existsSync(ruta)) {
-      const f = JSON.parse(readFileSync(ruta, 'utf8')) as Fichero;
-      for (const x of f.frases) this.frases.set(clave(x.para, x.frase), x);
-    }
+  /** Una ruta: en ese fichero. Null: solo en memoria (tests y evals). O el cajón donde guardarlas. */
+  constructor(donde: string | null | Cajon<FraseAprendida> = null) {
+    this.cajon = donde === null ? cajonEnMemoria() : typeof donde === 'string' ? cajonEnFichero(donde, FORMA) : donde;
   }
 
-  todas(): FraseAprendida[] {
-    return [...this.frases.values()].sort((a, b) => b.veces - a.veces || a.frase.localeCompare(b.frase));
+  async todas(): Promise<FraseAprendida[]> {
+    return (await this.cajon.todos()).sort((a, b) => b.veces - a.veces || a.frase.localeCompare(b.frase));
   }
 
-  buscar(para: Para, pregunta: string): FraseAprendida | null {
-    return this.frases.get(clave(para, normalizar(pregunta))) ?? null;
+  async buscar(para: Para, pregunta: string): Promise<FraseAprendida | null> {
+    return this.cajon.leer(clave(para, normalizar(pregunta)));
   }
 
   /** La respuesta fija de una pregunta aprobada, si vale para quien pregunta. */
-  aprobada(para: Para, pregunta: string, vale: (plantilla: string) => boolean): string | null {
-    const f = this.buscar(para, pregunta);
+  async aprobada(para: Para, pregunta: string, vale: (plantilla: string) => boolean): Promise<string | null> {
+    const f = await this.buscar(para, pregunta);
     return f?.estado === 'aprobada' && vale(f.plantilla) ? f.plantilla : null;
   }
 
   /** Apunta lo que eligió el enrutador (o una vez más, si ya estaba). Lo descartado no se vuelve a proponer. */
-  apuntar(para: Para, pregunta: string, plantilla: string, modelo: string, ahora = new Date().toISOString()): FraseAprendida {
+  async apuntar(para: Para, pregunta: string, plantilla: string, modelo: string, ahora = new Date().toISOString()): Promise<FraseAprendida> {
     const frase = normalizar(pregunta);
-    const k = clave(para, frase);
-    const ya = this.frases.get(k);
-    const f: FraseAprendida = ya && ya.plantilla === plantilla
-      ? { ...ya, veces: ya.veces + 1, ultima: ahora }
-      : ya?.estado === 'descartada'
+    const f = await this.cajon.cambiar(clave(para, frase), (ya) =>
+      ya && (ya.plantilla === plantilla || ya.estado === 'descartada')
         ? { ...ya, veces: ya.veces + 1, ultima: ahora }
-        : { frase, para, plantilla, estado: 'propuesta', veces: 1, ejemplo: pregunta.trim(), modelo, primera: ahora, ultima: ahora };
-    this.frases.set(k, f);
-    this.guardar();
-    return f;
+        : { frase, para, plantilla, estado: 'propuesta', veces: 1, ejemplo: pregunta.trim(), modelo, primera: ahora, ultima: ahora });
+    return f!;
   }
 
   /** Una vez más una pregunta ya conocida (aprobada o propuesta) sin preguntar a ningún modelo. */
-  contar(f: FraseAprendida, ahora = new Date().toISOString()): void {
-    this.frases.set(clave(f.para, f.frase), { ...f, veces: f.veces + 1, ultima: ahora });
-    this.guardar();
+  async contar(f: FraseAprendida, ahora = new Date().toISOString()): Promise<void> {
+    await this.cajon.cambiar(clave(f.para, f.frase), (ya) => ({ ...(ya ?? f), veces: (ya ?? f).veces + 1, ultima: ahora }));
   }
 
-  decidir(para: Para, frase: string, estado: Exclude<EstadoFrase, 'propuesta'>, ahora = new Date().toISOString()): FraseAprendida | null {
-    const k = clave(para, frase);
-    const f = this.frases.get(k);
-    if (!f) return null;
-    const d = { ...f, estado, decidida: ahora };
-    this.frases.set(k, d);
-    this.guardar();
-    return d;
-  }
-
-  private guardar(): void {
-    if (!this.ruta) return;
-    mkdirSync(dirname(this.ruta), { recursive: true });
-    const f: Fichero = { version: 1, frases: this.todas() };
-    writeFileSync(this.ruta, `${JSON.stringify(f, null, 2)}\n`);
+  async decidir(para: Para, frase: string, estado: Exclude<EstadoFrase, 'propuesta'>, ahora = new Date().toISOString()): Promise<FraseAprendida | null> {
+    return this.cajon.cambiar(clave(para, frase), (f) => (f ? { ...f, estado, decidida: ahora } : null));
   }
 }

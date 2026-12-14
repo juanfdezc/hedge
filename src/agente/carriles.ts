@@ -130,16 +130,16 @@ async function buscarFija(
 ): Promise<Fija> {
   // «¿Y en renta variable?» justo después de una respuesta del modelo sigue lo que se hablaba: lo sigue el modelo.
   if (conv.carril === 'modelo' && /^y /.test(normalizar(pregunta))) return { plantilla: null };
-  const ya = op.frases?.buscar(para, pregunta) ?? null;
+  const ya = (await op.frases?.buscar(para, pregunta)) ?? null;
   if (ya?.estado === 'aprobada' && vale(ya.plantilla)) {
-    op.frases!.contar(ya);
+    await op.frases!.contar(ya);
     return { plantilla: ya.plantilla, via: 'aprendida' };
   }
   // Alguien de la entidad dijo que esa respuesta fija no contesta esta pregunta: al modelo grande, sin preguntar al pequeño.
   if (ya?.estado === 'descartada' || !op.enrutar || !enrutable(pregunta)) return { plantilla: null };
   // Ya propuesta: la misma elección, sin volver a llamar al enrutador.
   if (ya?.estado === 'propuesta' && vale(ya.plantilla)) {
-    op.frases!.contar(ya);
+    await op.frases!.contar(ya);
     return { plantilla: ya.plantilla, via: 'enrutador', ruta: { plantilla: ya.plantilla, cubre: 'toda', modelo: ya.modelo, uso: { entrada: 0, salida: 0 }, ms: 0, memoria: true } };
   }
   const opciones = menu.filter((o) => vale(o.id));
@@ -153,7 +153,7 @@ async function buscarFija(
     return { plantilla: null };
   }
   const plantilla = ruta.plantilla && opciones.some((o) => o.id === ruta.plantilla) ? ruta.plantilla : null;
-  if (plantilla) op.frases?.apuntar(para, pregunta, plantilla, ruta.modelo);
+  if (plantilla) await op.frases?.apuntar(para, pregunta, plantilla, ruta.modelo);
   return plantilla ? { plantilla, via: 'enrutador', ruta } : { plantilla: null, ruta: { ...ruta, plantilla: null } };
 }
 
