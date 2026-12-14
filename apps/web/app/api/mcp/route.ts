@@ -1,4 +1,5 @@
 import { crearManejadorMcp, leerOrigenes, leerTokens } from 'faro/mcp/http';
+import { direccionMetadatos } from 'faro/mcp/oauth';
 import { accesoMcpDe } from 'faro/plataforma';
 import { datos, enPostgres, hedgeDe, plataforma } from '@/lib/servidor';
 
@@ -30,7 +31,8 @@ function manejador() {
       tokens,
       ...(enPostgres() ? { accesos: async (huella: string) => accesoMcpDe(await plataforma(), huella) } : {}),
       origenes: leerOrigenes(process.env.FARO_MCP_ORIGENES),
-      ...(process.env.FARO_MCP_METADATOS ? { metadatosRecurso: process.env.FARO_MCP_METADATOS } : {}),
+      // Con OAuth configurado (FARO_OAUTH_EMISOR y FARO_URL_PUBLICA), cada 401 dice dónde están los metadatos (RFC 9728).
+      ...(direccionMetadatos(process.env) ? { metadatosRecurso: direccionMetadatos(process.env)! } : {}),
       alLlamar: (persona, nombre, _entrada, r) => console.info(`[mcp] ${persona} · ${nombre} · ${r.ok ? 'ok' : `no: ${r.mensaje}`}`),
     });
   })());

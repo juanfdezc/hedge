@@ -124,3 +124,21 @@ describe('la gestora por MCP', () => {
     expect((await m(new Request(URL_MCP, { method: 'DELETE', headers: cab }))).status).toBe(404);
   });
 });
+
+describe('OAuth, la parte del recurso (RFC 9728)', () => {
+  it('sin emisor ni dirección pública no hay metadatos; con ellos, apuntan a /api/mcp', async () => {
+    const { metadatosRecurso, direccionMetadatos } = await import('../src/mcp/oauth');
+    expect(metadatosRecurso({})).toBeNull();
+    expect(metadatosRecurso({ FARO_URL_PUBLICA: 'http://hedge.example', FARO_OAUTH_EMISOR: 'https://auth.example' })).toBeNull();
+    const env = { FARO_URL_PUBLICA: 'https://hedge.example/', FARO_OAUTH_EMISOR: 'https://auth.example' };
+    expect(metadatosRecurso(env)).toMatchObject({ resource: 'https://hedge.example/api/mcp', authorization_servers: ['https://auth.example'], bearer_methods_supported: ['header'] });
+    expect(direccionMetadatos(env)).toBe('https://hedge.example/.well-known/oauth-protected-resource/api/mcp');
+  });
+
+  it('cada 401 dice dónde están', async () => {
+    const m = crearManejadorMcp({ datos: await DatosLocales.crear(), tokens: {}, metadatosRecurso: 'https://hedge.example/.well-known/oauth-protected-resource/api/mcp' });
+    const r = await m(new Request(URL_MCP, { method: 'POST', body: '{}' }));
+    expect(r.status).toBe(401);
+    expect(r.headers.get('www-authenticate')).toBe('Bearer realm="faro", resource_metadata="https://hedge.example/.well-known/oauth-protected-resource/api/mcp"');
+  });
+});

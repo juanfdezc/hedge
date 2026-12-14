@@ -7,6 +7,7 @@
     "./agente": "./src/agente/index.ts",
     "./mcp": "./src/mcp/index.ts",
     "./mcp/http": "./src/mcp/http.ts",
+    "./mcp/oauth": "./src/mcp/oauth.ts",
     "./motor": "./src/motor/index.ts",
     "./ingesta": "./src/ingesta/index.ts",
     "./formato": "./src/formato.ts",
