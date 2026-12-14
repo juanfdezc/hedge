@@ -161,8 +161,8 @@ function RepetirCuenta({ id, gestor }: { id: string; gestor: boolean }) {
 }
 
 /**
- * Respuesta con sello (decisión 74): el cliente comparte esta respuesta por un enlace. Quien lo abre ve solo esta respuesta,
- * con la fuente de cada cifra y la cuenta repetida, sin cuenta. Dura 30 días y se puede retirar.
+ * Compartir una respuesta (decisiones 74 y 84): el cliente la comparte por un enlace. Quien lo abre ve solo esta respuesta,
+ * con la fuente de cada cifra y la cuenta repetida, sin cuenta. Dura 30 días y se puede dejar de compartir.
  */
 function CompartirConSello({ recibo }: { recibo: string }) {
   const [e, setE] = useState<{ id: string; url: string } | 'creando' | { error: string } | null>(null);
@@ -180,21 +180,22 @@ function CompartirConSello({ recibo }: { recibo: string }) {
   };
   if (e && typeof e === 'object' && 'url' in e) {
     return (
-      <div className="sello-chat entra" role="status" ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
-        <span className="sello-chat-texto">Enlace con sello: quien lo abra verá solo esta respuesta, con sus fuentes. Dura 30 días.</span>
-        <span className="sello-chat-fila">
-          <a className="mono" href={e.url} target="_blank" rel="noreferrer">{e.url.replace(/^https?:\/\//, '')}</a>
-          <button className="repetir-boton" onClick={() => { void navigator.clipboard?.writeText(e.url).then(() => setCopiado(true)).catch(() => undefined); }}>{copiado ? 'Copiado' : 'Copiar'}</button>
-          <button className="repetir-boton" onClick={() => void retirar(e.id)}>Retirar</button>
+      <div className="compartir-caja entra" role="status" ref={(el) => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
+        <span className="compartir-icono" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" /></svg></span>
+        <span className="compartir-texto"><b>Tu enlace está listo</b>Quien lo abra verá solo esta respuesta, con la fuente de cada cifra. No entra en tu cuenta. Dura 30 días.</span>
+        <span className="compartir-enlace">
+          <a href={e.url} target="_blank" rel="noreferrer" title="Abrir en otra pestaña">{e.url.replace(/^https?:\/\//, '')}</a>
+          <button type="button" className="compartir-copiar" data-hecho={copiado} onClick={() => { void navigator.clipboard?.writeText(e.url).then(() => setCopiado(true)).catch(() => undefined); }}>{copiado ? 'Copiado' : 'Copiar enlace'}</button>
         </span>
+        <button type="button" className="compartir-dejar" onClick={() => void retirar(e.id)}>Dejar de compartir</button>
       </div>
     );
   }
   return (
     <>
       <button className="repetir-boton" onClick={crear} disabled={e === 'creando'}>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>
-        {e === 'creando' ? 'Preparando el enlace…' : 'Compartir con sello'}
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+        {e === 'creando' ? 'Preparando el enlace…' : 'Compartir'}
       </button>
       {e && typeof e === 'object' && 'error' in e && <span className="repetir-dice mal" role="alert"><span className="punto" />{e.error}</span>}
     </>
