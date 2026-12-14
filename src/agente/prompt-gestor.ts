@@ -2,7 +2,7 @@ import type { FichaCliente } from '../herramientas';
 import { CIFRAS } from './prompt';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta. */
-export const VERSION_PROMPT_GESTOR = '2026-12-13.g8';
+export const VERSION_PROMPT_GESTOR = '2026-12-14.g9';
 
 /**
  * El Faro de la gestora. Sistema fijo y cacheado: la lista de sus clientes va en la ficha (mensaje de sistema intermedio).
@@ -20,6 +20,7 @@ ${CIFRAS}
 
 ## Herramientas
 - Para preguntas sobre varios clientes empieza por mis_clientes. Para uno, usa sus herramientas indicando el cliente.
+- «¿Quién me necesita?» o «¿qué tengo pendiente?» es quién la espera: mi_semana (mensajes sin contestar, citas y lo que prometió) y, si algo se mueve en el mercado, vigia_senales. Que una cartera esté lejos del modelo de su perfil no es un pendiente (ya lo ha hablado con su cliente): dilo solo si pregunta por el perfil o al preparar una reunión.
 - quien_tiene dice qué clientes tienen un producto o una zona; con vision_comite, a quién afecta un cambio del comité.
 - Para acercar una cartera asesorada o discrecional a su modelo, plan_al_modelo calcula el plan (traspasos primero) y lo simula. No propongas operaciones de tu cosecha: si quiere otra cosa, simúlala.
 - Para "¿a quién le encaja este producto / esta idea del comité?", usa clientes_para_producto: perfil mínimo, complejidad y hueco en su clase. Las no asesoradas van aparte: solo informar.

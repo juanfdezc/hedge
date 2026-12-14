@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-14.f21';
+export const VERSION_PLANTILLAS = '2026-12-14.f23';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -2052,21 +2052,33 @@ interface PlantillaGestora {
   redactar(rs: Resultados): string;
 }
 
+/**
+ * «¿Quién necesita mi atención?» (decisión 82): quién la espera hoy y qué se mueve en el mercado, por si tiene que avisar.
+ * Que un cliente esté lejos del modelo de su perfil no es un pendiente: ya lo habló con él y está en su ficha.
+ */
+const URGENTE = new Set(['mensaje', 'cita_pedida', 'compromiso_vencido']);
 const ATENCION: PlantillaGestora = {
   id: 'atencion',
   pregunta: '¿Quién necesita mi atención?',
-  llamadas: () => [['mis_clientes', {}]],
+  llamadas: () => [['mi_semana', {}], ['vigia_senales', {}]],
   redactar(rs) {
-    const d = ok(rs, 'mis_clientes');
-    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mis_clientes')}`;
-    const partes = [`Llevas ${eur(d.patrimonio)} entre ${d.clientes.length} clientes.`];
-    const msgs = d.clientes.filter((c: Obj) => c.mensajes.porContestar);
-    partes.push(msgs.length ? `Te esperan:\n${msgs.map((c: Obj) => `- ${c.cliente}: ${c.mensajes.porContestar === 1 ? 'un mensaje' : `${c.mensajes.porContestar} mensajes`} por contestar${c.mensajes.sinLeer ? ', sin leer' : ''}.`).join('\n')}` : 'No tienes mensajes por contestar.');
-    const fuera = d.clientes.flatMap((c: Obj) => c.carteras.filter((k: Obj) => k.fueraDePerfil).map((k: Obj) =>
-      `- ${c.cliente} (${SERVICIO[k.servicio as Servicio].toLowerCase()}${k.servicioSupuesto ? ', supuesto' : ''}): ${pct(k.rentaVariable.cartera)} de renta variable frente al ${pct(k.rentaVariable.modelo)} del modelo ${perfilTexto(c.perfil).toLowerCase()}.`));
-    partes.push(fuera.length ? `Fuera de perfil:\n${fuera.join('\n')}` : 'Nadie está fuera de perfil.');
-    const informa = d.clientes.flatMap((c: Obj) => c.carteras.filter((k: Obj) => k.servicio === 'no_asesorada' && k.rentaVariable).map(() => c.cliente));
-    if (informa.length) partes.push(`En las no asesoradas (${informa.join(', ')}) el desvío es solo informativo: el banco no les recomienda acercarse al modelo.`);
+    const d = ok(rs, 'mi_semana');
+    if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mi_semana')}`;
+    const hoy = (d.clientes as Obj[]).map((c) => ({ cliente: c.cliente as string, motivos: (c.motivos as Obj[]).filter((m) => URGENTE.has(m.tipo)) })).filter((c) => c.motivos.length);
+    const luego = (d.clientes as Obj[]).filter((c) => !hoy.some((h) => h.cliente === c.cliente)).map((c) => c.cliente as string);
+    const partes = [hoy.length
+      ? `${hoy.length === 1 ? 'Te espera un cliente' : `Te esperan ${hoy.length} clientes`}:\n${hoy.map((c) => `- **${c.cliente}**: ${c.motivos.map((m) => m.texto).join(' ')}`).join('\n')}`
+      : 'Ahora mismo nadie te espera: no tienes mensajes sin contestar, citas por confirmar ni nada prometido fuera de fecha.'];
+    if (luego.length) partes.push(`Más adelante esta semana, con cita o con algo prometido: ${lista(luego)}. Lo tienes en «¿Qué tengo esta semana?».`);
+    // El mercado: las señales del comité que están cruzadas o cerca, y a quién tocan. Sin cifras aquí: el detalle, en su respuesta.
+    const vivas = ((ok(rs, 'vigia_senales')?.senales ?? []) as Obj[]).filter((s) => s.estado === 'cruzada' || s.estado === 'cerca');
+    if (vivas.length) {
+      partes.push(`En el mercado, ${vivas.length === 1 ? 'una señal del comité pide que la mires' : `${vivas.length} señales del comité piden que las mires`}:\n${vivas.map((s) => {
+        const cs = ((s.clientes ?? []) as Obj[]).map((c) => c.cliente as string);
+        return `- **${s.riesgo}** (${s.estado === 'cruzada' ? 'ha cruzado su umbral' : 'cerca de su umbral'}). ${cs.length ? `Toca a ${lista(cs)}.` : 'No toca directamente a ninguno de tus clientes.'}`;
+      }).join('\n')}\nSi quieres avisarles, escríbeles tú desde «Escribe a tus clientes»: yo se lo llevo. Los niveles, con «¿Cómo están las señales del comité?».`);
+    } else if (ok(rs, 'vigia_senales')) partes.push('En el mercado, ninguna señal del comité está cruzada ni cerca de su umbral.');
+    partes.push('Solo cuento a quien te espera y lo que se mueve. Cómo está cada cartera frente a su perfil lo tienes en la ficha de cada cliente y en la hoja de su reunión.');
     return partes.join('\n\n');
   },
 };

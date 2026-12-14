@@ -127,9 +127,12 @@ describe('el carril sin modelo (respuestas fijas)', () => {
       expect(r.traza.modelo).toBe(MODELO_PLANTILLA);
     }
     const a = await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
-    expect(a.texto).toContain('2.104.165,39 €');
-    expect(a.texto).toMatch(/lucia-m \(asesorada, supuesto\): 79,0 %/);
-    expect(a.texto).toMatch(/no asesoradas \(pablo-r/);
+    // Solo quien la espera y lo que se mueve en el mercado (decisión 82): estar lejos del modelo no es un pendiente.
+    expect(a.auditoria.ok, a.texto).toBe(true);
+    expect(a.texto).toMatch(/\*\*pablo-r\*\*: .*prometiste/s);
+    expect(a.texto).toMatch(/En el mercado, .*señal.* del comité/);
+    expect(a.texto).toMatch(/Toca a cliente-b/);
+    expect(a.texto).not.toMatch(/fuera de perfil|79,0 %|modelo moderado/i);
     const e = await responderPlantillaGestor(nuevaConversacion(), 'eeuu', { datos, gestor: 'marta-r', clientes: CLIENTES, hoy: '2026-12-12' });
     expect(e.texto).toMatch(/lucia-m: Vanguard U\.S\. 500/);
     expect(e.texto).toMatch(/pasa «Renta variable EE\. UU\.» de neutral a infraponderar \(p\. 4\)/);
