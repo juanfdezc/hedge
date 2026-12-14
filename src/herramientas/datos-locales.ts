@@ -14,6 +14,7 @@ import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
 import { EmpresasAprendidas } from './empresas';
 import { MemoriaLocal } from './memoria';
+import { type ActaDemo, type Actas, ActasLocal, sembrarActas } from './acta';
 import { DudasLocal, type Dudas } from './dudas';
 import { type CatalogoEstilos, type FondosSubidos, FondosSubidosLocal, leerEstilosFondos } from './fondos';
 import { type PropuestasSubidas, PropuestasSubidasLocal } from './firmar';
@@ -25,6 +26,7 @@ const ESTILOS_FONDOS = 'datos/ref/estilos-fondos.csv';
 const AGENDA_GESTORA = 'datos/ref/agenda-gestora.json';
 /** Lo apuntado de partida en la demo (decisión 60): objetivos, compromisos y notas inventados. */
 const MEMORIA_DEMO = 'datos/memoria/demo.json';
+const ACTAS_DEMO = 'datos/reuniones/demo.json';
 
 export interface OpcionesDatosLocales {
   /** Fichero donde guardar la memoria (objetivos, compromisos y notas). Sin él, solo en el proceso. */
@@ -33,6 +35,8 @@ export interface OpcionesDatosLocales {
   empresas?: string | null;
   /** Fichero donde guardar las dudas del chat (decisión 61). Sin él, solo en el proceso. */
   dudas?: string | null;
+  /** Fichero donde guardar las actas de las reuniones (decisión 76). Sin él, solo en el proceso. */
+  actas?: string | null;
 }
 
 interface CarteraJson {
@@ -109,6 +113,8 @@ export class DatosLocales implements Datos {
   private readonly estrategia = new Set<string>();
   /** Lo apuntado para vigilar (decisión 60). */
   memoria: Memoria = new MemoriaLocal();
+  /** Las actas de las reuniones (decisión 76). */
+  actas: Actas = new ActasLocal();
   private aprendidasEmpresas: EmpresasAprendidas | null = null;
   private opcionesEmpresas: string | null = null;
   dudas: Dudas = new DudasLocal(null);
@@ -171,6 +177,10 @@ export class DatosLocales implements Datos {
         d.estrategia.add(f);
       }
     }
+    // Las actas de las reuniones (decisión 76): si el fichero aún no tiene ninguna, parte de las de la demo.
+    const actas = new ActasLocal(op.actas ?? null);
+    d.actas = actas;
+    if (actas.vacias && existsSync(join(raiz, ACTAS_DEMO))) await sembrarActas(d, (leer(ACTAS_DEMO) as { actas: ActaDemo[] }).actas);
     return d;
   }
 

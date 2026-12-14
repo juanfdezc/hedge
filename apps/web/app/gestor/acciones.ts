@@ -1,9 +1,10 @@
 'use server';
 
-import { cuandoTexto, memoriaDe, MODOS } from 'faro/herramientas';
+import { cuandoTexto, ejecutarHerramientaGestor, memoriaDe, MODOS } from 'faro/herramientas';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
-import { leerSesion, usuario } from '@/lib/sesion';
+import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 
 async function gestor() {
   const s = await leerSesion();
@@ -74,6 +75,27 @@ export async function apuntarCompromiso(f: FormData) {
   if (!esSuyo(cliente, s.usuario) || texto.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(vence) || vence <= hoy()) return;
   await memoriaDe(await datos()).apuntarCompromiso({ cliente, gestor: s.usuario, texto, vence, comprobar: 'manual' });
   revalidatePath('/gestor');
+}
+
+/**
+ * Cierra la reunión con un cliente (decisión 76): deja el acta que los dos ven igual. Pasa por la herramienta de la gestora,
+ * como lo haría Hedge: la hoja de cifras la pone el código y lo que promete queda como compromiso vigilado.
+ */
+export interface ReunionSinCerrar { error: string; escrito: Record<string, string> }
+export async function cerrarReunion(_antes: ReunionSinCerrar | null, f: FormData): Promise<ReunionSinCerrar | null> {
+  const s = await gestor();
+  const cliente = campo(f, 'cliente');
+  // Si algo falla, lo escrito vuelve al formulario: no se pierde.
+  const escrito = Object.fromEntries([...f.entries()].filter(([k, v]) => typeof v === 'string' && /^(resumen|acuerdo\d|quien\d|para\d)$/.test(k)).map(([k, v]) => [k, String(v)]));
+  if (!esSuyo(cliente, s.usuario)) return { error: 'Ese cliente no es tuyo.', escrito };
+  const acuerdos = [1, 2, 3]
+    .map((i) => ({ texto: campo(f, `acuerdo${i}`), quien: campo(f, `quien${i}`) === 'cliente' ? 'cliente' : 'gestora', para: campo(f, `para${i}`) }))
+    .filter((a) => a.texto)
+    .map(({ para, ...a }) => ({ ...a, ...(para ? { para } : {}) }));
+  const r = await ejecutarHerramientaGestor('cerrar_reunion', { cliente, resumen: campo(f, 'resumen'), acuerdos }, { datos: await datos(), gestor: s.usuario, clientes: clientesDe(s.usuario) });
+  if (!r.ok) return { error: r.motivo === 'entrada_invalida' && /resumen/.test(r.mensaje) ? 'Escribe en un par de frases lo que se habló.' : r.mensaje, escrito };
+  revalidatePath('/gestor');
+  redirect((r.datos.acta as { enlace: string }).enlace);
 }
 
 /** Lo marca hecho, o lo retira (ya no aplica). Solo los suyos. */

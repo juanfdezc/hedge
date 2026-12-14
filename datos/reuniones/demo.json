@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "nota": "Actas de reunión para la demo (decisión 76). Las de verdad las deja la gestora al cerrar una reunión y se guardan en datos/reuniones/actas.json (FARO_REUNIONES), fuera de git. La hoja de cifras de cada una se calcula al cargar con el motor, con los datos del cliente.",
+  "actas": [
+    {
+      "cliente": "lucia-m",
+      "gestor": "marta-r",
+      "fecha": "2026-12-02",
+      "creado": "2026-12-02T12:10:00.000Z",
+      "resumen": "Repasamos tu cartera: vale 28.910,04 € y la renta variable pesa un 79,0 %, más de lo que marca tu perfil moderado. Hablamos de bajarla poco a poco con traspasos entre fondos, que no pagan impuestos al hacerlos. Te preocupa el fondo de deuda: lo miramos con calma antes del comité de enero. Comentaste que desde febrero podrías aportar 500 € más al mes.",
+      "acuerdos": [
+        { "texto": "Revisar contigo el fondo de deuda antes del comité de enero", "quien": "gestora", "para": "2027-01-20", "compromiso": "comp-1" },
+        { "texto": "Decirme si quieres empezar los traspasos en enero", "quien": "cliente", "para": "2027-01-10" }
+      ]
+    }
+  ]
+}

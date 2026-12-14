@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-13.f18';
+export const VERSION_PLANTILLAS = '2026-12-14.f19';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1208,6 +1208,43 @@ const VIGIAS: Plantilla = {
   },
 };
 
+/** El valor de una cifra de la hoja de un acta, como se lee. */
+const valorHoja = (c: Obj) => (c.unidad === 'EUR' ? eur(c.valor) : c.unidad === '%' ? pct(c.valor) : String(c.valor));
+
+/** El acta de la última reunión con la gestora (decisión 76): lo hablado, lo acordado con su estado de hoy y la hoja de aquel día. */
+const ACTA: Plantilla = {
+  id: 'acta',
+  pregunta: '¿Qué quedamos en la reunión?',
+  para: () => true,
+  canal: 'banca_privada',
+  llamadas: () => [['acta_reunion', {}]],
+  redactar(rs) {
+    const d = ok(rs, 'acta_reunion');
+    if (!d) return `Ahora no puedo mirar el acta: ${fallo(rs, 'acta_reunion')}`;
+    const a = d.acta as Obj | null;
+    if (!a) return 'Todavía no hay ningún acta. Tu gestora la deja al cerrar una reunión contigo, y la ves aquí igual que ella. Si quieres verla, puedo buscarte hora.';
+    const acuerdos = a.acuerdos as Obj[];
+    const linea = (x: Obj) => {
+      const que = `«${x.texto}»${x.para ? `, antes del ${fecha(x.para)}` : ''}`;
+      if (x.quien === 'cliente') return `- Tú: ${que}.`;
+      if (x.estado === 'hecho') return `- Tu gestora: ${que}. Hecho${x.como ? ` (${x.como})` : ''}, el ${fecha(x.cuando)}.`;
+      if (x.estado === 'vencido') return `- Tu gestora: ${que}. Ya ha pasado la fecha: ella lo ve en su consola.`;
+      if (x.estado === 'retirado') return `- Tu gestora: ${que}. Lo retiró.`;
+      return `- Tu gestora: ${que}. Pendiente${x.dias !== undefined ? `: quedan ${x.dias} días` : ''}.`;
+    };
+    const hoja = (a.hoja as Obj[]).map((h) => `${(a.hoja as Obj[]).length > 1 ? `**${h.nombre}**\n\n` : ''}${tabla(['Aquel día', ''], (h.cifras as Obj[]).map((c) => [c.etiqueta, valorHoja(c)]), [1])}`);
+    return [
+      `**Tu reunión del ${fecha(a.fecha)} con tu gestora.** Esta acta la veis igual las dos partes.`,
+      `**Lo que hablasteis:** ${a.resumen}`,
+      acuerdos.length ? `**Lo que acordasteis:**\n${acuerdos.map(linea).join('\n')}` : 'No quedó ningún acuerdo apuntado.',
+      `**Tus cifras de aquel día** (las de hoy pueden ser otras):`,
+      ...hoja,
+      ...((a.sinComprobar as string[]).length ? [`En lo hablado, ${(a.sinComprobar as string[]).join(' y ')} se dijo en la reunión y no sale de tus datos: no lo he comprobado.`] : []),
+      `[Abrir el acta](${a.enlace})`,
+    ].join('\n\n');
+  },
+};
+
 const RECUERDO = 'Solo recuerdo lo que está apuntado aquí: no guardo lo que hablamos.';
 
 const OBJETIVOS: Plantilla = {
@@ -1636,7 +1673,7 @@ function firmarDe(id?: string): Plantilla {
   };
 }
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS];
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS, ACTA];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];

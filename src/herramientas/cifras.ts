@@ -15,6 +15,11 @@ export class Registro {
     return valor;
   }
 
+  /** Una cifra ya calculada y guardada (la hoja de un acta): se apunta tal cual estaba, sin volver a redondear. */
+  guardada(id: string, c: Pick<Cifra, 'etiqueta' | 'valor' | 'unidad' | 'calculo'>, ev: Evidencia[]) {
+    return this.apuntar(id, c.etiqueta, c.valor, c.unidad, ev, c.calculo);
+  }
+
   /** Euros con dos decimales. */
   eur(id: string, etiqueta: string, v: Decimal.Value, ev: Evidencia[], calculo?: string) {
     return this.apuntar(id, etiqueta, r2(new Decimal(v)).toFixed(2), 'EUR', ev, calculo);

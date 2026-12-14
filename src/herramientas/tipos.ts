@@ -526,6 +526,8 @@ export interface Datos {
   decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }): Promise<Hilo | null>;
   /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */
   memoria?: Memoria;
+  /** Las actas de las reuniones (decisión 76): la misma hoja para el cliente y su gestora. */
+  actas?: import('./acta').Actas;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
   /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */

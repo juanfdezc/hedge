@@ -19,6 +19,7 @@ import { glosarioDe } from './glosario';
 import { analizarFondo, buscarEnFondo, estiloFondo, fondoFrenteIndice, solapamientoFondos } from './fondos';
 import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal } from './analisis';
 import { semaforoRecompra } from './recompra';
+import { actaReunion, acuerdoEntrada, cerrarActa, MAX_ACUERDOS, verActa } from './acta';
 import { dudasRecientes } from './dudas';
 import { buscarEnInformes, DESCRIPCION_BUSCAR, ENTRADA_BUSCAR } from './informes';
 import { resolverCartera } from './guardian';
@@ -107,7 +108,7 @@ const cierreCliente = envolver(cierreFiscal);
 /** Datos de fuera y en el tiempo (decisión 67), de un cliente. */
 const DE_FUERA = [rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo].map(envolver);
 /** Decisión 71 en adelante: lo nuevo del cliente que también sirve a la gestora, con el cliente como un campo más. */
-const DESPUES = [semaforoRecompra].map(envolver);
+const DESPUES = [semaforoRecompra, actaReunion].map(envolver);
 
 const misClientes = herramienta({
   nombre: 'mis_clientes',
@@ -812,6 +813,38 @@ const apuntarNota = herramienta({
   },
 });
 
+/**
+ * Cierra una reunión con un cliente (decisión 76): deja el acta que los dos ven igual. La hoja de cifras la pone el
+ * código, con los datos del cliente de ese día; la gestora escribe lo hablado y lo acordado.
+ */
+const cerrarReunion = herramienta({
+  nombre: 'cerrar_reunion',
+  descripcion:
+    'Cierra la reunión con un cliente y deja el acta: lo que se habló (resumen, escrito por la gestora) y lo que acordaron (cada acuerdo, quién lo hará y antes de cuándo). La hoja con las cifras del cliente de ese día la pone el código, cada una con su fuente: no las escribas tú. Lo que promete la gestora queda como compromiso vigilado; lo del cliente queda escrito. El cliente ve la misma acta. Solo cuando la gestora lo pide y con lo que ella dicte: no inventes acuerdos. No ejecuta nada.',
+  entrada: z.object({
+    cliente,
+    resumen: z.string().trim().min(10).max(2000).describe('Lo que se habló, como lo leerá el cliente'),
+    acuerdos: z.array(acuerdoEntrada).max(MAX_ACUERDOS).default([]),
+  }),
+  async ejecutar(e, ctx) {
+    const ficha = await fichaDe(ctx, e.cliente);
+    const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
+    const acta = await cerrarActa(ctx.datos, { gestor: ctx.gestor, ficha, hoy, resumen: e.resumen, acuerdos: e.acuerdos });
+    const reg = new Registro(`acta.${acta.id}`);
+    const vista = await verActa(ctx.datos, acta, hoy, reg);
+    const tuyos = acta.acuerdos.filter((a) => a.compromiso).length;
+    return {
+      datos: { acta: vista, cliente: e.cliente },
+      cifras: conAlias(e.cliente, reg.cifras),
+      avisos: [
+        `Acta guardada. ${ficha.alias} la ve igual que tú, en ${vista.enlace}.`,
+        ...(tuyos ? [`${tuyos === 1 ? 'Tu compromiso queda vigilado' : `Tus ${tuyos} compromisos quedan vigilados`}: márcalo como hecho cuando lo cumplas.`] : []),
+        ...(acta.sinComprobar.length ? [`En lo hablado hay cifras que no salen de los datos del cliente (${acta.sinComprobar.join(', ')}): en el acta salen marcadas como dichas en la reunión, no comprobadas.`] : []),
+      ],
+    };
+  },
+});
+
 /** La semana de trabajo de la gestora: de lunes a domingo. En fin de semana, la que empieza el lunes siguiente. */
 export function semanaDe(hoy: string): { desde: string; hasta: string } {
   const d = new Date(`${hoy}T12:00:00Z`);
@@ -909,7 +942,7 @@ const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo, fondoFrenteIndice, so
   },
 }));
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA, ...DESPUES];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA, ...DESPUES, cerrarReunion];
 
 export function catalogoGestor() {
   return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));

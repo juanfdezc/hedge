@@ -17,6 +17,7 @@ import { controlesPropios, datos, fuentes, lunesDe, novedades, pausaGeneral } fr
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
+import { CerrarReunion } from '@/components/CerrarReunion';
 import { apuntarCompromiso, apuntarNota, borrarNota, cambiarControl, cambiarPausaGeneral, cerrarCompromiso, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,8 @@ export default async function Gestor() {
     const ficha = d.memoria ? await d.cliente(alias) : null;
     const prometido = ficha ? (await compromisosDelCliente({ datos: d, cliente: alias, ficha })).compromisos as Obj[] : [];
     const memoria: MemoriaCliente = {
+      // Las actas de sus reuniones (decisión 76): la misma hoja que ve él.
+      actas: (await d.actas.de(alias)).filter((a) => a.gestor === s.usuario).slice(0, 4).map((a) => ({ id: a.id, fecha: a.fecha, vista: !!a.vista, acuerdos: a.acuerdos.length })),
       compromisos: prometido.filter((c) => c.gestora === s.usuario),
       notas: d.memoria ? await d.memoria.notas(alias, s.usuario) : [],
       // Lo que le ha costado entender en el chat (decisión 61): palabras y veces, nunca lo que escribió.
@@ -166,7 +169,7 @@ export default async function Gestor() {
 
 /** Un cliente en la lista: patrimonio, servicio, renta variable frente al modelo y, al abrirlo, lo que Faro puede hacer con él. */
 type Obj = Record<string, any>;
-interface MemoriaCliente { compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[]; dudas: Awaited<ReturnType<typeof dudasRecientes>> }
+interface MemoriaCliente { actas: { id: string; fecha: string; vista: boolean; acuerdos: number }[]; compromisos: Obj[]; notas: { id: string; texto: string; creado: string }[]; dudas: Awaited<ReturnType<typeof dudasRecientes>> }
 const ESTADO_COMPROMISO: Record<string, string> = { vencido: 'Vencido', vence_pronto: 'Vence pronto', pendiente: 'Pendiente', hecho: 'Hecho' };
 
 /**
@@ -179,6 +182,17 @@ function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
   const vivos = m.compromisos.filter((c) => c.estado !== 'retirado');
   return (
     <div className="memoria-gestora">
+      <h3>Reuniones <small style={{ fontWeight: 400, color: 'var(--gris)' }}>· el acta la veis igual los dos</small></h3>
+      {m.actas.length ? (
+        <ul>{m.actas.map((a) => (
+          <li key={a.id}>
+            <span>Reunión del {fecha(a.fecha)}<br /><small>{a.acuerdos === 0 ? 'Sin acuerdos' : a.acuerdos === 1 ? '1 acuerdo' : `${a.acuerdos} acuerdos`} · {a.vista ? `${cu.nombre.split(' ')[0]} ya la ha abierto` : `${cu.nombre.split(' ')[0]} aún no la ha abierto`}</small></span>
+            <a className="boton" href={`/acta/${a.id}`}>Ver el acta</a>
+          </li>
+        ))}</ul>
+      ) : <p className="vacio">Ninguna reunión con acta.</p>}
+      <CerrarReunion alias={alias} nombre={cu.nombre} manana={manana} />
+
       <h3>Lo que le has prometido</h3>
       {vivos.length ? (
         <ul>{vivos.map((c) => (

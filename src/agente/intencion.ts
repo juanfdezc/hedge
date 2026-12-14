@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-13.i12';
+export const VERSION_INTENCION = '2026-12-14.i13';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -190,6 +190,12 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'vigias',
     frases: ['mis avisos', 'mis vigias', 'algun aviso', 'alguno de mis avisos', 'que avisos tengo', 'avisos tengo puestos', 'mis alertas', 'alguna alerta'],
     admite: ['ha', 'han', 'saltado', 'salta', 'que', 'tengo', 'puestos', 'puestas', 'como', 'van', 'estan', 'hay', 'cuales', 'son', 'dime', 'ensename', 'tienes'],
+  },
+  // El acta de la reunión con la gestora (decisión 76).
+  {
+    plantilla: 'acta',
+    frases: ['el acta', 'acta de la reunion', 'que quedamos', 'en que quedamos', 'que acordamos', 'lo que acordamos', 'la ultima reunion', 'nuestra reunion', 'la reunion con mi gestora'],
+    admite: ['que', 'en', 'de', 'la', 'reunion', 'con', 'mi', 'gestora', 'gestor', 'ultima', 'ensename', 'dime', 'quedamos', 'acordamos', 'hablamos', 'dijimos', 'paso', 'como', 'va', 'lo', 'me', 'prometio', 'tengo', 'hay', 'ver', 'quiero', 'abre', 'abreme'],
   },
   // El semáforo de recompra (decisión 71).
   {

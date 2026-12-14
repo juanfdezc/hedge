@@ -228,10 +228,12 @@ function Texto({ texto, cifras, alCitar, palabras = [], abierta = null, alPalabr
   const enlinea = (t: string, k: string): React.ReactNode[] => {
     // Enlaces [texto](https://…): solo los que ha dado una herramienta (el auditor no deja pasar otros). Se abren aparte.
     // Y uno de la propia app: el informe en PDF (/api/informe), que se descarga como un botón.
-    const conEnlace = t.split(/(\[[^\]]+\]\((?:https:\/\/[^\s)]+|\/api\/informe(?:\?trimestre=\d{4}-T[1-4])?)\))/g);
+    // Y el acta de una reunión (/acta/<id>), que se abre en la misma pestaña.
+    const conEnlace = t.split(/(\[[^\]]+\]\((?:https:\/\/[^\s)]+|\/api\/informe(?:\?trimestre=\d{4}-T[1-4])?|\/acta\/acta-\d+)\))/g);
     if (conEnlace.length > 1) {
       return conEnlace.map((trozo, i) => {
-        const m = /^\[([^\]]+)\]\((https:\/\/[^\s)]+|\/api\/informe[^\s)]*)\)$/.exec(trozo);
+        const m = /^\[([^\]]+)\]\((https:\/\/[^\s)]+|\/api\/informe[^\s)]*|\/acta\/acta-\d+)\)$/.exec(trozo);
+        if (m?.[2]!.startsWith('/acta/')) return <a key={`${k}-e${i}`} className="boton oscuro descarga-informe" href={m[2]}>{m[1]}</a>;
         if (m?.[2]!.startsWith('/api/informe')) {
           return <a key={`${k}-e${i}`} className="boton oscuro descarga-informe" href={m[2]} download>{m[1]}</a>;
         }

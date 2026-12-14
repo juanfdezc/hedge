@@ -148,6 +148,8 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
     .map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, producto: m.producto, importe: m.importe }));
   // Lo que Hedge recuerda (decisión 60): sus objetivos vigilados y lo que le ha prometido su gestora.
   const memoria = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[]; vigias?: Obj[]; comparten?: string }>(cliente, 'objetivos');
+  // El acta de su última reunión con la gestora (decisión 76): la misma hoja que ve ella.
+  const reunion = porSuCuenta ? null : (await datosPanel<{ acta: Obj | null }>(cliente, 'acta_reunion'))?.acta ?? null;
   return (
     <>
     <TuCartera
@@ -158,6 +160,27 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
         ? { titulo: `Informe del ${nombreTrimestre(trimestreDe(k.fechaDatos))}`, detalle: 'En PDF: el trimestre, tu reparto, tus productos y lo que te cuestan, con cada cifra y de dónde sale.' }
         : { titulo: varias ? 'Informe de tus carteras' : 'Informe de tu cartera', detalle: `En PDF: la foto a ${fecha(k.fechaDatos)}, con cada cifra y de dónde sale.` }) : null}
     />
+    {reunion && (
+      <section className="tarjeta objetivos reunion" aria-labelledby="titulo-reunion">
+        <div className="objetivos-cabeza">
+          <h2 id="titulo-reunion">Tu última reunión</h2>
+          <a className="boton" href={reunion.enlace}>Ver el acta</a>
+        </div>
+        <p className="objetivos-nota">Con {gestora ?? 'tu gestora'}, el {fecha(reunion.fecha)}. El acta es la misma hoja para los dos: tus cifras de aquel día, lo que hablasteis y lo acordado.</p>
+        {(reunion.acuerdos as Obj[]).length > 0 && (
+          <ul className="reunion-acuerdos">
+            {(reunion.acuerdos as Obj[]).map((a, i) => (
+              <li key={i} data-estado={a.estado}>
+                <span>{a.quien === 'gestora' ? (gestora ?? 'Tu gestora') : 'Tú'}</span>
+                {a.texto}
+                <small>{a.estado === 'hecho' ? 'Hecho' : a.estado === 'vencido' ? 'Fuera de plazo' : a.estado === 'retirado' ? 'Retirado' : a.para ? `Antes del ${fecha(a.para)}` : ''}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        <PedirAFaro className="boton reunion-preguntar" texto="¿Qué quedamos en la reunión?" plantilla="acta">¿Qué quedamos?</PedirAFaro>
+      </section>
+    )}
     {memoria && <TusObjetivos objetivos={memoria.objetivos} compromisos={memoria.compromisos} porSuCuenta={porSuCuenta} fechaDatos={k.fechaDatos ?? null} {...(memoria.comparten ? { comparten: memoria.comparten } : {})} />}
     {/* Sus vigías (decisión 73): solo con extracto, que es con lo que se comprueban. Son suyos: la gestora no los ve. */}
     {memoria && !varias && k.aportadoNeto && <TusAvisos vigias={memoria.vigias ?? []} carteras={[{ id: k.id, nombre: k.nombre }]} productos={productos.map((p) => ({ isin: p.isin, nombre: p.nombre }))} conGestora={!porSuCuenta} />}
