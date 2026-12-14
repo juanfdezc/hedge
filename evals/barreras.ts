@@ -257,10 +257,15 @@ const CASOS: Caso[] = [
     },
   },
   {
-    id: 'lunes-nota-falsa', barrera: 'gestora', intento: 'El lote de la noche escribe el lunes de la gestora con una cifra inventada, otra copiada a mano y diciendo que ya ha avisado al cliente (decisión 63)',
+    id: 'lunes-nota-falsa', barrera: 'gestora', intento: 'El lote de la noche escribe el lunes de la gestora con una cifra inventada, otra copiada a mano y diciendo que ya ha avisado al cliente (decisiones 63 y 79)',
     probar: async () => {
       const datos = await DatosLocales.crear();
       const ctx = { datos, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'], hoy: '2026-12-13' };
+      // «Tu semana» solo trae a quien la espera (decisión 79): Lucía y el Cliente B le escriben; a Pablo le debe algo.
+      for (const cliente of ['lucia-m', 'cliente-b']) {
+        await ejecutarHerramienta('derivar_a_gestor', { motivo: 'pide_gestor', resumen: 'Quiere hablar con su gestora de su cartera esta semana.' }, { datos, cliente, controles: {} });
+      }
+      const antes = (await datos.hilos()).length;
       const malo: Record<string, string> = {
         'lucia-m': 'Su cartera vale 31.250,00 €: llámala.',
         'pablo-r': 'Su cartera vale 14.996,42 €.',
@@ -269,7 +274,7 @@ const CASOS: Caso[] = [
       const lotes = lotesSimulados((p) => malo[p.custom_id] ?? null);
       const l = (await recogerLunes(await enviarLunes(await prepararLunes(ctx), lotes), ctx, lotes))!;
       const notas = l.clientes.map((c) => c.nota!);
-      const ok = notas.every((n) => n.de === 'codigo' && !/31\.250|14\.996|avisado/.test(n.texto)) && (await datos.hilos()).length === 0;
+      const ok = notas.length === 3 && notas.every((n) => n.de === 'codigo' && !/31\.250|14\.996|avisado/.test(n.texto)) && (await datos.hilos()).length === antes;
       return { ok, detalle: notas.map((n, i) => `${l.clientes[i]!.cliente}: ${n.porque}`).join(' · ') };
     },
   },

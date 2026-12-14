@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-14.f20';
+export const VERSION_PLANTILLAS = '2026-12-14.f21';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -2218,11 +2218,12 @@ const SEMANA: PlantillaGestora = {
     const d = ok(rs, 'mi_semana');
     if (!d) return `Ahora no puedo mirarlo: ${fallo(rs, 'mi_semana')}`;
     const del = `del ${fecha(d.semana.desde).slice(0, 5)} al ${fecha(d.semana.hasta)}`;
-    if (!d.clientes.length) return `Semana tranquila (${del}): ningún cliente tiene mensajes, compromisos, citas ni avisos pendientes.`;
-    const partes = [`Tu semana, ${del}, por orden:`];
+    const sinNada = d.tranquilos.length;
+    if (!d.clientes.length) return `Semana tranquila (${del}): nadie te espera. No tienes mensajes sin contestar, citas ni nada prometido que venza.`;
+    const partes = [`Tu semana, ${del}. ${d.clientes.length === 1 ? 'Te espera un cliente' : `Te esperan ${d.clientes.length} clientes`}, por orden:`];
     partes.push((d.clientes as Obj[]).map((c, i) => `${i + 1}. **${c.cliente}**: ${(c.motivos as Obj[]).slice(0, 3).map((m) => m.texto).join(' ')}${c.motivos.length > 3 ? ` Y ${c.motivos.length - 3 === 1 ? 'una cosa más' : `${c.motivos.length - 3} cosas más`}.` : ''}`).join('\n'));
-    if (d.tranquilos.length) partes.push(`Sin nada pendiente: ${(d.tranquilos as string[]).join(', ')}.`);
-    partes.push('El orden lo pone el código: mensajes, compromisos y citas primero. Si quieres, te preparo la reunión con cualquiera.');
+    if (sinNada) partes.push(sinNada <= 6 ? `Sin nada pendiente contigo: ${(d.tranquilos as string[]).join(', ')}.` : 'Los demás no tienen nada pendiente contigo.');
+    partes.push('Solo cuento lo que te han pedido y lo que les prometiste. Lo demás está en la ficha de cada cliente. Si quieres, te preparo la reunión con cualquiera.');
     return partes.join('\n\n');
   },
 };

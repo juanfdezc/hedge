@@ -855,76 +855,67 @@ export function semanaDe(hoy: string): { desde: string; hasta: string } {
   return { desde: mas(aLunes), hasta: mas(aLunes + 6) };
 }
 
-/** Por qué un cliente necesita a la gestora esta semana. Lo decide el código, con un peso fijo por tipo (decisión 63). */
-export type TipoMotivo = 'mensaje' | 'compromiso_vencido' | 'compromiso' | 'cita' | 'fuera_de_perfil' | 'le_cuesta' | 'momento' | 'comite' | 'fiscal' | 'supuesto';
-export const PESO_MOTIVO: Record<TipoMotivo, number> = {
-  mensaje: 50, compromiso_vencido: 45, cita: 40, compromiso: 35, fuera_de_perfil: 25, le_cuesta: 15, momento: 15, comite: 15, fiscal: 10, supuesto: 5,
-};
-export interface Motivo { tipo: TipoMotivo; texto: string; peso: number }
+/**
+ * Por qué un cliente espera a la gestora esta semana (decisiones 63 y 79). Solo lo que el cliente ha pedido o lo que ella le
+ * prometió: un mensaje sin contestar, una cita que ha pedido o que ya tienen, y un compromiso suyo que vence. Lo que ella ya ve
+ * en la ficha de cada cliente (si se sale de su perfil, sus impuestos, lo que opina el comité) no es un motivo: con cincuenta
+ * clientes, sería una lista de cincuenta.
+ */
+export type TipoMotivo = 'mensaje' | 'cita_pedida' | 'compromiso_vencido' | 'cita' | 'compromiso';
+export const PESO_MOTIVO: Record<TipoMotivo, number> = { mensaje: 50, cita_pedida: 48, compromiso_vencido: 45, cita: 40, compromiso: 35 };
+export interface Motivo { tipo: TipoMotivo; texto: string; peso: number; /** El hilo donde se contesta, si lo hay. */ hilo?: string }
+
+/** Lo que pide un mensaje, en palabras y sin cifras: el texto del cliente se lee en su hilo. */
+const PIDE: Record<string, string> = { pide_gestor: 'quiere hablar contigo', recomendacion: 'te pide una recomendación', faltan_datos: 'le faltan datos para decidir', queja: 'tiene una queja' };
 
 /**
- * Quién necesita a la gestora esta semana y por qué, sin modelo: lo que ya sabe preparar_reunion (mensajes, compromisos,
- * desvíos, dudas, momento, comité e impuestos) y sus citas de la semana, con un peso por motivo. Sin cifras:
- * las razones se dicen con palabras; los números los pone quien las cuente (la nota de la noche o la reunión).
+ * Quién espera a la gestora esta semana y por qué, sin modelo. Lee sus hilos, sus citas y lo que ella prometió: no calcula
+ * la cartera de nadie, así que tarda lo mismo con cinco clientes que con cincuenta. Sin cifras: las razones se dicen con
+ * palabras; los números los pone quien las cuente (la nota de la noche o la hoja de la reunión).
  */
 const miSemana = herramienta({
   nombre: 'mi_semana',
   descripcion:
-    'Tu semana con tus clientes (de lunes a domingo): quién te necesita y por qué, primero lo más urgente (mensajes sin contestar, compromisos vencidos o que vencen, citas, carteras fuera de perfil, palabras que les cuestan, el momento de aportar, cambios del comité en sus productos, impuestos antes del 31/12), y quién está tranquilo. Lo decide el código con reglas fijas, sin cifras. Para "¿qué tengo esta semana?", "¿por quién empiezo?" o "prepárame el lunes".',
+    'Tu semana con tus clientes (de lunes a domingo): solo quién te espera y por qué, primero lo más urgente. Cuenta lo que te han pedido (un mensaje sin contestar, una cita pedida o ya confirmada) y lo que tú les prometiste y vence. No cuenta lo que ya ves en la ficha de cada cliente (perfil, impuestos, comité): para eso, mis_clientes o preparar_reunion. Para "¿qué tengo esta semana?" o "¿quién me espera?". Los motivos van sin cifras.',
   entrada: z.object({}),
   async ejecutar(_e, ctx) {
     const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
     const semana = semanaDe(hoy);
     const citas = (await misCitas.ejecutar({}, ctx)).datos.citas as Obj[];
+    const hilos = (await ctx.datos.hilos()).filter((h) => ctx.clientes.includes(h.cliente));
     const clientes: Obj[] = [];
     const tranquilos: string[] = [];
     for (const alias of ctx.clientes) {
-      const r = await prepararReunion.ejecutar({ cliente: alias }, ctx);
-      const d = r.datos as Obj;
       const motivos: Motivo[] = [];
-      const poner = (tipo: TipoMotivo, texto: string) => motivos.push({ tipo, texto, peso: PESO_MOTIVO[tipo] });
-      const sinContestar = (d.mensajesAbiertos as Obj[]).filter((h) => h.estado === 'nuevo' || h.estado === 'visto');
-      if (sinContestar.length) poner('mensaje', sinContestar.length === 1 ? `Te espera un mensaje: «${sinContestar[0]!.motivo}».` : `Te esperan ${sinContestar.length} mensajes; el primero: «${sinContestar[0]!.motivo}».`);
-      for (const c of ((d.compromisos ?? []) as Obj[]).filter((x) => x.gestora === ctx.gestor)) {
+      const poner = (tipo: TipoMotivo, texto: string, hilo?: string) => motivos.push({ tipo, texto, peso: PESO_MOTIVO[tipo], ...(hilo ? { hilo } : {}) });
+      // Lo que ha pedido y nadie le ha contestado. Una cita pedida va aparte: se confirma, no se contesta.
+      for (const h of hilos.filter((x) => x.cliente === alias && !x.cita && (x.estado === 'nuevo' || x.estado === 'visto')).reverse()) {
+        poner('mensaje', h.tipo === 'propuesta' ? 'Te propone un cambio en su cartera y espera tu respuesta.' : `Te ha escrito y espera tu respuesta: ${PIDE[h.motivo] ?? 'tiene una consulta'}.`, h.id);
+      }
+      // Una cita pedida espera su confirmación, sea para cuando sea; una confirmada cuenta la semana en que es.
+      for (const c of citas.filter((x) => x.cliente === alias)) {
+        if (c.estado === 'por confirmar') poner('cita_pedida', `Te ha pedido cita ${c.cuando} (${c.modo}) y espera que la confirmes: «${c.tema}».`, c.hilo);
+        else if (c.inicio.slice(0, 10) <= semana.hasta) poner('cita', `Tenéis cita ${c.cuando} (${c.modo}): «${c.tema}».`, c.hilo);
+      }
+      // Lo que ella le prometió (decisión 60): él también lo está esperando.
+      for (const c of (ctx.datos.memoria ? (await compromisosCon(ctx, alias)).compromisos : []).filter((x) => x.gestora === ctx.gestor)) {
         const vence = c.vence.split('-').reverse().join('/');
         if (c.estado === 'vencido') poner('compromiso_vencido', `Le prometiste «${c.texto}» antes del ${vence}, y ya ha pasado.`);
         else if (c.estado !== 'hecho' && c.vence <= semana.hasta) poner('compromiso', `Le prometiste «${c.texto}» antes del ${vence}.`);
       }
-      for (const c of citas.filter((x) => x.cliente === alias && x.inicio.slice(0, 10) <= semana.hasta)) {
-        poner('cita', c.estado === 'por confirmar' ? `Te ha pedido cita el ${c.cuando} (${c.modo}), sin confirmar: «${c.tema}».` : `Tenéis cita el ${c.cuando} (${c.modo}): «${c.tema}».`);
-      }
-      // Con una cartera se habla de «su»; con varias, se dice cuál.
-      const varias = (d.carteras as Obj[]).length > 1;
-      for (const k of d.carteras as Obj[]) {
-        const en = varias ? `En ${k.nombre}, ` : '';
-        const may = (t: string) => (varias ? t : t.charAt(0).toUpperCase() + t.slice(1));
-        if (k.rentaVariable && Math.abs(Number(k.rentaVariable.desvio)) >= UMBRAL_FUERA_DE_PERFIL) {
-          poner('fuera_de_perfil', `${en}${may('su renta variable se separa del modelo de su perfil')}${k.servicio === 'no_asesorada' ? ' (no asesorada: solo se le informa)' : k.servicio === 'discrecional' ? ' (discrecional: lo decides tú)' : ''}.`);
-        }
-        if (k.rentabilidad?.momento && Number(k.rentabilidad.momento) < -0.01 * Number(k.valor)) poner('momento', `${en}${may('sus productos han ido mejor que su dinero por cuándo aportó')}: explícale la diferencia antes de que lo lea mal.`);
-        if (hoy.slice(5, 7) === '12' && Number(k.fiscalidad?.saldo) > 0) poner('fiscal', `${en}${may('tiene ganancias realizadas este año')}: mira si puede compensarlas antes del 31/12.`);
-      }
-      const leCuesta = d.leCuesta as { palabras: { termino: string }[] } | undefined;
-      if (leCuesta) {
-        const ps = leCuesta.palabras.slice(0, 3).map((p) => p.termino);
-        poner('le_cuesta', ps.length ? `En el chat le ha costado entender ${ps.length > 1 ? `${ps.slice(0, -1).join(', ')} y ${ps.at(-1)}` : ps[0]}.` : 'Se ha perdido alguna vez en el chat.');
-      }
-      const cambios = (d.comite as Obj).cambiosEnSusProductos as Obj[];
-      if (cambios.length) {
-        const lineas = [...new Set(cambios.map((c) => `«${c.linea}»`))];
-        poner('comite', `El comité ha cambiado de opinión sobre ${lineas.length > 1 ? `${lineas.slice(0, -1).join(', ')} y ${lineas.at(-1)}` : lineas[0]}, y tiene productos de ${lineas.length > 1 ? 'esas líneas' : 'esa línea'}.`);
-      }
-      if ((d.carteras as Obj[]).some((k) => k.servicioSupuesto)) poner('supuesto', 'El tipo de servicio de alguna cartera es un supuesto: confírmalo.');
       if (!motivos.length) { tranquilos.push(alias); continue; }
       motivos.sort((a, b) => b.peso - a.peso);
-      clientes.push({ cliente: alias, urgencia: motivos[0]!.peso, prioridad: motivos.reduce((s, m) => s + m.peso, 0), motivos });
+      clientes.push({ cliente: alias, urgencia: motivos[0]!.peso, prioridad: motivos.reduce((t, m) => t + m.peso, 0), motivos });
     }
-    // Primero lo más urgente (un mensaje sin contestar gana a tres avisos pequeños); a igual urgencia, quien tiene más.
+    // Primero lo más urgente (un mensaje sin contestar gana a dos compromisos); a igual urgencia, quien tiene más.
     clientes.sort((a, b) => b.urgencia - a.urgencia || b.prioridad - a.prioridad || a.cliente.localeCompare(b.cliente));
     return {
       datos: { semana, clientes, tranquilos },
       cifras: [],
-      avisos: ['El orden lo pone el código con reglas fijas (mensajes, compromisos y citas primero). Hedge no escribe ni envía nada a tus clientes.'],
+      avisos: [
+        'Solo salen los clientes que te esperan: lo que te han pedido y lo que les prometiste. Lo demás (perfil, impuestos, comité) está en la ficha de cada uno.',
+        'El orden lo pone el código con reglas fijas. Hedge no escribe ni envía nada a tus clientes.',
+      ],
     };
   },
 });

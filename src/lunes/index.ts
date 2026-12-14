@@ -16,7 +16,7 @@ import { ejecutarHerramientaGestor, type ContextoGestor, type Motivo } from '../
  *    un cliente cuyos datos han cambiado desde que se pidió, se cambia por la que escribe el código con los motivos.
  * Nada de esto llega al cliente: es para la gestora, que decide qué hace con ello.
  */
-export const VERSION_LUNES = '2026-12-13.l1';
+export const VERSION_LUNES = '2026-12-14.l2';
 export const MODELO_LUNES = 'claude-opus-5-5';
 /** Como mucho, tantas notas por noche: las de más prioridad. Las demás quedan con los motivos del código. */
 export const MAXIMO_NOTAS = 12;
@@ -42,8 +42,8 @@ export interface Preparado {
   clientes: PeticionCliente[];
   /** Los que no necesitan nada esta semana. */
   tranquilos: string[];
-  /** Los que la necesitan pero pasan del máximo: van con los motivos del código. */
-  sinNota: string[];
+  /** Los que la esperan pero pasan del máximo de notas: van con los motivos del código. */
+  sinNota: { cliente: string; prioridad: number; motivos: Motivo[] }[];
 }
 
 export interface CifraNota { nombre: string; id: string; etiqueta: string; valor: string; unidad: string; fuente: string }
@@ -106,7 +106,7 @@ export async function prepararLunes(ctx: ContextoGestor, op: { maximo?: number }
   }
   return {
     gestor: ctx.gestor, hoy, semana: s.datos.semana as Preparado['semana'], clientes,
-    tranquilos: s.datos.tranquilos as string[], sinNota: lista.slice(maximo).map((c) => c.cliente),
+    tranquilos: s.datos.tranquilos as string[], sinNota: lista.slice(maximo),
   };
 }
 
@@ -122,13 +122,13 @@ export function notaDelCodigo(c: Pick<ClienteLunes, 'motivos'>, porque?: string)
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. El lote.
 
-export const SISTEMA_LUNES = `Eres Hedge, el asistente de una gestora de banca privada. El domingo por la noche preparas su lunes: para cada cliente que la necesita esta semana, una nota corta que ella leerá antes de empezar.
+export const SISTEMA_LUNES = `Eres Hedge, el asistente de una gestora de banca privada. El domingo por la noche preparas su lunes: para cada cliente que la espera esta semana (le ha escrito, le ha pedido una cita o ella le prometió algo), una nota corta que ella leerá antes de contestarle.
 
-Recibes, en JSON, los motivos por los que el código ha decidido que este cliente la necesita (ya en orden de urgencia), la hoja de su reunión ("hoja") y sus cifras ("cifras"), cada una con su referencia y su valor.
+Recibes, en JSON, los motivos por los que este cliente la espera (ya en orden de urgencia; los decide el código), la hoja de su reunión ("hoja") y sus cifras ("cifras"), cada una con su referencia y su valor.
 
 Cómo escribes:
 - Para ella, de tú, en español y con frases cortas: de tres a cinco frases, en un solo párrafo, sin títulos ni listas.
-- Empieza por el motivo más urgente. Di qué hacer esta semana y qué llevar a la reunión, solo con lo que está en los datos.
+- Empieza por el motivo más urgente. Di qué le espera y lo que le conviene tener delante de su cartera para contestarle o para la reunión, solo con lo que está en los datos. No repases toda la cartera: lo justo para ese motivo.
 - No escribas números de dinero, porcentajes ni puntos: cítalos con su referencia entre llaves, {referencia}, tal como aparece en "cifras", y el código pondrá el número con su fuente. Detrás de una barra puedes pedir otra forma: {…|+} con signo, {…|abs} sin él, {…|0} o {…|1} con menos decimales. Si una cifra no está en "cifras", no la tienes: no la calcules ni la estimes.
 - Lo que digas de una cifra tiene que ser verdad con su valor exacto (si es una ganancia o una pérdida, si es mayor o menor que otra). Un auditor lo comprueba y, si algo no cuadra, tu nota se cambia por la del código.
 - Sin previsiones de mercado ni recomendaciones de productos. En una cartera no asesorada solo se informa al cliente; en una discrecional decide ella.
@@ -288,7 +288,7 @@ export function cerrarLunes(p: Preparado, rs: ResultadoLote[], meta: { lote?: Lu
   return {
     version: VERSION_LUNES, gestor: p.gestor, hoy: p.hoy, semana: p.semana, preparado: new Date().toISOString(), estado: 'listo',
     ...(meta.lote ? { lote: meta.lote } : {}), ...(meta.tokens ? { tokens: meta.tokens } : {}),
-    clientes: [...clientes, ...p.sinNota.map((alias) => ({ cliente: alias, prioridad: 0, motivos: [], huella: '' }))],
+    clientes: [...clientes, ...p.sinNota.map((c) => ({ ...c, huella: '' }))],
     tranquilos: p.tranquilos,
   };
 }
@@ -343,7 +343,7 @@ export async function lunesAlDia(guardado: Lunes | null, ctx: ContextoGestor): P
     version: VERSION_LUNES, gestor: ahora.gestor, hoy: ahora.hoy, semana: ahora.semana,
     preparado: guardado?.preparado ?? new Date().toISOString(), estado: 'listo',
     ...(guardado?.lote ? { lote: guardado.lote } : {}), ...(guardado?.tokens ? { tokens: guardado.tokens } : {}),
-    clientes: [...clientes, ...ahora.sinNota.map((alias) => ({ cliente: alias, prioridad: 0, motivos: [], huella: '' }))],
+    clientes: [...clientes, ...ahora.sinNota.map((c) => ({ ...c, huella: '' }))],
     tranquilos: ahora.tranquilos, cambiados,
   };
 }

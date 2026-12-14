@@ -27,16 +27,17 @@ describe('la semana de la gestora, sin modelo', () => {
     expect(semanaDe('2026-12-14')).toEqual({ desde: '2026-12-14', hasta: '2026-12-20' });
   });
 
-  it('mi_semana ordena por motivos con peso fijo, sin cifras', async () => {
+  it('mi_semana solo trae a quien la espera: lo que le han pedido y lo que prometió, sin cifras', async () => {
     const r = await ejecutarHerramientaGestor('mi_semana', {}, ctx());
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const d = r.datos as any;
-    expect(d.clientes.map((c: any) => c.cliente)).toEqual(['pablo-r', 'lucia-m', 'cliente-b']);
+    // Lucía y el Cliente B se salen de su perfil, pero eso ya lo ve en su ficha: no es un motivo (decisión 79).
+    expect(d.clientes.map((c: any) => c.cliente)).toEqual(['pablo-r']);
+    expect(d.tranquilos).toEqual(['lucia-m', 'cliente-b']);
     const pablo = d.clientes[0];
-    expect(pablo.motivos[0].tipo).toBe('compromiso_vencido');
-    expect(pablo.motivos.map((m: any) => m.tipo)).toContain('fuera_de_perfil');
-    expect(pablo.motivos.find((m: any) => m.tipo === 'fuera_de_perfil').texto).toMatch(/no asesorada: solo se le informa/);
+    expect(pablo.motivos.map((m: any) => m.tipo)).toEqual(['compromiso_vencido']);
+    for (const t of ['fuera_de_perfil', 'fiscal', 'comite', 'momento', 'le_cuesta', 'supuesto']) expect(JSON.stringify(d)).not.toContain(t);
     // Los objetivos de un cliente no son un motivo: la gestora no los ve (decisión 70).
     expect(d.clientes.flatMap((c: any) => c.motivos.map((m: any) => m.tipo))).not.toContain('objetivo');
     expect(r.cifras).toEqual([]);
@@ -49,22 +50,43 @@ describe('la semana de la gestora, sin modelo', () => {
     const r = await ejecutarHerramientaGestor('mi_semana', {}, ctx());
     const d = (r as any).datos;
     expect(d.clientes[0].cliente).toBe('cliente-b');
-    expect(d.clientes[0].motivos[0].tipo).toBe('mensaje');
+    expect(d.clientes[0].motivos[0]).toMatchObject({ tipo: 'mensaje', hilo: 'hilo-1', texto: 'Te ha escrito y espera tu respuesta: quiere hablar contigo.' });
+    // Contestado, deja de esperar.
+    await datos.responderHilo('hilo-1', { quien: 'marta-r', texto: 'Te llamo el martes.' });
+    expect(((await ejecutarHerramientaGestor('mi_semana', {}, ctx())) as any).datos.clientes.map((c: any) => c.cliente)).toEqual(['pablo-r']);
+  });
+
+  it('una cita pedida espera su confirmación; confirmada, sigue en la semana como cita', async () => {
+    const cita = { inicio: '2026-12-15T10:30', fin: '2026-12-15T11:00', modo: 'videollamada' as const, tema: 'El fondo de deuda', estado: 'pedida' as const };
+    const { id } = await datos.abrirHilo({ cliente: 'lucia-m', cartera: null, tipo: 'cita', motivo: 'cita', texto: 'Quiero una cita para hablar del fondo de deuda.', cita });
+    let d = ((await ejecutarHerramientaGestor('mi_semana', {}, ctx())) as any).datos;
+    expect(d.clientes[0]).toMatchObject({ cliente: 'lucia-m', motivos: [{ tipo: 'cita_pedida', hilo: id }] });
+    expect(d.clientes[0].motivos[0].texto).toMatch(/Te ha pedido cita el .* a las .* y espera que la confirmes: «El fondo de deuda»\./);
+    await datos.decidirCita!(id, { quien: 'marta-r', decision: 'confirmar', texto: 'Confirmada.' });
+    d = ((await ejecutarHerramientaGestor('mi_semana', {}, ctx())) as any).datos;
+    expect(d.clientes.map((c: any) => [c.cliente, c.motivos[0].tipo])).toEqual([['pablo-r', 'compromiso_vencido'], ['lucia-m', 'cita']]);
   });
 
   it('«¿Qué tengo esta semana?» se contesta sin modelo y pasa el auditor', async () => {
     const r = await responderPlantillaGestor(nuevaConversacion(), 'semana', { ...ctx() } as any);
     expect(r?.auditoria.ok).toBe(true);
-    expect(r!.texto).toMatch(/^Tu semana, del 14\/12 al 20\/12\/2026, por orden:/);
-    expect(r!.texto).toMatch(/1\. \*\*pablo-r\*\*: Le prometiste.*\n2\. \*\*lucia-m\*\*/);
+    expect(r!.texto).toMatch(/^Tu semana, del 14\/12 al 20\/12\/2026\. Te espera un cliente, por orden:/);
+    expect(r!.texto).toMatch(/1\. \*\*pablo-r\*\*: Le prometiste/);
+    expect(r!.texto).toMatch(/Sin nada pendiente contigo: lucia-m, cliente-b\./);
   });
 });
 
 describe('el lote de la noche', () => {
+  // Tres clientes la esperan: dos le han escrito y a Pablo le prometió algo que ya ha vencido.
+  beforeEach(async () => {
+    await datos.abrirHilo({ cliente: 'lucia-m', cartera: 'lucia', tipo: 'consulta', motivo: 'pide_gestor', texto: '¿Hablamos del fondo de deuda?' });
+    await datos.abrirHilo({ cliente: 'cliente-b', cartera: 'b-asesorada', tipo: 'consulta', motivo: 'otro', texto: '¿Qué hacemos con el depósito?' });
+  });
+
   it('una petición por cliente, con el sistema cacheado y sin lo que el lote no admite', async () => {
     const p = await prepararLunes(ctx());
     const ps = peticionesLote(p);
-    expect(ps.map((x) => x.custom_id)).toEqual(['pablo-r', 'lucia-m', 'cliente-b']);
+    expect(ps.map((x) => x.custom_id)).toEqual(['cliente-b', 'lucia-m', 'pablo-r']);
     for (const x of ps) {
       expect(x.custom_id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
       expect(x.params.model).toBe(MODELO_LUNES);
@@ -88,7 +110,7 @@ describe('el lote de la noche', () => {
     expect(lucia.marcado).toContain('⟦lucia-m.resumen.lucia.valor⟧28.910,04 €⟦/⟧');
     expect(lucia.cifras[0]).toMatchObject({ nombre: 'lucia-m.resumen.lucia.valor', valor: '28910.04', unidad: 'EUR' });
     expect(lucia.cifras[0]!.fuente).toMatch(/Movimientos de la cartera\.xlsx/);
-    expect(l.clientes[2]!.nota!.texto).toContain('2.060.258,93 €');
+    expect(l.clientes.find((c) => c.cliente === 'cliente-b')!.nota!.texto).toContain('2.060.258,93 €');
   });
 
   it('el auditor para cada nota que no vale y la escribe el código, diciendo por qué', async () => {
@@ -100,10 +122,10 @@ describe('el lote de la noche', () => {
     });
     const enviado = await enviarLunes(p, lotes);
     const l = (await recogerLunes(enviado, ctx(), lotes))!;
-    const [pablo, lucia, b] = l.clientes.map((c) => c.nota!) as [NotaLunes, NotaLunes, NotaLunes];
+    const [b, lucia, pablo] = l.clientes.map((c) => c.nota!) as [NotaLunes, NotaLunes, NotaLunes];
     expect(lucia.de).toBe('codigo');
     expect(lucia.porque).toMatch(/El auditor la paró: cifras sin origen \(30\.000 €\)/);
-    expect(lucia.texto).toMatch(/^Empieza por aquí: su renta variable/);
+    expect(lucia.texto).toBe('Empieza por aquí: te ha escrito y espera tu respuesta: quiere hablar contigo.');
     expect(lucia.texto).not.toMatch(/Matrícula|objetivo/i);
     expect(pablo.de).toBe('codigo');
     expect(pablo.porque).toMatch(/ha hecho algo que no hace/);
