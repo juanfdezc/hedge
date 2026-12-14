@@ -2437,7 +2437,7 @@ export const rehacerFija = (datos: Datos, escritas?: PlantillasEscritas) => asyn
   const conv = nuevaConversacion();
   try {
     if (plantilla.startsWith('escrita:')) {
-      const e = escritas?.porId(plantilla);
+      const e = await escritas?.porId(plantilla);
       if (!e?.formato) return null;
       const op = 'cliente' in quien
         ? { datos, cliente: quien.cliente, ...(quien.controles ? { controles: quien.controles } : {}), ...(hoy ? { hoy } : {}) }

@@ -76,7 +76,7 @@ export async function decidirEscrita(formulario: FormData): Promise<void> {
   const id = formulario.get('id');
   const estado = formulario.get('estado');
   if (typeof id !== 'string' || !/^escrita:[0-9a-f]{12}$/.test(id) || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
-  plantillasEscritas().decidir(id, estado);
+  await plantillasEscritas().decidir(id, estado);
   revalidatePath('/fuentes');
 }
 

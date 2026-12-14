@@ -1,8 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
+import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
 import type { CarteraInfo, FichaCliente, ResultadoHerramienta } from '../herramientas';
 import type { Para } from './aprendidas';
 import { auditar, type Evidencias, type Voz } from './auditor';
@@ -245,6 +244,11 @@ interface Fichero {
 }
 
 const clave = (para: Para, frase: string) => `${para}|${frase}`;
+const FORMA: FormaFichero<PlantillaEscrita> = {
+  leer: (j) => (j as Fichero).escritas,
+  escribir: (escritas): Fichero => ({ version: 1, escritas }),
+  clave: (e) => clave(e.para, e.frase),
+};
 const idDe = (para: Para, frase: string) => `escrita:${huella(clave(para, frase)).slice(0, 12)}`;
 
 /** Lo que hace falta para escribir una fija desde lo que vio el modelo. */
@@ -260,61 +264,55 @@ export interface Escritura {
  * modelo se apunta; a la segunda vez se escribe como fija y queda **propuesta**; la gestora la **aprueba** o la **descarta**.
  */
 export class PlantillasEscritas {
-  private escritas = new Map<string, PlantillaEscrita>();
+  private readonly cajon: Cajon<PlantillaEscrita>;
   private pendientes: Promise<unknown>[] = [];
 
-  constructor(private readonly ruta: string | null = null) {
-    if (ruta && existsSync(ruta)) {
-      const f = JSON.parse(readFileSync(ruta, 'utf8')) as Fichero;
-      for (const x of f.escritas) this.escritas.set(clave(x.para, x.frase), x);
-    }
+  /** Una ruta: en ese fichero. Null: solo en memoria (tests y evals). O el cajón donde guardarlas (src/almacen). */
+  constructor(donde: string | null | Cajon<PlantillaEscrita> = null) {
+    this.cajon = donde === null ? cajonEnMemoria() : typeof donde === 'string' ? cajonEnFichero(donde, FORMA) : donde;
   }
 
-  todas(): PlantillaEscrita[] {
-    return [...this.escritas.values()].sort((a, b) => b.veces - a.veces || a.frase.localeCompare(b.frase));
+  async todas(): Promise<PlantillaEscrita[]> {
+    return (await this.cajon.todos()).sort((a, b) => b.veces - a.veces || a.frase.localeCompare(b.frase));
   }
 
   /** Las que se enseñan a la gestora: propuestas, aprobadas y descartadas (las solo vistas, no). */
-  paraRevisar(): PlantillaEscrita[] {
-    return this.todas().filter((e) => e.estado === 'propuesta' || e.estado === 'aprobada' || e.estado === 'descartada');
+  async paraRevisar(): Promise<PlantillaEscrita[]> {
+    return (await this.todas()).filter((e) => e.estado === 'propuesta' || e.estado === 'aprobada' || e.estado === 'descartada');
   }
 
-  porId(id: string): PlantillaEscrita | null {
-    return this.todas().find((e) => e.id === id) ?? null;
+  async porId(id: string): Promise<PlantillaEscrita | null> {
+    return (await this.todas()).find((e) => e.id === id) ?? null;
   }
 
-  buscar(para: Para, pregunta: string): PlantillaEscrita | null {
-    return this.escritas.get(clave(para, normalizar(pregunta))) ?? null;
+  async buscar(para: Para, pregunta: string): Promise<PlantillaEscrita | null> {
+    return this.cajon.leer(clave(para, normalizar(pregunta)));
   }
 
   /** La aprobada para esta pregunta, si la hay. */
-  aprobada(para: Para, pregunta: string): PlantillaEscrita | null {
-    const e = this.buscar(para, pregunta);
+  async aprobada(para: Para, pregunta: string): Promise<PlantillaEscrita | null> {
+    const e = await this.buscar(para, pregunta);
     return e?.estado === 'aprobada' && e.formato ? e : null;
   }
 
   /** Una vez más contestada como fija. */
-  contar(e: PlantillaEscrita, ahora = new Date().toISOString()): void {
-    this.escritas.set(clave(e.para, e.frase), { ...e, veces: e.veces + 1, ultima: ahora });
-    this.guardar();
+  async contar(e: PlantillaEscrita, ahora = new Date().toISOString()): Promise<void> {
+    await this.cajon.cambiar(clave(e.para, e.frase), (ya) => ({ ...(ya ?? e), veces: (ya ?? e).veces + 1, ultima: ahora }));
   }
 
   /**
    * Apunta una respuesta del modelo. A la vez que hace `MINIMO_VECES`, la escribe como fija (en segundo plano: no retrasa la
    * respuesta; `esperar()` la espera). Lo descartado, lo aprobado y lo propuesto solo se cuentan.
    */
-  observar(para: Para, pregunta: string, r: { recibo?: Recibo; traza: { bloqueada: boolean; via?: string } }, quien: string, w: Escritura, ahora = new Date().toISOString()): PlantillaEscrita | null {
+  async observar(para: Para, pregunta: string, r: { recibo?: Recibo; traza: { bloqueada: boolean; via?: string } }, quien: string, w: Escritura, ahora = new Date().toISOString()): Promise<PlantillaEscrita | null> {
     if (!aprendible(r)) return null;
     const frase = normalizar(pregunta);
     if (!frase) return null;
     const k = clave(para, frase);
-    const ya = this.escritas.get(k);
     const ultimaRespuesta = { quien, borrador: r.recibo.borrador, llamadas: r.recibo.llamadas.map((l) => ({ nombre: l.nombre, entrada: l.entrada })), recibo: r.recibo.id };
-    const e: PlantillaEscrita = ya
+    const e = (await this.cajon.cambiar(k, (ya): PlantillaEscrita => ya
       ? { ...ya, veces: ya.veces + 1, ultima: ahora, ...(ya.estado === 'observada' || ya.estado === 'sin_formato' ? { ultimaRespuesta } : {}) }
-      : { id: idDe(para, frase), para, frase, ejemplo: pregunta.trim(), estado: 'observada', veces: 1, ultimaRespuesta, version: VERSION_ESCRITAS, primera: ahora, ultima: ahora };
-    this.escritas.set(k, e);
-    this.guardar();
+      : { id: idDe(para, frase), para, frase, ejemplo: pregunta.trim(), estado: 'observada', veces: 1, ultimaRespuesta, version: VERSION_ESCRITAS, primera: ahora, ultima: ahora }))!;
     if ((e.estado === 'observada' || e.estado === 'sin_formato') && e.veces >= MINIMO_VECES) {
       this.pendientes.push(this.escribir(k, w).catch((err) => console.error('Plantillas escritas:', (err as Error).message)));
     }
@@ -323,14 +321,14 @@ export class PlantillasEscritas {
 
   /** Escribe como fija la última respuesta del modelo a esa pregunta y la comprueba con quien preguntó. */
   private async escribir(k: string, w: Escritura): Promise<void> {
-    const e = this.escritas.get(k);
+    const e = await this.cajon.leer(k);
     const u = e?.ultimaRespuesta;
     if (!e || !u) return;
     const resultados: Muestra['resultados'] = [];
     for (const l of u.llamadas) {
       const r = await w.ejecutar(l.nombre, l.entrada);
       if (!r.ok) {
-        this.poner(k, { estado: 'sin_formato', motivo: `${l.nombre} ya no se puede repetir: ${r.mensaje}` });
+        await this.poner(k, { estado: 'sin_formato', motivo: `${l.nombre} ya no se puede repetir: ${r.mensaje}` });
         return;
       }
       resultados.push({ nombre: l.nombre, entrada: l.entrada, datos: r.datos });
@@ -338,25 +336,26 @@ export class PlantillasEscritas {
     const m: Muestra = { para: e.para, pregunta: e.ejemplo, borrador: u.borrador, resultados, ficha: w.ficha ?? null };
     const escrito = await escribirFija(m, w.escribir);
     if (!escrito.ok) {
-      this.poner(k, { estado: 'sin_formato', motivo: escrito.motivo });
+      await this.poner(k, { estado: 'sin_formato', motivo: escrito.motivo });
       return;
     }
     // La prueba: con quien la originó tiene que valer.
     const prueba = await rellenarEscrita(escrito.formato, w.ejecutar, w.ficha?.carteras ?? [], e.para === 'gestora' ? 'gestor' : 'cliente');
     if (!prueba.ok) {
-      this.poner(k, { estado: 'sin_formato', motivo: `ni con quien preguntó: ${prueba.motivo}` });
+      await this.poner(k, { estado: 'sin_formato', motivo: `ni con quien preguntó: ${prueba.motivo}` });
       return;
     }
-    this.poner(k, { estado: 'propuesta', formato: escrito.formato, escritaPor: escrito.escritaPor, origen: { quien: u.quien, recibo: u.recibo }, motivo: undefined });
+    await this.poner(k, { estado: 'propuesta', formato: escrito.formato, escritaPor: escrito.escritaPor, origen: { quien: u.quien, recibo: u.recibo }, motivo: undefined });
   }
 
-  private poner(k: string, cambio: Partial<PlantillaEscrita>) {
-    const e = this.escritas.get(k);
-    if (!e) return;
-    const n = { ...e, ...cambio };
-    if (cambio.motivo === undefined && 'motivo' in cambio) delete n.motivo;
-    this.escritas.set(k, n);
-    this.guardar();
+  /** Cambia solo esos campos de la que haya; lo que otro haya contado entre medias (las veces) no se pierde. */
+  private poner(k: string, cambio: Partial<PlantillaEscrita>): Promise<PlantillaEscrita | null> {
+    return this.cajon.cambiar(k, (e) => {
+      if (!e) return null;
+      const n = { ...e, ...cambio };
+      if (cambio.motivo === undefined && 'motivo' in cambio) delete n.motivo;
+      return n;
+    });
   }
 
   /** Espera a que acaben las que se están escribiendo (tests y evals). */
@@ -366,19 +365,17 @@ export class PlantillasEscritas {
     await Promise.all(p);
   }
 
-  decidir(id: string, estado: 'aprobada' | 'descartada', ahora = new Date().toISOString()): PlantillaEscrita | null {
-    const e = this.porId(id);
-    if (!e || (estado === 'aprobada' && !e.formato)) return null;
-    const k = clave(e.para, e.frase);
-    this.poner(k, { estado, decidida: ahora });
-    return this.escritas.get(k)!;
-  }
-
-  private guardar(): void {
-    if (!this.ruta) return;
-    mkdirSync(dirname(this.ruta), { recursive: true });
-    const f: Fichero = { version: 1, escritas: this.todas() };
-    writeFileSync(this.ruta, `${JSON.stringify(f, null, 2)}\n`);
+  async decidir(id: string, estado: 'aprobada' | 'descartada', ahora = new Date().toISOString()): Promise<PlantillaEscrita | null> {
+    const e = await this.porId(id);
+    if (!e) return null;
+    let hecho = false;
+    const n = await this.cajon.cambiar(clave(e.para, e.frase), (ya) => {
+      // Aprobar exige que tenga formato en el momento de guardar, no cuando se miró.
+      if (!ya || (estado === 'aprobada' && !ya.formato)) return ya;
+      hecho = true;
+      return { ...ya, estado, decidida: ahora };
+    });
+    return hecho ? n : null;
   }
 }
 

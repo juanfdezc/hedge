@@ -5,7 +5,7 @@ import { normalizar, reconocerBoton, reconocerEstilo, reconocerPregunta } from '
 import {
   menuCliente, menuGestora, plantillaValida, responderEscrita, responderPlantilla, responderPlantillaGestor, responderTemaCita, sugerenciasCliente, sugerenciasGestora,
 } from './plantillas';
-import { autonoma, type PlantillasEscritas } from './escritas';
+import { autonoma, type PlantillaEscrita, type PlantillasEscritas } from './escritas';
 import { leerSenal, notaEntendido, type Senal } from './entendido';
 import { buscarEstilo, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, glosarioDe } from '../herramientas';
 
@@ -70,7 +70,7 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
   // «No lo entiendo» depende de lo anterior: no se escribe como fija.
   if (ficha && !senal && op.escritas && autonoma(pregunta, r, conv.evidencias)) {
     const ctx = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy };
-    op.escritas.observar('cliente', pregunta, r, op.cliente, { ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), ficha, ...(op.escribir ? { escribir: op.escribir } : {}) });
+    await op.escritas.observar('cliente', pregunta, r, op.cliente, { ejecutar: (n, e) => ejecutarHerramienta(n, e, ctx), ficha, ...(op.escribir ? { escribir: op.escribir } : {}) });
   }
   conv.carril = 'modelo';
   conv.ultima = 'modelo';
@@ -96,7 +96,7 @@ export async function responderGestora(conv: Conversacion, pregunta: string, op:
   const r = await responderGestor(conv, pregunta, { ...op, ...(fija.ruta ? { previo: fija.ruta } : {}) });
   if (op.escritas && autonoma(pregunta, r, conv.evidencias)) {
     const ctx = { datos: op.datos, gestor: op.gestor, clientes: op.clientes, hoy: op.hoy };
-    op.escritas.observar('gestora', pregunta, r, op.gestor, { ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), ...(op.escribir ? { escribir: op.escribir } : {}) });
+    await op.escritas.observar('gestora', pregunta, r, op.gestor, { ejecutar: (n, e) => ejecutarHerramientaGestor(n, e, ctx), ...(op.escribir ? { escribir: op.escribir } : {}) });
   }
   conv.carril = 'modelo';
   return r;
@@ -105,14 +105,14 @@ export async function responderGestora(conv: Conversacion, pregunta: string, op:
 /** Una respuesta escrita y aprobada para esta pregunta, si vale para quien pregunta. Si no vale, sigue su camino. */
 async function usarEscrita(
   para: Para, conv: Conversacion, pregunta: string, escritas: PlantillasEscritas | undefined,
-  responder: (e: NonNullable<ReturnType<PlantillasEscritas['aprobada']>>) => Promise<Respuesta | { noVale: string }>,
+  responder: (e: PlantillaEscrita) => Promise<Respuesta | { noVale: string }>,
 ): Promise<Respuesta | null> {
   if (conv.carril === 'modelo' && /^y /.test(normalizar(pregunta))) return null;
-  const e = escritas?.aprobada(para, pregunta);
+  const e = await escritas?.aprobada(para, pregunta);
   if (!e) return null;
   const r = await responder(e);
   if ('noVale' in r) return null;
-  escritas!.contar(e);
+  await escritas!.contar(e);
   return r;
 }
 

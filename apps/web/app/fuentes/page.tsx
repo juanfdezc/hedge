@@ -559,7 +559,7 @@ const QUIEN = (q: string) => usuario(q)?.nombre ?? q;
  * respuestas fijas. Cada una, probada con cada cliente de la gestora antes de aprobarla.
  */
 async function Escritas({ gestor }: { gestor: string }) {
-  const todas = plantillasEscritas().paraRevisar();
+  const todas = await plantillasEscritas().paraRevisar();
   const d = await datos();
   const hoy = new Date().toISOString().slice(0, 10);
   const pruebas = await Promise.all(todas.map((e) => probarEscrita(e, { datos: d, hoy, gestor, clientes: clientesDe(gestor) })));

@@ -44,10 +44,10 @@ const op = (llamar: Llamar, cliente = 'lucia-m') => ({ datos, cliente, llamar, h
 /** Lucía hace la misma pregunta dos veces; el modelo contesta y Hedge la escribe como fija. */
 async function aprender() {
   await responderCliente(nuevaConversacion(), PREGUNTA, op(delModelo().llamar));
-  expect(escritas.buscar('cliente', PREGUNTA)).toMatchObject({ estado: 'observada', veces: 1 });
+  expect(await escritas.buscar('cliente', PREGUNTA)).toMatchObject({ estado: 'observada', veces: 1 });
   await responderCliente(nuevaConversacion(), PREGUNTA, op(delModelo().llamar));
   await escritas.esperar();
-  return escritas.buscar('cliente', PREGUNTA)!;
+  return (await escritas.buscar('cliente', PREGUNTA))!;
 }
 
 describe('plantillas que se escriben solas (decisión 58)', () => {
@@ -83,7 +83,7 @@ describe('plantillas que se escriben solas (decisión 58)', () => {
 
   it('aprobada, contesta sin modelo a quien le vale, con su recibo; a quien no, sigue el modelo', async () => {
     const e = await aprender();
-    escritas.decidir(e.id, 'aprobada');
+    await escritas.decidir(e.id, 'aprobada');
     const g = guion();
     const r = await responderCliente(nuevaConversacion(), PREGUNTA, op(g.llamar, 'diego-s'));
     expect(g.llamadas()).toBe(0);
@@ -93,7 +93,7 @@ describe('plantillas que se escriben solas (decisión 58)', () => {
     expect(r.recibo!.plantilla).toBe(e.id);
     const c = await comprobarRecibo(r.recibo!, datos, rehacerFija(datos, escritas));
     expect(c).toMatchObject({ ok: true, texto: 'igual' });
-    expect(escritas.porId(e.id)!.veces).toBe(3);
+    expect((await escritas.porId(e.id))!.veces).toBe(3);
 
     // A Pablo no le vale (sería falso): contesta el modelo.
     const p = guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Tu cartera vale {resumen.pablo.valor}.' });
@@ -104,11 +104,11 @@ describe('plantillas que se escriben solas (decisión 58)', () => {
 
   it('descartada, no se usa', async () => {
     const e = await aprender();
-    escritas.decidir(e.id, 'descartada');
+    await escritas.decidir(e.id, 'descartada');
     const g = delModelo();
     await responderCliente(nuevaConversacion(), PREGUNTA, op(g.llamar));
     expect(g.llamadas()).toBe(2);
-    expect(escritas.paraRevisar().map((x) => x.estado)).toEqual(['descartada']);
+    expect((await escritas.paraRevisar()).map((x) => x.estado)).toEqual(['descartada']);
   });
 
   it('un texto que nombra algo del cliente no se generaliza; un modelo lo reescribe y el código lo comprueba', async () => {
@@ -140,17 +140,17 @@ describe('plantillas que se escriben solas (decisión 58)', () => {
     await responderCliente(conv, 'Cuéntame algo de mis números', op(guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale {resumen.lucia.valor}.' }).llamar));
     // Sus cifras salen del turno anterior: depende de lo hablado.
     await responderCliente(conv, '¿Cuánto he aportado en total?', op(guion({ texto: 'Has aportado {resumen.lucia.aportado}.' }).llamar));
-    expect(escritas.buscar('cliente', '¿Cuánto he aportado en total?')).toBeNull();
+    expect(await escritas.buscar('cliente', '¿Cuánto he aportado en total?')).toBeNull();
     // «¿Y eso?» no se entiende sola.
     await responderCliente(nuevaConversacion(), '¿Y eso es mucho?', op(guion({ herramientas: [{ nombre: 'resumen_cartera', entrada: {} }] }, { texto: 'Vale {resumen.lucia.valor}.' }).llamar));
-    expect(escritas.buscar('cliente', '¿Y eso es mucho?')).toBeNull();
+    expect(await escritas.buscar('cliente', '¿Y eso es mucho?')).toBeNull();
   });
 
   it('se guarda en su fichero y se lee igual', async () => {
     const ruta = join(mkdtempSync(join(tmpdir(), 'escritas-')), 'escritas.json');
     escritas = new PlantillasEscritas(ruta);
     const e = await aprender();
-    escritas.decidir(e.id, 'aprobada');
-    expect(new PlantillasEscritas(ruta).aprobada('cliente', PREGUNTA)).toMatchObject({ id: e.id, formato: e.formato });
+    await escritas.decidir(e.id, 'aprobada');
+    expect(await new PlantillasEscritas(ruta).aprobada('cliente', PREGUNTA)).toMatchObject({ id: e.id, formato: e.formato });
   });
 });
