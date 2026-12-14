@@ -910,3 +910,66 @@ describe('semaforo_recompra: hasta cuándo una compra aplaza una pérdida (decis
     expect(catalogo(b).map((h) => h.nombre)).not.toContain('semaforo_recompra');
   });
 });
+
+describe('de qué se habló: conversaciones_anteriores (decisión 88)', () => {
+  /** Lucía con dos conversaciones anteriores y una en marcha. */
+  async function historial() {
+    const { Conversaciones } = await import('../src/plataforma');
+    let reloj = new Date('2026-12-10T10:00:00Z');
+    const cs = new Conversaciones(undefined, { ahora: () => reloj });
+    const hablar = async (persona: string, preguntas: string[], consultas: string[]) => {
+      for (const p of preguntas) {
+        const t = (await cs.tomar(persona))!;
+        t.conv.mensajes.push({ role: 'user', content: p });
+        await t.guardar({ visto: { cuando: reloj.toISOString(), pregunta: p, vista: {} }, consultas });
+      }
+      reloj = new Date(reloj.getTime() + 86_400_000);
+      await cs.nueva(persona);
+    };
+    await hablar('lucia-m', ['¿Vendo 3.000 € del oro?', '¿Y cuánto pagaría?'], ['simular_operacion']);
+    await hablar('lucia-m', ['¿Cuánto me cuestan mis fondos?'], ['costes_cartera']);
+    await hablar('marta-r', ['¿Quién tiene Repsol?'], ['quien_tiene']);
+    const t = (await cs.tomar('lucia-m'))!;
+    await t.guardar({ visto: { cuando: reloj.toISOString(), pregunta: 'La de ahora', vista: {} } });
+    return cs;
+  }
+
+  it('dice de qué se habló, sin una sola cifra ni números, y busca por tema', async () => {
+    const h = await historial();
+    const r = ok(await llamar('lucia-m', 'conversaciones_anteriores', {}, { historial: h }));
+    expect(r.cifras).toEqual([]);
+    const lista = r.datos.conversaciones as { titulo: string; preguntas: string[]; consultas: string[] }[];
+    expect(lista.map((c) => c.titulo)).toEqual(['¿Cuánto me cuestan mis fondos?', '¿Vendo … del oro?']);
+    expect(lista[1]!.preguntas).toEqual(['¿Vendo … del oro?', '¿Y cuánto pagaría?']);
+    expect(JSON.stringify(r.datos)).not.toMatch(/3\.000/);
+    // La que está en marcha no es «anterior», y las de la gestora no son suyas.
+    expect(JSON.stringify(r.datos)).not.toMatch(/La de ahora|Repsol/);
+    const oro = ok(await llamar('lucia-m', 'conversaciones_anteriores', { buscar: 'el oro' }, { historial: h }));
+    expect((oro.datos.conversaciones as unknown[]).length).toBe(1);
+    const nada = ok(await llamar('lucia-m', 'conversaciones_anteriores', { buscar: 'hipoteca' }, { historial: h }));
+    expect(nada.avisos.join(' ')).toMatch(/No hay ninguna conversación anterior sobre «hipoteca»/);
+  });
+
+  it('solo donde se guardan las conversaciones: sin historial no está en el catálogo y el guardián la para', async () => {
+    const lucia = (await datos.cliente('lucia-m'))!;
+    expect(catalogo(lucia).map((h) => h.nombre)).not.toContain('conversaciones_anteriores');
+    const con = catalogo(lucia, {}, { historial: true }).map((h) => h.nombre);
+    // Al final, para no mover la caché del prompt.
+    expect(con.at(-1)).toBe('conversaciones_anteriores');
+    expect(con.slice(0, -1)).toEqual(catalogo(lucia).map((h) => h.nombre));
+    expect(await llamar('lucia-m', 'conversaciones_anteriores')).toMatchObject({ ok: false, motivo: 'no_permitida' });
+  });
+
+  it('la gestora: las suyas con su Hedge, nunca las de sus clientes', async () => {
+    const { catalogoGestor, ejecutarHerramientaGestor } = await import('../src/herramientas/gestor');
+    const h = await historial();
+    expect(catalogoGestor().map((x) => x.nombre)).not.toContain('conversaciones_anteriores');
+    expect(catalogoGestor({ historial: true }).at(-1)!.nombre).toBe('conversaciones_anteriores');
+    const ctx = { datos, gestor: 'marta-r', clientes: ['lucia-m'], historial: h };
+    const r = await ejecutarHerramientaGestor('conversaciones_anteriores', {}, ctx);
+    if (!r.ok) throw new Error(r.mensaje);
+    expect(JSON.stringify(r.datos)).toMatch(/Repsol/);
+    expect(JSON.stringify(r.datos)).not.toMatch(/oro|fondos/);
+    expect(await ejecutarHerramientaGestor('conversaciones_anteriores', {}, { datos, gestor: 'marta-r', clientes: ['lucia-m'] })).toMatchObject({ ok: false, motivo: 'no_permitida' });
+  });
+});

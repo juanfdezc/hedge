@@ -48,6 +48,41 @@ interface Turno {
   hecho: boolean;
 }
 
+/** Una conversación de la lista (decisión 88). */
+interface EnLista { id: string; titulo: string; creada: string; cambiada: string; archivada: string | null; turnos: number }
+/** Lo que vio en un turno, tal cual lo guardó el servidor: al volver se pinta igual, sin calcular nada. */
+interface Visto { cuando: string; pregunta: string | null; apertura?: boolean; vista: Record<string, unknown> }
+
+function turnoDeVisto(v: Visto, ultimo: boolean): Turno {
+  const d = v.vista as { texto?: string; marcado?: string | null; cifras?: CifraCitada[]; traza?: Traza; recibo?: string | null; compartirCon?: Turno['compartirCon']; oferta?: Turno['oferta']; opciones?: Turno['opciones']; palabras?: Palabra[] };
+  return {
+    ...(v.apertura ? { apertura: true } : {}),
+    pregunta: v.pregunta ?? '',
+    texto: d.marcado ?? d.texto ?? '',
+    pasos: (d.traza?.llamadas ?? []).map((l, i) => ({ id: `${i}`, nombre: l.nombre, ok: l.ok })),
+    reescrituras: [],
+    cifras: d.cifras ?? [],
+    ...(d.traza ? { traza: d.traza } : {}),
+    recibo: d.recibo ?? null,
+    compartirCon: d.compartirCon ?? null,
+    // Solo la última respuesta deja su oferta a la vista: las de antes ya no esperan un «sí».
+    oferta: ultimo ? (d.oferta ?? null) : null,
+    opciones: ultimo ? (d.opciones ?? []) : [],
+    palabras: d.palabras ?? [],
+    hecho: true,
+  };
+}
+
+function cuandoFue(iso: string): string {
+  const d = new Date(iso);
+  const hoy = new Date();
+  const ayer = new Date(hoy.getTime() - 86_400_000);
+  const hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === hoy.toDateString()) return `hoy, ${hora}`;
+  if (d.toDateString() === ayer.toDateString()) return `ayer, ${hora}`;
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
+
 const NOMBRES: Record<string, string> = {
   resumen_cartera: 'Resumen de la cartera',
   posiciones: 'Posiciones y lotes',
@@ -561,15 +596,52 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
 
   const actualizar = (f: (t: Turno) => Turno) => setTurnos((ts) => [...ts.slice(0, -1), f(ts.at(-1)!)]);
 
-  // «Mientras no mirabas»: al entrar, Faro abre la conversación si ha pasado algo desde la última visita.
-  // Lo decide el servidor (204 si no hay nada que contar); el ref evita la doble llamada de React en desarrollo.
+  // Al entrar, la conversación que está en marcha, tal como la vio (decisión 88): no vive en el navegador ni en un proceso.
+  // Si no hay ninguna empezada, «Mientras no mirabas»: Hedge la abre si ha pasado algo desde la última visita (lo decide el
+  // servidor, 204 si no hay nada que contar). El ref evita la doble llamada de React en desarrollo.
   const abierta = useRef(false);
+  const [lista, setLista] = useState<EnLista[]>([]);
+  const [verLista, setVerLista] = useState(false);
+  const [actualId, setActualId] = useState<string | null>(null);
+  async function cargar(): Promise<boolean> {
+    const r = await fetch('/api/chat', { cache: 'no-store' }).catch(() => null);
+    if (!r?.ok) return false;
+    const { conversacion, lista: l } = (await r.json()) as { conversacion: { id: string; vistos: Visto[] } | null; lista: EnLista[] };
+    setLista(l);
+    setActualId(conversacion?.id ?? null);
+    const ts = (conversacion?.vistos ?? []).map((v, i, todos) => turnoDeVisto(v, i === todos.length - 1));
+    setTurnos(ts);
+    return ts.length > 0;
+  }
   useEffect(() => {
-    if (abierta.current || gestor) return;
+    if (abierta.current) return;
     abierta.current = true;
-    void enviar({ apertura: true }, { apertura: true, pregunta: '', texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false });
+    void (async () => {
+      const ya = await cargar();
+      if (!ya && !gestor) await enviar({ apertura: true }, { apertura: true, pregunta: '', texto: '', pasos: [], reescrituras: [], cifras: [], hecho: false });
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Vuelve a una conversación de la lista: la siguiente pregunta sigue en ella. */
+  async function seguir(id: string) {
+    if (ocupado) return;
+    const r = await fetch('/api/chat', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seguir: id }) });
+    if (r.ok) {
+      setFuente(null);
+      setVerLista(false);
+      await cargar();
+    }
+  }
+
+  /** La borra entera. El registro de cumplimiento no se toca: es de la entidad. */
+  async function borrar(c: EnLista) {
+    if (ocupado || !window.confirm(`¿Borrar «${c.titulo}»? No se puede deshacer.`)) return;
+    const r = await fetch(`/api/chat?id=${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+    if (!r.ok) return;
+    if (c.id === actualId) setTurnos([]);
+    await cargar();
+  }
 
   /** Con `plantilla` (un botón), el servidor responde sin modelo; si no, la pregunta va a Claude. */
   async function preguntar(q: string, plantilla?: string) {
@@ -597,7 +669,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
       }
       for await (const { evento, datos } of leerSse(r)) {
         // La marca del gráfico no se enseña mientras llega el texto: al final, el bloque ocupa su sitio.
-        if (evento === 'texto') actualizar((t) => ({ ...t, texto: (t.texto + datos.delta).replace('[[grafico]]', '') }));
+        if (evento === 'inicio') setActualId(datos.conversacion ?? null);
+        else if (evento === 'texto') actualizar((t) => ({ ...t, texto: (t.texto + datos.delta).replace('[[grafico]]', '') }));
         else if (evento === 'herramienta') actualizar((t) => ({ ...t, texto: '', pasos: [...t.pasos, { id: datos.id, nombre: datos.nombre }] }));
         else if (evento === 'resultado') actualizar((t) => ({ ...t, pasos: t.pasos.map((p) => (p.id === datos.id ? { ...p, ok: datos.ok, mensaje: datos.mensaje } : p)) }));
         // El borrador tenía cifras sin origen: se tira y Faro lo reescribe.
@@ -614,6 +687,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     } finally {
       setTurnos((ts) => ts.map((t) => (t.hecho ? t : { ...t, hecho: true })));
       setOcupado(false);
+      // La lista cambia de título y de fecha con cada pregunta.
+      void fetch('/api/chat', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setLista((j as { lista: EnLista[] }).lista)).catch(() => {});
     }
   }
 
@@ -631,6 +706,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     await fetch('/api/chat', { method: 'DELETE' });
     setTurnos([]);
     setFuente(null);
+    setVerLista(false);
+    await cargar();
   }
 
   const actual = turnos.at(-1);
@@ -656,6 +733,11 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         </div>
         <span className="nota-chat">{nota}</span>
         <span className="botones-chat">
+          {lista.length > (actualId ? 1 : 0) && (
+            <button className="boton-cabeza icono" disabled={ocupado} onClick={() => setVerLista((v) => !v)} aria-expanded={verLista} title="Tus conversaciones" aria-label="Tus conversaciones">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+            </button>
+          )}
           {turnos.length > 0 && (
             <button className="boton-cabeza icono" disabled={ocupado} onClick={nueva} title="Nueva conversación" aria-label="Nueva conversación">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /></svg>
@@ -664,6 +746,29 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           {gestor && <BotonesFaro />}
         </span>
       </div>
+
+      {verLista && (
+        <div className="lista-conversaciones" role="dialog" aria-label="Tus conversaciones">
+          <div className="cabeza-lista">
+            <b>Tus conversaciones</b>
+            <button onClick={() => setVerLista(false)} aria-label="Cerrar" className="cerrar">×</button>
+          </div>
+          <p className="nota-lista">Hedge recuerda de qué hablasteis, nunca las cifras: si vuelves a una, las cifras se calculan otra vez con los datos de hoy.</p>
+          <ul>
+            {lista.map((c) => (
+              <li key={c.id} data-actual={c.id === actualId || undefined}>
+                <button className="abrir-conversacion" disabled={ocupado || c.id === actualId} onClick={() => void seguir(c.id)}>
+                  <span className="titulo-conversacion">{c.titulo}</span>
+                  <small>{cuandoFue(c.cambiada)} · {c.turnos === 1 ? '1 respuesta' : `${c.turnos} respuestas`}{c.id === actualId ? ' · la de ahora' : ''}</small>
+                </button>
+                <button className="borrar-conversacion" disabled={ocupado} onClick={() => void borrar(c)} aria-label={`Borrar «${c.titulo}»`} title="Borrar">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div ref={caja} className="conversacion" style={{ position: 'relative', flex: 1, minHeight: 0, padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 20, overflowY: 'auto' }}>
         {fuente && (

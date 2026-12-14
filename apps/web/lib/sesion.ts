@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { DIAS_SESION, ESPACIO_DEMO, firmarSesion, leerSesionFirmada, type Persona, type Rol, secretoDeSesion } from 'faro/plataforma';
-import { estadoWeb } from './servidor';
+import { sistema } from './servidor';
 
 /**
  * Quién entra. El cliente de cada conversación sale de la sesión (cookie firmada), nunca del cuerpo de la petición, y su
@@ -15,7 +15,7 @@ export type Usuario = Persona;
  * Quién es quién en el espacio, tal como está ahora: se pide una vez por petición (dentro de una página, React lo recuerda)
  * y después se consulta sin esperar: `dir.usuario(alias)`, `dir.clientesDe(gestora)`.
  */
-export const directorio = cache(() => estadoWeb().personas.directorio());
+export const directorio = cache(async () => (await sistema()).personas.directorio());
 
 export type Alias = string;
 /** La página de cada uno. */
@@ -44,7 +44,7 @@ export async function decodificar(valor: string | undefined): Promise<Sesion | n
   // El único espacio que existe es el de la demo: una sesión de otro no entra en ninguna parte.
   if (!s || s.espacio !== ESPACIO_DEMO) return null;
   // El papel lo dice el espacio (quién es esa persona en él), no la cookie.
-  const us = await estadoWeb().personas.persona(s.persona);
+  const us = await (await sistema()).personas.persona(s.persona);
   return us ? { espacio: s.espacio, usuario: s.persona, rol: us.rol, id: s.id } : null;
 }
 

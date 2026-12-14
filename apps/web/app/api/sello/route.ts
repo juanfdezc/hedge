@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const cifras = await cifrasSelladas(r, await datos());
   if (!cifras) return Response.json({ error: 'Tus datos han cambiado desde esta respuesta. Pregúntamelo otra vez y comparte la nueva.' }, { status: 409 });
   try {
-    const sello = await sellos().crear({ cliente: s.usuario, nombre: dir.usuario(s.usuario)?.nombre ?? s.usuario, pregunta: await preguntaDe(r.id), recibo: r, cifras });
+    const sello = await (await sellos()).crear({ cliente: s.usuario, nombre: dir.usuario(s.usuario)?.nombre ?? s.usuario, pregunta: await preguntaDe(r.id), recibo: r, cifras });
     return Response.json({ id: sello.id, ruta: `/sello/${sello.id}`, caduca: sello.caduca });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : 'No he podido compartirla.' }, { status: 422 });
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
 export async function GET() {
   const s = await leerSesion();
   if (!s || s.rol !== 'cliente') return Response.json({ error: 'Solo el cliente.' }, { status: 403 });
-  return Response.json({ sellos: await sellos().de(s.usuario) });
+  return Response.json({ sellos: await (await sellos()).de(s.usuario) });
 }
 
 export async function DELETE(req: Request) {
@@ -40,6 +40,6 @@ export async function DELETE(req: Request) {
   if (!s || s.rol !== 'cliente') return Response.json({ error: 'Solo el cliente.' }, { status: 403 });
   const id = new URL(req.url).searchParams.get('id') ?? '';
   // El de otro responde igual que uno que no existe.
-  if (!(await sellos().retirar(s.usuario, id))) return Response.json({ error: 'No hay ningún enlace tuyo con ese código.' }, { status: 404 });
+  if (!(await (await sellos()).retirar(s.usuario, id))) return Response.json({ error: 'No hay ningún enlace tuyo con ese código.' }, { status: 404 });
   return Response.json({ retirado: true });
 }

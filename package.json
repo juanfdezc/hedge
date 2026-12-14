@@ -45,6 +45,7 @@
     "recibo": "tsx scripts/comprobar-recibo.ts",
     "ataque": "tsx evals/ataque.ts",
     "lunes": "tsx scripts/lunes.ts",
+    "trabajos": "tsx scripts/trabajos.ts",
     "conformidad": "tsx evals/conformidad.ts"
   },
   "dependencies": {

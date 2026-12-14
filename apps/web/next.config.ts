@@ -9,6 +9,8 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false },
   // Sin el indicador de desarrollo de Next: tapa el clip del chat en el móvil y sale en las capturas.
   devIndicators: false,
+  // Dos instancias de desarrollo a la vez (para probar la web sin estado) necesitan cada una su carpeta.
+  ...(process.env.FARO_NEXT_DIR ? { distDir: process.env.FARO_NEXT_DIR } : {}),
 };
 
 export default config;

@@ -419,42 +419,49 @@ describe.skipIf(!hay)('la puerta de Postgres: los demás almacenes, entrando com
 
     it('una conversación: una pregunta a la vez, el turno entero o nada, y solo la ve quien la tiene', async () => {
       const convs = de('lucia-m').conversaciones();
-      const turno = (await convs.tomar('sesion-de-lucia'))!;
-      expect(await convs.tomar('sesion-de-lucia')).toBeNull();
+      const turno = (await convs.tomar('lucia-m'))!;
+      expect(await convs.tomar('lucia-m')).toBeNull();
       // También desde otra instancia de la web.
       const otra = conectar(b.direccion, { max: 2, como: 'faro_app' });
       try {
-        expect(await almacenesEn(entradaA(otra, { espacio, persona: 'lucia-m' })).conversaciones().tomar('sesion-de-lucia')).toBeNull();
+        expect(await almacenesEn(entradaA(otra, { espacio, persona: 'lucia-m' })).conversaciones().tomar('lucia-m')).toBeNull();
       } finally {
         await otra.end({ timeout: 2 });
       }
       turno.conv.mensajes.push({ role: 'user', content: '¿Qué tal?' });
       turno.conv.oferta = 'resumen';
-      expect(await convs.leer('sesion-de-lucia')).toMatchObject({ mensajes: [] });
-      expect(await turno.guardar()).toBe(true);
-      expect(await convs.leer('sesion-de-lucia')).toMatchObject({ mensajes: [{ role: 'user', content: '¿Qué tal?' }], oferta: 'resumen' });
+      expect(await convs.leer('lucia-m', turno.id)).toMatchObject({ mensajes: [] });
+      expect(await turno.guardar({ visto: { cuando: '2026-12-14T10:00:00.000Z', pregunta: '¿Qué tal?', vista: { texto: 'Bien' } }, consultas: ['resumen_cartera'] })).toBe(true);
+      expect(await convs.leer('lucia-m', turno.id)).toMatchObject({ mensajes: [{ role: 'user', content: '¿Qué tal?' }], oferta: 'resumen' });
       // Un turno que falla no deja nada a medias.
-      const mal = (await convs.tomar('sesion-de-lucia'))!;
+      const mal = (await convs.tomar('lucia-m'))!;
+      expect(mal.id).toBe(turno.id);
       mal.conv.mensajes.push({ role: 'user', content: 'Esto no llega.' });
       await mal.soltar();
-      expect((await convs.leer('sesion-de-lucia'))!.mensajes).toHaveLength(1);
-      // Ni su gestora ni cumplimiento la leen.
-      expect(await de('marta-r').conversaciones().leer('sesion-de-lucia')).toBeNull();
-      expect(await de('ines-c').conversaciones().leer('sesion-de-lucia')).toBeNull();
-      await convs.borrar('sesion-de-lucia');
-      expect(await convs.leer('sesion-de-lucia')).toBeNull();
+      expect((await convs.leer('lucia-m', turno.id))!.mensajes).toHaveLength(1);
+      // Ni su gestora ni cumplimiento la leen, aunque pregunten por su id y digan que son ella.
+      expect(await de('marta-r').conversaciones().ver('lucia-m', turno.id)).toBeNull();
+      expect(await de('ines-c').conversaciones().ver('lucia-m', turno.id)).toBeNull();
+      expect(await de('marta-r').conversaciones().lista('lucia-m')).toEqual([]);
+      expect(await de('marta-r').conversaciones().borrar('lucia-m', turno.id)).toBe(false);
+      // Su lista y lo que recuerda, sin números.
+      expect((await convs.lista('lucia-m')).map((c) => c.titulo)).toEqual(['¿Qué tal?']);
+      await convs.nueva('lucia-m');
+      expect(await convs.anteriores('lucia-m')).toMatchObject([{ titulo: '¿Qué tal?', consultas: ['resumen_cartera'], pendiente: 'resumen' }]);
+      expect(await convs.borrar('lucia-m', turno.id)).toBe(true);
+      expect(await convs.leer('lucia-m', turno.id)).toBeNull();
     });
 
     it('una conversación de verdad, con sus cifras y sus evidencias, vuelve de la base igual', async () => {
       const convs = de('lucia-m').conversaciones();
-      const turno = (await convs.tomar('otra-sesion'))!;
+      const turno = (await convs.tomar('lucia-m'))!;
       const r = await responderPlantilla(turno.conv, 'costes', { datos, cliente: 'lucia-m', hoy: '2026-12-14' });
       expect(r.cifrasCitadas.length).toBeGreaterThan(2);
       const como = JSON.parse(JSON.stringify(turno.conv));
       await turno.guardar();
-      expect(await convs.leer('otra-sesion')).toEqual(como);
+      expect(await convs.leer('lucia-m', turno.id)).toEqual(como);
       // Y sobre lo vuelto de la base, la siguiente pregunta sigue funcionando.
-      const sigue = (await convs.tomar('otra-sesion'))!;
+      const sigue = (await convs.tomar('lucia-m'))!;
       const r2 = await responderPlantilla(sigue.conv, 'renta', { datos, cliente: 'lucia-m', hoy: '2026-12-14' });
       expect(r2.texto).toContain('161,61');
       await sigue.guardar();

@@ -5,6 +5,7 @@
 # Va después de .env.*: si no, esta la anula y el ejemplo no se sube.
 !.env.example
 .next/
+.next-*/
 .vercel/
 coverage/
 node_modules

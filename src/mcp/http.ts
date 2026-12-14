@@ -12,7 +12,8 @@ export interface Acceso {
 }
 
 export interface OpcionesHttp {
-  datos: Datos;
+  /** Los datos, o cómo pedirlos para un cliente en cada llamada (con Postgres, entrando como él). */
+  datos: Datos | ((cliente: string) => Promise<Datos>);
   /** Token → acceso. Solo se guarda su hash. */
   tokens: Record<string, Acceso>;
   hoy?: string;
@@ -83,7 +84,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     let servidor;
     try {
       servidor = await crearServidorMcp({
-        datos: op.datos, cliente: acceso.cliente, ...(acceso.controles ? { controles: acceso.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}),
+        datos: typeof op.datos === 'function' ? () => (op.datos as (c: string) => Promise<Datos>)(acceso.cliente) : op.datos, cliente: acceso.cliente, ...(acceso.controles ? { controles: acceso.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}),
         ...(op.acta ? { acta: op.acta } : {}),
         ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(acceso.cliente, n, e, r) } : {}),
       });

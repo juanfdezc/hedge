@@ -4,7 +4,7 @@ import { type Conversacion, type Llamar, MODELO, nuevaConversacion, type Recibo,
 import { cajonEnMemoria } from '../src/almacen';
 import { DatosLocales } from '../src/herramientas';
 import {
-  type ConversacionGuardada, Conversaciones, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas, costeParaTope, LIMITES, limitesDeEntorno, mensajeTope, RECURSOS, SIN_LIMITES, Topes, contarGasto,
+  type ConversacionGuardada, Conversaciones, sinNumeros, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas, costeParaTope, LIMITES, limitesDeEntorno, mensajeTope, RECURSOS, SIN_LIMITES, Topes, contarGasto,
 } from '../src/plataforma';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden. */
@@ -34,87 +34,166 @@ describe('conversaciones: una pregunta a la vez, y nada a medias', () => {
     cs = new Conversaciones(cajonEnMemoria<ConversacionGuardada>(), { ahora: () => reloj, cesionMs: 60_000 });
   });
   const mas = (ms: number) => (reloj = new Date(reloj.getTime() + ms));
+  const visto = (pregunta: string) => ({ visto: { cuando: reloj.toISOString(), pregunta, vista: { texto: `Respuesta a ${pregunta}` } } });
 
   it('mientras un turno tiene la conversación, otro no la toma; al guardar o soltar, sí', async () => {
-    const t = (await cs.tomar('s1'))!;
+    const t = (await cs.tomar('lucia-m'))!;
     expect(t.conv.mensajes).toEqual([]);
-    expect(await cs.tomar('s1')).toBeNull();
-    // Otra sesión no tiene nada que ver.
-    const otra = await cs.tomar('s2');
+    expect(await cs.tomar('lucia-m')).toBeNull();
+    // Otra persona no tiene nada que ver.
+    const otra = await cs.tomar('pablo-r');
     expect(otra).not.toBeNull();
     await otra!.soltar();
     t.conv.mensajes.push({ role: 'user', content: 'Hola' });
-    expect(await t.guardar()).toBe(true);
-    const t2 = (await cs.tomar('s1'))!;
+    expect(await t.guardar(visto('Hola'))).toBe(true);
+    const t2 = (await cs.tomar('lucia-m'))!;
+    expect(t2.id).toBe(t.id);
     expect(t2.conv.mensajes).toEqual([{ role: 'user', content: 'Hola' }]);
     await t2.soltar();
-    expect(await cs.tomar('s1')).not.toBeNull();
+    expect(await cs.tomar('lucia-m')).not.toBeNull();
   });
 
   it('un turno que falla suelta la conversación como estaba: lo que le hizo no queda', async () => {
-    const t = (await cs.tomar('s1'))!;
+    const t = (await cs.tomar('lucia-m'))!;
     t.conv.mensajes.push({ role: 'user', content: 'Primera' });
-    await t.guardar();
-    const malo = (await cs.tomar('s1'))!;
+    await t.guardar(visto('Primera'));
+    const malo = (await cs.tomar('lucia-m'))!;
     malo.conv.mensajes.push({ role: 'user', content: 'Se queda sin respuesta' });
     malo.conv.oferta = 'costes';
     await malo.soltar();
-    expect(await cs.leer('s1')).toMatchObject({ mensajes: [{ content: 'Primera' }] });
-    expect((await cs.leer('s1'))!.oferta).toBeUndefined();
+    expect(await cs.leer('lucia-m', t.id)).toMatchObject({ mensajes: [{ content: 'Primera' }] });
+    expect((await cs.leer('lucia-m', t.id))!.oferta).toBeUndefined();
+    expect((await cs.ver('lucia-m', t.id))!.vistos).toHaveLength(1);
     // Cerrar dos veces no hace nada la segunda.
     expect(await malo.guardar()).toBe(false);
-    expect((await cs.leer('s1'))!.mensajes).toHaveLength(1);
+    expect((await cs.leer('lucia-m', t.id))!.mensajes).toHaveLength(1);
   });
 
   it('«ya intentó abrirla» queda guardado aunque el turno no llegue a nada', async () => {
-    const t = (await cs.tomar('s1'))!;
+    const t = (await cs.tomar('lucia-m'))!;
     expect(t.abierta).toBe(false);
     t.abierta = true;
     await t.soltar();
-    const t2 = (await cs.tomar('s1'))!;
+    const t2 = (await cs.tomar('lucia-m'))!;
     expect(t2.abierta).toBe(true);
     await t2.guardar();
-    expect((await cs.tomar('s1'))!.abierta).toBe(true);
+    expect((await cs.tomar('lucia-m'))!.abierta).toBe(true);
   });
 
   it('si el proceso muere a mitad, la cesión caduca; y el que llega tarde no pisa al que la tomó después', async () => {
-    const muerto = (await cs.tomar('s1'))!;
+    const muerto = (await cs.tomar('lucia-m'))!;
     muerto.conv.mensajes.push({ role: 'user', content: 'Del que tardó' });
     mas(59_000);
-    expect(await cs.tomar('s1')).toBeNull();
+    expect(await cs.tomar('lucia-m')).toBeNull();
     mas(2_000);
-    const vivo = (await cs.tomar('s1'))!;
+    const vivo = (await cs.tomar('lucia-m'))!;
     expect(vivo.conv.mensajes).toEqual([]);
     // El primero termina por fin: su cesión ya no es suya, no guarda.
     expect(await muerto.guardar()).toBe(false);
     vivo.conv.mensajes.push({ role: 'user', content: 'Del que llegó después' });
     expect(await vivo.guardar()).toBe(true);
-    expect((await cs.leer('s1'))!.mensajes).toEqual([{ role: 'user', content: 'Del que llegó después' }]);
+    expect((await cs.leer('lucia-m', vivo.id))!.mensajes).toEqual([{ role: 'user', content: 'Del que llegó después' }]);
   });
 
   it('dos que la piden a la vez: solo uno la toma', async () => {
-    const tomados = (await Promise.all(Array.from({ length: 8 }, () => cs.tomar('s1')))).filter(Boolean);
+    await (await cs.tomar('lucia-m'))!.guardar();
+    const tomados = (await Promise.all(Array.from({ length: 8 }, () => cs.tomar('lucia-m')))).filter(Boolean);
     expect(tomados).toHaveLength(1);
   });
 
-  it('borrar empieza de cero, y un turno en marcha ya no puede guardar la de antes', async () => {
-    const t = (await cs.tomar('s1'))!;
-    t.conv.mensajes.push({ role: 'user', content: 'Vieja' });
-    await cs.borrar('s1');
-    expect(await t.guardar()).toBe(false);
-    expect(await cs.leer('s1')).toBeNull();
-    expect((await cs.tomar('s1'))!.conv.mensajes).toEqual([]);
+  it('dos que la piden a la vez sin ninguna empezada: solo uno la toma, y queda una sola conversación', async () => {
+    const tomados = (await Promise.all(Array.from({ length: 8 }, () => cs.tomar('lucia-m')))).filter(Boolean);
+    expect(tomados).toHaveLength(1);
+    await tomados[0]!.guardar(visto('¿Cómo voy?'));
+    expect((await cs.lista('lucia-m')).map((c) => c.id)).toEqual([tomados[0]!.id]);
   });
 
-  it('un retoque fuera de turno se aplica sobre lo guardado; sin conversación, no crea nada', async () => {
-    await cs.retocar('s1', (c) => void (c.explicadas = ['tir']));
-    expect(await cs.leer('s1')).toBeNull();
-    await (await cs.tomar('s1'))!.guardar();
-    await cs.retocar('s1', (c) => void (c.explicadas = [...(c.explicadas ?? []), 'tir']));
-    expect((await cs.leer('s1'))!.explicadas).toEqual(['tir']);
+  it('el turno se puede cerrar desde otra instancia (la del turno entero), y solo quien lo tomó', async () => {
+    const cajon = cajonEnMemoria<ConversacionGuardada>();
+    const a = new Conversaciones(cajon);
+    const b = new Conversaciones(cajon);
+    const t = (await a.tomar('lucia-m'))!;
+    t.conv.mensajes.push({ role: 'user', content: 'Desde la transacción' });
+    expect(await b.cerrar({ ...t, por: 'otro' }, {})).toBe(false);
+    expect(await b.cerrar(t, visto('Desde la transacción'))).toBe(true);
+    expect((await a.leer('lucia-m', t.id))!.mensajes).toHaveLength(1);
+    expect(await t.guardar()).toBe(false);
+  });
+
+  it('«Nueva conversación» la pasa a la lista; se puede volver a ella y borrarla', async () => {
+    const t = (await cs.tomar('lucia-m'))!;
+    t.conv.mensajes.push({ role: 'user', content: '¿Cuánto vale mi cartera?' });
+    await t.guardar(visto('¿Cuánto vale mi cartera?'));
+    mas(60_000);
+    await cs.nueva('lucia-m');
+    expect(await cs.actual('lucia-m')).toBeNull();
+    const t2 = (await cs.tomar('lucia-m'))!;
+    expect(t2.id).not.toBe(t.id);
+    expect(t2.conv.mensajes).toEqual([]);
+    t2.conv.mensajes.push({ role: 'user', content: '¿Y mis impuestos?' });
+    await t2.guardar(visto('¿Y mis impuestos?'));
+    const lista = await cs.lista('lucia-m');
+    expect(lista.map((c) => [c.titulo, c.archivada === null])).toEqual([['¿Y mis impuestos?', true], ['¿Cuánto vale mi cartera?', false]]);
+    // Volver a la primera: pasa a estar en marcha, y la otra a la lista.
+    expect(await cs.seguir('lucia-m', t.id)).toBe(true);
+    expect((await cs.actual('lucia-m'))!.id).toBe(t.id);
+    expect((await cs.tomar('lucia-m'))!.id).toBe(t.id);
+    // Otra persona no la ve, ni la sigue, ni la borra.
+    expect(await cs.ver('pablo-r', t.id)).toBeNull();
+    expect(await cs.seguir('pablo-r', t.id)).toBe(false);
+    expect(await cs.borrar('pablo-r', t.id)).toBe(false);
+    expect(await cs.borrar('lucia-m', t2.id)).toBe(true);
+    expect((await cs.lista('lucia-m')).map((c) => c.id)).toEqual([t.id]);
+  });
+
+  it('una conversación parada más de un día pasa sola a la lista; el mismo día, se sigue donde se dejó', async () => {
+    const t = (await cs.tomar('lucia-m'))!;
+    t.conv.mensajes.push({ role: 'user', content: 'Por la mañana' });
+    await t.guardar(visto('Por la mañana'));
+    mas(3 * 3_600_000);
+    expect((await cs.actual('lucia-m'))!.id).toBe(t.id);
+    const tarde = (await cs.tomar('lucia-m'))!;
+    expect(tarde.id).toBe(t.id);
+    await tarde.guardar(visto('Por la tarde'));
+    mas(13 * 3_600_000);
+    expect(await cs.actual('lucia-m')).toBeNull();
+    const otro = (await cs.tomar('lucia-m'))!;
+    expect(otro.id).not.toBe(t.id);
+    expect((await cs.ver('lucia-m', t.id))!.archivada).toBeDefined();
+  });
+
+  it('recuerda de qué se habló, sin un solo número; busca por tema; la que está en marcha no cuenta', async () => {
+    const t = (await cs.tomar('lucia-m'))!;
+    t.conv.oferta = 'costes';
+    await t.guardar({ visto: { cuando: reloj.toISOString(), pregunta: '¿Vendo 3.000 € del S&P 500 si sube un 4,5 %?', vista: {} }, consultas: ['simular_operacion', 'resumen_cartera'] });
+    const t2 = (await cs.tomar('lucia-m'))!;
+    await t2.guardar({ visto: { cuando: reloj.toISOString(), pregunta: '¿Y el oro?', vista: {} }, consultas: ['posiciones'] });
+    // En marcha: no es «anterior».
+    expect(await cs.anteriores('lucia-m')).toEqual([]);
+    mas(60_000);
+    await cs.nueva('lucia-m');
+    const [r] = await cs.anteriores('lucia-m');
+    expect(r).toMatchObject({ titulo: '¿Vendo … del S&P … si sube un …?', preguntas: ['¿Vendo … del S&P … si sube un …?', '¿Y el oro?'], consultas: ['simular_operacion', 'resumen_cartera', 'posiciones'], pendiente: 'costes' });
+    expect(JSON.stringify(r)).not.toMatch(/3\.000|4,5|500/);
+    expect((await cs.anteriores('lucia-m', { buscar: 'oro' })).length).toBe(1);
+    expect((await cs.anteriores('lucia-m', { buscar: 'impuestos' })).length).toBe(0);
+    expect(await cs.anteriores('pablo-r')).toEqual([]);
+  });
+
+  it('sin números: importes, porcentajes y miles, con signo o con letras', () => {
+    expect(sinNumeros('Gané +1.234,56 € y un −3 %; ¿y 6 mil euros? ¿10k?')).toBe('Gané … y un …; ¿y …? ¿…?');
+    expect(sinNumeros('El 18/11/2026 compré')).toBe('El …/…/… compré');
+  });
+
+  it('un retoque fuera de turno se aplica sobre lo guardado, y solo en una suya', async () => {
+    const t = (await cs.tomar('lucia-m'))!;
+    await t.guardar();
+    await cs.retocar('pablo-r', t.id, (c) => void (c.conv.explicadas = ['tir']));
+    expect((await cs.leer('lucia-m', t.id))!.explicadas).toBeUndefined();
+    await cs.retocar('lucia-m', t.id, (c) => void (c.conv.explicadas = [...(c.conv.explicadas ?? []), 'tir']));
+    expect((await cs.leer('lucia-m', t.id))!.explicadas).toEqual(['tir']);
   });
 });
-
 describe('una conversación guardada como JSON sigue igual que una en memoria', () => {
   let datos: DatosLocales;
   beforeEach(async () => {
@@ -137,10 +216,10 @@ describe('una conversación guardada como JSON sigue igual que una en memoria', 
 
     const cs = new Conversaciones();
     const g2 = pasos();
-    const t1 = (await cs.tomar('s'))!;
+    const t1 = (await cs.tomar('lucia-m'))!;
     const b1 = await responder(t1.conv, '¿Cómo voy?', op(g2));
     await t1.guardar();
-    const t2 = (await cs.tomar('s'))!;
+    const t2 = (await cs.tomar('lucia-m'))!;
     const b2 = await responder(t2.conv, '¿Y de impuestos?', op(g2));
     await t2.guardar();
 
@@ -153,7 +232,7 @@ describe('una conversación guardada como JSON sigue igual que una en memoria', 
       expect(b.recibo?.id).toBe(a.recibo?.id);
     }
     // Y lo guardado es lo mismo que lo que quedó en memoria, pasado a JSON.
-    expect(await cs.leer('s')).toEqual(JSON.parse(JSON.stringify(enMemoria)));
+    expect(await cs.leer('lucia-m', t1.id)).toEqual(JSON.parse(JSON.stringify(enMemoria)));
   });
 
   it('sin modelo: lo que una respuesta fija ofrece sigue ahí en la pregunta siguiente («sí»)', async () => {
@@ -163,17 +242,17 @@ describe('una conversación guardada como JSON sigue igual que una en memoria', 
     const a2 = await responderCliente(seguido, 'sí', op(guion()));
 
     const cs = new Conversaciones();
-    const t1 = (await cs.tomar('s'))!;
+    const t1 = (await cs.tomar('lucia-m'))!;
     const b1 = await responderPlantilla(t1.conv, 'como_voy', op(guion()));
     await t1.guardar();
-    const t2 = (await cs.tomar('s'))!;
+    const t2 = (await cs.tomar('lucia-m'))!;
     expect(t2.conv.oferta).toBe(oferta);
     const b2 = await responderCliente(t2.conv, 'sí', op(guion()));
     await t2.guardar();
     expect(b1.texto).toBe(a1.texto);
     expect(b2.texto).toBe(a2.texto);
     expect(b2.traza.via).toBe(a2.traza.via);
-    const guardada = (await cs.leer('s')) as Conversacion;
+    const guardada = (await cs.leer('lucia-m', t1.id)) as Conversacion;
     expect(guardada.mensajes).toHaveLength(seguido.mensajes.length);
   });
 });

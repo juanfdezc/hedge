@@ -48,6 +48,7 @@ pnpm lunes                           # el lunes de la gestora con el lote simula
 pnpm evals:claude-code               # los evals del agente por Claude Code y el MCP: dice qué lanzaría; --real gasta de la suscripción de Claude, no de la API
 pnpm conformidad                     # el MCP como lo vería cualquier harness (proceso, stdio, HTTP o --url); --acta califica a un harness de verdad
 pnpm base lista                      # la base local con Docker: arranca Postgres, aplica las migraciones desde cero y siembra la demo (arrancar, aplicar, desde-cero, sembrar, estado, medir, parar)
+pnpm trabajos                        # el trabajador de la cola (Postgres): plantillas que se escriben solas y la carpeta de la entidad. --una-vez; --con-modelo gasta
 pnpm ataque                          # Hedge se ataca a sí mismo (cada noche en GitHub Actions): huecos en evals/ataques/hallados.json. --real gasta
 ```
 
@@ -77,11 +78,13 @@ src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesi�
                   base.ts (la conexión a Postgres y las migraciones) y siembra.ts (la demo, cargada en la base por la puerta de la ingesta);
                   sobre Postgres (se importa por faro/plataforma/postgres): entrada.ts (cada operación entra a un espacio como una persona),
                   almacen-postgres.ts (el cajón y el diario), almacenes-postgres.ts (cada almacén sobre su tabla), datos-postgres.ts (la puerta de datos)
-                  y originales.ts (el contenido de cada fichero, por su huella); aún no los usa la web
+                  y originales.ts (el contenido de cada fichero, por su huella);
+                  hedge.ts (una puerta por petición: Plataforma.para({ espacio, persona }) → Hedge; en ficheros o, en hedge-postgres.ts, en la base),
+                  turno.ts y turno-postgres.ts (el turno entero de una vez), trabajos.ts, cola-postgres.ts y trabajos-de-hedge.ts (la cola y su trabajador)
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
 apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE) y app/api/mcp;
-                  lib/servidor.ts (pide su estado a faro/plataforma; hoy, en memoria),
+                  lib/servidor.ts (una puerta por petición, de faro/plataforma: en ficheros, o en Postgres con FARO_DATOS=postgres),
                   lib/sesion.ts (cookie firmada con espacio y persona; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
 scripts/          base.ts (pnpm base: la base local), portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
@@ -105,7 +108,8 @@ Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada co
 ## Datos y Supabase
 
 - Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
-- El navegador nunca habla con la base. Hoy el proyecto solo tiene las dos primeras migraciones y sus tablas solo son accesibles con `service_role`. Las cuatro de la plataforma (decisiones 86 y 87) están probadas en local y **sin aplicar en el proyecto**: se aplican con el sí del usuario.
+- El navegador nunca habla con la base. Hoy el proyecto solo tiene las dos primeras migraciones y sus tablas solo son accesibles con `service_role`. Las cinco de la plataforma (decisiones 86, 87 y 88) están probadas en local y **sin aplicar en el proyecto**: se aplican con el sí del usuario.
+- La web sobre la base: `FARO_DATOS=postgres` (con `pnpm trabajos` al lado). Lo que una petición necesita lo da `Hedge` (`faro/plataforma`): nada de estado en el proceso. Un turno se cierra con `cerrarTurno`, de una vez y antes de decir `fin`; lo que haya que hacer después va a la cola (`plataforma.trabajos`), nunca «en segundo plano».
 - Con la plataforma, la web entra con el rol `faro_app`, que no puede saltarse las políticas: en cada transacción entra a un espacio como una persona (`plataforma.entrar`) y la base solo le deja ver lo de ese espacio y lo que esa persona puede ver. Todo dato de cliente lleva `espacio_id`.
 - Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas. Una tabla para un almacén nuevo: `plataforma.crear_cajon` o `crear_diario`, diciendo de quién es cada documento y quién lo lee; al final de esa migración, `select plataforma.politicas_de_una_vez();` (las políticas se calculan una vez por consulta, no por fila); y su caso en `tests/base.test.ts`.
 - Un documento se guarda dos veces: `doc jsonb` (políticas e índices) y `escrito json` (el texto exacto, que es lo que se lee: `jsonb` no conserva el orden de las claves). Lo ponen el cajón, el diario y las funciones `faro_*`.

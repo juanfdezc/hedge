@@ -9,6 +9,9 @@ import { CLASE, eur, fecha, pct, perfil } from './formato';
  * Como el de verdad, no escribe números: los redacta con el formato de la web y `citar` los cambia por sus referencias.
  */
 export const llamarSimulado: Llamar = async (params, alTexto) => {
+  // Para probar varias instancias a la vez: cada llamada al modelo simulado tarda lo que diga FARO_SIMULADO_LENTO (ms).
+  const lento = Number(process.env.FARO_SIMULADO_LENTO ?? 0);
+  if (lento > 0) await new Promise((r) => setTimeout(r, Math.min(lento, 60_000)));
   if ((params.system as { text: string }[] | undefined)?.[0]?.text.startsWith('Eres Hedge, el asistente de una gestora')) return gestora(params.messages, alTexto);
   const ultimo = params.messages.at(-1)!;
   const resultados = resultadosDe(ultimo);

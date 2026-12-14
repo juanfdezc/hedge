@@ -32,7 +32,7 @@ export default async function PaginaActa({ params }: { params: Promise<{ id: str
   const s = await leerSesion();
   if (!s) redirect('/entrar');
   const d = await datos();
-  const acta = await d.actas.una(id);
+  const acta = (await d.actas?.una(id)) ?? null;
   const esCliente = s.rol === 'cliente' && acta?.cliente === s.usuario;
   const esGestora = s.rol === 'gestor' && acta?.gestor === s.usuario && dir.clientesDe(s.usuario).includes(acta.cliente);
   // El acta de otro responde igual que una que no existe.
@@ -44,7 +44,7 @@ export default async function PaginaActa({ params }: { params: Promise<{ id: str
       </main>
     );
   }
-  if (esCliente) await d.actas.marcarVista(s.usuario, id);
+  if (esCliente) await d.actas?.marcarVista(s.usuario, id);
   const reg = new Registro(`acta.${acta.id}`);
   const vista = await verActa(d, acta, new Date().toISOString().slice(0, 10), reg);
   const ficha = (await d.cliente(acta.cliente))!;

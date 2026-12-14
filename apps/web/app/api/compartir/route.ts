@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       gestor: s.usuario, clientes: dir.clientesDe(s.usuario), recibo: r, pregunta, nombre, controles: controlesDe,
       nota: typeof cuerpo?.nota === 'string' ? cuerpo.nota : undefined,
     });
-    await registroCumplimiento().apuntarCompartida({ quien: s.usuario, cliente: hecho.cliente, hilo: hecho.hilo, recibo: r.id, pregunta, nota: hecho.nota });
+    await (await registroCumplimiento()).apuntarCompartida({ quien: s.usuario, cliente: hecho.cliente, hilo: hecho.hilo, recibo: r.id, pregunta, nota: hecho.nota });
     return Response.json({ cliente: hecho.cliente, nombre: nombre(hecho.cliente), hilo: hecho.hilo });
   } catch (e) {
     if (!(e instanceof ErrorHerramienta)) throw e;

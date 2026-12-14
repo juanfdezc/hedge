@@ -250,6 +250,12 @@ describe.skipIf(!hay)('la ingesta sobre Postgres: lo que llega se guarda igual q
     expect(dos[0]!.movimientos).toBe(77);
     expect(dos[1]!.movimientos).toBeGreaterThan(77);
     expect((await pg(null).movimientos('ana-p'))!.fichero).toBe('banco-atlantico-siguiente.csv');
+    // De una petición a otra, la misma lista mientras el extracto sea el mismo (el motor la pasa una vez); con el
+    // extracto nuevo, otra. Y la caché no deja leer lo que la base no deja: otro cliente no ve la cartera de Ana.
+    const una = (await pg(null).movimientos('ana-p'))!.movimientos;
+    expect((await pg(null).movimientos('ana-p'))!.movimientos).toBe(una);
+    expect(una.length).toBe(dos[1]!.movimientos);
+    expect(await pg('lucia-m').movimientos('ana-p')).toBeNull();
     // Los dos originales siguen ahí, cada uno por su nombre.
     expect(sha((await pg(null).documento('banco-atlantico.csv'))!.bytes)).toBe(sha(csv));
     expect(sha((await pg(null).documento('banco-atlantico-siguiente.csv'))!.bytes)).toBe(sha(siguiente));

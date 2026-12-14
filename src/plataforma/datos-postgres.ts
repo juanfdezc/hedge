@@ -94,6 +94,28 @@ function tipoGuardado(bytes: Uint8Array): TipoGuardado {
 
 interface FicheroConocido { sha256: string; bytes: number; tipo: TipoGuardado; ruta: string | null }
 
+/**
+ * Los movimientos de cada extracto, de una petición a otra (decisión 88). Un extracto no cambia nunca: uno nuevo es otra
+ * fila con otro id. Así la lista es la misma de una petición a la siguiente y el motor la pasa una vez por extracto (su
+ * caché va por la lista, `cargarCartera`). Solo se usa después de que la base diga, como la persona que pregunta, cuál es
+ * el extracto vigente que puede ver: la caché no deja ver nada que la base no deje.
+ */
+const MOVIMIENTOS = new Map<string, Movimiento[]>();
+const MAX_EXTRACTOS = 2000;
+function movimientosGuardados(extracto: string): Movimiento[] | undefined {
+  const m = MOVIMIENTOS.get(extracto);
+  if (m) {
+    // El último usado va al final: se olvida antes el que lleva más tiempo sin usarse.
+    MOVIMIENTOS.delete(extracto);
+    MOVIMIENTOS.set(extracto, m);
+  }
+  return m;
+}
+function guardarMovimientos(extracto: string, m: Movimiento[]): void {
+  MOVIMIENTOS.set(extracto, m);
+  while (MOVIMIENTOS.size > MAX_EXTRACTOS) MOVIMIENTOS.delete(MOVIMIENTOS.keys().next().value!);
+}
+
 export class DatosPostgres implements PuertaIngesta {
   private readonly e: Entrada;
   private readonly espacio: string;
@@ -168,11 +190,15 @@ export class DatosPostgres implements PuertaIngesta {
            from silver.extractos x join sec.carteras k on k.id = x.cartera_id
           where x.espacio_id = ${SUYO} and k.clave = $1 and k.retirada_en is null and x.vigente`, [cartera]);
       if (!x) return null;
+      const ya = movimientosGuardados(x.id);
+      if (ya) return { fichero: x.fichero, movimientos: ya };
       const movimientos = await t.unsafe<Movimiento[]>(
         `select fila, to_char(fecha, 'YYYY-MM-DD') as fecha, tipo, isin, producto, participaciones::text as participaciones, precio::text as precio,
                 importe::text as importe, comision::text as comision, retencion::text as retencion
            from silver.movimientos where extracto_id = $1 order by fila`, [x.id]);
-      return { fichero: x.fichero, movimientos: movimientos.map((m) => ({ ...m })) };
+      const lista = movimientos.map((m) => ({ ...m }));
+      guardarMovimientos(x.id, lista);
+      return { fichero: x.fichero, movimientos: lista };
     }));
   }
 

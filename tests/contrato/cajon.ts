@@ -80,6 +80,25 @@ export function contratoCajon(crear: () => Promise<Cajon<Doc>> | Cajon<Doc>, rea
     await expect(c.todos({ de: 7 as unknown as string })).rejects.toThrow(/se busca por un texto/);
   });
 
+  it('todos({ campo: [textos] }) da los que tienen uno de ellos; y { ultimos } solo los últimos creados, en su orden', async () => {
+    const c = await crear();
+    for (const [id, de] of [['1', 'ana'], ['2', 'blas'], ['3', 'ana'], ['4', 'carla'], ['5', 'blas']] as const) await c.cambiar(id, () => ({ id, veces: 0, de }));
+    await c.cambiar('6', () => ({ id: '6', veces: 0 }));
+    expect((await c.todos({ de: ['ana', 'carla'] })).map((d) => d.id)).toEqual(['1', '3', '4']);
+    expect(await c.todos({ de: [] })).toEqual([]);
+    expect((await c.todos({ de: ['blas'], id: ['5', '1'] })).map((d) => d.id)).toEqual(['5']);
+    // Un número que se escribe igual no es el texto.
+    expect(await c.todos({ veces: ['0'] })).toEqual([]);
+    expect((await c.todos(undefined, { ultimos: 2 })).map((d) => d.id)).toEqual(['5', '6']);
+    expect((await c.todos({ de: ['ana', 'blas'] }, { ultimos: 3 })).map((d) => d.id)).toEqual(['2', '3', '5']);
+    expect((await c.todos({ de: 'ana' }, { ultimos: 10 })).map((d) => d.id)).toEqual(['1', '3']);
+    // Cambiar uno no lo hace «último»: cuenta cuándo se creó.
+    await c.cambiar('1', (d) => ({ ...d!, veces: 9 }));
+    expect((await c.todos(undefined, { ultimos: 1 })).map((d) => d.id)).toEqual(['6']);
+    await expect(c.todos(undefined, { ultimos: 0 })).rejects.toThrow(/entero/);
+    await expect(c.todos({ de: ['ana', 7 as unknown as string] })).rejects.toThrow(/se busca por un texto/);
+  });
+
   it('lo que se lee es una copia: cambiarla no cambia lo guardado', async () => {
     const c = await crear();
     const guardado = await c.cambiar('a', () => ({ id: 'a', veces: 1, notas: ['uno'] }));

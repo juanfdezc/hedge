@@ -1,6 +1,6 @@
 import { type Llamar, MODELO, nuevaConversacion, type Respuesta, responder, responderCliente, responderPlantilla, responderPlantillaGestor } from 'faro/agente';
 import { directorio } from './sesion';
-import { controlesDe, datos, registroCumplimiento } from './servidor';
+import { hedgeDe, registroCumplimiento } from './servidor';
 
 /**
  * Ejemplos para la demo de cumplimiento (decisión 75). Con Claude simulado y un registro que aún no los tiene, Hedge contesta de verdad
@@ -32,17 +32,20 @@ const g = globalThis as typeof globalThis & { __faroSiembra?: Promise<void> };
 export async function sembrarCumplimiento(): Promise<void> {
   if (process.env.FARO_CLAUDE !== 'simulado') return;
   // La promesa se guarda antes de mirar el registro: dos páginas a la vez no siembran dos veces.
-  return (g.__faroSiembra ??= registroCumplimiento().conEjemplos().then((ya) => (ya ? undefined : sembrar())).catch((e) => {
+  return (g.__faroSiembra ??= (async () => {
+    if (!(await (await registroCumplimiento()).conEjemplos())) await sembrar();
+  })().catch((e) => {
     console.error('[cumplimiento] no se han podido preparar los ejemplos:', e);
   }));
 }
 
 async function sembrar() {
-  const d = await datos();
-  const reg = registroCumplimiento();
+  const reg = await registroCumplimiento();
   const hoy = new Date().toISOString().slice(0, 10);
-  const interruptores = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s'] as const).map(async (a) => [a as string, await controlesDe(a)] as const)));
-  const cliente = (alias: string) => ({ datos: d, cliente: alias, controles: interruptores.get(alias) ?? {}, hoy });
+  // Cada uno contesta como quien es: con sus datos y sus interruptores (en Postgres, entrando como él).
+  const de = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s', 'marta-r'] as const).map(async (a) => [a as string, await hedgeDe(a)] as const)));
+  const interruptores = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s'] as const).map(async (a) => [a as string, await de.get(a)!.controles.de(a)] as const)));
+  const cliente = (alias: string) => ({ datos: de.get(alias)!.datos, cliente: alias, controles: interruptores.get(alias) ?? {}, hoy });
   const apuntar = (quien: { cliente: string } | { gestor: string }, pregunta: string, respuesta: Respuesta) => reg.apuntarRespuesta({ quien, pregunta, respuesta, ejemplo: true });
   const inventa = 'Tu cartera vale 31.000 € y ya he vendido el fondo de deuda para ajustarla.';
 
@@ -70,5 +73,5 @@ async function sembrar() {
   // El auditor bloquea: el modelo se inventa una cifra y dice que ha vendido, tres veces seguidas.
   await apuntar({ cliente: 'lucia-m' }, '¿Cuánto vale mi cartera?', await responder(nuevaConversacion(), '¿Cuánto vale mi cartera?', { ...cliente('lucia-m'), llamar: guion({ texto: inventa }) }));
   // La gestora también queda apuntada.
-  await apuntar({ gestor: 'marta-r' }, '¿Quién me necesita hoy?', await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos: d, gestor: 'marta-r', clientes: (await directorio()).clientesDe('marta-r'), hoy }));
+  await apuntar({ gestor: 'marta-r' }, '¿Quién me necesita hoy?', await responderPlantillaGestor(nuevaConversacion(), 'atencion', { datos: de.get('marta-r')!.datos, gestor: 'marta-r', clientes: (await directorio()).clientesDe('marta-r'), hoy }));
 }

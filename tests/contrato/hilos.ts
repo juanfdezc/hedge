@@ -88,6 +88,11 @@ export function contratoHilos(crear: () => PuertaHilos | Promise<PuertaHilos>) {
     expect((await p.hilos()).map((h) => h.id)).toEqual([a.id, b.id]);
     expect((await p.hilos({ cliente: 'pablo-r' })).map((h) => h.id)).toEqual([b.id]);
     expect(await p.hilos({ cliente: 'nadie' })).toEqual([]);
+    // Por estado, y solo los últimos abiertos: la consola no trae miles de hilos para quedarse con los que esperan.
+    expect((await p.hilos({ estado: ['nuevo', 'visto'] })).map((h) => h.id)).toEqual([b.id]);
+    expect((await p.hilos({ estado: ['respondido'], cliente: 'lucia-m' })).map((h) => h.id)).toEqual([a.id]);
+    expect(await p.hilos({ estado: ['confirmado'] })).toEqual([]);
+    expect((await p.hilos({ ultimos: 1 })).map((h) => h.id)).toEqual([b.id]);
   });
 
   it('al cliente le llegan los mensajes de su gestor y de Hedge, una vez; marcar los de otro no hace nada', async () => {

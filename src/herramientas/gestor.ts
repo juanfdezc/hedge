@@ -28,8 +28,9 @@ import { simularOperacion } from './simulacion';
 import { planAlModelo } from './plan';
 import { AVISO_TEMA, ENTRADA_TEMA, exposicion, temasPedidos, vistaDelBanco } from './temas';
 import {
-  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio, type Clase, soloDeLaEntidad,
+  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type Historial, type ResultadoHerramienta, type Servicio, type Clase, soloDeLaEntidad,
 } from './tipos';
+import { conversacionesAnterioresGestora } from './historial';
 
 /**
  * El Faro de la gestora: las mismas reglas (cifras del motor, con su fuente; nunca ejecuta ni envía nada), sobre todos sus clientes.
@@ -45,6 +46,8 @@ export interface ContextoGestor {
   hoy?: string;
   /** Comprueba que un texto solo cita cifras con origen (el auditor del bucle): devuelve las que no lo tienen. */
   comprobar?: (texto: string) => string[];
+  /** Sus conversaciones anteriores con Hedge (solo en la web; decisión 88). */
+  historial?: Historial;
 }
 
 interface HerramientaGestor<E extends z.ZodObject = z.ZodObject> {
@@ -935,10 +938,15 @@ const FONDOS = [analizarFondo, estiloFondo, buscarEnFondo, fondoFrenteIndice, so
   },
 }));
 
-export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA, ...DESPUES, cerrarReunion];
+export const HERRAMIENTAS_GESTOR: HerramientaGestor[] = [misClientes, mensajesClientes, borradorRespuesta, quienTiene, oportunidadesFiscales, ...envueltas, buscarInformesGestora, aQuienLlamar, prepararReunion, planAlModeloGestora, clientesParaProducto, ...CATALOGO, costesDeCliente, misCitas, informeDelBancoCliente, escenariosCliente, vigiaSenales, rentaCliente, cierreCliente, memoriaCliente, misCompromisos, apuntarNota, miSemana, ...FONDOS, ...DE_FUERA, ...DESPUES, cerrarReunion,
+  // Decisión 88: solo donde se guardan las conversaciones (la web).
+  herramienta(conversacionesAnterioresGestora)];
 
-export function catalogoGestor() {
-  return HERRAMIENTAS_GESTOR.map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));
+const SOLO_CON_HISTORIAL = new Set([conversacionesAnterioresGestora.nombre]);
+
+/** `historial`: si hay conversaciones guardadas (la web); por MCP, no. */
+export function catalogoGestor(op: { historial?: boolean } = {}) {
+  return HERRAMIENTAS_GESTOR.filter((h) => op.historial || !SOLO_CON_HISTORIAL.has(h.nombre)).map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada, { target: 'draft-2020-12' }) as Record<string, unknown> }));
 }
 
 /** La puerta de la gestora. Como la del cliente, nunca lanza: devuelve ok = false con un mensaje que el modelo puede explicar. */
@@ -946,6 +954,7 @@ export async function ejecutarHerramientaGestor(nombre: string, entrada: unknown
   const fallo = (motivo: Extract<ResultadoHerramienta, { ok: false }>['motivo'], mensaje: string): ResultadoHerramienta => ({ ok: false, herramienta: nombre, motivo, mensaje });
   const h = HERRAMIENTAS_GESTOR.find((x) => x.nombre === nombre);
   if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
+  if (SOLO_CON_HISTORIAL.has(nombre) && !ctx.historial) return fallo('no_permitida', 'Aquí no se guardan las conversaciones: no hay nada anterior que mirar.');
   const e = h.entrada.safeParse(limpiarTextos(entrada ?? {}));
   if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   try {

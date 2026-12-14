@@ -6,7 +6,7 @@ import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
 import { type FraseAprendida, type PlantillaEscrita, preguntaFija, probarEscrita } from 'faro/agente';
 import { fecha } from '@/lib/formato';
-import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ, topes } from '@/lib/servidor';
+import { RAIZ, carpeta, datos, enPostgres, frasesAprendidas, plantillasEscritas, topes } from '@/lib/servidor';
 import { type EmpresaAprendida, glosarioDe, resumirDudas } from 'faro/herramientas';
 import { decidirEmpresa, decidirEscrita, decidirFrase } from './acciones';
 import { directorio, leerSesion } from '@/lib/sesion';
@@ -237,8 +237,9 @@ export default async function Fuentes() {
   if (!s || s.rol !== 'gestor') redirect('/entrar');
   const u = dir.usuario(s.usuario)!;
   await datos();
-  const f = fuentes();
-  const ficheros = f.ficheros();
+  // Lo que se sabe de la carpeta: en ficheros, lo que la web ha leído; en Postgres, lo que guardó el trabajador.
+  const f = (await carpeta()) ?? { ficheros: [], errorFichas: null, ultimaSincronizacion: null };
+  const ficheros = f.ficheros;
 
   return (
     <div className="pagina">
@@ -256,7 +257,7 @@ export default async function Fuentes() {
               cartera se pone al día sola y se confirma lo que hubiera pedido.
             </p>
             <p style={{ marginTop: 8, fontSize: 13, color: 'var(--gris)' }}>
-              Última revisión a las {f.ultimaSincronizacion ? new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { timeStyle: 'short' }) : '—'}. Se revisa sola cada pocos segundos.
+              Última revisión a las {f.ultimaSincronizacion ? new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { timeStyle: 'short' }) : '—'}. {enPostgres() ? 'La revisa el trabajador de Hedge (pnpm trabajos), no la web.' : 'Se revisa sola cada pocos segundos.'}
             </p>
           </div>
         </section>
@@ -269,7 +270,7 @@ export default async function Fuentes() {
         <div id="conformidad" className="ancla"><Conformidad /></div>
         <div id="gasto" className="ancla"><Gasto /></div>
 
-        <Aprendidas frases={await frasesAprendidas().todas()} />
+        <Aprendidas frases={await (await frasesAprendidas()).todas()} />
 
         <Escritas gestor={s.usuario} />
 
@@ -369,7 +370,7 @@ const TRAS: Record<string, string> = { modelo: 'Respuestas del modelo', apertura
 async function LoQueViene() {
   const d = await datos();
   const cal = await d.calendario();
-  const bc = await d.bancosCentrales();
+  const bc = (await d.bancosCentrales?.()) ?? null;
   if (!cal) return null;
   const hoy = new Date().toISOString().slice(0, 10);
   const repasadas = cal.eventos.filter((e) => e.paraCliente).length;
@@ -425,7 +426,7 @@ const RECURSO: Record<string, [string, string]> = {
  * respuestas fijas) no aparece: no se cuenta.
  */
 async function Gasto() {
-  const c = await topes().hoy();
+  const c = await (await topes()).hoy();
   const dolares = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
   const parte = (hoy: number, tope: number | null) => (tope === null || tope <= 0 ? (hoy > 0 ? 100 : 0) : Math.min(100, Math.round((hoy / tope) * 100)));
   const lleno = c.usdTope !== null && c.usd >= c.usdTope;
@@ -606,7 +607,7 @@ function Molde({ texto }: { texto: string }) {
  */
 async function Escritas({ gestor }: { gestor: string }) {
   const dir = await directorio();
-  const todas = await plantillasEscritas().paraRevisar();
+  const todas = await (await plantillasEscritas()).paraRevisar();
   const d = await datos();
   const hoy = new Date().toISOString().slice(0, 10);
   const pruebas = await Promise.all(todas.map((e) => probarEscrita(e, { datos: d, hoy, gestor, clientes: dir.clientesDe(gestor) })));
@@ -674,8 +675,8 @@ function DecidirEmpresa({ e, estado, texto, oscuro }: { e: EmpresaAprendida; est
  */
 async function Empresas() {
   const d = await datos();
-  const tabla = (await d.empresas())?.empresas ?? [];
-  const todas = await d.empresasAprendidas().todas();
+  const tabla = (await d.empresas?.())?.empresas ?? [];
+  const todas = (await d.empresasAprendidas?.().todas()) ?? [];
   const nombreDe = (e: EmpresaAprendida) => (e.empresa ? tabla.find((x) => x.id === e.empresa)?.nombre ?? e.empresa : `${e.nueva?.nombre} (${e.nueva?.ticker}, ${e.nueva?.mercado})`);
   const propuestas = todas.filter((e) => e.estado === 'propuesta');
   const valen = todas.filter((e) => e.estado === 'verificada' || e.estado === 'aprobada');

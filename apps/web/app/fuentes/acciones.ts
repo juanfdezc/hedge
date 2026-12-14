@@ -62,7 +62,7 @@ export async function decidirFrase(formulario: FormData): Promise<void> {
   const frase = formulario.get('frase');
   const estado = formulario.get('estado');
   if ((para !== 'cliente' && para !== 'gestora') || typeof frase !== 'string' || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
-  await frasesAprendidas().decidir(para, frase, estado);
+  await (await frasesAprendidas()).decidir(para, frase, estado);
   revalidatePath('/fuentes');
 }
 
@@ -76,7 +76,7 @@ export async function decidirEscrita(formulario: FormData): Promise<void> {
   const id = formulario.get('id');
   const estado = formulario.get('estado');
   if (typeof id !== 'string' || !/^escrita:[0-9a-f]{12}$/.test(id) || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
-  await plantillasEscritas().decidir(id, estado);
+  await (await plantillasEscritas()).decidir(id, estado);
   revalidatePath('/fuentes');
 }
 
@@ -90,6 +90,6 @@ export async function decidirEmpresa(formulario: FormData): Promise<void> {
   const clave = formulario.get('clave');
   const estado = formulario.get('estado');
   if (typeof clave !== 'string' || clave.length > 200 || (estado !== 'aprobada' && estado !== 'descartada')) throw new Error('Petición no válida.');
-  await (await datos()).empresasAprendidas().decidir(clave, estado);
+  await (await datos()).empresasAprendidas?.().decidir(clave, estado);
   revalidatePath('/fuentes');
 }

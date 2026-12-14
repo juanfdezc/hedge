@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.length > MAX_BYTES_VOZ) return Response.json({ error: 'Es demasiado largo: como mucho un minuto.' }, { status: 413 });
   // Cada transcripción cuesta: tiene su tope por visita y por día (faro/plataforma). Se pide cuando el audio ya es válido.
-  const sitio = await topes().pedir('voz', s.id);
+  const sitio = await (await topes()).pedir('voz', s.id);
   if (!sitio.ok) return Response.json({ error: mensajeTope(sitio) }, { status: 429 });
   if (!vocab) {
     const d = await datos();

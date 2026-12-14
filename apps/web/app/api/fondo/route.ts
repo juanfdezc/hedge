@@ -1,5 +1,5 @@
 import { type DocumentoFondo, leerDocumentoFondo, leerPropuesta, MAX_BYTES_FONDO, nombresParaReconocer, type ProponerEmpresas, proponerEmpresasConClaude, reconocerConAyuda } from 'faro/ingesta';
-import { type DatosLocales, openFigi, ReconocedorEmpresas } from 'faro/herramientas';
+import { type Datos, openFigi, ReconocedorEmpresas } from 'faro/herramientas';
 import { COSTE_ESTIMADO, mensajeTope } from 'faro/plataforma';
 import { datos, topes } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   if (!(f instanceof File)) return Response.json({ error: 'No ha llegado ningún fichero.' }, { status: 400 });
   if (f.size > MAX_BYTES_FONDO) return Response.json({ error: 'Ocupa demasiado: como mucho 15 MB.' }, { status: 413 });
   // Leer un PDF cuesta CPU: las subidas tienen su tope por visita y por día (faro/plataforma).
-  const sitio = await topes().pedir('subida', s.id);
+  const sitio = await (await topes()).pedir('subida', s.id);
   if (!sitio.ok) return Response.json({ error: mensajeTope(sitio) }, { status: 429 });
   const bytes = new Uint8Array(await f.arrayBuffer());
   const nombre = f.name.replace(/[^\p{L}\p{N} ._()-]+/gu, '').slice(0, 120) || 'ficha.pdf';
@@ -51,15 +51,16 @@ export async function POST(req: Request) {
  * apaga) y, si la entidad lo enciende (FARO_EMPRESAS_MODELO=si), un modelo pequeño que propone y el código comprueba. Se guarda para que las herramientas lo lean
  * sin red ni modelo. Si algo falla, la ficha ya está guardada: se queda sin reconocer.
  */
-async function reconocerEmpresas(d: DatosLocales, doc: DocumentoFondo, cliente: string | null, quien: string): Promise<void> {
+async function reconocerEmpresas(d: Datos, doc: DocumentoFondo, cliente: string | null, quien: string): Promise<void> {
+  if (!d.empresasAprendidas || !d.empresas) return;
   const tabla = (await d.empresas())?.empresas ?? [];
   const aprendidas = d.empresasAprendidas();
   // El modelo, solo si la entidad lo enciende: lo normal es que el ISIN, la tabla y OpenFIGI basten. Si hace falta, pide
   // sitio en su tope en ese momento (cuenta como un fichero que un modelo ayuda a leer); sin sitio, no propone nada.
   const encendido = process.env.FARO_EMPRESAS_MODELO === 'si' && process.env.FARO_CLAUDE !== 'simulado' && tabla.length > 0;
   const proponer: ProponerEmpresas = async (nombres, conocidas) => {
-    if (!(await topes().pedir('mapeo', quien)).ok) return { propuestas: [], modelo: 'sin-sitio' };
-    await topes().gastar(COSTE_ESTIMADO.mapeo ?? 0);
+    if (!(await (await topes()).pedir('mapeo', quien)).ok) return { propuestas: [], modelo: 'sin-sitio' };
+    await (await topes()).gastar(COSTE_ESTIMADO.mapeo ?? 0);
     return proponerEmpresasConClaude()(nombres, conocidas);
   };
   try {

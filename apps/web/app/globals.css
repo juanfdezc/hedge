@@ -1271,3 +1271,19 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .proxima-cita small { color: var(--gris); font-size: 13px; }
 .proxima-cita .botones-cita { display: flex; flex-wrap: wrap; gap: 8px; }
 .gestora .proxima-cita .boton { flex: 1 1 0; min-width: 140px; }
+
+/* Tus conversaciones (decisión 88): la lista sale bajo la cabeza del chat. */
+.lista-conversaciones { margin: 0 16px; padding: 14px 16px 10px; border-radius: 22px; background: #fff; box-shadow: var(--sombra-alta, 0 0 0 1px var(--linea), 0 20px 40px rgba(14, 16, 32, 0.14)); max-height: min(60vh, 460px); overflow-y: auto; position: relative; z-index: 5; flex: none; }
+.lista-conversaciones .cabeza-lista { display: flex; align-items: center; gap: 10px; }
+.lista-conversaciones .cerrar { margin-left: auto; width: 34px; height: 34px; border-radius: 17px; border: 0; background: var(--suave); color: var(--tinta); cursor: pointer; font-size: 18px; }
+.lista-conversaciones .nota-lista { margin: 6px 0 10px; font-size: 13px; color: var(--gris); line-height: 1.45; }
+.lista-conversaciones ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lista-conversaciones li { display: flex; align-items: center; gap: 6px; border-radius: 14px; }
+.lista-conversaciones li[data-actual] { background: var(--suave); }
+.abrir-conversacion { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; border: 0; background: none; border-radius: 14px; cursor: pointer; color: var(--tinta); font: inherit; }
+.abrir-conversacion:not(:disabled):hover { background: var(--suave); }
+.abrir-conversacion:disabled { cursor: default; }
+.titulo-conversacion { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abrir-conversacion small { font-size: 12.5px; color: var(--gris); }
+.borrar-conversacion { flex: none; width: 34px; height: 34px; border-radius: 17px; border: 0; background: none; color: var(--gris); cursor: pointer; display: grid; place-items: center; }
+.borrar-conversacion:not(:disabled):hover { background: #FDECEE; color: var(--rojo); }

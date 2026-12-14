@@ -9,7 +9,8 @@ import { dirname } from 'node:path';
  * El contrato (tests/contrato/cajon.ts) vale para cualquier implementación:
  * - lo que se lee es una copia: cambiarla no cambia lo guardado;
  * - `todos()` los da en el orden en que se crearon; `todos({ cliente: 'lucia-m' })`, solo los que tienen ese campo con ese
- *   texto (así no se trae un cajón entero para quedarse con lo de una persona);
+ *   texto (así no se trae un cajón entero para quedarse con lo de una persona); `todos({ estado: ['nuevo', 'visto'] })`, los
+ *   que tienen uno de esos textos; y `todos(donde, { ultimos: 50 })`, solo los 50 creados más tarde (en su orden);
  * - `cambiar` lee, cambia y guarda de una vez: nadie más escribe esa clave entre medias;
  * - `crear` da la clave siguiente (`hilo-1`, `hilo-2`…) y guarda de una vez: dos a la vez no reciben la misma.
  *
@@ -18,8 +19,11 @@ import { dirname } from 'node:path';
  */
 export interface Cajon<T> {
   leer(clave: string): Promise<T | null>;
-  /** Todos, en el orden en que se crearon. Con `donde`, solo los que tienen cada uno de esos campos (de primer nivel) con ese texto. */
-  todos(donde?: Donde): Promise<T[]>;
+  /**
+   * Todos, en el orden en que se crearon. Con `donde`, solo los que tienen cada uno de esos campos (de primer nivel) con ese
+   * texto (o con uno de los de su lista). Con `ultimos`, solo esos últimos creados.
+   */
+  todos(donde?: Donde, op?: OpcionesTodos): Promise<T[]>;
   /**
    * `f` recibe el documento (null si no existe) y devuelve el nuevo, o null para quitarlo. Devuelve lo que queda guardado.
    * `f` tiene que ser pura y rápida: con Postgres corre dentro de una transacción y se puede repetir.
@@ -33,18 +37,39 @@ export interface Cajon<T> {
   crear(prefijo: string, f: (clave: string) => T): Promise<T>;
 }
 
-/** Qué documentos se piden: campo de primer nivel → el texto que tiene que valer. Varios campos: todos a la vez. */
-export type Donde = Readonly<Record<string, string>>;
+/**
+ * Qué documentos se piden: campo de primer nivel → el texto que tiene que valer, o la lista de los que valen. Varios
+ * campos: todos a la vez. Una lista vacía no deja pasar ninguno.
+ */
+export type Donde = Readonly<Record<string, string | readonly string[]>>;
+
+/** Cuántos: `ultimos`, los creados más tarde (un número entero de 1 en adelante). */
+export interface OpcionesTodos {
+  ultimos?: number;
+}
+
+/** El `ultimos` de unas opciones, comprobado; sin él, null. */
+export function ultimosDe(op: OpcionesTodos | undefined): number | null {
+  if (op?.ultimos === undefined) return null;
+  if (!Number.isInteger(op.ultimos) || op.ultimos < 1) throw new Error('«ultimos» tiene que ser un número entero de 1 en adelante.');
+  return op.ultimos;
+}
+
+/** ¿Vale este valor para lo que pide un campo de `Donde`? */
+export function valeEn(valor: unknown, pide: string | readonly string[]): boolean {
+  return typeof valor === 'string' && (typeof pide === 'string' ? valor === pide : pide.includes(valor));
+}
 
 /** Un campo de `Donde` bien escrito (va dentro de una consulta: no puede ser cualquier cosa). */
 export const CAMPO_DONDE = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/;
 
-/** Los pares de un `Donde`, comprobados: el nombre del campo y un texto. */
-export function paresDe(donde: Donde | undefined): [string, string][] {
+/** Los pares de un `Donde`, comprobados: el nombre del campo y un texto (o una lista de textos). */
+export function paresDe(donde: Donde | undefined): [string, string | readonly string[]][] {
   const pares = Object.entries(donde ?? {});
   for (const [campo, vale] of pares) {
     if (!CAMPO_DONDE.test(campo)) throw new Error(`«${campo}» no vale como campo para buscar en un cajón.`);
-    if (typeof vale !== 'string') throw new Error(`En un cajón se busca por un texto: «${campo}» no lo es.`);
+    const textos = Array.isArray(vale) ? vale : [vale];
+    if (!textos.every((x) => typeof x === 'string')) throw new Error(`En un cajón se busca por un texto: «${campo}» no lo es.`);
   }
   return pares;
 }
@@ -143,10 +168,12 @@ function cajonCon<T>(mapa: Map<string, T> | (() => Map<string, T>), guardar: (m:
       const d = m().get(clave);
       return d === undefined ? null : copia(d);
     },
-    async todos(donde) {
+    async todos(donde, op) {
       const pares = paresDe(donde);
+      const ultimos = ultimosDe(op);
       const docs = [...m().values()];
-      return (pares.length ? docs.filter((d) => pares.every(([campo, vale]) => (d as Record<string, unknown> | null)?.[campo] === vale)) : docs).map(copia);
+      const quedan = pares.length ? docs.filter((d) => pares.every(([campo, vale]) => valeEn((d as Record<string, unknown> | null)?.[campo], vale))) : docs;
+      return (ultimos === null ? quedan : quedan.slice(-ultimos)).map(copia);
     },
     // Sin ningún `await` entre leer y escribir: dentro de un proceso, nadie se cuela.
     async cambiar(clave, f) {

@@ -22,6 +22,7 @@ import { antesDeFirmar } from './firmar';
 import { actaReunion } from './acta';
 import { todasMisEntidades } from './entidades';
 import { apuntarVigia, quitarVigia, vigias } from './vigias';
+import { conversacionesAnteriores } from './historial';
 import {
   type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio, soloDeLaEntidad, variasEntidades,
 } from './tipos';
@@ -34,6 +35,8 @@ export const HERRAMIENTAS: HerramientaAlguna[] = [
   fondoFrenteIndice, solapamientoFondos, rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo,
   // Decisión 71 en adelante.
   semaforoRecompra, antesDeFirmar, vigias, apuntarVigia, quitarVigia, actaReunion, todasMisEntidades,
+  // Decisión 88: solo donde se guardan las conversaciones (la web).
+  conversacionesAnteriores,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };
@@ -60,10 +63,13 @@ const POR_QUE: Record<string, Partial<Record<Servicio, string>>> = {
 /** Un cliente que invierte por su cuenta no tiene gestor ni visión de la casa: qué le contesta Faro y qué sí puede hacer. */
 const POR_SU_CUENTA = 'Este cliente usa Hedge por su cuenta, sin gestor ni asesoramiento: no hay nadie a quien pasarle la pregunta ni una visión de la casa que contarle. Lo que sí puede hacer Hedge: enseñarle sus posiciones, su rentabilidad y sus impuestos, calcular lo que costaría una operación que él plantee (simular_operacion) y explicarle cómo le afecta un tema de mercado (como_me_afecta). Las decisiones son suyas.';
 
-/** Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción. */
-export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}) {
+/**
+ * Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción.
+ * `historial`: si hay conversaciones guardadas (la web); por MCP, no.
+ */
+export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}, op: { historial?: boolean } = {}) {
   if (controles.pausado) return [];
-  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)) && !(h.soloConInforme && !ficha.carteras.some((k) => k.conInforme)) && !(h.soloConMovimientos && !ficha.carteras.some((k) => k.conMovimientos)) && !(h.soloVariasEntidades && !variasEntidades(ficha)))
+  return HERRAMIENTAS.filter((h) => !(h.soloConHistorial && !op.historial) && !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)) && !(h.soloConInforme && !ficha.carteras.some((k) => k.conInforme)) && !(h.soloConMovimientos && !ficha.carteras.some((k) => k.conMovimientos)) && !(h.soloVariasEntidades && !variasEntidades(ficha)))
     .map((h) => {
       const si = ficha.carteras.filter((k) => h.servicios.includes(k.servicio));
       if (!si.length) return null;
@@ -97,6 +103,7 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, ctx:
   if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
   if (ctx.controles?.pausado) return fallo('no_permitida', 'El gestor ha pausado Hedge para este cliente. Puede seguir hablando con su gestor.');
   if (h.control && ctx.controles?.[h.control] === false) return fallo('no_permitida', 'El gestor ha desactivado esta función de Hedge para este cliente.');
+  if (h.soloConHistorial && !ctx.historial) return fallo('no_permitida', 'Aquí no se guardan las conversaciones: no hay nada anterior que mirar.');
   // El texto que llega de fuera (el modelo, un asistente por MCP), sin lo que la base no guarda.
   const e = h.entrada.safeParse(limpiarTextos(entrada ?? {}));
   if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));

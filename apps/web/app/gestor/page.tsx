@@ -13,7 +13,7 @@ import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
 import { datosEntidad } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
-import { controlesPropios, datos, fuentes, lunesDe, novedades, pausaGeneral } from '@/lib/servidor';
+import { carpeta, controlesPropios, datos, lunesDe, novedades, pausaGeneral } from '@/lib/servidor';
 import { directorio, leerSesion } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
@@ -39,6 +39,9 @@ async function Interruptor({ cliente, control, activo, titulo, detalle, deshabil
   );
 }
 
+/** Cuántos hilos ya contestados enseña la consola, de los últimos abiertos. */
+const HILOS_RECIENTES = 80;
+
 export default async function Gestor() {
   const dir = await directorio();
   const s = await leerSesion();
@@ -58,7 +61,7 @@ export default async function Gestor() {
     const prometido = ficha ? (await compromisosDelCliente({ datos: d, cliente: alias, ficha: soloDeLaEntidad(ficha) })).compromisos as Obj[] : [];
     const memoria: MemoriaCliente = {
       // Las actas de sus reuniones (decisión 76): la misma hoja que ve él.
-      actas: (await d.actas.de(alias)).filter((a) => a.gestor === s.usuario).slice(0, 4).map((a) => ({ id: a.id, fecha: a.fecha, vista: !!a.vista, acuerdos: a.acuerdos.length })),
+      actas: ((await d.actas?.de(alias)) ?? []).filter((a) => a.gestor === s.usuario).slice(0, 4).map((a) => ({ id: a.id, fecha: a.fecha, vista: !!a.vista, acuerdos: a.acuerdos.length })),
       compromisos: prometido.filter((c) => c.gestora === s.usuario),
       notas: d.memoria ? await d.memoria.notas(alias, s.usuario) : [],
       // Lo que le ha costado entender en el chat (decisión 61): palabras y veces, nunca lo que escribió.
@@ -68,7 +71,9 @@ export default async function Gestor() {
   }));
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
-  const hilos = await d.hilos();
+  // Lo que espera respuesta, entero; lo ya contestado, solo lo último (con miles de hilos, no se traen todos).
+  const [esperando, recientes] = await Promise.all([d.hilos({ estado: ['nuevo', 'visto'] }), d.hilos({ ultimos: HILOS_RECIENTES })]);
+  const hilos = [...new Map([...esperando, ...recientes].map((h) => [h.id, h])).values()].sort((a, b) => b.actualizado.localeCompare(a.actualizado));
   const sinLeer = hilos.filter((h) => h.estado === 'nuevo').length;
   const abiertos = hilos.filter((h) => h.estado !== 'respondido' && h.estado !== 'confirmado');
   const t = eurPartes(total);
@@ -627,9 +632,9 @@ function DetallePropuesta({ d, cifras }: { d: DatosPropuesta; cifras: Cifra[] })
 }
 
 /** Lo que la entidad le ha pasado a Faro. El gestor no sube nada: solo ve si todo ha entrado bien. */
-function ResumenFuentes() {
-  const f = fuentes();
-  const ficheros = f.ficheros();
+async function ResumenFuentes() {
+  const f = (await carpeta()) ?? { ficheros: [], errorFichas: null, ultimaSincronizacion: null };
+  const ficheros = f.ficheros;
   const mal = ficheros.filter((x) => x.estado !== 'cargado').length + (f.errorFichas ? 1 : 0);
   return (
     <a href="/fuentes" className="tarjeta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', textDecoration: 'none', color: 'inherit', padding: '16px 24px' }}>

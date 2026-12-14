@@ -1,6 +1,6 @@
 import { type Cajon, cajonEnMemoria } from '../almacen';
 import { enlaceVideollamada } from './agenda';
-import type { Datos, EstadoHilo, Hilo, HiloNuevo, MensajeHilo, RespuestaCompartidaHilo } from './tipos';
+import type { Datos, EstadoHilo, FiltroHilos, Hilo, HiloNuevo, MensajeHilo, RespuestaCompartidaHilo } from './tipos';
 
 /** Lo que `Datos` ofrece de los hilos, todo obligatorio: lo que tiene que cumplir quien los guarde. */
 export type PuertaHilos = Required<Pick<Datos,
@@ -75,8 +75,10 @@ export class Hilos implements PuertaHilos {
     return this.deLaGestora(a, 'compartida', a.compartida);
   }
 
-  async hilos(filtro: { cliente?: string } = {}) {
-    return (await this.cajon.todos(filtro.cliente ? { cliente: filtro.cliente } : undefined)).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
+  async hilos(filtro: FiltroHilos = {}) {
+    const donde = { ...(filtro.cliente ? { cliente: filtro.cliente } : {}), ...(filtro.estado ? { estado: filtro.estado } : {}) };
+    const hs = await this.cajon.todos(donde, filtro.ultimos ? { ultimos: filtro.ultimos } : undefined);
+    return hs.sort((a, b) => b.actualizado.localeCompare(a.actualizado));
   }
 
   verHilo(id: string, quien: string) {

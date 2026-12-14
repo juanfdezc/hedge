@@ -1,5 +1,5 @@
 import { crearManejadorMcp, leerOrigenes, leerTokens } from 'faro/mcp/http';
-import { controlesDe, datos } from '@/lib/servidor';
+import { datos, enPostgres, hedgeDe } from '@/lib/servidor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,9 +14,10 @@ function manejador() {
   return (g.__faroMcp ??= (async () => {
     const tokens = leerTokens(process.env.FARO_MCP_TOKENS);
     if (!Object.keys(tokens).length) return null;
-    for (const acceso of Object.values(tokens)) acceso.controles = () => controlesDe(acceso.cliente);
+    for (const acceso of Object.values(tokens)) acceso.controles = async () => (await hedgeDe(acceso.cliente)).controles.de(acceso.cliente);
     return crearManejadorMcp({
-      datos: await datos(),
+      // Con Postgres, cada llamada entra como el cliente del token: ve lo que la base le deja ver, y al día.
+      datos: enPostgres() ? async (cliente: string) => (await hedgeDe(cliente)).datos : await datos(),
       tokens,
       origenes: leerOrigenes(process.env.FARO_MCP_ORIGENES),
       alLlamar: (cliente, nombre, _entrada, r) => console.info(`[mcp] ${cliente} · ${nombre} · ${r.ok ? 'ok' : `no: ${r.mensaje}`}`),

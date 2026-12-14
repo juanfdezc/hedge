@@ -282,6 +282,13 @@ export interface PropuestaHilo {
  */
 export type EstadoHilo = 'nuevo' | 'visto' | 'respondido' | 'confirmado';
 
+/** Qué hilos se piden: de un cliente, en unos estados y, de esos, los últimos abiertos. */
+export interface FiltroHilos {
+  cliente?: string;
+  estado?: readonly EstadoHilo[];
+  ultimos?: number;
+}
+
 export interface MensajeHilo {
   id: string;
   /** faro: aviso automático, por ejemplo que el extracto ya trae la operación. */
@@ -574,8 +581,11 @@ export interface Datos {
   actas?: import('./acta').Actas;
   /** Abre un hilo con el gestor (estado nuevo). */
   abrirHilo(h: HiloNuevo): Promise<{ id: string }>;
-  /** Hilos, del más reciente al más antiguo; de un cliente si se indica. */
-  hilos(filtro?: { cliente?: string }): Promise<Hilo[]>;
+  /**
+   * Hilos, del más reciente al más antiguo; de un cliente si se indica, en esos estados si se indican, y solo los últimos
+   * abiertos si se pide (con miles de hilos, la consola no los trae todos).
+   */
+  hilos(filtro?: FiltroHilos): Promise<Hilo[]>;
   /** El gestor lo ha visto (solo pasa de nuevo a visto). */
   verHilo(id: string, quien: string): Promise<Hilo | null>;
   /** Faro deja preparada una respuesta para el gestor. No cambia el estado ni la ve el cliente. */
@@ -614,6 +624,36 @@ export interface Contexto {
   subidoPor?: string;
   /** Quien mira es la entidad (la consola de la gestora, su informe): lo que el cliente tiene en otra entidad no existe aquí. */
   soloDeLaEntidad?: boolean;
+  /**
+   * Las conversaciones anteriores de quien pregunta (docs/plataforma.md §8b): de qué se habló, nunca las cifras. Solo la
+   * web las guarda; por MCP no hay, y entonces `conversaciones_anteriores` no está en el catálogo.
+   */
+  historial?: Historial;
+}
+
+/**
+ * Lo que Hedge recuerda de una conversación anterior: de qué se habló, sin un solo número. Lo escribe el código al cerrar
+ * cada turno; para decir una cifra, Hedge la vuelve a pedir a su herramienta, con los datos de hoy.
+ */
+export interface RecuerdoConversacion {
+  id: string;
+  /** Cuándo empezó y cuándo se habló por última vez (AAAA-MM-DD). */
+  desde: string;
+  hasta: string;
+  /** La primera pregunta, sin números. */
+  titulo: string | null;
+  /** Lo que se preguntó, sin números (las últimas). */
+  preguntas: string[];
+  /** Las consultas que se hicieron (nombres de herramientas), sin repetir. */
+  consultas: string[];
+  /** Lo que quedó ofrecido o pendiente al final (una respuesta fija que se ofreció), si algo. */
+  pendiente: string | null;
+}
+
+/** Las conversaciones de una persona, para recordar de qué se habló (nunca las de otra: lo dice la base). */
+export interface Historial {
+  /** Las conversaciones anteriores de esa persona (no la que está en marcha), de la más reciente a la más antigua. */
+  anteriores(persona: string, op?: { buscar?: string; max?: number }): Promise<RecuerdoConversacion[]>;
 }
 
 export interface Herramienta<E extends z.ZodType = z.ZodType> {
@@ -634,6 +674,8 @@ export interface Herramienta<E extends z.ZodType = z.ZodType> {
   soloConInforme?: boolean;
   /** Solo para clientes con alguna cartera con movimientos: sin ventas ni cobros no hay nada fiscal que calcular. */
   soloConMovimientos?: boolean;
+  /** Solo donde se guardan las conversaciones (la web): por MCP no hay historial y no se ofrece. */
+  soloConHistorial?: boolean;
   ejecutar(entrada: z.infer<E>, ctx: ContextoResuelto): Promise<Omit<Extract<ResultadoHerramienta, { ok: true }>, 'ok' | 'herramienta'>>;
 }
 

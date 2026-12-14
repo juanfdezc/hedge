@@ -252,6 +252,13 @@ const FORMA: FormaFichero<PlantillaEscrita> = {
 const idDe = (para: Para, frase: string) => `escrita:${huella(clave(para, frase)).slice(0, 12)}`;
 
 /** Lo que hace falta para escribir una fija desde lo que vio el modelo. */
+/** El trabajo de la cola que escribe una fija: la clave en el cajón, para quién y quién preguntó (con su puerta se repite). */
+export const TRABAJO_ESCRIBIR = 'escribir_plantilla';
+export interface TrabajoEscribir {
+  tipo: typeof TRABAJO_ESCRIBIR;
+  carga: { clave: string; para: Para; quien: string };
+}
+
 export interface Escritura {
   /** Repite las consultas de la respuesta para tener sus datos (por la puerta de quien preguntó). */
   ejecutar: Ejecutar;
@@ -267,9 +274,18 @@ export class PlantillasEscritas {
   private readonly cajon: Cajon<PlantillaEscrita>;
   private pendientes: Promise<unknown>[] = [];
 
-  /** Una ruta: en ese fichero. Null: solo en memoria (tests y evals). O el cajón donde guardarlas (src/almacen). */
-  constructor(donde: string | null | Cajon<PlantillaEscrita> = null) {
+  /**
+   * Una ruta: en ese fichero. Null: solo en memoria (tests y evals). O el cajón donde guardarlas (src/almacen).
+   * `encolar`: escribir una fija no se hace en este proceso, sino en la cola de trabajos (la web sin estado, decisión 88);
+   * el trabajador la escribe con `escribirAhora`. Sin él, en segundo plano aquí mismo.
+   */
+  constructor(donde: string | null | Cajon<PlantillaEscrita> = null, private readonly encolar?: (t: TrabajoEscribir) => void | Promise<void>) {
     this.cajon = donde === null ? cajonEnMemoria() : typeof donde === 'string' ? cajonEnFichero(donde, FORMA) : donde;
+  }
+
+  /** Las mismas plantillas (el mismo cajón), pero lo que haya que escribir va a esa cola. */
+  conCola(encolar: (t: TrabajoEscribir) => void | Promise<void>): PlantillasEscritas {
+    return new PlantillasEscritas(this.cajon, encolar);
   }
 
   async todas(): Promise<PlantillaEscrita[]> {
@@ -314,9 +330,15 @@ export class PlantillasEscritas {
       ? { ...ya, veces: ya.veces + 1, ultima: ahora, ...(ya.estado === 'observada' || ya.estado === 'sin_formato' ? { ultimaRespuesta } : {}) }
       : { id: idDe(para, frase), para, frase, ejemplo: pregunta.trim(), estado: 'observada', veces: 1, ultimaRespuesta, version: VERSION_ESCRITAS, primera: ahora, ultima: ahora }))!;
     if ((e.estado === 'observada' || e.estado === 'sin_formato') && e.veces >= MINIMO_VECES) {
-      this.pendientes.push(this.escribir(k, w).catch((err) => console.error('Plantillas escritas:', (err as Error).message)));
+      if (this.encolar) await this.encolar({ tipo: TRABAJO_ESCRIBIR, carga: { clave: k, para, quien } });
+      else this.pendientes.push(this.escribir(k, w).catch((err) => console.error('Plantillas escritas:', (err as Error).message)));
     }
     return e;
+  }
+
+  /** Lo que hace el trabajador con un trabajo de la cola: escribirla ya, con la puerta de quien preguntó. */
+  escribirAhora(clave: string, w: Escritura): Promise<void> {
+    return this.escribir(clave, w);
   }
 
   /** Escribe como fija la última respuesta del modelo a esa pregunta y la comprueba con quien preguntó. */

@@ -30,7 +30,11 @@ const COMPROBAR = {
 };
 
 export interface OpcionesMcp {
-  datos: Datos;
+  /**
+   * Los datos, o cómo pedirlos en cada llamada (con Postgres detrás, una puerta por petición: lo que la base deje ver a ese
+   * cliente, al día).
+   */
+  datos: Datos | (() => Promise<Datos>);
   /**
    * Cliente de la sesión. Sale de cómo se arranca el servidor (stdio) o del token (HTTP),
    * nunca de la entrada de una herramienta: así el modelo no puede pedir datos de otro cliente.
@@ -55,7 +59,8 @@ const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
  * interruptores del gestor y solo las carteras del cliente de la sesión.
  */
 export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
-  const ficha = await op.datos.cliente(op.cliente);
+  const datos = () => (typeof op.datos === 'function' ? op.datos() : Promise.resolve(op.datos));
+  const ficha = await (await datos()).cliente(op.cliente);
   if (!ficha) throw new Error(`No existe el cliente "${op.cliente}".`);
   // Sin ninguna cartera asesorada, el auditor no deja pasar una recomendación personal (decisión 59).
   const sinAsesorar = !ficha.carteras.some((c) => c.servicio === 'asesorada');
@@ -109,7 +114,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name.slice(0, 80), ok: false, motivo: 'desconocida' });
       throw new McpError(ErrorCode.InvalidParams, `No existe la herramienta ${req.params.name.slice(0, 80)}.`);
     }
-    const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, { datos: op.datos, cliente: op.cliente, controles });
+    const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, { datos: await datos(), cliente: op.cliente, controles });
     op.alLlamar?.(req.params.name, req.params.arguments, r);
     await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name, ok: r.ok, ...(r.ok ? { cifras: r.cifras.length } : { motivo: r.motivo }) });
     if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.mensaje }] };

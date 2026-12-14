@@ -59,6 +59,13 @@ export interface Novedad {
   carteras: string[];
 }
 
+/** Lo que se sabe de la carpeta: cada fichero visto y cómo entró. Se guarda para enseñarlo y para no releer lo ya leído. */
+export interface EstadoCarpeta {
+  ficheros: EstadoFichero[];
+  errorFichas: string | null;
+  ultimaSincronizacion: string | null;
+}
+
 export interface OpcionesFuentes {
   formatos?: AlmacenFormatos;
   proponer?: ProponerMapeo;
@@ -75,6 +82,17 @@ export class CarpetaEntidad {
 
   ficheros(): EstadoFichero[] {
     return [...this.estados.values()].sort((a, b) => a.fichero.localeCompare(b.fichero));
+  }
+
+  /** Lo que se sabe de la carpeta, para guardarlo (la web lo enseña sin leerla; el trabajador sigue donde lo dejó). */
+  foto(): EstadoCarpeta {
+    return JSON.parse(JSON.stringify({ ficheros: this.ficheros(), errorFichas: this.errorFichas, ultimaSincronizacion: this.ultimaSincronizacion })) as EstadoCarpeta;
+  }
+
+  /** Sigue donde lo dejó otro proceso: lo ya leído (con la misma huella y la misma ficha) no se vuelve a leer. */
+  restaurar(f: EstadoCarpeta): void {
+    for (const e of f.ficheros) if (!this.estados.has(e.fichero)) this.estados.set(e.fichero, e);
+    this.ultimaSincronizacion ??= f.ultimaSincronizacion;
   }
 
   /** Lee lo nuevo o cambiado de la carpeta. Devuelve los clientes que han entrado o se han puesto al día. */

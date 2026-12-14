@@ -15,11 +15,15 @@ export async function POST(req: Request) {
   const d = await datos();
   const g = await glosarioDe(d);
   if (typeof termino !== 'string' || !g.terminos.some((t) => t.id === termino)) return Response.json({ error: 'No es una palabra del glosario.' }, { status: 400 });
-  const ultima = (await conversaciones().leer(s.id))?.ultima;
+  const cs = await conversaciones();
+  const actual = await cs.actual(s.usuario);
+  const ultima = actual?.conv.ultima;
   // Ya la ha visto: si luego dice «no lo entiendo», Hedge no se la vuelve a dar igual.
-  await conversaciones().retocar(s.id, (conv) => {
-    if (!conv.explicadas?.includes(termino)) conv.explicadas = [...(conv.explicadas ?? []), termino];
-  });
+  if (actual) {
+    await cs.retocar(s.usuario, actual.id, ({ conv }) => {
+      if (!conv.explicadas?.includes(termino)) conv.explicadas = [...(conv.explicadas ?? []), termino];
+    });
+  }
   await d.dudas?.apuntar({ cliente: s.usuario, tipo: 'toca', terminos: [termino], ...(ultima ? { tras: ultima } : {}) });
   return new Response(null, { status: 204 });
 }

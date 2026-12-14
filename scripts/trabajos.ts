@@ -1,0 +1,111 @@
+/**
+ * El trabajador de Hedge sobre Postgres (docs/plataforma.md §12, decisión 88): lo que la web deja para después.
+ *
+ *   pnpm trabajos               cada pocos segundos: lee la carpeta de la entidad y hace lo que haya en la cola
+ *   pnpm trabajos --una-vez     una pasada y termina (para probar, o para lanzarlo desde un programador)
+ *   --cada <segundos>           cuánto espera entre pasadas (por defecto 5)
+ *   --sin-carpeta               no lee la carpeta de la entidad (FARO_ENTRADA, por defecto datos/entrada)
+ *   --con-modelo                si el código no sabe escribir una fija, lo intenta un modelo (gasta; con los topes de gasto)
+ *
+ * Cada trabajo se hace dentro de su espacio y como la persona que lo dejó. Sin --con-modelo no gasta nada.
+ * Otra base: FARO_BASE_URL. En una que no es de este ordenador no escribe sin --en-esa-base.
+ */
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { escribirConClaude, type Escribir } from '../src/agente';
+import { CarpetaEntidad } from '../src/herramientas';
+import { proponerConClaude } from '../src/ingesta';
+import { contarGasto, limitesDeEntorno, mensajeTope } from '../src/plataforma';
+import { GESTORA_DEMO } from '../src/plataforma/personas-demo';
+import {
+  almacenesEn, colaDeServicio, conectar, direccionBase, entradaA, esLocal, originalesEnCarpeta, plataformaEnPostgres, sinClave, topesEn, trabajosDeHedge,
+} from '../src/plataforma/postgres';
+
+const raiz = fileURLToPath(new URL('..', import.meta.url));
+const args = process.argv.slice(2);
+const valor = (n: string) => {
+  const i = args.indexOf(n);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const direccion = direccionBase();
+if (!esLocal(direccion) && !args.includes('--en-esa-base')) {
+  console.error(`La base ${sinClave(direccion)} no es de este ordenador: el trabajador escribe en ella. Si es lo que quieres, añade --en-esa-base.`);
+  process.exit(1);
+}
+
+const app = conectar(direccion, { max: 4, como: 'faro_app' });
+const servicio = conectar(direccion, { max: 2 });
+const originales = originalesEnCarpeta(resolve(raiz, process.env.FARO_ORIGINALES ?? 'datos/originales'));
+const limites = limitesDeEntorno();
+const conModelo = args.includes('--con-modelo');
+let escribir: Escribir | undefined;
+if (conModelo) {
+  const topes = topesEn(app, limites);
+  const escribe = contarGasto(topes).escribir(escribirConClaude());
+  // El tope del escritor es de toda la plataforma: el trabajador no tiene visita, pide como «trabajos».
+  escribir = async (m, motivo) => {
+    const p = await topes.pedir('escritor', 'trabajos');
+    if (!p.ok) {
+      console.error(`Escritor: ${mensajeTope(p)}`);
+      return null;
+    }
+    return escribe(m, motivo);
+  };
+}
+
+const plataforma = plataformaEnPostgres({
+  app, originales, limites,
+  ...(process.env.FARO_ESPACIO ? { espacio: process.env.FARO_ESPACIO } : {}),
+  ...(args.includes('--sin-carpeta') ? {} : {
+    carpeta: {
+      servicio, gestora: GESTORA_DEMO,
+      carpeta: new CarpetaEntidad(resolve(raiz, process.env.FARO_ENTRADA ?? 'datos/entrada'), {
+        // Los formatos que ya entendió, en la base; uno nuevo lo propone un modelo solo con --con-modelo.
+        formatos: almacenesEn(entradaA(app, { espacio: await plataformaEspacio(), persona: null })).formatos(),
+        ...(conModelo ? { proponer: (muestra: string, correccion?: string) => proponerConClaude()(muestra, correccion) } : {}),
+      }),
+    },
+  }),
+});
+
+async function plataformaEspacio(): Promise<string> {
+  if (process.env.FARO_ESPACIO) return process.env.FARO_ESPACIO;
+  const [f] = await app<{ id: string | null }[]>`select plataforma.espacio_de_la_demo() as id`;
+  if (!f?.id) throw new Error('La base no tiene la plantilla de la demo: pnpm base sembrar.');
+  return f.id;
+}
+
+const cola = colaDeServicio(servicio);
+const hacer = trabajosDeHedge({ app, originales, ...(escribir ? { escribir } : {}) });
+
+async function pasada(): Promise<void> {
+  if (plataforma.sincronizar) {
+    try {
+      for (const n of await plataforma.sincronizar()) console.log(`Carpeta: ${n.fichero} → ${n.alias} (${n.nuevo ? 'nuevo' : `${n.movimientos.length} movimientos nuevos`})`);
+    } catch (e) {
+      console.error('Carpeta de la entidad:', e instanceof Error ? e.message : e);
+    }
+  }
+  for (;;) {
+    const r = await cola.unaVez(hacer);
+    if (!r) break;
+    console.log(`Trabajo ${r.tipo}: ${r.fin}${r.error ? ` (${r.error})` : ''}`);
+  }
+}
+
+let seguir = true;
+const parar = () => {
+  seguir = false;
+};
+process.on('SIGINT', parar);
+process.on('SIGTERM', parar);
+console.log(`Trabajador ${cola.quien} en ${sinClave(direccion)}${conModelo ? ', con modelo' : ''}.`);
+try {
+  do {
+    await pasada();
+    if (args.includes('--una-vez')) break;
+    await new Promise((r) => setTimeout(r, Number(valor('--cada') ?? 5) * 1000));
+  } while (seguir);
+} finally {
+  await Promise.all([app.end({ timeout: 2 }), servicio.end({ timeout: 2 })]);
+}

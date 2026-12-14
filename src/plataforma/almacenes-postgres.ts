@@ -22,7 +22,7 @@ import { type PersonaGuardada, Personas } from './personas';
 import { type Limites, Topes } from './topes';
 import { type TurnoGuardado, Turnos } from './turnos';
 import { Visitas, type VisitasCliente } from './visitas';
-import type { Controles } from '../herramientas';
+import type { Controles, EstadoCarpeta } from '../herramientas';
 
 /** En qué tabla va cada almacén. Los nombres son los de `supabase/migrations/`. */
 export const TABLAS = {
@@ -30,7 +30,7 @@ export const TABLAS = {
   actas: 'agent.actas', dudas: 'agent.dudas', fondosSubidos: 'agent.fondos_subidos', propuestasSubidas: 'agent.propuestas_subidas',
   empresasAprendidas: 'ref.empresas_aprendidas', formatos: 'ref.formatos', frases: 'agent.frases', escritas: 'agent.escritas',
   compartidas: 'agent.compartidas', lunes: 'agent.lunes', cumplimiento: 'agent.cumplimiento', mcpActas: 'agent.mcp_actas',
-  personas: 'sec.personas', controles: 'sec.controles', conversaciones: 'agent.conversaciones', turnos: 'agent.turnos',
+  personas: 'sec.personas', controles: 'sec.controles', conversaciones: 'agent.conversaciones', turnos: 'agent.turnos', carpeta: 'agent.carpeta',
   visitas: 'agent.visitas', novedades: 'agent.novedades', consumo: 'plataforma.consumo',
 } as const;
 
@@ -71,10 +71,12 @@ export function almacenesEn(e: Entrada, op: { guardarOriginal?: (fichero: string
     // El estado de la web.
     personas: () => new Personas(cajon<PersonaGuardada>(TABLAS.personas)),
     controles: () => new ControlesGestora(cajon<Controles>(TABLAS.controles)),
-    conversaciones: () => new Conversaciones(cajon<ConversacionGuardada>(TABLAS.conversaciones), ahora ? { ahora } : {}),
+    conversaciones: () => new Conversaciones(cajon<ConversacionGuardada>(TABLAS.conversaciones, 'persona'), ahora ? { ahora } : {}),
     turnos: () => new Turnos(cajon<TurnoGuardado>(TABLAS.turnos), ahora),
     visitas: () => new Visitas(cajon<VisitasCliente>(TABLAS.visitas), ahora),
     novedades: () => diarioEnPostgres<NovedadApuntada>(e, TABLAS.novedades, { max: MAX_NOVEDADES }),
+    /** Lo que se sabe de la carpeta de la entidad (lo escribe el trabajador; la web lo enseña). */
+    carpeta: () => cajon<EstadoCarpeta>(TABLAS.carpeta),
   };
 }
 export type AlmacenesPostgres = ReturnType<typeof almacenesEn>;

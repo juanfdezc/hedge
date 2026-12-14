@@ -6,7 +6,7 @@
  * Cada operación es una transacción dentro de un espacio y como una persona (entrada.ts): lo que se lee es lo que las
  * políticas de la tabla le dejan ver, y un cambio que no le dejan hacer es un error, no un cambio a medias.
  */
-import { type Cajon, type Diario, type OpcionesDiario, paresDe, PREFIJO_CLAVE, siguienteNumero } from '../almacen';
+import { type Cajon, type Diario, type OpcionesDiario, paresDe, PREFIJO_CLAVE, siguienteNumero, ultimosDe } from '../almacen';
 import type { Entrada, Tx } from './entrada';
 
 /** Un cambio que la base no ha dejado hacer a quien ha entrado. */
@@ -96,13 +96,22 @@ export function cajonEnPostgres<T>(entrada: Entrada, tabla: string, op: Opciones
   return {
     leer: (clave) => entrada.tx((t) => leerEn(t, clave)),
 
-    todos: async (donde) => {
+    todos: async (donde, opciones) => {
       // El campo que dice de quién es el documento tiene su columna y su índice (`dueno`): por ahí se entra. La igualdad
       // sobre `doc` es la que manda (el mismo texto, y que sea un texto), para que valga lo mismo que en memoria.
       const pares = paresDe(donde);
-      const cond = pares.map(([campo], i) => `${campo === op.dueno ? `dueno = $${i + 1} and ` : ''}doc->'${campo}' = to_jsonb($${i + 1}::text)`);
-      const consulta = `select ${DOC} from ${t0.sql} where ${[suyo, ...cond].join(' and ')} order by orden`;
-      return entrada.tx(async (t) => (await t.unsafe<{ doc: T }[]>(consulta, pares.map(([, vale]) => vale))).map((f) => f.doc));
+      const ultimos = ultimosDe(opciones);
+      const cond = pares.map(([campo, vale], i) => {
+        const n = `$${i + 1}`;
+        if (typeof vale === 'string') return `${campo === op.dueno ? `dueno = ${n} and ` : ''}doc->'${campo}' = to_jsonb(${n}::text)`;
+        return `${campo === op.dueno ? `dueno = any(${n}::text[]) and ` : ''}jsonb_typeof(doc->'${campo}') = 'string' and doc->>'${campo}' = any(${n}::text[])`;
+      });
+      const donde_ = [suyo, ...cond].join(' and ');
+      // Los últimos: se piden del final hacia atrás y se dan en su orden.
+      const consulta = ultimos === null
+        ? `select ${DOC} from ${t0.sql} where ${donde_} order by orden`
+        : `select doc from (select ${DOC}, orden from ${t0.sql} where ${donde_} order by orden desc limit ${ultimos}) u order by orden`;
+      return entrada.tx(async (t) => (await t.unsafe<{ doc: T }[]>(consulta, pares.map(([, vale]) => (typeof vale === 'string' ? vale : [...vale])))).map((f) => f.doc));
     },
 
     cambiar: (clave, f) => entrada.tx(async (t) => {

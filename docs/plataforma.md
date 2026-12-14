@@ -180,7 +180,7 @@ Tres barreras, cada una por su cuenta:
 - **Nada se hace «después de responder».** Lo que hoy ocurre tras la respuesta (observar una pregunta repetida, escribir una plantilla) pasa a la cola de trabajos. Así vale la facturación por petición.
 - **El streaming** (SSE) no necesita afinidad: una respuesta es una sola petición.
 
-### 8b. El historial y lo que Hedge recuerda (propuesta del 14/12, espera tu sí; iría en la fase 4)
+### 8b. El historial y lo que Hedge recuerda (aprobado el 14/12; hecho en la fase 4, decisión 88)
 
 Pedido por el usuario desde otra sesión: «no se puede perder conversaciones, tiene que [ser] el agente inteligente». Hoy la conversación va con la cookie y «Nueva conversación» la borra.
 
@@ -193,7 +193,7 @@ Pedido por el usuario desde otra sesión: «no se puede perder conversaciones, t
 - **Lo garantiza el auditor, no el prompt:** las cifras de otra conversación no están entre las evidencias de esta, así que una cifra «recordada» se bloquea como cualquier número sin origen.
 - **Cómo encaja con la decisión 60** («Hedge no recuerda la conversación: solo lo apuntado para vigilarlo»): cambia la primera mitad. Lo vigilado (objetivos, vigías, compromisos) sigue igual, con dueño, fuente y estado. Lo nuevo es un recuerdo de temas, que el cliente ve entero en su historial y puede borrar.
 - **Quién ve qué: lo mismo que hoy.** La gestora no ve las conversaciones de sus clientes (solo las dudas, sin texto). Cumplimiento ve su registro, como hoy. El historial es del cliente; el de la gestora con su Hedge, de ella.
-- **Por decidir contigo:** cuánto tiempo se guarda una conversación y si el cliente puede borrar una (el apunte de cumplimiento no se borra: es el registro de la entidad).
+- **Decidido (14/12):** el cliente puede borrar una conversación suya; su apunte de cumplimiento no se borra (es el registro de la entidad). Cuánto se guarda una conversación queda para la fase 5, con la vida de un espacio.
 
 ## 9. La ingesta
 
@@ -328,7 +328,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | 1 ✅ | **Contrato.** Interfaces asíncronas para cada almacén y para el estado de la web; tests de contrato; la sesión con espacio y persona. Además: el modelo por variable, los topes (sobre la interfaz) y los evals con tu suscripción | Nada cambia de comportamiento. Los mismos tests, en verde |
 | 2 ✅ (en local) | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. Después, en tu proyecto, con tu sí (**pendiente**) |
 | 3 ✅ (en local) | **Postgres detrás de la puerta.** `DatosPostgres` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo. Storage y el repartidor de conexiones, contra tu proyecto (**pendiente**) |
-| 4 | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias |
+| 4 ✅ (en local) | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias. Hecho con procesos de verdad y con dos instancias de la web |
 | 5 | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados |
 | 6 | **MCP.** Sin estado, accesos en la base, OAuth; la gestora por MCP y las pantallas dentro de la conversación (§10b) | `pnpm conformidad` ampliado, sin fallos, también con OAuth y con las pantallas; lo de «Hecha cuando» de §10b |
 | 7 | **Infraestructura.** Imagen, Cloud Run, secretos, entrega continua, trabajos, registros, alertas y copias | Un cambio llega solo a preproducción y, con tu sí, a producción. Se vuelve atrás en un paso |
@@ -370,6 +370,17 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 - **Sin probar contra tu proyecto:** `originalesEnStorage` (solo con un Storage de mentira; las rutas son las de su API REST) y el límite de conexiones del repartidor en modo transacción. Las dos necesitan el proyecto con las migraciones aplicadas.
 - **Para la fase 4:** el turno entero (conversación, recibo, apunte de cumplimiento, topes) en una sola transacción es posible: todos los almacenes aceptan la misma `Entrada`. Falta una `Entrada` que reutilice una transacción ya abierta.
 - **Para la fase 5:** copiar la plantilla tiene que copiar también `escrito` y las filas de `bronze.espacio_ficheros` (los originales no se copian: van por su huella). Lo que sube un visitante ya entra por `plataforma.apuntar_subido`, con tope de 500 por persona.
+
+### Lo aprendido al hacer la fase 4 (para las siguientes)
+
+- **Hecho, decisión 88:** una puerta por petición (`Plataforma.para` → `Hedge`), la conversación de la persona con su lista y `conversaciones_anteriores`, el turno de una vez, la cola con su trabajador, los movimientos por extracto entre peticiones, los hilos por estado y la migración `turno_y_cola`.
+- **Cómo se usa:** en la web, `FARO_DATOS=postgres` (y `FARO_BASE_URL`, o la base local); `pnpm trabajos` al lado, para la cola y la carpeta de la entidad. Para probar dos instancias: `faro-web-postgres-a` y `-b` en `.claude/launch.json`.
+- **Dos que empiezan a la vez crean dos:** «tomar la que está en marcha, o empezar una» no basta cuando no hay ninguna; se resuelve después de crear, quedándose la de número más bajo. Lo encontró el test con procesos; con uno solo no se veía.
+- **Matar `tsx` no mata al proceso de verdad:** `tsx` lanza otro `node`. Para probar una instancia que se cae, se lanza `node --import tsx` y el proceso se mata a sí mismo.
+- **Un `next dev` por carpeta:** dos instancias del mismo proyecto necesitan cada una su `distDir` (`FARO_NEXT_DIR`).
+- **Una cookie vale para todos los puertos de `localhost`:** con el mismo `FARO_SESION_SECRETO`, entrar en una instancia vale en la otra, como detrás de un balanceador.
+- **La cesión no se renueva:** una instancia que se cae deja esa conversación ocupada hasta 5 minutos. Si molesta, la cesión se renueva mientras se responde (un latido) y se acorta.
+- **Para la fase 5:** la plataforma ya recibe el espacio de cada petición; falta que la sesión lo traiga del visitante (hoy, el de la demo) y copiar la plantilla. Los movimientos guardados por extracto valen igual (el id es de un espacio).
 
 ## 18. Riesgos
 

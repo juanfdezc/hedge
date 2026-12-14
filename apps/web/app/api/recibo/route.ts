@@ -16,7 +16,7 @@ async function suyo(r: Recibo) {
 /** Repite la cuenta: las mismas consultas al motor, los mismos ficheros y el texto, sin modelo. */
 async function comprobar(r: Recibo) {
   const d = await datos();
-  return comprobarRecibo(r, d, rehacerFija(d, plantillasEscritas()));
+  return comprobarRecibo(r, d, rehacerFija(d, await plantillasEscritas()));
 }
 
 /**

@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const s = await soloCumplimiento();
   if (!s) return NO();
   const q = new URL(req.url).searchParams;
-  const reg = registroCumplimiento();
+  const reg = await registroCumplimiento();
   const formato = q.get('formato');
   if (formato === 'csv' || formato === 'json') {
     await reg.apuntarAcceso(s.usuario, 'exportacion');
@@ -44,8 +44,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const s = await soloCumplimiento();
   if (!s) return NO();
-  const r = await registroCumplimiento().una(Number(new URL(req.url).searchParams.get('n')));
+  const r = await (await registroCumplimiento()).una(Number(new URL(req.url).searchParams.get('n')));
   if (!r?.recibo) return Response.json({ error: 'Esa respuesta no tiene recibo.' }, { status: 404 });
   const d = await datos();
-  return Response.json({ comprobacion: await comprobarRecibo(r.recibo, d, rehacerFija(d, plantillasEscritas())) }, { headers: { 'cache-control': 'no-store' } });
+  return Response.json({ comprobacion: await comprobarRecibo(r.recibo, d, rehacerFija(d, await plantillasEscritas())) }, { headers: { 'cache-control': 'no-store' } });
 }

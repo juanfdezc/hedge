@@ -5,7 +5,7 @@ import type {
   BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTool, BetaToolResultBlockParam, BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import {
-  type Cifra, catalogo, catalogoGestor, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente, type Hilo, soloDeLaEntidad,
+  type Cifra, catalogo, catalogoGestor, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente, type Hilo, type Historial, soloDeLaEntidad,
   type MensajeHilo, type ResultadoHerramienta,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
@@ -211,11 +211,11 @@ const sinFicha = (conv: Conversacion) => !conv.mensajes.some((m) => (m.role as s
 
 export async function responder(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
   pregunta = textoLimpio(pregunta);
-  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy };
+  const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy, ...(op.historial ? { historial: op.historial } : {}) };
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
   const primera = sinFicha(conv);
-  const herramientas = catalogo(ficha, op.controles);
+  const herramientas = catalogo(ficha, op.controles, { historial: !!op.historial });
   // El gráfico de esta respuesta (uno como mucho). Lo pide el modelo, lo construye el código; va el último para no romper la caché.
   const graficos: EstadoGraficos = { bloque: null, vistos: (conv.graficos ??= []) };
   const ejecutar = (nombre: string, entrada: unknown) => ejecutarHerramienta(nombre, entrada, ctx);
@@ -260,6 +260,8 @@ export async function responder(conv: Conversacion, pregunta: string, op: Opcion
 
 export interface OpcionesGestor {
   datos: Datos;
+  /** Sus conversaciones anteriores con Hedge (solo en la web; decisión 88). */
+  historial?: Historial;
   /** Alias de la gestora. */
   gestor: string;
   /** Sus clientes: solo ve estos. */
@@ -294,14 +296,14 @@ export async function responderGestor(conv: Conversacion, pregunta: string, op: 
   const fichas = (await Promise.all(op.clientes.map((c) => op.datos.cliente(c)))).filter((f): f is FichaCliente => f !== null).map(soloDeLaEntidad);
   const primera = sinFicha(conv);
   const ctx: ContextoGestor = {
-    datos: op.datos, gestor: op.gestor, clientes: fichas.map((f) => f.alias), hoy: op.hoy,
+    datos: op.datos, gestor: op.gestor, clientes: fichas.map((f) => f.alias), hoy: op.hoy, ...(op.historial ? { historial: op.historial } : {}),
     comprobar: (texto) => auditar(texto, conv.evidencias).huerfanos.map((h) => h.texto),
   };
   const lleno = (await op.tope?.('modelo')) ?? null;
   return bucle(conv, pregunta, op, {
     sistema: SISTEMA_GESTOR,
     versionPrompt: VERSION_PROMPT_GESTOR,
-    herramientas: catalogoGestor(),
+    herramientas: catalogoGestor({ historial: !!op.historial }),
     ejecutar: (nombre, entrada) => ejecutarHerramientaGestor(nombre, entrada, ctx),
     pausado: lleno,
     porTope: !!lleno,

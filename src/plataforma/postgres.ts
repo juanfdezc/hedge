@@ -10,3 +10,7 @@ export { comprobarRol, type Entrada, entradaA, entradaDePlataforma, entradaEn, t
 export {
   huellaDe, OriginalCambiado, type Originales, originalesEnCarpeta, originalesEnMemoria, originalesEnStorage, type OpcionesStorage, rutaDeOriginal,
 } from './originales';
+export { colaDeServicio, encolarEn } from './cola-postgres';
+export { cerrarTurnoEnPostgres } from './turno-postgres';
+export { type OpcionesTrabajos, trabajosDeHedge } from './trabajos-de-hedge';
+export { type OpcionesPostgres, plataformaEnPostgres } from './hedge-postgres';
