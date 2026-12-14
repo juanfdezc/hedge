@@ -1,15 +1,24 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { abrirSesion, cerrarSesion, directorio, inicioDe } from '@/lib/sesion';
+import { espacioParaEntrar, hedgeDe } from '@/lib/servidor';
+import { abrirSesion, cerrarSesion, inicioDe, olvidarVisita } from '@/lib/sesion';
 
 export async function entrar(formData: FormData) {
-  const dir = await directorio();
   const u = String(formData.get('usuario'));
-  const us = dir.usuario(u);
+  // El espacio de su visita (o uno nuevo, copia de la plantilla): ahí elige quién ser.
+  const sitio = await espacioParaEntrar();
+  if ('error' in sitio) redirect(`/entrar?aviso=${encodeURIComponent(sitio.error)}`);
+  const us = await (await hedgeDe(null, sitio.espacio)).personas.persona(u);
   if (!us) redirect('/entrar');
-  await abrirSesion(u);
+  await abrirSesion(u, sitio.espacio, sitio.hasta);
   redirect(inicioDe(us.rol));
+}
+
+/** Empezar de cero: deja el espacio de ahora (caduca solo) y la próxima vez entra en uno nuevo. */
+export async function empezarDeCero() {
+  await olvidarVisita();
+  redirect('/entrar');
 }
 
 export async function salir() {

@@ -5,9 +5,9 @@ import { type Novedades, type PedirTope, pideAtencion } from 'faro/agente';
 import { type Controles, type Datos, ejecutarHerramienta, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { proponerConClaude } from 'faro/ingesta';
 import { type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
-import { contarGasto, type Hedge, limitesDeEntorno, mensajeTope, type Plataforma, plataformaEnFicheros } from 'faro/plataforma';
+import { contarGasto, DemasiadosEspacios, type EspacioAbierto, type Hedge, limitesDeEntorno, mensajeTope, type Plataforma, plataformaEnFicheros } from 'faro/plataforma';
 import { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
-import { leerSesion } from './sesion';
+import { guardarVisita, leerSesion, leerVisita } from './sesion';
 
 /**
  * Lo que la web tiene a mano: una **plataforma** (faro/plataforma) que da, para cada petición, lo de un espacio como una
@@ -16,7 +16,9 @@ import { leerSesion } from './sesion';
  * - `FARO_DATOS=ficheros` (por defecto): los ficheros de `datos/` y el estado en la memoria de este proceso. Una sola
  *   instancia; lo que recuerda la web se pierde al reiniciar. La carpeta de la entidad la lee la propia web.
  * - `FARO_DATOS=postgres`: la base de `FARO_BASE_URL` (o la local, `pnpm base lista`), con el rol `faro_app`. Las instancias
- *   que hagan falta; la carpeta de la entidad y la cola de trabajos las lleva `pnpm trabajos`.
+ *   que hagan falta; la carpeta de la entidad y la cola de trabajos las lleva `pnpm trabajos`. Cada visitante recibe su
+ *   espacio (una copia de la plantilla que caduca: `FARO_ESPACIO_HORAS`, 48 por defecto, y como mucho
+ *   `FARO_ESPACIOS_MAXIMO` a la vez, 300). Con `FARO_ESPACIOS=uno` o `FARO_ESPACIO`, todos en el mismo.
  */
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -38,6 +40,8 @@ async function crearPlataforma(): Promise<Plataforma> {
       originales: originalesEnCarpeta(resolve(RAIZ, process.env.FARO_ORIGINALES ?? 'datos/originales')),
       limites,
       ...(process.env.FARO_ESPACIO ? { espacio: process.env.FARO_ESPACIO } : {}),
+      porVisitante: process.env.FARO_ESPACIOS !== 'uno' && !process.env.FARO_ESPACIO,
+      visitas: { horas: Number(process.env.FARO_ESPACIO_HORAS ?? 48), maximo: Number(process.env.FARO_ESPACIOS_MAXIMO ?? 300) },
     });
   }
   return plataformaEnFicheros({
@@ -66,15 +70,46 @@ if (g.__faroProceso && g.__faroProceso.modo !== (process.env.FARO_DATOS ?? 'fich
 const proceso: Proceso = (g.__faroProceso ??= { plataforma: crearPlataforma(), modo: process.env.FARO_DATOS ?? 'ficheros' });
 export const plataforma = () => proceso.plataforma;
 
-/** Lo del espacio de la demo como esa persona (o como el sistema, con null). */
-export async function hedgeDe(persona: string | null): Promise<Hedge> {
-  const p = await plataforma();
-  return p.para({ espacio: await p.espacioDemo(), persona });
+/** Lo de un espacio como esa persona (o como el sistema, con null). */
+export async function hedgeDe(persona: string | null, espacio: string): Promise<Hedge> {
+  return (await plataforma()).para({ espacio, persona });
 }
-/** Lo de quien ha entrado (por su sesión); sin sesión, el sistema. Dentro de una página, una vez por petición. */
-export const hedge = cache(async (): Promise<Hedge> => hedgeDe((await leerSesion())?.usuario ?? null));
-/** El sistema: lo que no es de nadie (quién es quién, para leer la sesión). */
-export const sistema = cache(() => hedgeDe(null));
+/** El espacio de quien pide: el de su sesión, el de su visita o, si aún no tiene, el de la demo (solo para mirar). */
+export const espacioActual = cache(async (): Promise<string> =>
+  (await leerSesion())?.espacio ?? (await leerVisita())?.espacio ?? (await (await plataforma()).espacioDemo()));
+/** Lo de quien ha entrado (por su sesión); sin sesión, el sistema de su espacio. Dentro de una página, una vez por petición. */
+export const hedge = cache(async (): Promise<Hedge> => {
+  const s = await leerSesion();
+  return hedgeDe(s?.usuario ?? null, s?.espacio ?? (await espacioActual()));
+});
+/** El sistema del espacio de quien pide: lo que no es de nadie (quién es quién en él). */
+export const sistema = cache(async () => hedgeDe(null, await espacioActual()));
+
+/**
+ * El espacio en el que entra quien elige quién ser en /entrar: el de su visita si sigue vivo y, si no, uno nuevo (con
+ * espacios por visitante: una copia de la plantilla, con su tope). Lo apunta en la cookie de la visita.
+ */
+export async function espacioParaEntrar(): Promise<EspacioAbierto | { error: string }> {
+  const p = await plataforma();
+  if (p.espacios === 'uno') return { espacio: await p.espacioDemo(), hasta: null };
+  const ya = (await leerSesion())?.espacio ?? (await leerVisita())?.espacio;
+  if (ya) {
+    const hasta = await p.espacioVivo(ya);
+    if (hasta) return { espacio: ya, hasta: hasta === 'siempre' ? null : hasta };
+  }
+  // Abrir un espacio es copiar la plantilla en la base: cuenta para su tope, entre todos.
+  const sitio = await p.topes.pedir('espacio', 'visitas');
+  if (!sitio.ok) return { error: mensajeTope(sitio) };
+  try {
+    const nuevo = await p.abrirEspacio();
+    await guardarVisita(nuevo.espacio, nuevo.hasta);
+    await sembrarSemana(nuevo.espacio).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e));
+    return nuevo;
+  } catch (e) {
+    if (e instanceof DemasiadosEspacios) return { error: e.message };
+    throw e;
+  }
+}
 
 /** Los topes de gasto (faro/plataforma): lo que cuesta se pide aquí antes de gastar. */
 export const topes = async () => (await plataforma()).topes;
@@ -139,16 +174,19 @@ export async function datos(): Promise<Datos> {
 export async function alDia(): Promise<void> {
   const p = await plataforma();
   await sincronizar(p).catch((e) => console.error('Fuentes de la entidad:', e));
-  await (proceso.semana ??= sembrarSemana().catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e)));
+  // Con un solo espacio, una vez por arranque; con espacios por visitante, al abrir cada uno (espacioParaEntrar).
+  if (p.espacios === 'uno') {
+    await (proceso.semana ??= p.espacioDemo().then(sembrarSemana).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e)));
+  }
 }
 
 /**
  * Para la demo (solo con Claude simulado y si aún no hay ningún mensaje): dos clientes piden algo a su gestora, de verdad y
  * por el guardián, cada uno como quien es. Así «Tu semana» enseña lo que es: quién la espera. Una vez por arranque.
  */
-async function sembrarSemana(): Promise<void> {
-  if (!simulado() || (await (await hedgeDe(GESTORA_DEMO)).datos.hilos()).length) return;
-  const de = async (cliente: string) => ({ datos: (await hedgeDe(cliente)).datos, cliente, controles: {} });
+async function sembrarSemana(espacio: string): Promise<void> {
+  if (!simulado() || (await (await hedgeDe(GESTORA_DEMO, espacio)).datos.hilos()).length) return;
+  const de = async (cliente: string) => ({ datos: (await hedgeDe(cliente, espacio)).datos, cliente, controles: {} });
   await ejecutarHerramienta('derivar_a_gestor', { cartera: 'lucia', motivo: 'pide_gestor', resumen: 'Quiere hablar contigo de su fondo de deuda antes de fin de año: no sabe si dejarlo como está o traspasar una parte.' }, await de('lucia-m'));
   const huecos = await ejecutarHerramienta('huecos_gestor', {}, await de('cliente-b'));
   const inicio = huecos.ok ? (huecos.datos.dias as { huecos: { inicio: string }[] }[]).flatMap((x) => x.huecos)[0]?.inicio : undefined;

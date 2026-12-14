@@ -67,3 +67,42 @@ export function leerSesionFirmada(secreto: Buffer, valor: string | undefined | n
     return null;
   }
 }
+
+/**
+ * La visita: en qué espacio está quien llega a la demo, aunque aún no haya elegido quién es. Va en otra cookie, firmada
+ * igual: cambiar de persona (entrar como la gestora después de como un cliente) no cambia de espacio, y salir tampoco.
+ */
+export interface VisitaFirmada {
+  espacio: string;
+  /** Hasta cuándo vale (ISO): lo que dure el espacio. */
+  hasta: string;
+}
+
+const VERSION_VISITA = 'visita-v1';
+const firmaVisita = (secreto: Buffer, cuerpo: string) => createHmac('sha256', secreto).update(`${VERSION_VISITA}.${cuerpo}`).digest('base64url');
+
+/** La visita firmada, para la cookie. `hasta`: lo que dure su espacio (como mucho, una semana). */
+export function firmarVisita(secreto: Buffer, v: { espacio: string; hasta?: string | null }, ahora: Date = new Date()): string {
+  if (!NOMBRE.test(v.espacio)) throw new Error('Visita no válida.');
+  const tope = new Date(ahora.getTime() + DIAS_SESION * 86_400_000).toISOString();
+  const hasta = v.hasta && !Number.isNaN(Date.parse(v.hasta)) && v.hasta < tope ? v.hasta : tope;
+  const cuerpo = Buffer.from(JSON.stringify({ e: v.espacio, x: hasta })).toString('base64url');
+  return `${cuerpo}.${firmaVisita(secreto, cuerpo)}`;
+}
+
+/** Lee la visita: null si no está firmada con este secreto, está mal formada o ha caducado. */
+export function leerVisitaFirmada(secreto: Buffer, valor: string | undefined | null, ahora: Date = new Date()): VisitaFirmada | null {
+  if (!valor || valor.length > 512) return null;
+  const [cuerpo, recibida, ...mas] = valor.split('.');
+  if (!cuerpo || !recibida || mas.length) return null;
+  const esperada = Buffer.from(firmaVisita(secreto, cuerpo));
+  const dada = Buffer.from(recibida);
+  if (esperada.length !== dada.length || !timingSafeEqual(esperada, dada)) return null;
+  try {
+    const { e, x } = JSON.parse(Buffer.from(cuerpo, 'base64url').toString()) as Record<string, unknown>;
+    if (typeof e !== 'string' || typeof x !== 'string' || !NOMBRE.test(e) || Number.isNaN(Date.parse(x)) || x <= ahora.toISOString()) return null;
+    return { espacio: e, hasta: x };
+  } catch {
+    return null;
+  }
+}

@@ -9,7 +9,7 @@ import { PRECIOS, type PrecioModelo, type Uso } from '../agente/modelos';
  *
  * Lo que no gasta no se cuenta: los botones y las respuestas fijas siguen funcionando con el tope alcanzado.
  */
-export const RECURSOS = ['modelo', 'enrutador', 'escritor', 'mapeo', 'voz', 'subida'] as const;
+export const RECURSOS = ['modelo', 'enrutador', 'escritor', 'mapeo', 'voz', 'subida', 'espacio'] as const;
 /**
  * - `modelo`: una pregunta que contesta el modelo grande.
  * - `enrutador`: una pregunta que mira el modelo pequeño para elegir una respuesta fija.
@@ -17,6 +17,7 @@ export const RECURSOS = ['modelo', 'enrutador', 'escritor', 'mapeo', 'voz', 'sub
  * - `mapeo`: un fichero que un modelo ayuda a leer (el formato de un banco, las empresas de una ficha).
  * - `voz`: un audio que se pasa a texto.
  * - `subida`: un fichero subido (leerlo cuesta CPU, no dinero).
+ * - `espacio`: un espacio de visitante abierto (una copia de la plantilla en la base).
  */
 export type Recurso = (typeof RECURSOS)[number];
 
@@ -34,8 +35,8 @@ export interface Limites {
 
 /** Los topes si nadie dice otros: holgados para una persona que prueba la demo, cortos para un bucle que la vacía. */
 export const LIMITES: Limites = {
-  porSesion: { modelo: 25, enrutador: 60, escritor: 10, mapeo: 3, voz: 40, subida: 20 },
-  porDia: { modelo: 300, enrutador: 800, escritor: 60, mapeo: 30, voz: 300, subida: 300 },
+  porSesion: { modelo: 25, enrutador: 60, escritor: 10, mapeo: 3, voz: 40, subida: 20, espacio: 5 },
+  porDia: { modelo: 300, enrutador: 800, escritor: 60, mapeo: 30, voz: 300, subida: 300, espacio: 1000 },
   usdDia: 15,
 };
 
@@ -74,6 +75,7 @@ export type Permiso = { ok: true } | { ok: false; recurso: Recurso; ventana: 'se
 export function mensajeTope(p: Extract<Permiso, { ok: false }>): string {
   const sigue = 'Lo demás sigue funcionando: los botones y las preguntas que Hedge reconoce no gastan.';
   if (p.recurso === 'voz') return p.ventana === 'sesion' ? 'Has dictado mucho hoy. Escríbelo, o usa el dictado de tu navegador.' : 'Hoy ya no se pueden dictar más preguntas en esta demo. Escríbelo.';
+  if (p.recurso === 'espacio') return p.ventana === 'sesion' ? 'Ya has abierto varios espacios de prueba hoy. Sigue con el que tienes, o vuelve mañana para empezar de cero.' : 'Hoy ya no se pueden abrir más espacios de prueba. Mañana vuelve a estar abierto.';
   if (p.recurso === 'subida') return p.ventana === 'sesion' ? 'Has subido muchos documentos hoy. Mañana puedes subir más.' : 'Hoy ya no se pueden subir más documentos en esta demo. Mañana vuelve a estar abierto.';
   if (p.ventana === 'sesion') return `En esta demo, las preguntas abiertas (las que contesta el modelo) tienen un tope por visita y por día, y ya lo has alcanzado. ${sigue} Mañana puedes volver a preguntar lo que quieras.`;
   return `Hoy esta demo ya ha contestado todas las preguntas abiertas que puede: hay un tope diario entre todos los visitantes. ${sigue} Mañana vuelve a estar abierta.`;

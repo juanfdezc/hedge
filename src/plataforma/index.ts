@@ -8,8 +8,8 @@ export {
 } from './topes';
 export { MAX_TURNOS_EN_MEMORIA, type TurnoGuardado, Turnos } from './turnos';
 export { Visitas, type VisitasCliente } from './visitas';
-export { DIAS_SESION, ESPACIO_DEMO, firmarSesion, leerSesionFirmada, secretoDeSesion, type SesionFirmada } from './sesion';
+export { DIAS_SESION, ESPACIO_DEMO, firmarSesion, firmarVisita, leerSesionFirmada, leerVisitaFirmada, secretoDeSesion, type SesionFirmada, type VisitaFirmada } from './sesion';
 export { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
 export { type CerrarTurno, type CierreTurno, cerrarTurnoEn, type DondeCerrar } from './turno';
 export { ColaEnMemoria, type FinTrabajo, type Hacer, type Trabajo, type TrabajoTomado } from './trabajos';
-export { apuntarLlegados, type Hedge, type OpcionesFicheros, type Plataforma, plataformaEnFicheros } from './hedge';
+export { apuntarLlegados, DemasiadosEspacios, type EspacioAbierto, type Hedge, type OpcionesFicheros, type Plataforma, plataformaEnFicheros } from './hedge';

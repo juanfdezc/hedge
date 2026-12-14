@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   const dir = await directorio();
   // Todo lo de esta petición, por la misma puerta: lo de este espacio, como quien ha entrado.
   await alDia();
-  const h = await hedgeDe(s.usuario);
+  const h = await hedgeDe(s.usuario, s.espacio);
   const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown; plantilla?: unknown };
   const apertura = cuerpo.apertura === true;
   const plantilla = typeof cuerpo.plantilla === 'string' ? cuerpo.plantilla : null;
@@ -192,7 +192,7 @@ function ultimaPregunta(conv: Conversacion): string | null {
 export async function GET(req: Request) {
   const s = await leerSesion();
   if (!s || s.rol === 'cumplimiento') return Response.json({ error: 'Sin sesión.' }, { status: 401 });
-  const cs = (await hedgeDe(s.usuario)).conversaciones;
+  const cs = (await hedgeDe(s.usuario, s.espacio)).conversaciones;
   const id = new URL(req.url).searchParams.get('id');
   const c = id ? await cs.ver(s.usuario, id) : await cs.actual(s.usuario);
   if (id && !c) return Response.json({ error: 'Esa conversación no existe.' }, { status: 404 });
@@ -208,7 +208,7 @@ export async function PATCH(req: Request) {
   if (!s || s.rol === 'cumplimiento') return Response.json({ error: 'Sin sesión.' }, { status: 401 });
   const { seguir } = (await req.json().catch(() => ({}))) as { seguir?: unknown };
   if (typeof seguir !== 'string' || seguir.length > 100) return Response.json({ error: 'Petición no válida.' }, { status: 400 });
-  const ok = await (await hedgeDe(s.usuario)).conversaciones.seguir(s.usuario, seguir);
+  const ok = await (await hedgeDe(s.usuario, s.espacio)).conversaciones.seguir(s.usuario, seguir);
   return ok ? new Response(null, { status: 204 }) : Response.json({ error: 'Esa conversación no existe.' }, { status: 404 });
 }
 
@@ -219,7 +219,7 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Sin sesión.' }, { status: 401 });
-  const cs = (await hedgeDe(s.usuario)).conversaciones;
+  const cs = (await hedgeDe(s.usuario, s.espacio)).conversaciones;
   const id = new URL(req.url).searchParams.get('id');
   if (id) return (await cs.borrar(s.usuario, id)) ? new Response(null, { status: 204 }) : Response.json({ error: 'Esa conversación no existe.' }, { status: 404 });
   await cs.nueva(s.usuario);

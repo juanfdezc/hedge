@@ -26,24 +26,29 @@ function guion(...pasos: Paso[]): Llamar {
   };
 }
 
-const g = globalThis as typeof globalThis & { __faroSiembra?: Promise<void> };
+// Solo para que dos páginas a la vez, en este proceso, no siembren dos veces el mismo espacio. Lo que decide es el registro.
+const g = globalThis as typeof globalThis & { __faroSiembra?: Map<string, Promise<void>> };
 
-/** Si el registro aún no tiene los ejemplos y la web va con Claude simulado, los añade. Una sola vez. */
-export async function sembrarCumplimiento(): Promise<void> {
+/** Si el registro del espacio de quien mira aún no tiene los ejemplos y la web va con Claude simulado, los añade. */
+export async function sembrarCumplimiento(espacio: string): Promise<void> {
   if (process.env.FARO_CLAUDE !== 'simulado') return;
-  // La promesa se guarda antes de mirar el registro: dos páginas a la vez no siembran dos veces.
-  return (g.__faroSiembra ??= (async () => {
-    if (!(await (await registroCumplimiento()).conEjemplos())) await sembrar();
-  })().catch((e) => {
-    console.error('[cumplimiento] no se han podido preparar los ejemplos:', e);
-  }));
+  const hechas = (g.__faroSiembra ??= new Map());
+  if (!hechas.has(espacio)) {
+    hechas.set(espacio, (async () => {
+      if (!(await (await registroCumplimiento()).conEjemplos())) await sembrar(espacio);
+    })().catch((e) => {
+      hechas.delete(espacio);
+      console.error('[cumplimiento] no se han podido preparar los ejemplos:', e);
+    }));
+  }
+  return hechas.get(espacio);
 }
 
-async function sembrar() {
+async function sembrar(espacio: string) {
   const reg = await registroCumplimiento();
   const hoy = new Date().toISOString().slice(0, 10);
   // Cada uno contesta como quien es: con sus datos y sus interruptores (en Postgres, entrando como él).
-  const de = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s', 'marta-r'] as const).map(async (a) => [a as string, await hedgeDe(a)] as const)));
+  const de = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s', 'marta-r'] as const).map(async (a) => [a as string, await hedgeDe(a, espacio)] as const)));
   const interruptores = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s'] as const).map(async (a) => [a as string, await de.get(a)!.controles.de(a)] as const)));
   const cliente = (alias: string) => ({ datos: de.get(alias)!.datos, cliente: alias, controles: interruptores.get(alias) ?? {}, hoy });
   const apuntar = (quien: { cliente: string } | { gestor: string }, pregunta: string, respuesta: Respuesta) => reg.apuntarRespuesta({ quien, pregunta, respuesta, ejemplo: true });

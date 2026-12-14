@@ -7,7 +7,7 @@ import { almacenesEn, topesEn } from './almacenes-postgres';
 import type { Sql } from './base';
 import { DatosPostgres, escrituraEn } from './datos-postgres';
 import { entradaA, type Quien } from './entrada';
-import { apuntarLlegados, type Hedge, type Plataforma } from './hedge';
+import { apuntarLlegados, DemasiadosEspacios, type Hedge, type Plataforma } from './hedge';
 import type { Originales } from './originales';
 import type { Limites } from './topes';
 import type { Trabajo } from './trabajos';
@@ -18,8 +18,12 @@ export interface OpcionesPostgres {
   app: Sql;
   originales?: Originales;
   limites?: Limites;
-  /** El espacio de la demo. Sin él, la plantilla (lo dice la base). */
+  /** El espacio de la demo. Sin él, la plantilla (lo dice la base). Con él, todos entran ahí (no hay espacios por visitante). */
   espacio?: string;
+  /** Cada visitante, su espacio (por defecto, sí, salvo con `espacio`). */
+  porVisitante?: boolean;
+  /** Cuánto vive un espacio de visitante y cuántos puede haber a la vez (la base los acota: de 1 a 168 horas, como mucho 5.000). */
+  visitas?: { horas?: number; maximo?: number };
   /** La carpeta de la entidad y quien escribe lo que llega (el servicio): solo el trabajador (`pnpm trabajos`), nunca la web. */
   carpeta?: { carpeta: CarpetaEntidad; servicio: Sql; gestora: string };
   ahora?: () => Date;
@@ -56,9 +60,29 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
     };
   }
 
+  const porVisitante = op.porVisitante ?? !op.espacio;
   return {
     modo: 'postgres',
+    espacios: porVisitante ? 'por_visitante' : 'uno',
     espacioDemo,
+    async abrirEspacio(pide = {}) {
+      if (!porVisitante) return { espacio: await espacioDemo(), hasta: null };
+      const horas = pide.horas ?? op.visitas?.horas ?? 48;
+      const maximo = pide.maximo ?? op.visitas?.maximo ?? 300;
+      try {
+        const [f] = await op.app<{ espacio: string; hasta: Date }[]>`select espacio, hasta from plataforma.abrir_espacio_de_visitante(${horas}::int, ${maximo}::int)`;
+        return { espacio: f!.espacio, hasta: new Date(f!.hasta).toISOString() };
+      } catch (e) {
+        if ((e as { code?: string }).code === '54000') throw new DemasiadosEspacios();
+        throw e;
+      }
+    },
+    async espacioVivo(espacio) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(espacio)) return null;
+      const [f] = await op.app<{ hasta: Date | string | null }[]>`select plataforma.espacio_vivo(${espacio}::uuid) as hasta`;
+      if (!f?.hasta) return null;
+      return f.hasta === 'infinity' || (f.hasta instanceof Date && !Number.isFinite(f.hasta.getTime())) ? 'siempre' : new Date(f.hasta).toISOString();
+    },
     para,
     topes: topesEn(op.app, op.limites, op.ahora),
     ...(op.carpeta ? {

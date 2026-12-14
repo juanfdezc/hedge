@@ -560,7 +560,7 @@ describe.skipIf(!hay)('la base de datos de la plataforma', () => {
 
       expect(await codigo(como(A, 'marta-r', (t) => t`select public.faro_caducar_espacios()`))).toBe(DENEGADO);
       const r = await servicio<{ espacios: number; rutas: string[] }>('faro_caducar_espacios', {});
-      expect(r).toEqual({ espacios: 1, rutas: ['abc/solo-suyo'] });
+      expect(r).toEqual({ espacios: 1, rutas: ['abc/solo-suyo'], huellas: [sha('solo suyo')] });
 
       const restos: string[] = [];
       for (const { esquema, tabla, conEspacio } of tablas) if (conEspacio && (await cuenta(admin, `${esquema}.${tabla}`, `espacio_id = '${V}'`)) > 0) restos.push(`${esquema}.${tabla}`);
@@ -568,6 +568,89 @@ describe.skipIf(!hay)('la base de datos de la plataforma', () => {
       expect({ movimientosA: await cuenta(admin, 'silver.movimientos', `espacio_id = '${A}'`), movimientosB: await cuenta(admin, 'silver.movimientos', `espacio_id = '${B}'`), ficheros: await cuenta(admin, 'bronze.ficheros') }).toEqual(antes);
       // La plantilla y las entidades no caducan nunca, aunque alguien les pusiera fecha.
       expect((await servicio<{ espacios: number }>('faro_caducar_espacios', { ahora: '2100-01-01T00:00:00Z' })).espacios).toBe(0);
+    });
+  });
+
+  // Después de «caducar»: ese test comprueba que en el año 2100 no queda ningún espacio de visitante por borrar.
+  describe('un espacio por visitante', () => {
+    /** Lo que un espacio nuevo hereda de su plantilla, contado en cada tabla. */
+    const COPIADO = ['sec.clientes', 'sec.carteras', 'sec.personas', 'sec.controles', 'silver.extractos', 'silver.movimientos', 'silver.valoraciones', 'silver.derivados',
+      'gold.instantaneas', 'bronze.espacio_ficheros', 'ref.productos', 'ref.documentos', 'ref.comites', 'agent.hilos', 'agent.objetivos', 'agent.vigias', 'agent.compromisos',
+      'agent.notas', 'agent.actas', 'ref.formatos'];
+    const contar = async (espacio: string) => Object.fromEntries(await Promise.all(COPIADO.map(async (t) => [t, await cuenta(admin, t, `espacio_id = '${espacio}'`)] as const)));
+    const abrir = async (horas = 48, maximo = 300) => (await app<{ espacio: string; hasta: Date }[]>`select * from plataforma.abrir_espacio_de_visitante(${horas}::int, ${maximo}::int)`)[0]!;
+    let V1: string;
+    let V2: string;
+
+    it('la web abre uno: una copia de la plantilla, con otros ids y las mismas claves', async () => {
+      const antes = await contar(A);
+      const r = await abrir();
+      V1 = r.espacio;
+      expect(Math.round((r.hasta.getTime() - Date.now()) / 3_600_000)).toBe(48);
+      expect(await contar(V1)).toEqual(antes);
+      expect(antes['silver.movimientos']).toBeGreaterThanOrEqual(77);
+      expect(antes['sec.personas']).toBeGreaterThanOrEqual(5);
+      // Mismas claves, otros ids: nada del visitante apunta a la plantilla.
+      const claves = async (e: string) => (await admin<{ k: string }[]>`select c.alias || '/' || k.clave as k from sec.carteras k join sec.clientes c on c.id = k.cliente_id where k.espacio_id = ${e} order by 1`).map((x) => x.k);
+      expect(await claves(V1)).toEqual(await claves(A));
+      expect(await cuenta(admin, 'sec.carteras k', `k.espacio_id = '${V1}' and k.id in (select id from sec.carteras where espacio_id = '${A}')`)).toBe(0);
+      expect(await cuenta(admin, 'silver.movimientos m', `m.espacio_id = '${V1}' and not exists (select 1 from sec.carteras k where k.id = m.cartera_id and k.espacio_id = '${V1}')`)).toBe(0);
+      expect(await cuenta(admin, 'silver.movimientos m', `m.espacio_id = '${V1}' and not exists (select 1 from silver.extractos x where x.id = m.extracto_id and x.espacio_id = '${V1}')`)).toBe(0);
+      expect(await cuenta(admin, 'ref.cartera_modelo m', `m.comite_id in (select id from ref.comites where espacio_id = '${V1}')`))
+        .toBe(await cuenta(admin, 'ref.cartera_modelo m', `m.comite_id in (select id from ref.comites where espacio_id = '${A}')`));
+      // Los ficheros no se copian: los dos espacios conocen los mismos.
+      expect(await cuenta(admin, 'bronze.espacio_ficheros f', `f.espacio_id = '${V1}' and not exists (select 1 from bronze.espacio_ficheros g where g.espacio_id = '${A}' and g.fichero_id = f.fichero_id)`)).toBe(0);
+    });
+
+    it('lo que pasa al usarlo no se copia: empieza sin conversaciones, recibos ni registro', async () => {
+      await admin`insert into agent.conversaciones (espacio_id, clave, dueno, doc) values (${A}, 'c-plantilla', 'lucia-m', '{}')`;
+      const r = await abrir();
+      V2 = r.espacio;
+      for (const t of ['agent.conversaciones', 'agent.turnos', 'agent.cumplimiento', 'agent.dudas', 'agent.visitas', 'agent.compartidas', 'agent.fondos_subidos', 'agent.lunes'])
+        expect(await cuenta(admin, t, `espacio_id = '${V2}'`), t).toBe(0);
+      // Y la conversación de la plantilla, ni siquiera con la misma persona, no se ve desde el espacio del visitante.
+      expect(await como(V2, 'lucia-m', (t) => cuenta(t, 'agent.conversaciones'))).toBe(0);
+    });
+
+    it('lo que hace un visitante no lo ve otro, ni cambia la plantilla', async () => {
+      const hilos = { A: await cuenta(admin, 'agent.hilos', `espacio_id = '${A}'`), V2: await cuenta(admin, 'agent.hilos', `espacio_id = '${V2}'`) };
+      await como(V1, 'lucia-m', (t) => t`insert into agent.hilos (espacio_id, clave, doc) values (${V1}, 'h-visita', ${t.json({ cliente: 'lucia-m', estado: 'nuevo' })})`);
+      expect(await como(V1, 'marta-r', (t) => cuenta(t, 'agent.hilos', `clave = 'h-visita'`))).toBe(1);
+      expect(await como(V2, 'marta-r', (t) => cuenta(t, 'agent.hilos', `clave = 'h-visita'`))).toBe(0);
+      expect(await como(A, 'marta-r', (t) => cuenta(t, 'agent.hilos', `clave = 'h-visita'`))).toBe(0);
+      expect({ A: await cuenta(admin, 'agent.hilos', `espacio_id = '${A}'`), V2: await cuenta(admin, 'agent.hilos', `espacio_id = '${V2}'`) }).toEqual(hilos);
+      // Las cifras de cada uno salen de lo suyo: un movimiento que falta en V1 no falta en V2.
+      const quitar = await admin<{ n: number }[]>`with x as (delete from silver.movimientos where espacio_id = ${V1} and fila = 7 returning 1) select count(*)::int as n from x`;
+      expect(quitar[0]!.n).toBeGreaterThan(0);
+      expect(await como(V2, 'lucia-m', (t) => cuenta(t, 'silver.movimientos', 'fila = 7'))).toBeGreaterThan(0);
+      expect(await como(V1, 'lucia-m', (t) => cuenta(t, 'silver.movimientos', 'fila = 7'))).toBe(0);
+    });
+
+    it('la web no copia lo que quiere ni abre sin límite: el plazo y el máximo los acota la base', async () => {
+      expect(await codigo(app`select plataforma.copiar_espacio(${A}, ${V1})`)).toBe(DENEGADO);
+      const largo = await abrir(10_000);
+      expect(Math.round((largo.hasta.getTime() - Date.now()) / 3_600_000)).toBe(168);
+      const vivos = await cuenta(admin, 'plataforma.espacios', `clase = 'demo' and caduca_en > now()`);
+      expect(await codigo(abrir(48, vivos))).toBe('54000');
+      expect(await cuenta(admin, 'plataforma.espacios', `clase = 'demo' and caduca_en > now()`)).toBe(vivos);
+      await admin`delete from plataforma.espacios where id = ${largo.espacio}`;
+    });
+
+    it('la web sabe hasta cuándo vale un espacio, y uno caducado ya no vale', async () => {
+      const vivo = async (e: string) => (await app<{ h: string | null }[]>`select plataforma.espacio_vivo(${e}::uuid)::text as h`)[0]!.h;
+      expect(Date.parse((await vivo(V1))!)).toBeGreaterThan(Date.now());
+      expect(await vivo(A)).toBe('infinity');
+      expect(await vivo('00000000-0000-4000-8000-000000000000')).toBeNull();
+      await admin`update plataforma.espacios set caduca_en = now() - interval '1 minute' where id = ${V2}`;
+      expect(await vivo(V2)).toBeNull();
+      expect(await codigo(como(V2, 'lucia-m', async () => 1))).toBe(DENEGADO);
+      // Al caducar, se va con todo lo suyo; el otro visitante y la plantilla siguen.
+      const r = await servicio<{ espacios: number; huellas: string[] }>('faro_caducar_espacios', {});
+      expect(r).toEqual({ espacios: 1, rutas: [], huellas: [] });
+      expect(await cuenta(admin, 'silver.movimientos', `espacio_id = '${V2}'`)).toBe(0);
+      expect(await cuenta(admin, 'silver.movimientos', `espacio_id = '${V1}'`)).toBeGreaterThan(0);
+      expect(await cuenta(admin, 'silver.movimientos', `espacio_id = '${A}'`)).toBeGreaterThanOrEqual(77);
+      await admin`delete from plataforma.espacios where id = ${V1}`;
     });
   });
 });
@@ -619,7 +702,7 @@ describe.skipIf(!hay)('las migraciones nuevas, sobre datos que ya estaban cargad
   });
 
   it('las ya aplicadas con otra marca de tiempo se reconocen por su nombre: solo se aplican las nuevas', async () => {
-    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres', 'turno_y_cola']);
+    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres', 'turno_y_cola', 'espacios_de_visitante']);
     expect(await migracionesPendientes(admin, leerMigraciones(join(raiz, 'supabase/migrations')))).toEqual([]);
   });
 

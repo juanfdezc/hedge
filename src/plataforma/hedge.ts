@@ -55,10 +55,32 @@ export interface Hedge {
   cerrarTurno(turno: Turno, c: CierreTurno): Promise<boolean>;
 }
 
+/** Un espacio recién abierto: su id y hasta cuándo vale (ISO), o null si no caduca. */
+export interface EspacioAbierto {
+  espacio: string;
+  hasta: string | null;
+}
+
+/** Ya hay tantos espacios de visitante abiertos como deja la plataforma: hay que esperar a que caduque alguno. */
+export class DemasiadosEspacios extends Error {
+  constructor() {
+    super('Ahora mismo hay demasiados espacios de prueba abiertos. Vuelve a intentarlo en un rato.');
+  }
+}
+
 export interface Plataforma {
   readonly modo: 'ficheros' | 'postgres';
-  /** El espacio de la demo (hasta la fase 5, todos entran ahí). En Postgres, la plantilla o el de `FARO_ESPACIO`. */
+  /**
+   * `por_visitante`: cada visitante recibe su espacio, una copia de la plantilla que caduca (docs/plataforma.md §4).
+   * `uno`: todos entran en el de la demo (en ficheros, siempre; en Postgres, con `FARO_ESPACIO` o `FARO_ESPACIOS=uno`).
+   */
+  readonly espacios: 'uno' | 'por_visitante';
+  /** El espacio de la demo. En Postgres, la plantilla o el de `FARO_ESPACIO`: con espacios por visitante, nadie entra en él. */
   espacioDemo(): Promise<string>;
+  /** Un espacio para un visitante. Con `uno`, el de la demo. Lanza `DemasiadosEspacios` si ya hay demasiados abiertos. */
+  abrirEspacio(op?: { horas?: number; maximo?: number }): Promise<EspacioAbierto>;
+  /** Hasta cuándo vale un espacio (ISO; 'siempre' si no caduca), o null si no existe o ha caducado. */
+  espacioVivo(espacio: string): Promise<string | null>;
   para(quien: Quien): Hedge;
   /** Los topes de gasto: de toda la plataforma, no de un espacio. */
   readonly topes: Topes;
@@ -118,7 +140,11 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
   const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento };
   return {
     modo: 'ficheros',
+    espacios: 'uno',
     espacioDemo: async () => 'demo',
+    // En ficheros todo está en este proceso: no hay espacios aparte que abrir. Todos entran en el de la demo.
+    abrirEspacio: async () => ({ espacio: 'demo', hasta: null }),
+    espacioVivo: async (espacio) => (espacio === 'demo' ? 'siempre' : null),
     topes: web.topes,
     para: (quien) => ({
       quien, ...comun,

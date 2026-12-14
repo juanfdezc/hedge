@@ -2,9 +2,9 @@ import Decimal from 'decimal.js';
 import { Mascota } from '@/components/Mascota';
 import { datosEntidad, datosPanel } from '@/lib/faro';
 import { eurPartes, perfil, SERVICIO } from '@/lib/formato';
-import { datos } from '@/lib/servidor';
-import { directorio, type Usuario } from '@/lib/sesion';
-import { entrar } from '../acciones';
+import { datos, plataforma } from '@/lib/servidor';
+import { directorio, leerVisita, type Usuario } from '@/lib/sesion';
+import { empezarDeCero, entrar } from '../acciones';
 import { FlechaEntrar } from '@/components/FlechaEntrar';
 
 // Los clientes que la entidad deja en su carpeta de entrada aparecen aquí sin reiniciar.
@@ -105,7 +105,35 @@ function TarjetaCliente({ alias, u, r }: { alias: string; u: Usuario; r: Resumen
 const Si = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const No = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 
-export default async function Entrar() {
+const HORA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+
+/** Con espacios por visitante: el suyo, hasta cuándo vale y cómo empezar de cero. Sin espacio aún, qué pasará al entrar. */
+function TuEspacio({ hasta, aviso }: { hasta: string | null; aviso?: string | undefined }) {
+  return (
+    <section className="tu-espacio" aria-label="Tu espacio de prueba" data-tiene={hasta ? 'si' : 'no'}>
+      <span className="mono">TU ESPACIO DE PRUEBA</span>
+      {hasta ? (
+        <p>
+          Lo que hagas aquí (preguntas, mensajes, clientes que subas) solo lo ves tú, y se borra solo el <b>{HORA.format(new Date(hasta))}</b>.
+          Puedes entrar como cada persona: todas comparten tu espacio.
+        </p>
+      ) : (
+        <p>Al entrar recibes tu propio espacio, una copia de la demo: lo que hagas solo lo ves tú, y se borra solo pasados dos días.</p>
+      )}
+      {hasta && (
+        <form action={empezarDeCero}>
+          <button className="boton-cabeza">Empezar de cero</button>
+        </form>
+      )}
+      {aviso && <p className="aviso-espacio" role="alert">{aviso}</p>}
+    </section>
+  );
+}
+
+export default async function Entrar({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  const { aviso } = await searchParams;
+  const porVisitante = (await plataforma()).espacios === 'por_visitante';
+  const visita = porVisitante ? await leerVisita() : null;
   const dir = await directorio();
   const d = await datos(); // sincroniza las fuentes de la entidad antes de listar
   const todos = dir.todas();
@@ -137,6 +165,8 @@ export default async function Entrar() {
           cada uno abre Hedge desde su app, ya identificado, y solo ve lo suyo.
         </p>
       </header>
+
+      {porVisitante && <TuEspacio hasta={visita?.hasta ?? null} aviso={aviso?.slice(0, 200)} />}
 
       <section aria-label="Cómo llega Hedge al cliente" className="pasos-entrar">
         <Paso n="1" titulo="El banco le pasa los datos" texto="Extractos, fichas e informes del comité llegan solos a Hedge: carpeta, API o conector MCP." />

@@ -14,3 +14,4 @@ export { colaDeServicio, encolarEn } from './cola-postgres';
 export { cerrarTurnoEnPostgres } from './turno-postgres';
 export { type OpcionesTrabajos, trabajosDeHedge } from './trabajos-de-hedge';
 export { type OpcionesPostgres, plataformaEnPostgres } from './hedge-postgres';
+export { type Caducados, caducarEspacios } from './espacios';

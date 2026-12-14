@@ -33,7 +33,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
   const s = await leerSesion();
   if (!s || s.rol !== 'cumplimiento') redirect('/entrar');
   const u = dir.usuario(s.usuario)!;
-  await sembrarCumplimiento();
+  await sembrarCumplimiento(s.espacio);
   const reg = await registroCumplimiento();
   const q = await searchParams;
   const solo = SOLO.find((x) => x.id && x.id === q.solo)?.id || undefined;

@@ -6,6 +6,7 @@
  *   --cada <segundos>           cuánto espera entre pasadas (por defecto 5)
  *   --sin-carpeta               no lee la carpeta de la entidad (FARO_ENTRADA, por defecto datos/entrada)
  *   --con-modelo                si el código no sabe escribir una fija, lo intenta un modelo (gasta; con los topes de gasto)
+ *   --sin-caducar               no borra los espacios de visitante caducados (lo hace como mucho una vez por minuto)
  *
  * Cada trabajo se hace dentro de su espacio y como la persona que lo dejó. Sin --con-modelo no gasta nada.
  * Otra base: FARO_BASE_URL. En una que no es de este ordenador no escribe sin --en-esa-base.
@@ -18,7 +19,7 @@ import { proponerConClaude } from '../src/ingesta';
 import { contarGasto, limitesDeEntorno, mensajeTope } from '../src/plataforma';
 import { GESTORA_DEMO } from '../src/plataforma/personas-demo';
 import {
-  almacenesEn, colaDeServicio, conectar, direccionBase, entradaA, esLocal, originalesEnCarpeta, plataformaEnPostgres, sinClave, topesEn, trabajosDeHedge,
+  almacenesEn, caducarEspacios, colaDeServicio, conectar, direccionBase, entradaA, esLocal, originalesEnCarpeta, plataformaEnPostgres, sinClave, topesEn, trabajosDeHedge,
 } from '../src/plataforma/postgres';
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
@@ -78,7 +79,19 @@ async function plataformaEspacio(): Promise<string> {
 const cola = colaDeServicio(servicio);
 const hacer = trabajosDeHedge({ app, originales, ...(escribir ? { escribir } : {}) });
 
+let caducadoEn = 0;
 async function pasada(): Promise<void> {
+  // Los espacios de visitante que han caducado, con lo suyo y los ficheros que ya no conoce nadie.
+  if (!args.includes('--sin-caducar') && Date.now() - caducadoEn >= 60_000) {
+    caducadoEn = Date.now();
+    try {
+      const c = await caducarEspacios(servicio, { originales });
+      if (c.espacios) console.log(`Espacios caducados: ${c.espacios} borrados${c.ficheros ? `, con ${c.ficheros} ficheros que ya no usa nadie` : ''}.`);
+      for (const e of c.errores) console.error(`No se ha podido borrar un original: ${e}`);
+    } catch (e) {
+      console.error('Caducar espacios:', e instanceof Error ? e.message : e);
+    }
+  }
   if (plataforma.sincronizar) {
     try {
       for (const n of await plataforma.sincronizar()) console.log(`Carpeta: ${n.fichero} → ${n.alias} (${n.nuevo ? 'nuevo' : `${n.movimientos.length} movimientos nuevos`})`);
