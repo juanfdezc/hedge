@@ -6,8 +6,8 @@ import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
 import { sugerenciasGestora } from 'faro/agente';
 import { Mascota } from '@/components/Mascota';
-import { ParaRevisar, type Tarjeta } from '@/components/ParaRevisar';
-import { TuLunes } from '@/components/TuLunes';
+import { AvisoClientes } from '@/components/AvisoClientes';
+import { type HiloAbierto, TuLunes } from '@/components/TuLunes';
 import { ConsolaGestora, PartesConsola } from '@/components/ConsolaGestora';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
@@ -21,9 +21,6 @@ import { CerrarReunion } from '@/components/CerrarReunion';
 import { apuntarCompromiso, apuntarNota, borrarNota, cambiarControl, cambiarPausaGeneral, cerrarCompromiso, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
 
 export const dynamic = 'force-dynamic';
-
-/** A partir de cuántos puntos de desvío en renta variable una cartera se marca fuera de perfil. */
-const UMBRAL_PP = 10;
 
 const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -69,39 +66,73 @@ export default async function Gestor() {
   }));
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
-  const fueraDePerfil = clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).length;
   const hilos = await d.hilos();
   const sinLeer = hilos.filter((h) => h.estado === 'nuevo').length;
   const abiertos = hilos.filter((h) => h.estado !== 'respondido' && h.estado !== 'confirmado');
   const t = eurPartes(total);
   const nombres = new Map(clientes.flatMap((c) => c.resumen?.carteras.map((k) => [k.id, k.nombre] as const) ?? []));
-  const tarjetas = paraRevisar(clientes);
-  const bienvenida = await resumenDeEntrada({ carteras, revisar: tarjetas.length, sinLeer, porContestar: abiertos.length, fuera: clientes.filter((c) => c.rv && Math.abs(Number(c.rv.desvio)) > UMBRAL_PP).map((c) => c.alias), memoria: clientes.map((c) => ({ alias: c.alias, ...c.memoria })) });
-
   const nombreDe = (a: string) => usuario(a)?.nombre ?? a;
-  // Su semana (decisión 63): la preparó de noche la API por lotes; lo que cambió después lo cuenta el código.
+  // Su semana (decisiones 63 y 79): solo quien la espera. La preparó de noche la API por lotes; lo que cambió después lo cuenta el código.
   const lunes = await lunesDe(s.usuario, clientesDe(s.usuario)).catch((e) => { console.error('Tu semana:', e); return null; });
+  const bienvenida = await resumenDeEntrada({ esperan: lunes?.clientes.length ?? 0, sinLeer, porContestar: abiertos.length, memoria: clientes.map((c) => ({ alias: c.alias, ...c.memoria })) });
   const conMensaje = new Set(abiertos.map((h) => h.cliente));
+  // Las tres cifras de arriba dicen lo mismo que «Tu semana»: quién la espera. Lo que ya ve en cada ficha (perfil) no va aquí.
+  const motivosSemana = lunes?.clientes.flatMap((c) => c.motivos) ?? [];
+  const nEsperan = lunes ? lunes.clientes.length : conMensaje.size;
+  const sinContestar = lunes ? motivosSemana.filter((m) => m.tipo === 'mensaje' || m.tipo === 'cita_pedida').length : abiertos.length;
+  const citasSemana = motivosSemana.filter((m) => m.tipo === 'cita').length;
+
+  // Lo que espera respuesta se contesta dentro de «Tu semana», con su cliente; lo demás queda plegado debajo.
+  const hoyDia = new Date().toISOString().slice(0, 10);
+  const espera = (h: Hilo) => h.tipo !== 'aviso' && (h.cita ? h.cita.estado === 'pedida' && h.cita.inicio.slice(0, 10) >= hoyDia : h.estado === 'nuevo' || h.estado === 'visto');
+  const carteraDe = (h: Hilo) => (h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null);
+  const enSemana = new Set(lunes?.clientes.map((c) => c.cliente) ?? []);
+  const hilosDe: Record<string, HiloAbierto[]> = {};
+  for (const h of [...hilos].reverse()) {
+    if (espera(h) && enSemana.has(h.cliente)) (hilosDe[h.cliente] ??= []).push({ id: h.id, nodo: <TarjetaHilo h={h} cartera={carteraDe(h)} dentro /> });
+  }
+  // Si «Tu semana» no ha podido prepararse, lo que espera respuesta sale igual, sin orden ni nota.
+  const sueltos = hilos.filter((h) => espera(h) && !enSemana.has(h.cliente));
+  const anteriores = hilos.filter((h) => !espera(h) && h.tipo !== 'aviso');
+  // Un aviso es un hilo por cliente; aquí se lee una vez, con a quién le llegó.
+  const avisos = new Map<string, { texto: string; cuando: string; para: string[] }>();
+  for (const h of hilos.filter((x) => x.tipo === 'aviso')) {
+    const m = h.mensajes[0]!;
+    const a = avisos.get(m.texto) ?? { texto: m.texto, cuando: m.cuando, para: [] };
+    a.para.push(nombreDe(h.cliente));
+    avisos.set(m.texto, a);
+  }
+  const nAntes = anteriores.length + avisos.size;
 
   const hoy = (
     <>
-      {lunes && <TuLunes lunes={lunes} nombres={Object.fromEntries(clientes.map((c) => [c.alias, nombreDe(c.alias)]))} />}
-      <ParaRevisar tarjetas={tarjetas} />
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="titulo-seccion">
-          <h2>Mensajes de tus clientes</h2>
-          <span>Te llegan a través de Hedge. Tú contestas y, si hay que hacer algo, lo haces en el banco.</span>
-        </div>
-        {!hilos.length && (
-          <div className="tarjeta" style={{ display: 'flex', alignItems: 'center', gap: 14, borderRadius: 26 }}>
-            <Mascota estado="dormido" />
-            <p style={{ color: 'var(--gris)', fontSize: 14 }}>Todavía nada. Cuando un cliente quiera proponerte un cambio o preguntarte algo, Hedge te lo traerá aquí con las cifras ya calculadas.</p>
-          </div>
-        )}
-        {hilos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={h.cartera ? (nombres.get(h.cartera) ?? h.cartera) : null} />)}
-      </section>
+      {lunes && <TuLunes lunes={lunes} nombres={Object.fromEntries(clientes.map((c) => [c.alias, nombreDe(c.alias)]))} hilos={hilosDe} />}
+      {sueltos.length > 0 && (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="titulo-seccion"><h2>Esperan tu respuesta</h2></div>
+          {sueltos.map((h) => <TarjetaHilo key={h.id} h={h} cartera={carteraDe(h)} />)}
+        </section>
+      )}
+      <AvisoClientes clientes={clientes.map((c) => ({ alias: c.alias, nombre: nombreDe(c.alias), detalle: [...new Set(c.resumen?.carteras.map((k) => SERVICIO[k.servicio].toLowerCase()) ?? [])].join(', ') }))} />
       <TusCitas hilos={hilos} />
       <Alertas clientes={clientes} />
+      {nAntes > 0 && (
+        <details className="anteriores">
+          <summary>
+            <span><b>Ya contestado</b><small>{[anteriores.length ? (anteriores.length === 1 ? 'una conversación' : `${anteriores.length} conversaciones`) : '', avisos.size ? (avisos.size === 1 ? 'un aviso tuyo' : `${avisos.size} avisos tuyos`) : ''].filter(Boolean).join(' y ').replace(/^./, (c) => c.toUpperCase())}. Si hay que hacer algo, lo haces en el banco y el siguiente extracto lo confirma.</small></span>
+            <span className="boton">Ver</span>
+          </summary>
+          <div>
+            {[...avisos.values()].map((a) => (
+              <div key={a.cuando + a.texto} className="tarjeta aviso-enviado-antes">
+                <span className="mono">AVISO TUYO · {hora(a.cuando)} · A {a.para.length > 6 ? `${a.para.length} CLIENTES` : a.para.join(', ').toUpperCase()}</span>
+                <p>{a.texto}</p>
+              </div>
+            ))}
+            {anteriores.map((h) => <TarjetaHilo key={h.id} h={h} cartera={carteraDe(h)} />)}
+          </div>
+        </details>
+      )}
     </>
   );
 
@@ -138,24 +169,24 @@ export default async function Gestor() {
             </form>
             {/* El color quiere decir «hay algo que hacer»: a cero, la cifra se queda en gris. */}
             <div className="kpis-gestora">
-              <div data-tono={sinLeer ? 'acento' : undefined}>
-                <span>Sin leer</span>
-                <b>{sinLeer}</b>
-                <span>mensajes de clientes</span>
+              <div data-tono={nEsperan ? 'acento' : undefined}>
+                <span>Te esperan</span>
+                <b>{nEsperan} <small>de {clientes.length}</small></b>
+                <span>clientes esta semana</span>
               </div>
-              <div data-tono={abiertos.length ? 'aviso' : undefined}>
-                <span>Por contestar</span>
-                <b>{abiertos.length}</b>
-                <span>de tus clientes</span>
+              <div data-tono={sinContestar ? 'aviso' : undefined}>
+                <span>Sin contestar</span>
+                <b>{sinContestar}</b>
+                <span>mensajes y citas que te han pedido</span>
               </div>
-              <div data-tono={fueraDePerfil ? 'oscuro' : undefined}>
-                <span>Fuera de perfil</span>
-                <b>{fueraDePerfil} <small>de {clientes.filter((c) => c.rv).length}</small></b>
-                <span>más de {UMBRAL_PP} puntos de renta variable sobre el modelo</span>
+              <div>
+                <span>Citas</span>
+                <b>{citasSemana}</b>
+                <span>confirmadas esta semana</span>
               </div>
             </div>
           </section>
-          <PartesConsola hoy={hoy} clientes={listaClientes} nHoy={tarjetas.length + abiertos.length} nClientes={clientes.length} />
+          <PartesConsola hoy={hoy} clientes={listaClientes} nHoy={lunes ? lunes.clientes.length : abiertos.length} nClientes={clientes.length} />
         </>}
         chat={<Chat modo="gestor" nombre={u.nombre} simulado={process.env.FARO_CLAUDE === 'simulado'} bienvenida={bienvenida}
           nombres={Object.fromEntries(clientes.map((c) => [c.alias, nombreDe(c.alias)]))}
@@ -312,15 +343,15 @@ function FichaCliente({ alias, resumen, rv, pausado, mensaje, memoria }: { alias
  * Lo que Faro le cuenta a la gestora al entrar. Son recuentos y fechas de sus datos: se calcula aquí, sin modelo,
  * así que sale al momento, no cuesta nada y siempre dice lo mismo con los mismos datos.
  */
-async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer: number; porContestar: number; fuera: string[]; memoria: (MemoriaCliente & { alias: string })[] }): Promise<string[]> {
+async function resumenDeEntrada(n: { esperan: number; sinLeer: number; porContestar: number; memoria: (MemoriaCliente & { alias: string })[] }): Promise<string[]> {
   const nombre = (a: string) => usuario(a)?.nombre ?? a;
   const lineas: string[] = [];
   if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const extractos = novedades().filter((x) => x.cuando >= semana && !x.nuevo && x.movimientos.length);
   if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${enLista([...new Set(extractos.map((x) => nombre(x.alias)))])}.`);
-  lineas.push(`He repasado tus ${n.carteras} carteras con el motor${n.revisar ? `: te dejo ${n.revisar === 1 ? 'un cliente' : `${n.revisar} clientes`} en «Para revisar»` : ' y no hay nada que revisar'}.`);
-  if (n.fuera.length) lineas.push(`${enLista(n.fuera.map(nombre))} ${n.fuera.length === 1 ? 'está' : 'están'} fuera de perfil: más de ${UMBRAL_PP} puntos de renta variable sobre su modelo.`);
+  // Solo quien la espera (decisión 79): lo que ya ve en la ficha de cada cliente no se repite aquí.
+  lineas.push(n.esperan ? `${n.esperan === 1 ? 'Te espera un cliente' : `Te esperan ${n.esperan} clientes`} esta semana: lo tienes en «Tu semana», por orden.` : 'Esta semana nadie te espera.');
   // Lo que prometió (decisión 60). Sin cifras: el detalle, en el botón.
   const vencidos = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vencido').map(() => m.alias));
   const pronto = n.memoria.flatMap((m) => m.compromisos.filter((c) => c.estado === 'vence_pronto').map(() => m.alias));
@@ -340,60 +371,6 @@ async function resumenDeEntrada(n: { carteras: number; revisar: number; sinLeer:
     lineas.push(`Señales del comité: ${frase}. Te digo a quién toca con «¿Cómo están las señales del comité?».`);
   }
   return lineas;
-}
-
-/**
- * «Para revisar»: una tarjeta por cliente con lo que Faro ha visto. Carteras que se alejan del perfil (motor) y extractos
- * nuevos de la entidad, con lo que confirman. Todo sale de las herramientas y de las fuentes, no del modelo.
- */
-function paraRevisar(clientes: { alias: string; eventos: DatosEventos | null; resumen: Resumen | null; memoria: MemoriaCliente }[]): Tarjeta[] {
-  const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const extractos = novedades().filter((n) => n.cuando >= semana && (n.movimientos.length || n.confirmados.length || n.nuevo));
-  const tarjetas: Tarjeta[] = [];
-  for (const c of clientes) {
-    const nombre = usuario(c.alias)?.nombre ?? c.alias;
-    const desvios = c.eventos?.desvios ?? [];
-    const suyos = extractos.filter((n) => n.alias === c.alias);
-    const prometido = c.memoria.compromisos.filter((x) => x.estado === 'vencido' || x.estado === 'vence_pronto');
-    if (!desvios.length && !suyos.length && !prometido.length) continue;
-    const etiquetas: Tarjeta['etiquetas'] = [];
-    const motivos: string[] = [];
-    for (const x of prometido) {
-      etiquetas.push({ texto: x.estado === 'vencido' ? 'COMPROMISO VENCIDO' : 'COMPROMISO', tono: 'memoria' });
-      motivos.push(`Le prometiste «${x.texto}» antes del ${fecha(x.vence)}${x.estado === 'vencido' ? ', y ya ha pasado' : ''}.`);
-    }
-    for (const n of suyos) {
-      if (n.nuevo) {
-        etiquetas.push({ texto: 'CLIENTE NUEVO', tono: 'nuevo' });
-        motivos.push(`La entidad ha pasado sus datos (${n.fichero}).`);
-      } else {
-        etiquetas.push({ texto: 'EXTRACTO NUEVO', tono: 'extracto' });
-        motivos.push(`Extracto nuevo con ${n.movimientos.length === 1 ? 'un movimiento' : `${n.movimientos.length} movimientos`}${n.confirmados.length ? '. Confirma lo que propuso, y Hedge ya se lo ha dicho' : ''}.`);
-      }
-    }
-    for (const d of desvios) {
-      if (!etiquetas.some((e) => e.tono === 'perfil')) etiquetas.push({ texto: 'FUERA DE PERFIL', tono: 'perfil' });
-      motivos.push(`${desvios.length > 1 || (c.resumen?.carteras.length ?? 0) > 1 ? `${d.nombre}: r` : 'R'}enta variable ${pct(d.rentaVariable)}, frente al ${pct(d.modelo)} de su modelo (${SERVICIO[d.servicio as keyof typeof SERVICIO].toLowerCase()}).`);
-    }
-    const discrecional = desvios.length > 0 && desvios.every((d) => d.servicio === 'discrecional');
-    const valor = c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : null;
-    tarjetas.push({
-      id: c.alias,
-      cliente: nombre,
-      etiquetas: [...new Map(etiquetas.map((e) => [e.texto, e])).values()],
-      // Dos extractos iguales (el mismo fichero puesto dos veces) dicen lo mismo: una vez basta.
-      motivos: [...new Set(motivos)],
-      cifras: valor ? `Patrimonio de ${eur(valor)} a ${fecha(c.resumen!.carteras[0]!.fechaDatos)}.` : undefined,
-      propone: !desvios.length && !suyos.length
-        ? 'Repasarlo en su reunión: la hoja ya trae lo que le prometiste.'
-        : desvios.length
-        ? discrecional ? 'Repasar el desvío dentro del mandato antes de la próxima revisión.' : 'Prepararte la reunión: cómo volvería a su perfil, con los traspasos primero y lo que costaría en impuestos.'
-        : 'Repasar con su hoja lo que ha cambiado.',
-      accion: { texto: 'Prepárame la reunión', pregunta: `Prepárame la reunión con ${nombre}`, plantilla: `reunion:${c.alias}` },
-    });
-  }
-  // Primero, quien se sale de su perfil; dentro, por patrimonio.
-  return tarjetas.sort((a, b) => Number(b.etiquetas.some((e) => e.tono === 'perfil')) - Number(a.etiquetas.some((e) => e.tono === 'perfil')));
 }
 
 /** Sus citas con clientes desde hoy, pedidas a través de Faro: las confirmadas y las que esperan su respuesta. */
@@ -462,16 +439,18 @@ const ESTADO = {
 
 const MOTIVO: Record<string, string> = { pide_gestor: 'quiere hablar contigo', recomendacion: 'pide una recomendación', faltan_datos: 'faltan datos', queja: 'queja', otro: 'consulta' };
 
-function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
+/** Un hilo con un cliente. «dentro» de «Tu semana» va sin su nombre (ya está encima) y abierto, para contestar ahí mismo. */
+function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: string | null; dentro?: boolean }) {
   const cu = usuario(h.cliente);
   const e = ESTADO[h.estado];
+  const pide = h.tipo === 'aviso' ? 'le escribiste tú' : h.tipo === 'propuesta' ? 'propone un cambio' : h.tipo === 'cita' ? 'pide una cita' : MOTIVO[h.motivo] ?? 'consulta';
   return (
-    <details className="tarjeta hilo" open={h.estado === 'nuevo' || !!h.borrador} style={{ padding: 0, overflow: 'hidden', borderRadius: 26, boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--acento), 0 24px 60px var(--sombra-acento)' : undefined }}>
-      <summary style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '16px 22px' }}>
-        <span className="avatar" style={{ width: 40, height: 40, boxShadow: 'none', cursor: 'default' }}>{cu?.iniciales ?? '?'}</span>
+    <details className={dentro ? 'hilo hilo-dentro' : 'tarjeta hilo'} open={dentro || h.estado === 'nuevo' || !!h.borrador} style={dentro ? undefined : { padding: 0, overflow: 'hidden', borderRadius: 26, boxShadow: h.estado === 'nuevo' ? '0 0 0 2px var(--acento), 0 24px 60px var(--sombra-acento)' : undefined }}>
+      <summary style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: dentro ? '12px 16px' : '16px 22px' }}>
+        {!dentro && <span className="avatar" style={{ width: 40, height: 40, boxShadow: 'none', cursor: 'default' }}>{cu?.iniciales ?? '?'}</span>}
         <span style={{ display: 'flex', flexDirection: 'column' }}>
-          <b style={{ fontWeight: 600, fontSize: 16 }}>{cu?.nombre ?? h.cliente} · {h.tipo === 'propuesta' ? 'propone un cambio' : h.tipo === 'cita' ? 'pide una cita' : MOTIVO[h.motivo] ?? 'consulta'}</b>
-          <span style={{ fontSize: 13, color: 'var(--gris)' }}>{h.cita ? `${cuandoTexto(h.cita.inicio).replace(/^el /, '')} · ${MODOS[h.cita.modo]}` : cartera ?? 'Todas sus carteras'}{h.tipo === 'propuesta' ? ` · ${h.motivo}` : ''}</span>
+          <b style={{ fontWeight: 600, fontSize: dentro ? 15 : 16 }}>{dentro ? pide.charAt(0).toUpperCase() + pide.slice(1) : `${cu?.nombre ?? h.cliente} · ${pide}`}</b>
+          <span style={{ fontSize: 13, color: 'var(--gris)' }}>{h.tipo === 'aviso' ? 'Un aviso tuyo, enviado por Hedge' : h.cita ? `${cuandoTexto(h.cita.inicio).replace(/^el /, '')} · ${MODOS[h.cita.modo]}` : cartera ?? 'Todas sus carteras'}{h.tipo === 'propuesta' ? ` · ${h.motivo}` : ''}</span>
         </span>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, padding: '6px 12px', borderRadius: 12, background: e.fondo, color: e.color }}>{e.texto}</span>
         <span className="ultimo">{h.mensajes.at(-1)?.texto}</span>
@@ -535,11 +514,14 @@ function TarjetaHilo({ h, cartera }: { h: Hilo; cartera: string | null }) {
             </div>
           </form>
 
-        <ol className="mono" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--gris)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {h.historial.map((p, i) => (
-            <li key={i}>{hora(p.cuando)} · {ESTADO[p.estado].texto.toLowerCase()} · {p.quien}</li>
-          ))}
-        </ol>
+        {/* El registro de pasos (MiFID II) se ve al abrir el hilo en «Ya contestado»; dentro de «Tu semana» sobra. */}
+        {!dentro && (
+          <ol className="mono" style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--gris)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {h.historial.map((p, i) => (
+              <li key={i}>{hora(p.cuando)} · {ESTADO[p.estado].texto.toLowerCase()} · {p.quien}</li>
+            ))}
+          </ol>
+        )}
       </div>
     </details>
   );

@@ -386,14 +386,14 @@ function Aviso({ a }: { a: AvisoGestor }) {
     <div className="entra" role="status" style={{ alignSelf: 'flex-start', maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 24, background: 'var(--acento-claro)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span className="punto" style={{ background: 'var(--acento)' }} />
-        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--acento-osc)' }}>{a.quien} te ha contestado sobre {a.sobre}</b>
+        <b style={{ fontWeight: 600, fontSize: 14, color: 'var(--acento-osc)' }}>{a.sobre ? `${a.quien} te ha contestado sobre ${a.sobre}` : `${a.quien} te ha escrito`}</b>
         <span className="mono" style={{ fontSize: 10, padding: '2px 8px', borderRadius: 8, background: '#fff', color: 'var(--acento-osc)' }}>GESTIÓN</span>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--acento-osc)' }}>{hora}</span>
       </div>
       {a.original && <p style={{ fontSize: 13, color: 'var(--gris)', lineHeight: 1.5, borderLeft: '3px solid var(--acento)', paddingLeft: 10 }}>Le dijiste: {a.original}</p>}
       <p style={{ fontSize: 15, lineHeight: 1.6, background: '#fff', padding: '12px 16px', borderRadius: 18 }}>{a.texto}</p>
       {a.calendario && <a className="boton" href={a.calendario} download style={{ alignSelf: 'flex-start' }}>Añadir a mi calendario</a>}
-      <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual. Puedes preguntarme lo que quieras sobre ello.</p>
+      <p style={{ fontSize: 12, color: 'var(--gris)' }}>Son sus palabras, tal cual.{a.sobre ? '' : ' Se lo ha escrito a sus clientes.'} Puedes preguntarme lo que quieras sobre ello.</p>
     </div>
   );
 }

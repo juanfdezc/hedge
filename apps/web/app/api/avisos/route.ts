@@ -19,7 +19,8 @@ export async function GET() {
       const h = hilos.get(m.hilo);
       return {
         id: m.id, hilo: m.hilo, de: m.de, quien: m.de === 'faro' ? 'Hedge' : (usuario(m.quien)?.nombre ?? m.quien), texto: m.texto, cuando: m.cuando,
-        sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : h?.tipo === 'cita' ? 'tu cita' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '',
+        // Un aviso de su gestora (decisión 79) no contesta a nada: no tiene «sobre» ni mensaje original.
+        ...(h?.tipo === 'aviso' ? { sobre: '', original: '' } : { sobre: h?.tipo === 'propuesta' ? 'tu propuesta' : h?.tipo === 'cita' ? 'tu cita' : 'tu mensaje', original: h?.mensajes[0]?.texto ?? '' }),
         // Una cita confirmada se puede añadir a su calendario (.ics).
         ...(h?.cita?.estado === 'confirmada' ? { calendario: `/api/cita?hilo=${encodeURIComponent(h.id)}` } : {}),
       };

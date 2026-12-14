@@ -605,7 +605,7 @@ form:has(.flecha-entrar.entrando) button:not(:has(.entrando)) { opacity: 0.55; }
   .app > .cabecera .pildora:has(+ .pildora), .app > .cabecera .pildora + .pildora { flex: none; font-size: 0; gap: 0; padding: 0 10px; }
 }
 
-/* Consola de la gestora: las tres cifras del día y las tarjetas «Para revisar». */
+/* Consola de la gestora: las tres cifras del día. */
 .kpis-gestora { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .kpis-gestora > div { border-radius: 22px; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.4; background: var(--suave); color: var(--gris); transition: background 0.3s, color 0.3s; }
 .kpis-gestora > div > span:first-child { font-size: 13px; font-weight: 500; }
@@ -1107,3 +1107,52 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .entidades-lista li > span small { flex-basis: 100%; padding-left: 17px; font-size: 12.5px; font-weight: 400; color: var(--gris); }
 .entidades-lista li b { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .entidades-lista li > small { text-align: right; font-size: 12.5px; color: var(--gris); }
+
+/* «Tu semana», solo quien te espera (decisión 79): los hilos de cada cliente van dentro de su tarjeta. */
+.resumen-semana b small { font-size: 12px; font-weight: 500; color: var(--gris); letter-spacing: 0; }
+.semana-vacia { font-size: 15px; color: var(--gris); border-radius: 26px; }
+.hilos-lunes { display: flex; flex-direction: column; gap: 10px; }
+.hilo-dentro { border-radius: 18px; background: var(--suave); box-shadow: inset 0 0 0 1px rgba(14, 16, 32, 0.06); overflow: hidden; }
+.hilo-dentro > div { padding: 14px 16px 16px !important; gap: 12px !important; background: #fff; }
+.hilo-dentro textarea { width: 100%; }
+.mas-lunes { display: flex; flex-direction: column; gap: 12px; }
+.mas-lunes > summary { list-style: none; align-self: flex-start; cursor: pointer; }
+.mas-lunes > summary::-webkit-details-marker { display: none; }
+.mas-lunes[open] > summary { display: none; }
+
+/* «Escribe a tus clientes»: el aviso de la gestora, que Hedge lleva al chat de cada uno. */
+.aviso-clientes { border-radius: 26px; padding: 0; overflow: hidden; }
+.aviso-clientes > summary, .anteriores > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 18px 22px; cursor: pointer; }
+.aviso-clientes > summary::-webkit-details-marker, .anteriores > summary::-webkit-details-marker, .aviso-para > summary::-webkit-details-marker { display: none; }
+.aviso-clientes > summary > span:first-child, .anteriores > summary > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aviso-clientes > summary b, .anteriores > summary b { font-size: 17px; font-weight: 700; }
+.aviso-clientes > summary small, .anteriores > summary small { font-size: 13px; line-height: 1.45; color: var(--gris); }
+.aviso-clientes > summary .boton, .anteriores > summary .boton { flex: none; min-height: 40px; font-size: 14px; }
+.aviso-clientes[open] > summary .boton, .anteriores[open] > summary .boton { display: none; }
+.aviso-clientes form { display: flex; flex-direction: column; gap: 12px; padding: 0 22px 20px; }
+.aviso-clientes textarea { width: 100%; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--linea); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; background: #fff; }
+.aviso-para > summary { list-style: none; display: inline-flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.aviso-para > summary span { font-size: 13px; font-weight: 400; color: var(--acento-osc, var(--acento)); text-decoration: underline; text-underline-offset: 3px; }
+.aviso-para > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 10px; margin-top: 10px; max-height: 240px; overflow: auto; }
+.aviso-para > div > button { grid-column: 1 / -1; justify-self: start; }
+.aviso-para label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--suave); font-size: 14px; cursor: pointer; }
+.aviso-para label input { margin-top: 3px; accent-color: var(--acento); }
+.aviso-para label span { display: flex; flex-direction: column; min-width: 0; }
+.aviso-para label small { font-size: 12px; color: var(--gris); }
+.aviso-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.aviso-pie small { flex: 1 1 240px; font-size: 12.5px; line-height: 1.45; color: var(--gris); }
+.aviso-enviado { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--cian-claro); color: var(--cian-osc); font-size: 14px; }
+
+/* Lo ya contestado, plegado: está por si hay que volver a mirarlo. */
+.anteriores > summary { padding: 14px 6px; }
+.anteriores > div { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 640px) {
+  .aviso-clientes > summary, .aviso-clientes form { padding-left: 16px; padding-right: 16px; }
+  .aviso-pie .boton { flex: 1 1 100%; }
+}
+.cabeza-semana h2 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--gris); letter-spacing: 0; }
+/* En una columna con su propio scroll, lo que esconde su desborde se encoge a cero: que no se encoja. */
+.aviso-clientes, .anteriores, .mas-lunes, .tu-lunes { flex: none; }
+.aviso-enviado-antes { display: flex; flex-direction: column; gap: 8px; border-radius: 22px; padding: 16px 20px; }
+.aviso-enviado-antes .mono { font-size: 10.5px; letter-spacing: 0.06em; color: var(--gris); }
+.aviso-enviado-antes p { margin: 0; font-size: 15px; line-height: 1.55; }

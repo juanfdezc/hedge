@@ -1,6 +1,6 @@
 'use server';
 
-import { cuandoTexto, ejecutarHerramientaGestor, memoriaDe, MODOS } from 'faro/herramientas';
+import { cuandoTexto, ejecutarHerramientaGestor, enviarAviso, ErrorHerramienta, memoriaDe, MODOS } from 'faro/herramientas';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
@@ -148,4 +148,26 @@ export async function otraHora(formData: FormData) {
   if (!texto || !h?.cita || !esSuyo(h.cliente, s.usuario)) return;
   await d.decidirCita?.(id, { quien: s.usuario, decision: 'otra_hora', texto });
   revalidatePath('/gestor');
+}
+
+export interface AvisoEstado { error?: string; texto: string; para: string[]; enviado?: { nombres: string[]; cuando: string } }
+
+/**
+ * Un aviso de la gestora a sus clientes (decisión 79): sus palabras, tal cual, al chat de cada uno. Las comprobaciones
+ * (solo sus clientes, sin secretos, y nada que recomiende a quien no tiene una cartera asesorada) las hace el núcleo.
+ */
+export async function enviarAvisoClientes(_antes: AvisoEstado | null, f: FormData): Promise<AvisoEstado> {
+  const s = await gestor();
+  const texto = campo(f, 'texto');
+  const para = f.getAll('para').filter((x): x is string => typeof x === 'string');
+  const nombre = (a: string) => usuario(a)?.nombre ?? a;
+  try {
+    const r = await enviarAviso(await datos(), { gestor: s.usuario, clientes: clientesDe(s.usuario), para, texto });
+    revalidatePath('/gestor');
+    return { texto: '', para, enviado: { nombres: r.enviados.map((e) => nombre(e.cliente)), cuando: new Date().toISOString() } };
+  } catch (e) {
+    if (!(e instanceof ErrorHerramienta)) throw e;
+    // El núcleo habla de alias; la gestora lee nombres.
+    return { error: clientesDe(s.usuario).reduce((t, a) => t.replaceAll(a, nombre(a)), e.message), texto, para };
+  }
 }

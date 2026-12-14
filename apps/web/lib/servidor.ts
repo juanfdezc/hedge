@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, RegistroCumplimiento, Sellos } from 'faro/agente';
 import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
-import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados } from 'faro/lunes';
+import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
 import { registrarCliente } from './sesion';
 
 /**
@@ -41,6 +41,8 @@ interface Estado {
   preguntas?: Map<string, string>;
   /** El registro de cumplimiento (decisión 75): un apunte por respuesta, encadenados. */
   cumplimiento?: RegistroCumplimiento;
+  /** Las peticiones de ejemplo de la demo (decisión 79): se preparan una vez. */
+  semana?: Promise<void>;
 }
 
 // La raíz del repo: apps/web está dos niveles por debajo. FARO_RAIZ la cambia en el despliegue.
@@ -82,6 +84,8 @@ estado.lunes ??= new AlmacenLunes(resolve(RAIZ, process.env.FARO_LUNES ?? 'datos
 export async function lunesDe(gestor: string, clientes: string[], hoy = new Date().toISOString().slice(0, 10)): Promise<Lunes & { cambiados: string[] }> {
   const ctx = { datos: await datos(), gestor, clientes, hoy };
   let guardado = estado.lunes!.leer(gestor, semanaDe(hoy).desde);
+  // Uno preparado con otras reglas (otra versión) ya no vale: sus motivos no son los de ahora.
+  if (guardado && guardado.version !== VERSION_LUNES) guardado = null;
   if (!guardado && process.env.FARO_CLAUDE === 'simulado') {
     guardado = await lunesDeUnaVez(ctx, lotesSimulados());
     estado.lunes!.guardar(guardado);
@@ -134,7 +138,21 @@ async function sincronizar(d: DatosLocales) {
 export async function datos() {
   const d = await estado.datos;
   await sincronizar(d).catch((e) => console.error('Fuentes de la entidad:', e));
+  await (estado.semana ??= sembrarSemana(d).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e)));
   return d;
+}
+
+/**
+ * Para la demo (solo con Claude simulado y si aún no hay ningún mensaje): dos clientes piden algo a su gestora, de verdad y
+ * por el guardián, como lo harían desde su chat. Así «Tu semana» enseña lo que es: quién la espera. Una vez por arranque.
+ */
+async function sembrarSemana(d: DatosLocales): Promise<void> {
+  if (process.env.FARO_CLAUDE !== 'simulado' || (await d.hilos()).length) return;
+  const de = (cliente: string) => ({ datos: d, cliente, controles: {} });
+  await ejecutarHerramienta('derivar_a_gestor', { cartera: 'lucia', motivo: 'pide_gestor', resumen: 'Quiere hablar contigo de su fondo de deuda antes de fin de año: no sabe si dejarlo como está o traspasar una parte.' }, de('lucia-m'));
+  const huecos = await ejecutarHerramienta('huecos_gestor', {}, de('cliente-b'));
+  const inicio = huecos.ok ? (huecos.datos.dias as { huecos: { inicio: string }[] }[]).flatMap((x) => x.huecos)[0]?.inicio : undefined;
+  if (inicio) await ejecutarHerramienta('pedir_cita', { inicio, tema: 'Qué hacer con el depósito cuando venza', modo: 'videollamada' }, de('cliente-b'));
 }
 export const conversaciones = estado.conversaciones;
 /** Los interruptores de un cliente, con la pausa general encima. */
