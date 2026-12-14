@@ -326,7 +326,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 |---|---|---|
 | 0 | Este documento | Lo apruebas |
 | 1 ✅ | **Contrato.** Interfaces asíncronas para cada almacén y para el estado de la web; tests de contrato; la sesión con espacio y persona. Además: el modelo por variable, los topes (sobre la interfaz) y los evals con tu suscripción | Nada cambia de comportamiento. Los mismos tests, en verde |
-| 2 ✅ (en local) | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. Después, en tu proyecto, con tu sí (**pendiente**) |
+| 2 ✅ | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. En tu proyecto, aplicadas el 14/12 con tu sí; vaciar lo del 12/12 y sembrar, **pendiente** |
 | 3 ✅ (en local) | **Postgres detrás de la puerta.** `DatosPostgres` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo. Storage y el repartidor de conexiones, contra tu proyecto (**pendiente**) |
 | 4 ✅ (en local) | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias. Hecho con procesos de verdad y con dos instancias de la web |
 | 5 | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados |
