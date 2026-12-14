@@ -1,6 +1,7 @@
 export * from './tipos';
 export * from './cifras';
 export { catalogo, ejecutarHerramienta, HERRAMIENTAS } from './guardian';
+export { Hilos, type PuertaHilos } from './hilos';
 export { type AltaCliente, DatosLocales, type OpcionesDatosLocales, type PuertaIngesta } from './datos-locales';
 export { esquemaOperacion, type OperacionSimulada } from './simulacion';
 export { importarCliente, type InformeImportacion, type OpcionesImportar } from './importar';

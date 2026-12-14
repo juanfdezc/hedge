@@ -9,7 +9,8 @@ import { prepararExtracto } from '../ingesta/preparar';
 import type { Catalogo } from '../ingesta/productos';
 import type { Movimiento } from '../motor';
 import { tipoDeFichero } from '../ingesta/tabla';
-import { type AgendaFichero, agendaDeFichero, enlaceVideollamada } from './agenda';
+import { type AgendaFichero, agendaDeFichero } from './agenda';
+import { Hilos } from './hilos';
 import { type CatalogoFichas, leerFichasProducto } from './fichas';
 import { leerInformeBanco, quitarComunes } from './informes';
 import { EmpresasAprendidas } from './empresas';
@@ -18,7 +19,7 @@ import { type ActaDemo, type Actas, ActasLocal, sembrarActas } from './acta';
 import { DudasLocal, type Dudas } from './dudas';
 import { type CatalogoEstilos, type FondosSubidos, FondosSubidosLocal, leerEstilosFondos } from './fondos';
 import { type PropuestasSubidas, PropuestasSubidasLocal } from './firmar';
-import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, EstadoHilo, FichaCliente, Hilo, PerdidaAnterior, HiloNuevo, InformeBanco, RespuestaCompartidaHilo, ValoracionInforme } from './tipos';
+import type { Glosario, Memoria, Escenarios, NivelMercado, Senales, AgendaGestor, Calendario, Canal, CarteraModelo, Tema, Comite, Datos, Documento, FichaCliente, PerdidaAnterior, HiloNuevo, InformeBanco, RespuestaCompartidaHilo, ValoracionInforme } from './tipos';
 
 /** Las fichas de producto (KID) que pasa la entidad. */
 const FICHAS_PRODUCTO = 'datos/ref/fichas-producto.csv';
@@ -129,7 +130,7 @@ function informe(ruta: string) {
  * Sirve para los tests y para probar el agente sin red. Los hilos con el gestor se guardan en memoria.
  */
 export class DatosLocales implements PuertaIngesta {
-  private readonly bandeja: Hilo[] = [];
+  private readonly hilos_ = new Hilos();
   /** Ficheros originales por nombre: la ruta en datos/ o los bytes de lo que ha llegado después. */
   private readonly docs = new Map<string, string | Uint8Array>();
   private readonly estrategia = new Set<string>();
@@ -293,15 +294,8 @@ export class DatosLocales implements PuertaIngesta {
     return this.agenda_;
   }
 
-  async decidirCita(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string; enlace?: string }) {
-    const h = this.bandeja.find((x) => x.id === id);
-    if (!h?.cita || h.cita.estado !== 'pedida' || !d.texto.trim()) return null;
-    // El enlace solo vale si es de un servicio de videollamada y la cita se confirma: nunca un enlace cualquiera.
-    const enlace = d.decision === 'confirmar' && d.enlace ? enlaceVideollamada(d.enlace) : null;
-    if (enlace && 'error' in enlace) return null;
-    h.cita.estado = d.decision === 'confirmar' ? 'confirmada' : 'otra_hora';
-    if (enlace) h.cita.enlace = enlace.enlace;
-    return this.responderHilo(id, { quien: d.quien, texto: d.texto });
+  decidirCita(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string; enlace?: string }) {
+    return this.hilos_.decidirCita(id, d);
   }
 
   async movimientos(cartera: string) {
@@ -416,93 +410,45 @@ export class DatosLocales implements PuertaIngesta {
     return this.ref<{ niveles: NivelMercado[] }>('mercado.json')?.niveles ?? [];
   }
 
-  async abrirHilo(h: HiloNuevo) {
-    const id = `hilo-${this.bandeja.length + 1}`;
-    const cuando = new Date().toISOString();
-    const { texto, ...resto } = h;
-    this.bandeja.push({
-      ...resto, id, estado: 'nuevo', creado: cuando, actualizado: cuando,
-      mensajes: [{ id: `${id}.1`, de: 'cliente', quien: h.cliente, texto, cuando }],
-      historial: [{ estado: 'nuevo', quien: `faro (por ${h.cliente})`, cuando }],
-    });
-    return { id };
+  // Los hilos con el gestor: sus reglas están en `Hilos` (hilos.ts); aquí, en memoria.
+  abrirHilo(h: HiloNuevo) {
+    return this.hilos_.abrirHilo(h);
   }
 
-  async avisar(a: { gestor: string; cliente: string; texto: string }) {
-    const id = `hilo-${this.bandeja.length + 1}`;
-    const cuando = new Date().toISOString();
-    this.bandeja.push({
-      cliente: a.cliente, cartera: null, tipo: 'aviso', motivo: 'aviso', id, estado: 'respondido', creado: cuando, actualizado: cuando,
-      mensajes: [{ id: `${id}.1`, de: 'gestor', quien: a.gestor, texto: a.texto, cuando }],
-      historial: [{ estado: 'respondido', quien: a.gestor, cuando }],
-    });
-    return { id };
+  avisar(a: { gestor: string; cliente: string; texto: string }) {
+    return this.hilos_.avisar(a);
   }
 
-  async compartir(a: { gestor: string; cliente: string; texto: string; compartida: RespuestaCompartidaHilo }) {
-    const id = `hilo-${this.bandeja.length + 1}`;
-    const cuando = new Date().toISOString();
-    this.bandeja.push({
-      cliente: a.cliente, cartera: null, tipo: 'aviso', motivo: 'compartida', id, estado: 'respondido', creado: cuando, actualizado: cuando,
-      mensajes: [{ id: `${id}.1`, de: 'gestor', quien: a.gestor, texto: a.texto, cuando, compartida: a.compartida }],
-      historial: [{ estado: 'respondido', quien: a.gestor, cuando }],
-    });
-    return { id };
+  compartir(a: { gestor: string; cliente: string; texto: string; compartida: RespuestaCompartidaHilo }) {
+    return this.hilos_.compartir(a);
   }
 
-  async hilos(filtro: { cliente?: string } = {}) {
-    return this.bandeja.filter((h) => !filtro.cliente || h.cliente === filtro.cliente).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
+  hilos(filtro: { cliente?: string } = {}) {
+    return this.hilos_.hilos(filtro);
   }
 
-  private paso(h: Hilo, estado: EstadoHilo, quien: string) {
-    const cuando = new Date().toISOString();
-    h.estado = estado;
-    h.actualizado = cuando;
-    h.historial.push({ estado, quien, cuando });
+  verHilo(id: string, quien: string) {
+    return this.hilos_.verHilo(id, quien);
   }
 
-  async verHilo(id: string, quien: string) {
-    const h = this.bandeja.find((x) => x.id === id);
-    if (!h) return null;
-    if (h.estado === 'nuevo') this.paso(h, 'visto', quien);
-    return h;
+  guardarBorrador(id: string, texto: string) {
+    return this.hilos_.guardarBorrador(id, texto);
   }
 
-  async guardarBorrador(id: string, texto: string) {
-    const h = this.bandeja.find((x) => x.id === id);
-    if (!h) return null;
-    h.borrador = { texto, cuando: new Date().toISOString() };
-    return h;
+  responderHilo(id: string, m: { quien: string; texto: string }) {
+    return this.hilos_.responderHilo(id, m);
   }
 
-  async responderHilo(id: string, m: { quien: string; texto: string }) {
-    const h = this.bandeja.find((x) => x.id === id);
-    const texto = m.texto.trim();
-    if (!h || !texto) return null;
-    h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'gestor', quien: m.quien, texto, cuando: new Date().toISOString() });
-    delete h.borrador;
-    if (h.estado === 'nuevo') this.paso(h, 'visto', m.quien);
-    // Contestar a un hilo ya confirmado no lo reabre.
-    if (h.estado !== 'confirmado') this.paso(h, 'respondido', m.quien);
-    return h;
+  confirmarHilo(id: string, c: { texto: string; fichero: string; filas: number[] }) {
+    return this.hilos_.confirmarHilo(id, c);
   }
 
-  async confirmarHilo(id: string, c: { texto: string; fichero: string; filas: number[] }) {
-    const h = this.bandeja.find((x) => x.id === id);
-    if (!h || h.estado === 'confirmado') return null;
-    h.mensajes.push({ id: `${id}.${h.mensajes.length + 1}`, de: 'faro', quien: 'faro', texto: c.texto, cuando: new Date().toISOString(), evidencia: { fichero: c.fichero, filas: c.filas } });
-    this.paso(h, 'confirmado', `faro (extracto ${c.fichero})`);
-    return h;
+  avisosCliente(cliente: string) {
+    return this.hilos_.avisosCliente(cliente);
   }
 
-  async avisosCliente(cliente: string) {
-    return this.bandeja.filter((h) => h.cliente === cliente)
-      .flatMap((h) => h.mensajes.filter((x) => x.de !== 'cliente' && !x.entregado).map((x) => ({ ...x, hilo: h.id })))
-      .sort((a, b) => a.cuando.localeCompare(b.cuando));
-  }
-
-  async marcarEntregados(cliente: string, ids: string[]) {
-    for (const h of this.bandeja.filter((x) => x.cliente === cliente)) for (const m of h.mensajes) if (m.de !== 'cliente' && ids.includes(m.id)) m.entregado = true;
+  marcarEntregados(cliente: string, ids: string[]) {
+    return this.hilos_.marcarEntregados(cliente, ids);
   }
 
 }
