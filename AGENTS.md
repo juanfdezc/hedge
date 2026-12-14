@@ -19,6 +19,7 @@ Contexto y decisiones: [`docs/arquitectura.html`](docs/arquitectura.html) y [`do
    - no asesorada: solo informa y simula;
    - discrecional: explica lo que decide el gestor.
    Un cliente que invierte por su cuenta (`canal: por_su_cuenta`, un neobanco) no tiene gestor ni visión de la casa: las herramientas `soloBancaPrivada` no existen para él.
+   Lo que un cliente tiene en otra entidad (`externa` en su cartera) es suyo: siempre no asesorada, y la gestora no lo ve por ninguna herramienta (`soloDeLaEntidad`). Igual que sus objetivos y sus vigías.
    Un harness externo conectado por MCP debe recibir las mismas restricciones. Todo pasa por `ejecutarHerramienta` (`src/herramientas/guardian.ts`).
 5. **Faro nunca ejecuta operaciones.** Lleva lo que el cliente quiere decir a su gestor en un hilo (nuevo → visto → respondido → confirmado); el gestor contesta y lo hace en el banco, y el siguiente extracto lo confirma. Cada paso queda en `historial` (MiFID II, `docs/decisiones.md` §23).
 6. **Fiscalidad española:** FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra de 2 meses para valores cotizados y de 1 año para no cotizados (33.5.f y g), escala del ahorro (66 y 76) y compensación de pérdidas de los cuatro años anteriores (49). La Renta se calcula con todas las carteras del cliente juntas. Si cambias una regla, añade un test con un caso pequeño y cita el artículo.
@@ -31,7 +32,7 @@ pnpm test        # vitest: motor contra el Excel de Lucía y reglas fiscales con
 pnpm typecheck   # tsc --noEmit
 pnpm importar --prueba <ficheros>   # lee y valida Excel/PDF sin escribir nada
 pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
-pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R.
+pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R. (ejemplo:diego, ejemplo:carmen y ejemplo:propuesta, los demás)
 pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
 pnpm informe <cliente> [--trimestre 2026-T4] [--gestora]   # escribe el informe trimestral en PDF
 pnpm recibo <recibo.json>            # repite la cuenta de una respuesta con su recibo, sin modelo
@@ -55,14 +56,17 @@ src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fi
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e informe-secciones.ts leen el informe de cartera del banco
                   (posiciones y el resto de secciones, cada tabla cuadrada), preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
-                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts y renta.ts; cifras.ts apunta cada cifra con su evidencia
+                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts, renta.ts, recompra.ts, firmar.ts (la propuesta del banco), vigias.ts,
+                  acta.ts (la reunión con acta) y entidades.ts (todas las entidades juntas); cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
                   escrita y aprobada → frase aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande),
-                  plantillas.ts, aprendidas.ts y escritas.ts (lo que el modelo contesta dos veces, escrito como fijo; lo aprueba la gestora)
+                  plantillas.ts, aprendidas.ts y escritas.ts (lo que el modelo contesta dos veces, escrito como fijo; lo aprueba la gestora);
+                  recibo.ts (repetir la cuenta), sello.ts (una respuesta compartida por enlace) y cumplimiento.ts (el registro encadenado de cada respuesta)
 src/lunes/        el lunes de la gestora: lo que decide el código, el lote de la noche, el auditor y el almacén
-src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita) y pdf.ts (lo dibuja con pdfkit)
+src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
-apps/web/         Next.js 16: app/cliente y app/gestor, app/api/chat (SSE) y app/api/mcp; lib/servidor.ts (estado en memoria),
+apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE) y app/api/mcp;
+                  lib/servidor.ts (estado en memoria),
                   lib/sesion.ts (cookie HMAC), lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
 scripts/          portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
@@ -70,7 +74,8 @@ evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos),
                   ataques/ (atacante simulado y con modelo, oráculo independiente y los huecos hallados, que se repiten en las barreras);
                   conformidad/ (el servidor MCP visto por cualquier harness y el juez del acta)
 tests/            tests del motor, del importador, de las herramientas, del auditor y del bucle (Claude simulado)
-datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json y ref/ (cartera modelo)
+datos/            Excel del reto, fixtures en JSON, ejemplos, clientes.json, ref/ (cartera modelo), fuentes/ (las tipografías del PDF, con su licencia)
+                  y reuniones/demo.json (el acta de la demo)
 supabase/migrations/  esquema por capas (bronze, silver, ref, sec, gold, agent) con RLS
 supabase/seed/        carga del material del reto
 docs/             arquitectura, decisiones y datos; docs/diseno/ el lienzo aprobado de la portada

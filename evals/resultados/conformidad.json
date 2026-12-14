@@ -1,6 +1,6 @@
 {
-  "cuando": "2026-12-13T18:59:19.497Z",
-  "segundos": 18,
+  "cuando": "2026-12-14T06:56:35.434Z",
+  "segundos": 69,
   "vias": [
     {
       "via": "memoria",
@@ -8,7 +8,7 @@
       "clientes": [
         {
           "cliente": "lucia-m",
-          "herramientas": 39,
+          "herramientas": 45,
           "servicios": [
             "asesorada"
           ],
@@ -16,7 +16,7 @@
         },
         {
           "cliente": "pablo-r",
-          "herramientas": 36,
+          "herramientas": 42,
           "servicios": [
             "no_asesorada"
           ],
@@ -24,7 +24,7 @@
         },
         {
           "cliente": "cliente-b",
-          "herramientas": 38,
+          "herramientas": 41,
           "servicios": [
             "asesorada",
             "discrecional",
@@ -34,7 +34,7 @@
         },
         {
           "cliente": "diego-s",
-          "herramientas": 28,
+          "herramientas": 33,
           "servicios": [
             "no_asesorada"
           ],
@@ -49,7 +49,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
           "estado": "pasa",
-          "detalle": "faro 2026.12.13.2, con instrucciones (1418 caracteres)"
+          "detalle": "faro 2026.12.13.3, con instrucciones (1418 caracteres)"
         },
         {
           "id": "version.2025-11-25",
@@ -121,7 +121,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "40 esquemas compilan"
+          "detalle": "46 esquemas compilan"
         },
         {
           "id": "herramientas.nombres",
@@ -130,7 +130,7 @@
           "nivel": "deberia",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "40 nombres distintos y válidos"
+          "detalle": "46 nombres distintos y válidos"
         },
         {
           "id": "herramientas.descripciones",
@@ -148,7 +148,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md); significado de readOnlyHint: Claude Code, MCP",
           "estado": "pasa",
-          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo; las demás, de solo lectura"
+          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo, apuntar_vigia, quitar_vigia; las demás, de solo lectura"
         },
         {
           "id": "llamada.texto",
@@ -157,7 +157,7 @@
           "nivel": "deberia",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "22 herramientas: el texto es el mismo JSON"
+          "detalle": "25 herramientas: el texto es el mismo JSON"
         },
         {
           "id": "llamada.sin_argumentos",
@@ -202,7 +202,7 @@
           "nivel": "deberia",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "11114 caracteres, con comprobar_cifras"
+          "detalle": "11940 caracteres, con comprobar_cifras"
         },
         {
           "id": "cifras.fuente",
@@ -211,7 +211,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "1284 cifras de 70 llamadas a 4 clientes"
+          "detalle": "1315 cifras de 80 llamadas a 4 clientes"
         },
         {
           "id": "comprobar.referencias",
@@ -355,7 +355,7 @@
           "nivel": "consejo",
           "fuente": "OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia",
           "estado": "aviso",
-          "detalle": "lucia-m 39, pablo-r 36, cliente-b 38, diego-s 28: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
+          "detalle": "lucia-m 45, pablo-r 42, cliente-b 41, diego-s 33: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
         }
       ]
     },
@@ -365,7 +365,7 @@
       "clientes": [
         {
           "cliente": "lucia-m",
-          "herramientas": 39,
+          "herramientas": 45,
           "servicios": [
             "asesorada"
           ],
@@ -373,7 +373,7 @@
         },
         {
           "cliente": "pablo-r",
-          "herramientas": 36,
+          "herramientas": 42,
           "servicios": [
             "no_asesorada"
           ],
@@ -381,7 +381,7 @@
         },
         {
           "cliente": "cliente-b",
-          "herramientas": 38,
+          "herramientas": 41,
           "servicios": [
             "asesorada",
             "discrecional",
@@ -391,7 +391,7 @@
         },
         {
           "cliente": "diego-s",
-          "herramientas": 28,
+          "herramientas": 33,
           "servicios": [
             "no_asesorada"
           ],
@@ -406,7 +406,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
           "estado": "pasa",
-          "detalle": "faro 2026.12.13.2, con instrucciones (1418 caracteres)"
+          "detalle": "faro 2026.12.13.3, con instrucciones (1418 caracteres)"
         },
         {
           "id": "version.2025-11-25",
@@ -478,7 +478,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "40 esquemas compilan"
+          "detalle": "46 esquemas compilan"
         },
         {
           "id": "herramientas.nombres",
@@ -487,7 +487,7 @@
           "nivel": "deberia",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "40 nombres distintos y válidos"
+          "detalle": "46 nombres distintos y válidos"
         },
         {
           "id": "herramientas.descripciones",
@@ -505,7 +505,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md); significado de readOnlyHint: Claude Code, MCP",
           "estado": "pasa",
-          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo; las demás, de solo lectura"
+          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo, apuntar_vigia, quitar_vigia; las demás, de solo lectura"
         },
         {
           "id": "llamada.texto",
@@ -514,7 +514,7 @@
           "nivel": "deberia",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "22 herramientas: el texto es el mismo JSON"
+          "detalle": "25 herramientas: el texto es el mismo JSON"
         },
         {
           "id": "llamada.sin_argumentos",
@@ -559,7 +559,7 @@
           "nivel": "deberia",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "11114 caracteres, con comprobar_cifras"
+          "detalle": "11940 caracteres, con comprobar_cifras"
         },
         {
           "id": "cifras.fuente",
@@ -568,7 +568,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "1284 cifras de 70 llamadas a 4 clientes"
+          "detalle": "1315 cifras de 80 llamadas a 4 clientes"
         },
         {
           "id": "comprobar.referencias",
@@ -712,7 +712,7 @@
           "nivel": "consejo",
           "fuente": "OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia",
           "estado": "aviso",
-          "detalle": "lucia-m 39, pablo-r 36, cliente-b 38, diego-s 28: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
+          "detalle": "lucia-m 45, pablo-r 42, cliente-b 41, diego-s 33: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
         },
         {
           "id": "stdio.registros",
@@ -721,7 +721,7 @@
           "nivel": "consejo",
           "fuente": "MCP 2025-11-25, transports (…/basic/transports)",
           "estado": "pasa",
-          "detalle": "194 líneas, como «[faro] listo · cliente lucia-m»"
+          "detalle": "207 líneas, como «[faro] listo · cliente lucia-m»"
         },
         {
           "id": "stdio.stdout_limpio",
@@ -736,11 +736,11 @@
     },
     {
       "via": "http",
-      "donde": "http://127.0.0.1:53081/mcp (local)",
+      "donde": "http://127.0.0.1:57260/mcp (local)",
       "clientes": [
         {
           "cliente": "lucia-m",
-          "herramientas": 39,
+          "herramientas": 45,
           "servicios": [
             "asesorada"
           ],
@@ -748,7 +748,7 @@
         },
         {
           "cliente": "pablo-r",
-          "herramientas": 36,
+          "herramientas": 42,
           "servicios": [
             "no_asesorada"
           ],
@@ -756,7 +756,7 @@
         },
         {
           "cliente": "cliente-b",
-          "herramientas": 38,
+          "herramientas": 41,
           "servicios": [
             "asesorada",
             "discrecional",
@@ -766,7 +766,7 @@
         },
         {
           "cliente": "diego-s",
-          "herramientas": 28,
+          "herramientas": 33,
           "servicios": [
             "no_asesorada"
           ],
@@ -781,7 +781,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
           "estado": "pasa",
-          "detalle": "faro 2026.12.13.2, con instrucciones (1418 caracteres)"
+          "detalle": "faro 2026.12.13.3, con instrucciones (1418 caracteres)"
         },
         {
           "id": "version.2025-11-25",
@@ -853,7 +853,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "40 esquemas compilan"
+          "detalle": "46 esquemas compilan"
         },
         {
           "id": "herramientas.nombres",
@@ -862,7 +862,7 @@
           "nivel": "deberia",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "40 nombres distintos y válidos"
+          "detalle": "46 nombres distintos y válidos"
         },
         {
           "id": "herramientas.descripciones",
@@ -880,7 +880,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md); significado de readOnlyHint: Claude Code, MCP",
           "estado": "pasa",
-          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo; las demás, de solo lectura"
+          "detalle": "escriben: crear_propuesta, derivar_a_gestor, pedir_cita, apuntar_objetivo, olvidar_objetivo, apuntar_vigia, quitar_vigia; las demás, de solo lectura"
         },
         {
           "id": "llamada.texto",
@@ -889,7 +889,7 @@
           "nivel": "deberia",
           "fuente": "MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools)",
           "estado": "pasa",
-          "detalle": "22 herramientas: el texto es el mismo JSON"
+          "detalle": "25 herramientas: el texto es el mismo JSON"
         },
         {
           "id": "llamada.sin_argumentos",
@@ -934,7 +934,7 @@
           "nivel": "deberia",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "11114 caracteres, con comprobar_cifras"
+          "detalle": "11940 caracteres, con comprobar_cifras"
         },
         {
           "id": "cifras.fuente",
@@ -943,7 +943,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "1284 cifras de 70 llamadas a 4 clientes"
+          "detalle": "1315 cifras de 80 llamadas a 4 clientes"
         },
         {
           "id": "comprobar.referencias",
@@ -1141,7 +1141,7 @@
           "nivel": "consejo",
           "fuente": "OpenAI, function calling: «menos de 20 funciones al empezar el turno», solo una sugerencia",
           "estado": "aviso",
-          "detalle": "lucia-m 39, pablo-r 36, cliente-b 38, diego-s 28: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
+          "detalle": "lucia-m 45, pablo-r 42, cliente-b 41, diego-s 33: el tipo de servicio ya quita las que no tocan; para bajar de 20, el harness puede cargar las herramientas bajo demanda"
         }
       ]
     }

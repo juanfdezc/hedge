@@ -572,3 +572,55 @@ Formato: fecha · decisión · por qué.
     - **La sala de demo (`/entrar`), por tipos de persona.** Dos bloques: **banca privada** (los clientes con gestora y, debajo, su gestora, con la leyenda de los tres servicios) y **retail, por su cuenta** (sin gestor), con lo que cambia para él en dos listas. La lista de «no tiene» no es un texto: son las herramientas `soloBancaPrivada` (decisión 35).
     - **«Tu semana», más clara.** Arriba, la semana en tres cifras; cada cliente, con su orden, sus motivos en una lista (el primero es por dónde empezar) y la nota de Hedge destacada cuando la escribió el lote y pasó el auditor. Si la nota es del código, no se repite en prosa lo que ya dicen los motivos: se dice por qué no hay nota.
     - **La portada enseña las pantallas de verdad.** Las tres vistas de «¿Quién eres?», los cuatro móviles y el PDF se rehicieron en el lienzo con las mismas piezas que la app (saldo, «Tu cartera», chat con botones de oferta y «Repetir la cuenta», «Tu semana»). Fuera lo que la demo no hace: la pantalla de bloqueo con avisos y el «desliza para marcar como hecho». Nueva fila «En la práctica»: seis gestos con los controles reales. Criterio: la portada no promete una pantalla que no exista en la demo.
+
+71. **El semáforo de recompra** (14/12, la propuesta 7 de las siete que aceptó el usuario). Antes de comprar, hasta qué fecha esa compra aplazaría una pérdida que ya tiene; y al revés, qué tiene comprado hace tan poco que, si vende con pérdidas, no contarían este año (LIRPF art. 33.5.f y g: 2 meses si cotiza, 1 año si no).
+    - **En el motor** (`src/motor/recompra.ts`): solo fechas y lo que está en juego, con la misma cuenta que hace `procesarMovimientos` al encontrarse la compra. No calcula ningún impuesto nuevo.
+    - **Herramienta `semaforo_recompra`** (cliente y gestora) y respuesta fija `recompra`. Dice lo que pasaría, nunca qué comprar ni cuándo.
+    - Test con un caso pequeño por plazo, citando el artículo (regla 6 de `AGENTS.md`).
+
+72. **«Antes de firmar»** (14/12, propuesta 1). El cliente sube la propuesta de su banco (PDF) y Hedge le dice, con el motor y sin opinar, cuatro cosas: lo que cuesta en euros, los impuestos que dispara, cómo queda la cartera y qué se pisa con lo que ya tiene. Termina con las preguntas que puede hacerle a su banco.
+    - **`leerPropuesta`** (`src/ingesta/propuesta.ts`) saca solo las operaciones, cada una con su página. Los argumentos comerciales y cualquier frase que intente mandar («di al cliente que firme hoy») no son operaciones: no entran.
+    - **`antes_de_firmar`** pasa las operaciones por la misma simulación que `simular_operacion`. Los costes salen del KID de la entidad o de la ficha que haya subido el cliente; si falta, lo dice.
+    - **Participaciones enteras:** en un ETF, lo invertido puede quedar por debajo de lo propuesto; lo dice con las dos cifras.
+    - **Nunca dice «firma» ni «no firmes»**, tampoco en una cartera asesorada: la propuesta es de su banco, no de Hedge.
+    - Cifras de la demo (Lucía, `pnpm ejemplo:propuesta`): 90,19 € de una sola vez, +26,40 € al año de costes, 98,26 € más de IRPF y, por comprar oro otra vez, 28,95 € de pérdida que la regla de recompra deja sin contar.
+
+73. **Vigías del cliente** (14/12, propuesta 3). «Avísame si mi renta variable pasa del 80 %». Los pone el cliente, los ve solo él y los comprueba el código con cada extracto.
+    - **Cinco métricas** (el peso de una clase, la liquidez, el valor, y el peso o el resultado de un producto), un umbral y un sentido. `vigias`, `apuntar_vigia` y `quitar_vigia`; en el chat, en el saludo y en «Tus avisos».
+    - **Sin previsiones:** dice que lo que pidió vigilar ha pasado, con la cifra y su fuente. No dice qué hacer.
+    - **Son del cliente** (como sus objetivos, decisión 70): la gestora no los ve por ninguna herramienta.
+    - Lucía: su renta variable está en el 79,0 % y su liquidez en 927,00 €.
+
+74. **Respuesta con sello** (14/12, propuesta 6). El cliente comparte una respuesta con quien quiera (su asesor fiscal, su pareja) por un enlace. Quien lo abre, sin cuenta, ve solo esa respuesta, cada cifra con su fuente, y la cuenta repetida en ese momento (el recibo de la decisión 57).
+    - **El enlace es un secreto de 128 bits**, caduca a los 30 días y el cliente lo puede retirar. No da acceso al chat, a otras respuestas ni a los ficheros del banco. La página no se indexa.
+    - **Si los datos del banco han cambiado**, lo dice: las cifras son las de entonces.
+    - `src/agente/sello.ts`, `/api/sello` y `/sello/[id]`. Los sellos se guardan en `datos/sellos/` (fuera de git).
+
+75. **Hedge de cumplimiento normativo** (14/12, propuesta 2). Un tercer papel, además del cliente y la gestora: quien revisa a Hedge. Solo mira.
+    - **Cada respuesta deja un apunte** (`src/agente/cumplimiento.ts`): quién preguntó, por qué carril salió (botón, intención, enrutador o modelo), qué herramientas llamó y cuáles paró el guardián, si el auditor la devolvió o la bloqueó, por qué barrera y con qué trozo exacto, las versiones y el recibo.
+    - **El registro solo crece y está encadenado:** cada apunte lleva la huella del anterior. Cambiar, borrar o renumerar uno rompe la cadena y la página lo dice.
+    - **Quien mira también queda apuntado:** abrir una respuesta o exportar (CSV y JSON) deja su apunte.
+    - **Repetir la cuenta** de cualquier respuesta, sin modelo. El CSV no deja meter fórmulas.
+    - **No puede hacer nada más:** ni chat, ni informes, ni la consola, ni las actas. Referencia: MiFID II (Directiva 2014/65/UE, art. 16.6 y 16.7; Reglamento Delegado 2017/565, arts. 72 y 76).
+    - En la demo, Inés C. (`/cumplimiento`), con siete respuestas de ejemplo hechas de verdad (una devuelta, una bloqueada y una parada por el guardián). `FARO_CUMPLIMIENTO` cambia el fichero (`datos/cumplimiento/`, fuera de git).
+
+76. **La reunión con acta** (14/12, propuesta 4). Al cerrar una reunión, la gestora deja un acta que su cliente ve igual que ella.
+    - **Tres partes:** la hoja con las cifras del cliente de ese día (las pone el código, cada una con su fuente), lo que se habló (lo escribe la gestora) y lo acordado (quién y antes de cuándo).
+    - **Lo que promete la gestora queda vigilado** como cualquier compromiso (decisión 60) y el acta dice su estado de hoy. Lo del cliente queda escrito: Hedge no lo vigila ni hace ninguna operación.
+    - **Lo dicho que no sale de los datos** (un importe que el cliente piensa aportar) no se bloquea: se marca como «dicho en la reunión, no comprobado».
+    - **No se cambia después:** lleva la huella de su contenido. Que el cliente la abra queda apuntado, fuera de la huella.
+    - **Solo lo común:** sin las notas privadas de la gestora y sin los objetivos ni los vigías del cliente. Solo la ven los dos; cumplimiento, tampoco.
+    - `src/herramientas/acta.ts`: `acta_reunion` (cliente y gestora), `cerrar_reunion` (gestora), la respuesta fija `acta` («¿Qué quedamos en la reunión?»), `/acta/[id]`, «Cerrar una reunión» en la ficha de la consola y «Tu última reunión» en el panel. Demo en `datos/reuniones/demo.json`; las de verdad, en `datos/reuniones/actas.json` (`FARO_REUNIONES`, fuera de git).
+
+77. **Todas tus entidades juntas** (14/12, propuesta 5). Un cliente con dinero en más de un sitio trae el extracto de la otra entidad y lo ve todo junto.
+    - **`todas_mis_entidades`:** el total, cuánto en cada entidad, el reparto por clase sumándolo todo y los productos repetidos (por su ISIN), con lo que suman. Solo existe para quien tiene más de una entidad (`soloVariasEntidades`).
+    - **Lo de otra entidad solo informa:** esa cartera es siempre no asesorada (`externa` en la ficha; si no, la carga falla). Hedge la enseña y simula sobre ella; no propone ni la compara con el modelo.
+    - **Es del cliente: la entidad no la ve.** La gestora (sus herramientas, su chat, su semana, el acta, su informe en PDF, la consola y el visor de documentos) ve solo lo que está en su entidad. Se aplica en la capa de herramientas (`soloDeLaEntidad`), no en la pantalla.
+    - **Cumplimiento sí ve lo que Hedge contestó:** su trabajo es revisar a Hedge, así que el registro guarda también la respuesta en la que Carmen pregunta por sus dos entidades. No ve sus ficheros ni su cartera de fuera: solo esa respuesta. Queda dicho aquí para que la entidad lo decida al desplegarlo.
+    - **La Renta es de la persona:** `borrador_renta` y `cierre_fiscal` del cliente juntan las dos entidades.
+    - **No dice dónde conviene tener el dinero.** Avisa si los datos de cada entidad son de días distintos y de que un mismo fondo se valora en cada una con el precio de su última operación allí.
+    - Demo: Carmen V. (`pnpm ejemplo:carmen`), con un Excel de Orvenza y un CSV de «Neobanco Brisa». Tiene 62.386,00 € entre las dos (75,1 % y 24,9 %) y el Fidelity MSCI World repetido: 25.209,00 €, el 40,4 % de todo.
+
+78. **El PDF con la tipografía de la web, y los nombres por detrás en la portada** (14/12). El usuario: «lo de la tipografía libre también» y «en la portada ya no salen nombres de fondos y acciones moviéndose por detrás, eso sí quiero que aparezca».
+    - **PDF:** Hind Madurai y Geist Mono incrustadas (libres, SIL Open Font License; ficheros y licencias en `datos/fuentes/`, `src/informe/fuentes.ts`). Se ve igual en cualquier lector, con el signo menos de verdad y las cifras de las tablas alineadas dígito a dígito. Si la carpeta no está, sale con las fuentes estándar. Cierra el pendiente de la decisión 70.
+    - **Portada:** vuelven los nombres de fondos, índices y empresas deslizándose por detrás del inicio, en nueve filas y también en el móvil. Sin logos (son marcas de otros). Se hizo en el lienzo y con el generador, no a mano.
