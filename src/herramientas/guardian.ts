@@ -19,9 +19,10 @@ import { calendarioRentas, costesEnElTiempo, exposicionDivisas, rentabilidadReal
 import { semaforoRecompra } from './recompra';
 import { antesDeFirmar } from './firmar';
 import { actaReunion } from './acta';
+import { todasMisEntidades } from './entidades';
 import { apuntarVigia, quitarVigia, vigias } from './vigias';
 import {
-  type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio,
+  type CarteraInfo, type Contexto, ErrorHerramienta, type FichaCliente, type HerramientaAlguna, porSuCuenta, type ResultadoHerramienta, type Servicio, soloDeLaEntidad, variasEntidades,
 } from './tipos';
 
 /** Orden fijo: cambiarlo rompe la caché del prompt. */
@@ -31,7 +32,7 @@ export const HERRAMIENTAS: HerramientaAlguna[] = [
   objetivos, apuntarObjetivo, olvidarObjetivo, queSignifica, analizarFondo, estiloFondo, buscarEnFondo,
   fondoFrenteIndice, solapamientoFondos, rentabilidadReal, exposicionDivisas, calendarioRentas, costesEnElTiempo,
   // Decisión 71 en adelante.
-  semaforoRecompra, antesDeFirmar, vigias, apuntarVigia, quitarVigia, actaReunion,
+  semaforoRecompra, antesDeFirmar, vigias, apuntarVigia, quitarVigia, actaReunion, todasMisEntidades,
 ];
 
 const NOMBRE_SERVICIO: Record<Servicio, string> = { asesorada: 'asesorada', no_asesorada: 'no asesorada', discrecional: 'de gestión discrecional' };
@@ -61,7 +62,7 @@ const POR_SU_CUENTA = 'Este cliente usa Hedge por su cuenta, sin gestor ni aseso
 /** Herramientas que se pueden usar en al menos una cartera del cliente, con las restricciones por cartera en la descripción. */
 export function catalogo(ficha: FichaCliente, controles: Contexto['controles'] = {}) {
   if (controles.pausado) return [];
-  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)) && !(h.soloConInforme && !ficha.carteras.some((k) => k.conInforme)) && !(h.soloConMovimientos && !ficha.carteras.some((k) => k.conMovimientos)))
+  return HERRAMIENTAS.filter((h) => !(h.control && controles[h.control] === false) && !(h.soloBancaPrivada && porSuCuenta(ficha)) && !(h.soloConInforme && !ficha.carteras.some((k) => k.conInforme)) && !(h.soloConMovimientos && !ficha.carteras.some((k) => k.conMovimientos)) && !(h.soloVariasEntidades && !variasEntidades(ficha)))
     .map((h) => {
       const si = ficha.carteras.filter((k) => h.servicios.includes(k.servicio));
       if (!si.length) return null;
@@ -98,9 +99,12 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, ctx:
   const e = h.entrada.safeParse(entrada ?? {});
   if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   try {
-    const ficha = await ctx.datos.cliente(ctx.cliente);
-    if (!ficha) return fallo('no_encontrada', 'No hay datos de este cliente.');
+    const entera = await ctx.datos.cliente(ctx.cliente);
+    if (!entera) return fallo('no_encontrada', 'No hay datos de este cliente.');
+    // Cuando mira la entidad, lo que el cliente tiene en otra no existe (decisión 77).
+    const ficha = ctx.soloDeLaEntidad ? soloDeLaEntidad(entera) : entera;
     if (h.soloBancaPrivada && porSuCuenta(ficha)) return fallo('no_permitida', POR_SU_CUENTA);
+    if (h.soloVariasEntidades && !variasEntidades(ficha)) return fallo('no_permitida', 'Solo tiene carteras en una entidad: el resumen de su cartera ya lo dice todo.');
     const datosEntrada = e.data as { cartera?: string };
     const cartera = resolverCartera(ficha, datosEntrada.cartera, h.porCartera);
     if (cartera && !h.servicios.includes(cartera.servicio)) {

@@ -3,7 +3,7 @@ import { type PlantillasEscritas, type PlantillaEscrita, rellenarEscrita } from 
 import { CLASE, eur, fecha, nivel, pct, perfil as perfilTexto, SERVICIO } from '../formato';
 import {
   type CarteraInfo, type Cifra, type Contexto, type ContextoGestor, type Controles, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente,
-  type Canal, CIFRA_DEL_CLIENTE, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio,
+  type Canal, CIFRA_DEL_CLIENTE, type Clase, CLASES, MODOS, porSuCuenta, type ResultadoHerramienta, type Servicio, variasEntidades,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import { auditar, barrerasDe, enOrdenDelTexto, trozosParados } from './auditor';
@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-14.f19';
+export const VERSION_PLANTILLAS = '2026-12-14.f20';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -87,6 +87,8 @@ interface Plantilla {
   informe?: boolean;
   /** Solo si alguna cartera tiene movimientos (lo fiscal del año). */
   movimientos?: boolean;
+  /** Solo si tiene carteras en más de una entidad (decisión 77). */
+  entidades?: boolean;
   llamadas(ficha: FichaCliente): [string, Record<string, unknown>][];
   redactar(rs: Resultados, ficha: FichaCliente): string;
   /** Lo que la respuesta ofrece al final (otra plantilla), para que un «sí» lo haga. Solo si el texto lo pregunta así. */
@@ -98,7 +100,7 @@ interface Plantilla {
 }
 
 const servicios = (f: FichaCliente) => new Set(f.carteras.map((k) => k.servicio));
-const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada')) && (!p.informe || f.carteras.some((k) => k.conInforme)) && (!p.movimientos || f.carteras.some((k) => k.conMovimientos));
+const sirve = (p: Plantilla, f: FichaCliente) => p.para(servicios(f)) && (!p.canal || p.canal === (f.canal ?? 'banca_privada')) && (!p.informe || f.carteras.some((k) => k.conInforme)) && (!p.movimientos || f.carteras.some((k) => k.conMovimientos)) && (!p.entidades || variasEntidades(f));
 const solo = (s: Servicio) => (x: Set<Servicio>) => x.size === 1 && x.has(s);
 const varias = (x: Set<Servicio>) => x.size > 1;
 
@@ -1245,6 +1247,38 @@ const ACTA: Plantilla = {
   },
 };
 
+/** Todas tus entidades juntas (decisión 77): el total, cada entidad, el reparto sumándolo todo y lo repetido. Nunca dice dónde tener el dinero. */
+const ENTIDADES: Plantilla = {
+  id: 'entidades',
+  pregunta: '¿Cuánto tengo entre todas mis entidades?',
+  para: () => true,
+  entidades: true,
+  llamadas: () => [['todas_mis_entidades', {}]],
+  redactar(rs, ficha) {
+    const d = ok(rs, 'todas_mis_entidades');
+    if (!d) return `Ahora no puedo sumarlo: ${fallo(rs, 'todas_mis_entidades')}`;
+    const entidades = d.entidades as Obj[];
+    const repetidos = d.repetidos as Obj[];
+    const deOtra = entidades.filter((e) => e.deOtra).map((e) => e.entidad as string);
+    const fechas = d.fechas as { desde: string | null; hasta: string | null };
+    const y = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
+    return [
+      `**Entre todas tus entidades tienes ${eur(d.total)}.**`,
+      tabla(['Entidad', 'Tienes', 'Del total'], entidades.map((e) => [`${e.entidad}${e.deOtra ? ' (otra entidad)' : ''}`, eur(e.valor), pct(e.peso)]), [1, 2]),
+      `**Cómo queda repartido, sumándolo todo:**`,
+      tabla(['Clase', 'Importe', 'Peso'], (d.porClase as Obj[]).map((c) => [CLASE[c.clase as Clase], eur(c.importe), pct(c.peso)]), [1, 2]),
+      repetidos.length
+        ? `**Lo que tienes repetido:**\n${repetidos.map((r) => `- ${r.nombre}: ${y((r.en as Obj[]).map((x) => `${eur(x.valor)} en ${x.entidad}`))}. Juntos, ${eur(r.total)}, el ${pct(r.peso)} de todo.`).join('\n')}`
+        : 'No tienes ningún producto repetido entre entidades.',
+      [
+        fechas.desde && fechas.hasta ? (fechas.desde === fechas.hasta ? `Los datos son del ${fecha(fechas.desde)}.` : `Los datos son de días distintos: del ${fecha(fechas.desde)} al ${fecha(fechas.hasta)}.`) : '',
+        deOtra.length ? `Lo de ${y(deOtra)} lo has traído tú:${porSuCuenta(ficha) ? '' : ' tu gestora no lo ve, y'} sobre esa parte te informo y simulo, pero no propongo nada.` : '',
+        'Sumo y comparo lo que hay; no te digo dónde conviene tener el dinero.',
+      ].filter(Boolean).join(' '),
+    ].join('\n\n');
+  },
+};
+
 const RECUERDO = 'Solo recuerdo lo que está apuntado aquí: no guardo lo que hablamos.';
 
 const OBJETIVOS: Plantilla = {
@@ -1673,7 +1707,7 @@ function firmarDe(id?: string): Plantilla {
   };
 }
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS, ACTA];
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS, ACTA, ENTIDADES];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
@@ -1787,6 +1821,8 @@ export function sugerenciasCliente(ficha: FichaCliente, hoy?: string): Sugerenci
   const primero = DE_TEMPORADA.find(([m]) => m.includes(mes))?.[1];
   const fijas = PLANTILLAS_CLIENTE.filter((p) => sirve(p, ficha)).map((p) => ({ texto: p.pregunta, plantilla: p.id }))
     .sort((a, b) => Number(b.plantilla === primero) - Number(a.plantilla === primero));
+  // Quien tiene dinero en más de una entidad ve primero la suma (decisión 77).
+  if (variasEntidades(ficha)) fijas.unshift({ texto: ENTIDADES.pregunta, plantilla: ENTIDADES.id });
   const libres: Sugerencia[] = [];
   if (s.has('discrecional') && s.size > 1) libres.push({ texto: '¿Puedo meter dinero en la discrecional?' });
   return [...fijas, ...libres];

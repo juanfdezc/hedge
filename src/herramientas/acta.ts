@@ -7,7 +7,7 @@ import { fechaEs } from './cartera';
 import { apuntado, Registro } from './cifras';
 import { rentabilidad, resumenCartera } from './consulta';
 import { estadoCompromiso, memoriaDe } from './memoria';
-import { type Cifra, type ContextoResuelto, type Datos, definir, ErrorHerramienta, type Evidencia, type FichaCliente, type Servicio } from './tipos';
+import { type Cifra, type ContextoResuelto, type Datos, definir, ErrorHerramienta, type Evidencia, type FichaCliente, type Servicio, soloDeLaEntidad } from './tipos';
 
 /**
  * La reunión con acta (decisión 76).
@@ -189,8 +189,9 @@ export function cifrasSinComprobar(texto: string, hoja: HojaCartera[]): string[]
 export interface ActaDemo { cliente: string; gestor: string; fecha: string; creado: string; resumen: string; acuerdos: AcuerdoActa[] }
 export async function sembrarActas(datos: Datos, demo: ActaDemo[]) {
   for (const a of demo) {
-    const ficha = await datos.cliente(a.cliente);
-    if (!ficha) continue;
+    const entera = await datos.cliente(a.cliente);
+    if (!entera) continue;
+    const ficha = soloDeLaEntidad(entera);
     const hoja = await armarHoja(datos, ficha, a.fecha);
     await actasDe(datos).guardar({ cliente: a.cliente, gestor: a.gestor, fecha: a.fecha, creado: a.creado, hoja, resumen: a.resumen, sinComprobar: cifrasSinComprobar(a.resumen, hoja), acuerdos: a.acuerdos });
   }

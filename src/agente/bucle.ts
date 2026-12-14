@@ -4,7 +4,7 @@ import type {
   BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaTool, BetaToolResultBlockParam, BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import {
-  type Cifra, catalogo, catalogoGestor, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente, type Hilo,
+  type Cifra, catalogo, catalogoGestor, type Contexto, type ContextoGestor, type Datos, ejecutarHerramienta, ejecutarHerramientaGestor, type FichaCliente, type Hilo, soloDeLaEntidad,
   type MensajeHilo, type ResultadoHerramienta,
 } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
@@ -252,7 +252,8 @@ export interface OpcionesGestor {
  * pasan por el mismo auditor antes de guardarse en el hilo, y nunca se envían.
  */
 export async function responderGestor(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
-  const fichas = (await Promise.all(op.clientes.map((c) => op.datos.cliente(c)))).filter((f): f is FichaCliente => f !== null);
+  // La gestora ve de cada cliente lo que está en su entidad: lo que tenga en otra es suyo (decisión 77).
+  const fichas = (await Promise.all(op.clientes.map((c) => op.datos.cliente(c)))).filter((f): f is FichaCliente => f !== null).map(soloDeLaEntidad);
   const primera = sinFicha(conv);
   const ctx: ContextoGestor = {
     datos: op.datos, gestor: op.gestor, clientes: fichas.map((f) => f.alias), hoy: op.hoy,

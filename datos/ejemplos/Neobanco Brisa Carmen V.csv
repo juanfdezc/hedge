@@ -1,0 +1,7 @@
+﻿Fecha,Tipo de operación,Producto,ISIN,Participaciones,Valor liquidativo,Importe,Comisión,Retención IRPF,Divisa
+2026-03-02,Ingreso,"Transferencia desde mi cuenta",,,,"12.000,00","0,00","0,00",EUR
+2026-03-04,Compra,"Fidelity MSCI World Index Fund P-ACC-EUR",IE00BYX5NX33,"400,000000","13,1000","5.240,00","0,00","0,00",EUR
+2026-03-04,Compra,"VanEck Semiconductor UCITS ETF",IE00BMC38736,"60,000000","38,5000","2.310,00","2,00","0,00",EUR
+2026-07-01,Ingreso,"Aportación",,,,"3.000,00","0,00","0,00",EUR
+2026-07-03,Compra,"Vanguard U.S. 500 Stock Index Fund Investor EUR Acc",IE0032620787,"50,000000","59,1000","2.955,00","0,00","0,00",EUR
+2026-10-29,Compra,"Fidelity MSCI World Index Fund P-ACC-EUR",IE00BYX5NX33,"50,000000","14,4200","721,00","0,00","0,00",EUR

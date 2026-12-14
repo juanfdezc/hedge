@@ -148,6 +148,8 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
     .map((m) => ({ fila: m.fila, fecha: m.fecha, tipo: m.tipo, producto: m.producto, importe: m.importe }));
   // Lo que Hedge recuerda (decisión 60): sus objetivos vigilados y lo que le ha prometido su gestora.
   const memoria = await datosPanel<{ objetivos: Obj[]; compromisos: Obj[]; vigias?: Obj[]; comparten?: string }>(cliente, 'objetivos');
+  // Todas sus entidades juntas (decisión 77): solo si ha traído lo que tiene en otra.
+  const entidades = await datosPanel<{ total: string; entidades: Obj[]; repetidos: Obj[] }>(cliente, 'todas_mis_entidades');
   // El acta de su última reunión con la gestora (decisión 76): la misma hoja que ve ella.
   const reunion = porSuCuenta ? null : (await datosPanel<{ acta: Obj | null }>(cliente, 'acta_reunion'))?.acta ?? null;
   return (
@@ -160,6 +162,32 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
         ? { titulo: `Informe del ${nombreTrimestre(trimestreDe(k.fechaDatos))}`, detalle: 'En PDF: el trimestre, tu reparto, tus productos y lo que te cuestan, con cada cifra y de dónde sale.' }
         : { titulo: varias ? 'Informe de tus carteras' : 'Informe de tu cartera', detalle: `En PDF: la foto a ${fecha(k.fechaDatos)}, con cada cifra y de dónde sale.` }) : null}
     />
+    {entidades && (
+      <section className="tarjeta objetivos entidades" aria-labelledby="titulo-entidades">
+        <div className="objetivos-cabeza">
+          <h2 id="titulo-entidades">Todas tus entidades</h2>
+          <PedirAFaro className="boton" texto="¿Cuánto tengo entre todas mis entidades?" plantilla="entidades">Verlo junto</PedirAFaro>
+        </div>
+        <div className="entidades-barra" aria-hidden="true">
+          {entidades.entidades.map((e) => <i key={e.entidad} data-otra={e.deOtra ? '' : undefined} style={{ flexGrow: Number(e.valor) }} />)}
+        </div>
+        <ul className="entidades-lista">
+          {entidades.entidades.map((e) => (
+            <li key={e.entidad} data-otra={e.deOtra ? '' : undefined}>
+              <span><i aria-hidden="true" />{e.entidad}{e.deOtra && <small>La has traído tú{gestora ? ` · ${gestora.split(' ')[0]} no la ve` : ''}</small>}</span>
+              <b className="mono">{eur(e.valor)}</b>
+              <small className="mono">{pct(e.peso)}</small>
+            </li>
+          ))}
+        </ul>
+        <p className="objetivos-nota">
+          {entidades.repetidos.length === 0 ? 'No tienes ningún producto repetido entre entidades.'
+            : entidades.repetidos.length === 1 ? `Tienes un producto repetido: ${entidades.repetidos[0]!.nombre} (${pct(entidades.repetidos[0]!.peso)} de todo).`
+              : `Tienes ${entidades.repetidos.length} productos repetidos. El mayor, ${entidades.repetidos[0]!.nombre}: ${pct(entidades.repetidos[0]!.peso)} de todo.`}
+          {' '}Hedge suma lo que hay; no te dice dónde tener el dinero.
+        </p>
+      </section>
+    )}
     {reunion && (
       <section className="tarjeta objetivos reunion" aria-labelledby="titulo-reunion">
         <div className="objetivos-cabeza">

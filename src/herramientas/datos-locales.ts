@@ -44,6 +44,9 @@ interface CarteraJson {
   nombre: string;
   servicio: FichaCliente['carteras'][number]['servicio'];
   servicioSupuesto: boolean;
+  /** En qué entidad está y si es de otra (decisión 77). */
+  entidad?: string;
+  externa?: boolean;
   movimientos?: string;
   /** Informe de cartera en PDF y la subcartera que le toca (por su nombre en el informe o su tipo de servicio). */
   informe?: { fichero: string; subcartera?: string };
@@ -115,6 +118,11 @@ export class DatosLocales implements Datos {
   memoria: Memoria = new MemoriaLocal();
   /** Las actas de las reuniones (decisión 76). */
   actas: Actas = new ActasLocal();
+  /** Los extractos de las carteras que un cliente tiene en otra entidad (decisión 77): son suyos. */
+  private externos = new Set<string>();
+  deOtraEntidad(fichero: string) {
+    return this.externos.has(fichero);
+  }
   private aprendidasEmpresas: EmpresasAprendidas | null = null;
   private opcionesEmpresas: string | null = null;
   dudas: Dudas = new DudasLocal(null);
@@ -141,6 +149,11 @@ export class DatosLocales implements Datos {
       const mal = c.canal === 'por_su_cuenta' ? c.carteras.filter((k) => k.servicio !== 'no_asesorada') : [];
       if (mal.length) throw new Error(`datos/clientes.json: ${c.alias} invierte por su cuenta, así que sus carteras son no asesoradas (${mal.map((k) => k.id).join(', ')} no lo es).`);
     }
+    // Lo que el cliente tiene en otra entidad es solo para informarle: nadie le asesora sobre ello aquí.
+    for (const c of clientes) {
+      const mal = c.carteras.filter((k) => k.externa && k.servicio !== 'no_asesorada');
+      if (mal.length) throw new Error(`datos/clientes.json: las carteras de otra entidad son no asesoradas (${mal.map((k) => k.id).join(', ')} de ${c.alias} no lo es).`);
+    }
     const catalogo: Catalogo = { ...(leer('datos/productos.json') as { productos: Catalogo }).productos };
     const movs = new Map<string, { fichero: string; movimientos: Movimiento[] }>();
     for (const c of clientes) {
@@ -165,7 +178,11 @@ export class DatosLocales implements Datos {
     d.opcionesEmpresas = op.empresas ?? null;
     d.memoria = new MemoriaLocal(op.memoria ?? null, existsSync(join(raiz, MEMORIA_DEMO)) ? leer(MEMORIA_DEMO) : undefined);
     for (const k of clientes.flatMap((c) => c.carteras)) {
-      for (const r of [k.movimientos, k.informe?.fichero]) if (r) d.docs.set(basename(r), join(raiz, r));
+      for (const r of [k.movimientos, k.informe?.fichero]) {
+        if (!r) continue;
+        d.docs.set(basename(r), join(raiz, r));
+        if (k.externa) d.externos.add(basename(r));
+      }
     }
     if (existsSync(join(raiz, FICHAS_PRODUCTO))) d.docs.set(basename(FICHAS_PRODUCTO), join(raiz, FICHAS_PRODUCTO));
     if (existsSync(join(raiz, ESTILOS_FONDOS))) d.docs.set(basename(ESTILOS_FONDOS), join(raiz, ESTILOS_FONDOS));
@@ -189,8 +206,8 @@ export class DatosLocales implements Datos {
     if (!c) return null;
     return {
       alias: c.alias, perfil: c.perfil, ...(c.perfilEscala ? { perfilEscala: c.perfilEscala } : {}), ...(c.canal ? { canal: c.canal } : {}),
-      carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto, informe: pdf, valoraciones }) => ({
-        id, nombre, servicio, servicioSupuesto, ...(pdf || valoraciones?.some((v) => v.secciones) ? { conInforme: true } : {}),
+      carteras: c.carteras.map(({ id, nombre, servicio, servicioSupuesto, informe: pdf, valoraciones, entidad, externa }) => ({
+        id, nombre, servicio, servicioSupuesto, ...(entidad ? { entidad } : {}), ...(externa ? { externa: true } : {}), ...(pdf || valoraciones?.some((v) => v.secciones) ? { conInforme: true } : {}),
         ...(this.movs.has(id) ? { conMovimientos: true } : {}),
       })),
       ...(c.perdidasAnteriores?.length ? { perdidasAnteriores: c.perdidasAnteriores } : {}),

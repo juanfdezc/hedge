@@ -14,3 +14,12 @@ export async function datosPanel<T>(cliente: string, nombre: string, entrada: un
   const r = await herramienta(cliente, nombre, entrada, false);
   return r.ok ? (r.datos as T) : null;
 }
+
+/**
+ * Lo mismo para la consola de la gestora: de cada cliente ve lo que está en su entidad. Lo que el cliente tiene en otra
+ * (decisión 77) es suyo y aquí no existe.
+ */
+export async function datosEntidad<T>(cliente: string, nombre: string, entrada: unknown = {}): Promise<T | null> {
+  const r = await ejecutarHerramienta(nombre, entrada, { datos: await datos(), cliente, controles: {}, soloDeLaEntidad: true });
+  return r.ok ? (r.datos as T) : null;
+}

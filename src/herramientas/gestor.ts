@@ -27,7 +27,7 @@ import { simularOperacion } from './simulacion';
 import { planAlModelo } from './plan';
 import { AVISO_TEMA, ENTRADA_TEMA, exposicion, temasPedidos, vistaDelBanco } from './temas';
 import {
-  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio, type Clase,
+  type Cifra, type Datos, ErrorHerramienta, type Evidencia, type FichaCliente, type HerramientaAlguna, type ResultadoHerramienta, type Servicio, type Clase, soloDeLaEntidad,
 } from './tipos';
 
 /**
@@ -66,7 +66,8 @@ async function fichaDe(ctx: ContextoGestor, alias: string): Promise<FichaCliente
   // Un cliente de otro gestor responde igual que uno que no existe.
   const ficha = ctx.clientes.includes(alias) ? await ctx.datos.cliente(alias) : null;
   if (!ficha) throw new ErrorHerramienta('no_encontrada', `No llevas a ningún cliente «${alias}». Tus clientes son: ${ctx.clientes.join(', ')}.`);
-  return ficha;
+  // Lo que el cliente tiene en otra entidad es suyo: la gestora no lo ve (decisión 77).
+  return soloDeLaEntidad(ficha);
 }
 
 /** Ejecuta una herramienta del cliente para la gestora, con la cartera resuelta igual que en el chat del cliente. */

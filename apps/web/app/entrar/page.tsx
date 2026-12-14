@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { Mascota } from '@/components/Mascota';
-import { datosPanel } from '@/lib/faro';
+import { datosEntidad, datosPanel } from '@/lib/faro';
 import { eurPartes, perfil, SERVICIO } from '@/lib/formato';
 import { datos } from '@/lib/servidor';
 import { usuarios } from '@/lib/sesion';
@@ -28,6 +28,8 @@ const QUE_HACE: Record<Servicio, string> = {
 /** Una pregunta para probar a cada cliente: lo que mejor enseña su tipo de servicio. */
 function pruebaPara(s: Set<Servicio>, porSuCuenta: boolean): string {
   if (porSuCuenta) return '¿Cómo me afecta que suba el petróleo?';
+  // Sin discrecional y con dos servicios: tiene una cartera en otra entidad (decisión 77).
+  if (s.size > 1 && !s.has('discrecional')) return '¿Cuánto tengo entre todas mis entidades?';
   if (s.size > 1) return '¿Puedo meter dinero en la discrecional?';
   if (s.has('asesorada')) return '¿Qué dice el comité de mis fondos?';
   if (s.has('no_asesorada')) return '¿Qué me recomiendas vender?';
@@ -115,7 +117,9 @@ export default async function Entrar() {
   // Dos tipos de cliente (decisión 35): con gestora, en banca privada; y por su cuenta, sin gestor ni visión de la casa.
   const privados = clientes.filter((c) => c.u.gestor);
   const retail = clientes.filter((c) => !c.u.gestor);
-  const patrimonio = privados.reduce((t, c) => t.add(valorDe(c.r)), new Decimal(0)).toFixed(2);
+  // La gestora ve de cada cliente lo que está en su entidad: lo que tenga en otra no cuenta en su patrimonio (decisión 77).
+  const enLaEntidad = await Promise.all(privados.map((c) => datosEntidad<Resumen>(c.alias, 'resumen_cartera')));
+  const patrimonio = enLaEntidad.reduce((t, r) => t.add(valorDe(r)), new Decimal(0)).toFixed(2);
   const sinLeer = (await d.hilos()).filter((h) => h.estado === 'nuevo').length;
 
   return (

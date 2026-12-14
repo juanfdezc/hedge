@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-14.i13';
+export const VERSION_INTENCION = '2026-12-14.i14';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -196,6 +196,12 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'acta',
     frases: ['el acta', 'acta de la reunion', 'que quedamos', 'en que quedamos', 'que acordamos', 'lo que acordamos', 'la ultima reunion', 'nuestra reunion', 'la reunion con mi gestora'],
     admite: ['que', 'en', 'de', 'la', 'reunion', 'con', 'mi', 'gestora', 'gestor', 'ultima', 'ensename', 'dime', 'quedamos', 'acordamos', 'hablamos', 'dijimos', 'paso', 'como', 'va', 'lo', 'me', 'prometio', 'tengo', 'hay', 'ver', 'quiero', 'abre', 'abreme'],
+  },
+  // Todas tus entidades juntas (decisión 77).
+  {
+    plantilla: 'entidades',
+    frases: ['todas mis entidades', 'entre mis entidades', 'entre los dos bancos', 'entre mis bancos', 'todos mis bancos', 'en cada banco', 'en cada entidad', 'tengo repetido', 'productos repetidos', 'fondos repetidos', 'contando el otro banco', 'contando lo del otro banco', 'sumando el otro banco', 'sumando lo del otro banco'],
+    admite: ['cuanto', 'cuanta', 'tengo', 'que', 'en', 'total', 'entre', 'dinero', 'hay', 'algo', 'algun', 'producto', 'fondo', 'todo', 'junto', 'juntas', 'sumado', 'mi', 'mis', 'es', 'lo', 'de', 'tienes', 'dime', 'ensename', 'y'],
   },
   // El semáforo de recompra (decisión 71).
   {

@@ -28,3 +28,4 @@ export * from './recompra';
 export * from './firmar';
 export * from './vigias';
 export * from './acta';
+export * from './entidades';

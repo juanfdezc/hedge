@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import Decimal from 'decimal.js';
-import { type Cifra, compromisosDelCliente, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, vigilar } from 'faro/herramientas';
+import { type Cifra, compromisosDelCliente, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, soloDeLaEntidad, vigilar } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -11,7 +11,7 @@ import { TuLunes } from '@/components/TuLunes';
 import { ConsolaGestora, PartesConsola } from '@/components/ConsolaGestora';
 import { BotonFuente, type FuenteAbrible } from '@/components/VisorFuente';
 import { type DatosEventos, diaCita } from '@/lib/eventos';
-import { datosPanel } from '@/lib/faro';
+import { datosEntidad } from '@/lib/faro';
 import { eur, eurPartes, fecha, pct, perfil, SERVICIO } from '@/lib/formato';
 import { controlesPropios, datos, fuentes, lunesDe, novedades, pausaGeneral } from '@/lib/servidor';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
@@ -50,13 +50,13 @@ export default async function Gestor() {
 
   const glosario = await glosarioDe(d);
   const clientes = await Promise.all(clientesDe(s.usuario).map(async (alias) => {
-    const resumen = await datosPanel<Resumen>(alias, 'resumen_cartera');
-    const comparacion = resumen && resumen.carteras.length === 1 ? await datosPanel<Comparacion>(alias, 'comparar_con_modelo') : null;
+    const resumen = await datosEntidad<Resumen>(alias, 'resumen_cartera');
+    const comparacion = resumen && resumen.carteras.length === 1 ? await datosEntidad<Comparacion>(alias, 'comparar_con_modelo') : null;
     const rv = comparacion?.clases.find((c) => c.clase === 'renta_variable');
-    const eventos = await datosPanel<DatosEventos>(alias, 'eventos');
+    const eventos = await datosEntidad<DatosEventos>(alias, 'eventos');
     // Lo que tienes apuntado de él (decisiones 60 y 70): tus compromisos y tus notas. Sus objetivos son suyos: aquí no salen.
     const ficha = d.memoria ? await d.cliente(alias) : null;
-    const prometido = ficha ? (await compromisosDelCliente({ datos: d, cliente: alias, ficha })).compromisos as Obj[] : [];
+    const prometido = ficha ? (await compromisosDelCliente({ datos: d, cliente: alias, ficha: soloDeLaEntidad(ficha) })).compromisos as Obj[] : [];
     const memoria: MemoriaCliente = {
       // Las actas de sus reuniones (decisión 76): la misma hoja que ve él.
       actas: (await d.actas.de(alias)).filter((a) => a.gestor === s.usuario).slice(0, 4).map((a) => ({ id: a.id, fecha: a.fecha, vista: !!a.vista, acuerdos: a.acuerdos.length })),

@@ -17,7 +17,8 @@ export async function GET(req: Request) {
   const u = new URL(req.url);
   const fichero = u.searchParams.get('fichero') ?? '';
   const d = await datos();
-  const doc = d.documento ? await d.documento(fichero) : null;
+  // El extracto que un cliente ha traído de otra entidad es suyo: para la gestora no existe (decisión 77).
+  const doc = d.deOtraEntidad(fichero) ? null : await d.documento(fichero);
   if (!doc) return Response.json({ error: 'Hedge no tiene ese fichero.' }, { status: 404 });
   const nombre = encodeURIComponent(doc.fichero);
   if (doc.tipo === 'pdf' || u.searchParams.get('original')) {

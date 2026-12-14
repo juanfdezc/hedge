@@ -48,6 +48,13 @@ export interface CarteraInfo {
   conInforme?: boolean;
   /** Tiene extracto de movimientos: se conocen sus ventas, sus costes y sus rendimientos (lo fiscal). */
   conMovimientos?: boolean;
+  /** En qué entidad está, si el cliente tiene dinero en más de una (decisión 77). */
+  entidad?: string;
+  /**
+   * Está en otra entidad: el cliente ha traído su extracto para verlo todo junto. Es suya: su gestora no la ve, y Hedge
+   * solo informa y simula sobre ella (siempre no asesorada).
+   */
+  externa?: boolean;
 }
 
 /**
@@ -84,6 +91,10 @@ export interface FichaCliente {
 }
 
 export const porSuCuenta = (f: Pick<FichaCliente, 'canal'>) => f.canal === 'por_su_cuenta';
+/** Tiene carteras en más de una entidad: alguna la ha traído de fuera (decisión 77). */
+export const variasEntidades = (f: Pick<FichaCliente, 'carteras'>) => f.carteras.some((k) => k.externa) && f.carteras.some((k) => !k.externa);
+/** La ficha como la ve la entidad (su gestora, sus informes): sin lo que el cliente tiene en otra. */
+export const soloDeLaEntidad = <F extends Pick<FichaCliente, 'carteras'>>(f: F): F => (f.carteras.some((k) => k.externa) ? { ...f, carteras: f.carteras.filter((k) => !k.externa) } : f);
 
 export interface ValoracionInforme {
   fecha: string;
@@ -526,6 +537,8 @@ export interface Datos {
   decidirCita?(id: string, d: { quien: string; decision: 'confirmar' | 'otra_hora'; texto: string }): Promise<Hilo | null>;
   /** Lo que se ha apuntado para vigilar: objetivos, compromisos y notas (decisión 60). */
   memoria?: Memoria;
+  /** ¿Es el extracto de una cartera que el cliente tiene en otra entidad (decisión 77)? La gestora no lo abre. */
+  deOtraEntidad?(fichero: string): boolean;
   /** Las actas de las reuniones (decisión 76): la misma hoja para el cliente y su gestora. */
   actas?: import('./acta').Actas;
   /** Abre un hilo con el gestor (estado nuevo). */
@@ -568,6 +581,8 @@ export interface Contexto {
   hoy?: string;
   /** Quién sube documentos en esta conversación (la gestora en su Faro); sin él, el cliente. */
   subidoPor?: string;
+  /** Quien mira es la entidad (la consola de la gestora, su informe): lo que el cliente tiene en otra entidad no existe aquí. */
+  soloDeLaEntidad?: boolean;
 }
 
 export interface Herramienta<E extends z.ZodType = z.ZodType> {
@@ -582,6 +597,8 @@ export interface Herramienta<E extends z.ZodType = z.ZodType> {
   control?: keyof Omit<Controles, 'pausado'>;
   /** Solo para clientes de banca privada: necesita un gestor o la visión de la casa. */
   soloBancaPrivada?: boolean;
+  /** Solo para quien tiene carteras en más de una entidad (decisión 77): los demás no la ven en su catálogo. */
+  soloVariasEntidades?: boolean;
   /** Solo para clientes con un informe de cartera del banco: a los demás no se les ofrece (ahorra tokens y llamadas inútiles). */
   soloConInforme?: boolean;
   /** Solo para clientes con alguna cartera con movimientos: sin ventas ni cobros no hay nada fiscal que calcular. */

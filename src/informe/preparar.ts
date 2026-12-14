@@ -1,7 +1,7 @@
 import { auditar } from '../agente/auditor';
 import { CLASE, eur, fecha, nivel, perfil as nombrePerfil, pct, SERVICIO } from '../formato';
 import { VERSION_MOTOR } from '../motor';
-import { type Cifra, type Contexto, ejecutarHerramienta, type Evidencia, FuentesCliente, porSuCuenta, textoEvidencia, trimestreDe } from '../herramientas';
+import { type Cifra, type Contexto, ejecutarHerramienta, type Evidencia, FuentesCliente, porSuCuenta, soloDeLaEntidad, textoEvidencia, trimestreDe } from '../herramientas';
 import { CLASES, type FichaCliente } from '../herramientas/tipos';
 import type { Bloque, Celda, Informe, Nota, Seccion, Valor } from './tipos';
 
@@ -132,9 +132,12 @@ const MAX_MOVIMIENTOS = 24;
  * para ese cliente no aparece, y se dice por qué.
  */
 export async function prepararInforme(ctx: Contexto, o: OpcionesInforme = {}): Promise<Informe> {
-  const ficha = await ctx.datos.cliente(ctx.cliente);
-  if (!ficha) throw new Error('No hay datos de este cliente.');
+  const entera = await ctx.datos.cliente(ctx.cliente);
+  if (!entera) throw new Error('No hay datos de este cliente.');
   const para = o.para ?? 'cliente';
+  // El informe de la gestora es el de su entidad: sin lo que el cliente tiene en otra (decisión 77).
+  if (para === 'gestora') ctx = { ...ctx, soloDeLaEntidad: true };
+  const ficha = ctx.soloDeLaEntidad ? soloDeLaEntidad(entera) : entera;
   const libro = new Libro(ctx, await FuentesCliente.crear(ctx.datos, ficha), para === 'gestora');
   const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
   const privada = !porSuCuenta(ficha);

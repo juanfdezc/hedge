@@ -82,6 +82,29 @@
           "movimientos": "datos/ejemplos/Movimientos Diego S.csv"
         }
       ]
+    },
+    {
+      "alias": "carmen-v",
+      "perfil": "moderado",
+      "carteras": [
+        {
+          "id": "carmen",
+          "nombre": "Cartera en Orvenza",
+          "servicio": "asesorada",
+          "servicioSupuesto": false,
+          "entidad": "Orvenza Banca Privada",
+          "movimientos": "datos/ejemplos/Movimientos Carmen V.xlsx"
+        },
+        {
+          "id": "carmen-brisa",
+          "nombre": "Cuenta en Neobanco Brisa",
+          "servicio": "no_asesorada",
+          "servicioSupuesto": false,
+          "entidad": "Neobanco Brisa",
+          "externa": true,
+          "movimientos": "datos/ejemplos/Neobanco Brisa Carmen V.csv"
+        }
+      ]
     }
   ]
 }

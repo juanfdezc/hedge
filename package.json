@@ -22,6 +22,7 @@
     "importar": "tsx scripts/importar.ts",
     "ejemplo": "tsx scripts/ejemplo.ts",
     "ejemplo:diego": "tsx scripts/ejemplo-diego.ts",
+    "ejemplo:carmen": "tsx scripts/ejemplo-carmen.ts",
     "ejemplo:propuesta": "tsx scripts/ejemplo-propuesta.ts",
     "herramienta": "tsx scripts/probar-herramientas.ts",
     "chat": "tsx scripts/chat.ts",
