@@ -102,6 +102,8 @@ pnpm conformidad --acta datos/actas/claude-code.jsonl
 
 En Claude Desktop, añade `"--acta", "<repo>/datos/actas/desktop.jsonl"` a `args`. Por HTTP, `FARO_MCP_ACTA=datos/actas/http.jsonl`.
 
+Para no hacerlo a mano: `pnpm evals:claude-code --real` lanza cada pregunta de los evals del agente por Claude Code (con tu suscripción), corrige la respuesta y califica el acta de cada sesión. Ver `evals/README.md` §3b.
+
 El acta no guarda texto ni datos del cliente: el harness y su versión, si cargó el prompt, cada llamada con su resultado y lo que encontró el auditor. El informe dice, sesión a sesión:
 - si pasa por `comprobar_cifras` cada tanda de consultas con cifras;
 - si cita por referencia;

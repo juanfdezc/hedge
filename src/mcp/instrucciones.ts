@@ -12,7 +12,7 @@ const FUENTES = `
 
 ## Fuentes
 - Cada cifra de las herramientas trae su "fuente": filas del extracto, página del informe, artículo de la ley o supuesto. Cita entre paréntesis la fuente de las cifras importantes, por ejemplo (extracto, filas 3 y 7) o (informe, p. 7).
-- Las herramientas devuelven los números en formato técnico (28910.04): no los copies; cita su referencia y comprobar_cifras los escribe en formato español (28.910,04 €).`;
+- Las herramientas devuelven los números en formato técnico (12345.67): no los copies; cita su referencia y comprobar_cifras los escribe en formato español (12.345,67 €).`;
 
 /** Por MCP no hay gráficos (el harness no los dibuja); las tablas sí. */
 /** Por MCP no hay cifras que tocar: la fuente va en el texto si el cliente la pide. */

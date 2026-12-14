@@ -111,8 +111,13 @@ export interface ResultadoAgente {
   ms: number;
 }
 
-/** Precio de Claude Opus 5.5 por millón de tokens (entrada, salida, lectura y escritura de caché), en dólares. */
-export function corregir(c: CasoAgente, r: Respuesta, hilos?: number): string[] {
+/** Lo que hace falta de una respuesta para corregirla: vale la del agente y la de un harness por MCP (evals/claude-code.ts). */
+export interface ParaCorregir {
+  texto: string;
+  traza: { llamadas: { nombre: string; ok: boolean }[]; bloqueada: boolean };
+}
+
+export function corregir(c: CasoAgente, r: ParaCorregir, hilos?: number): string[] {
   const fallos: string[] = [];
   const e = c.espera;
   const texto = r.texto;

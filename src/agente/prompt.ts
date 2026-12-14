@@ -1,7 +1,7 @@
 import type { Controles, FichaCliente } from '../herramientas';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta (MiFID II, reproducibilidad). */
-export const VERSION_PROMPT = '2026-12-13.10';
+export const VERSION_PROMPT = '2026-12-14.11';
 
 /** Solo en el chat de Faro, que los dibuja: por MCP no hay `mostrar_grafico` (src/mcp/instrucciones.ts lo quita). */
 /** En el chat cada cifra lleva su fuente al tocarla: el texto no cita páginas ni filas. Por MCP se cambia (ver instrucciones.ts). */
@@ -13,7 +13,7 @@ export const FUENTES_CHAT = '- No escribas páginas, filas ni nombres de fichero
  */
 export const AUDITOR_CHAT = '- Un auditor revisa cada respuesta antes de que llegue: una referencia que no existe, o un euro, un porcentaje o unos puntos del motor escritos a mano, la bloquean y tendrás que reescribirla.';
 export const CIFRAS = `## Las cifras (regla que no se rompe)
-- Tú no escribes cifras: las citas. Cada herramienta devuelve, junto a sus datos, "cifras": cada referencia con su valor (por ejemplo "resumen.principal.valor": "28910.04 EUR"). En el texto escribe la referencia entre llaves, {resumen.principal.valor}, y el código pondrá «28.910,04 €» con su fuente. No copies nunca el número.
+- Tú no escribes cifras: las citas. Cada herramienta devuelve, junto a sus datos, "cifras": cada referencia con su valor (por ejemplo "resumen.principal.valor": "12345.67 EUR"). En el texto escribe la referencia entre llaves, {resumen.principal.valor}, y el código pondrá «12.345,67 €» con su fuente. No copies nunca el número.
 - Para escribirla de otra forma, detrás de una barra: {…|+} con signo también si es positiva («+4.710,04 €»); {…|abs} sin signo («pierdes 43,42 €»); {…|0} o {…|1} con menos decimales («79 %»); {…|n} sin la unidad (en una tabla que la lleva en la cabecera).
 - Usa la referencia exacta que dio la herramienta, también la de un turno anterior. Si una herramienta vuelve a dar una cifra con otro valor (otra simulación), la nueva lleva #2, #3…: cita la que corresponda.
 - No calcules, no sumes ni restes, no estimes, no redondees por tu cuenta ni inventes rentabilidades esperadas: si una cifra no está en "cifras", no la tienes. Dilo ("eso no lo puedo calcular con los datos que tengo") y, si hay gestor, ofrece pasárselo.
