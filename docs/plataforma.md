@@ -329,7 +329,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | 2 ✅ | **Esquema.** Migraciones nuevas, RLS, rol `faro_app`, la siembra de la plantilla. En local con Docker | Se aplican desde cero. El test de aislamiento de la base pasa. En tu proyecto, aplicadas el 14/12 con tu sí; vaciar lo del 12/12 y sembrar, **pendiente** |
 | 3 ✅ (en local) | **Postgres detrás de la puerta.** `DatosPostgres` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo. Storage y el repartidor de conexiones, contra tu proyecto (**pendiente**) |
 | 4 ✅ (en local) | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias. Hecho con procesos de verdad y con dos instancias de la web |
-| 5 | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados |
+| 5 ✅ (en local) | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados. Hecho: decisión 89; la migración, **por aplicar** en tu proyecto (con tu sí) |
 | 6 | **MCP.** Sin estado, accesos en la base, OAuth; la gestora por MCP y las pantallas dentro de la conversación (§10b) | `pnpm conformidad` ampliado, sin fallos, también con OAuth y con las pantallas; lo de «Hecha cuando» de §10b |
 | 7 | **Infraestructura.** Imagen, Cloud Run, secretos, entrega continua, trabajos, registros, alertas y copias | Un cambio llega solo a preproducción y, con tu sí, a producción. Se vuelve atrás en un paso |
 | 8 | **Pruebas de verdad.** Conformidad contra lo desplegado, evals reales (Opus y Sonnet), ataque real, carga, revisión de seguridad, Playwright entero y los asistentes de verdad | Los informes, en el repo. Los que gastan los lanzas tú |
@@ -381,6 +381,17 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 - **Una cookie vale para todos los puertos de `localhost`:** con el mismo `FARO_SESION_SECRETO`, entrar en una instancia vale en la otra, como detrás de un balanceador.
 - **La cesión no se renueva:** una instancia que se cae deja esa conversación ocupada hasta 5 minutos. Si molesta, la cesión se renueva mientras se responde (un latido) y se acorta.
 - **Para la fase 5:** la plataforma ya recibe el espacio de cada petición; falta que la sesión lo traiga del visitante (hoy, el de la demo) y copiar la plantilla. Los movimientos guardados por extracto valen igual (el id es de un espacio).
+
+### Lo aprendido al hacer la fase 5 (para las siguientes)
+
+- **Hecho, decisión 89:** un espacio por visitante (copia de la plantilla, 48 horas, un máximo de espacios vivos), la visita en su propia cookie, caducar con los originales que ya no usa nadie, y subir un cliente de ejemplo leído en otro proceso.
+- **D6 va como propuse** (48 horas y 300 espacios a la vez, `FARO_ESPACIO_HORAS` y `FARO_ESPACIOS_MAXIMO`), a la espera de tu sí; la base acota lo que pida la web (de 1 a 168 horas, como mucho 5.000).
+- **D3, a medias:** el lector va en su propio proceso (memoria, tiempo, sin entorno), lanzado por el trabajador. El servicio aparte, con su cuenta, es de la fase 7.
+- **Un formulario dentro de otro no existe en HTML:** el navegador quita el de dentro y lo que se envía es el de fuera (por GET). En `/entrar` cada tarjeta lleva el suyo (`display: contents`).
+- **`postgres.js` lee `infinity` como una fecha inválida:** para «no caduca», se compara antes de convertir.
+- **Los movimientos de un extracto se recuerdan entre peticiones:** un test que borra filas por debajo tiene que hacerlo antes de que nadie los lea (en la vida real un extracto no cambia).
+- **`new URL('./x', import.meta.url)` lo empaqueta Next como un fichero:** lo que solo usa el trabajador calcula sus rutas al usarlas.
+- **Para la fase 6:** los accesos del MCP llevan su espacio; un cliente subido por un visitante puede recibir el suyo. La carpeta de la entidad escribe en la plantilla: lo nuevo lo reciben los espacios que se abran después.
 
 ## 18. Riesgos
 

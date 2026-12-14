@@ -48,7 +48,7 @@ pnpm lunes                           # el lunes de la gestora con el lote simula
 pnpm evals:claude-code               # los evals del agente por Claude Code y el MCP: dice qué lanzaría; --real gasta de la suscripción de Claude, no de la API
 pnpm conformidad                     # el MCP como lo vería cualquier harness (proceso, stdio, HTTP o --url); --acta califica a un harness de verdad
 pnpm base lista                      # la base local con Docker: arranca Postgres, aplica las migraciones desde cero y siembra la demo (arrancar, aplicar, desde-cero, sembrar, estado, medir, parar)
-pnpm trabajos                        # el trabajador de la cola (Postgres): plantillas que se escriben solas y la carpeta de la entidad. --una-vez; --con-modelo gasta
+pnpm trabajos                        # el trabajador de la cola (Postgres): plantillas que se escriben solas, la carpeta de la entidad, los ejemplos subidos y los espacios caducados. --una-vez, --sin-caducar; --con-modelo gasta
 pnpm ataque                          # Hedge se ataca a sí mismo (cada noche en GitHub Actions): huecos en evals/ataques/hallados.json. --real gasta
 ```
 
@@ -59,7 +59,8 @@ Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, expli
 ```
 src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fiscal.ts, valoracion.ts
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts, informe-secciones.ts e informe-detalle.ts leen el informe de cartera del banco
-                  (posiciones, el resto de secciones y las tablas de detalle producto a producto, cada tabla cuadrada), calendario-pdf.ts lee el calendario de eventos de un informe del banco, preparar.ts arma la carga, supabase.ts la envía
+                  (posiciones, el resto de secciones y las tablas de detalle producto a producto, cada tabla cuadrada), calendario-pdf.ts lee el calendario de eventos de un informe del banco, preparar.ts arma la carga, supabase.ts la envía;
+                  seguridad.ts (qué es un fichero subido, por sus bytes, antes de abrirlo) y aislado.ts (leerlo en otro proceso, con poca memoria, un tiempo máximo y sin entorno)
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
                   consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts e informe-detalle.ts (el informe del banco, por secciones), escenarios.ts, renta.ts, recompra.ts, firmar.ts (la propuesta del banco), vigias.ts,
                   acta.ts (la reunión con acta), entidades.ts (todas las entidades juntas), aviso.ts (lo que la gestora escribe a sus clientes) y bancos-centrales.ts (las fechas oficiales de sus reuniones);
@@ -80,12 +81,13 @@ src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesi�
                   almacen-postgres.ts (el cajón y el diario), almacenes-postgres.ts (cada almacén sobre su tabla), datos-postgres.ts (la puerta de datos)
                   y originales.ts (el contenido de cada fichero, por su huella);
                   hedge.ts (una puerta por petición: Plataforma.para({ espacio, persona }) → Hedge; en ficheros o, en hedge-postgres.ts, en la base),
-                  turno.ts y turno-postgres.ts (el turno entero de una vez), trabajos.ts, cola-postgres.ts y trabajos-de-hedge.ts (la cola y su trabajador)
+                  turno.ts y turno-postgres.ts (el turno entero de una vez), trabajos.ts, cola-postgres.ts y trabajos-de-hedge.ts (la cola y su trabajador);
+                  espacios.ts (caducar los espacios de visitante y sus originales) y ejemplos.ts (los clientes de ejemplo que sube un visitante)
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
-apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE) y app/api/mcp;
+apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE), app/api/mcp y app/api/ejemplo (subir un cliente de ejemplo);
                   lib/servidor.ts (una puerta por petición, de faro/plataforma: en ficheros, o en Postgres con FARO_DATOS=postgres),
-                  lib/sesion.ts (cookie firmada con espacio y persona; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
+                  lib/sesion.ts (cookie firmada con espacio y persona, y la de la visita con su espacio; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
 scripts/          base.ts (pnpm base: la base local), portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos), barreras (modelo de guion), preguntas al agente y enrutador;
@@ -108,8 +110,9 @@ Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada co
 ## Datos y Supabase
 
 - Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
-- El navegador nunca habla con la base. Las siete migraciones están aplicadas en el proyecto (las cinco de la plataforma, el 14/12, con el sí del usuario; decisiones 86, 87 y 88). Lo cargado el 12/12 sigue ahí, sin sembrar la demo, y `faro_app` aún no tiene contraseña: vaciar lo del 12/12 (un borrado) y sembrar esperan su sí.
+- El navegador nunca habla con la base. Las siete migraciones están aplicadas en el proyecto (las cinco de la plataforma, el 14/12, con el sí del usuario; decisiones 86, 87 y 88). Lo cargado el 12/12 sigue ahí, sin sembrar la demo, y `faro_app` aún no tiene contraseña: vaciar lo del 12/12 (un borrado) y sembrar esperan su sí. La sexta de la plataforma (`espacios_de_visitante`, decisión 89) solo está en la base local.
 - La web sobre la base: `FARO_DATOS=postgres` (con `pnpm trabajos` al lado). Lo que una petición necesita lo da `Hedge` (`faro/plataforma`): nada de estado en el proceso. Un turno se cierra con `cerrarTurno`, de una vez y antes de decir `fin`; lo que haya que hacer después va a la cola (`plataforma.trabajos`), nunca «en segundo plano».
+- Un espacio por visitante (decisión 89): la web abre a cada uno una copia de la plantilla que caduca (`FARO_ESPACIO_HORAS`, 48; `FARO_ESPACIOS_MAXIMO`, 300) y la apunta en la cookie de la visita; `FARO_ESPACIOS=uno` (o `FARO_ESPACIO`) los junta a todos. Un almacén nuevo que deba llegar a un espacio recién abierto se marca `de_partida` en `plataforma.almacenes`. Un fichero que sube alguien no lo abre la web: lo comprueba (`comprobarSubida`) y lo deja a la cola, y el trabajador lo lee con `leerAislado`.
 - Con la plataforma, la web entra con el rol `faro_app`, que no puede saltarse las políticas: en cada transacción entra a un espacio como una persona (`plataforma.entrar`) y la base solo le deja ver lo de ese espacio y lo que esa persona puede ver. Todo dato de cliente lleva `espacio_id`.
 - Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas. Una tabla para un almacén nuevo: `plataforma.crear_cajon` o `crear_diario`, diciendo de quién es cada documento y quién lo lee; al final de esa migración, `select plataforma.politicas_de_una_vez();` (las políticas se calculan una vez por consulta, no por fila); y su caso en `tests/base.test.ts`.
 - Un documento se guarda dos veces: `doc jsonb` (políticas e índices) y `escrito json` (el texto exacto, que es lo que se lee: `jsonb` no conserva el orden de las claves). Lo ponen el cajón, el diario y las funciones `faro_*`.
