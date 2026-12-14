@@ -32,7 +32,8 @@ pnpm test        # vitest: motor contra el Excel de Lucía y reglas fiscales con
 pnpm typecheck   # tsc --noEmit
 pnpm importar --prueba <ficheros>   # lee y valida Excel/PDF sin escribir nada
 pnpm importar <ficheros>            # los carga en Supabase (necesita .env)
-pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R. (ejemplo:diego, ejemplo:carmen y ejemplo:propuesta, los demás)
+pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R. (ejemplo:diego, ejemplo:carmen, ejemplo:propuesta y ejemplo:calendario, los demás)
+pnpm publicos                       # baja y guarda los datos públicos: IPC (INE), tipos de cambio (BCE) y las reuniones de los bancos centrales
 pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
 pnpm informe <cliente> [--trimestre 2026-T4] [--gestora]   # escribe el informe trimestral en PDF
 pnpm recibo <recibo.json>            # repite la cuenta de una respuesta con su recibo, sin modelo
@@ -54,10 +55,10 @@ Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, expli
 ```
 src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fiscal.ts, valoracion.ts
 src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e informe-secciones.ts leen el informe de cartera del banco
-                  (posiciones y el resto de secciones, cada tabla cuadrada), preparar.ts arma la carga, supabase.ts la envía
+                  (posiciones y el resto de secciones, cada tabla cuadrada), calendario-pdf.ts lee el calendario de eventos de un informe del banco, preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
                   consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts, renta.ts, recompra.ts, firmar.ts (la propuesta del banco), vigias.ts,
-                  acta.ts (la reunión con acta), entidades.ts (todas las entidades juntas) y aviso.ts (lo que la gestora escribe a sus clientes);
+                  acta.ts (la reunión con acta), entidades.ts (todas las entidades juntas), aviso.ts (lo que la gestora escribe a sus clientes) y bancos-centrales.ts (las fechas oficiales de sus reuniones);
                   cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
                   escrita y aprobada → frase aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande),
