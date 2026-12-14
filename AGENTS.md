@@ -57,7 +57,8 @@ src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e
                   (posiciones y el resto de secciones, cada tabla cuadrada), preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
                   consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts, renta.ts, recompra.ts, firmar.ts (la propuesta del banco), vigias.ts,
-                  acta.ts (la reunión con acta) y entidades.ts (todas las entidades juntas); cifras.ts apunta cada cifra con su evidencia
+                  acta.ts (la reunión con acta), entidades.ts (todas las entidades juntas) y aviso.ts (lo que la gestora escribe a sus clientes);
+                  cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
                   escrita y aprobada → frase aprendida → enrutador.ts, un modelo pequeño que elige la respuesta fija → modelo grande),
                   plantillas.ts, aprendidas.ts y escritas.ts (lo que el modelo contesta dos veces, escrito como fijo; lo aprueba la gestora);
