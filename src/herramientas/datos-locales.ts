@@ -357,6 +357,25 @@ export class DatosLocales implements Datos {
     return this.ref<import('./publicos').TiposCambio>('tipos-cambio.json');
   }
 
+  async bancosCentrales() {
+    return this.ref<import('./bancos-centrales').BancosCentrales>('bancos-centrales.json');
+  }
+
+  /**
+   * Un informe del banco que acaba de pasar la entidad (decisión 80): se puede buscar en él y abrir su página y, si trae
+   * un calendario más reciente que el que hay, pasa a ser «Lo que viene». Devuelve si su calendario ha quedado en uso.
+   */
+  ponerInformeBanco(fichero: string, bytes: Uint8Array, calendario: Calendario | null): boolean {
+    this.docs.set(fichero, bytes);
+    if (!this.estrategia.has(fichero)) {
+      this.estrategia.add(fichero);
+      delete this.informesBanco;
+    }
+    if (!calendario || (this.agenda && this.agenda.fichero !== fichero && this.agenda.publicado > calendario.publicado)) return false;
+    this.agenda = calendario;
+    return true;
+  }
+
   async divisasProductos() {
     return this.ref<import('./divisas').DivisasProductos>('divisas-productos.json');
   }

@@ -1,5 +1,8 @@
+import Decimal from 'decimal.js';
 import { z } from 'zod';
-import { pdf } from './cifras';
+import { extraerNumeros } from '../agente/auditor';
+import { evBancoCentral, type FechaOficial, fechasOficiales, reunionesSinComentar } from './bancos-centrales';
+import { pdf, Registro } from './cifras';
 import { compararConModelo } from './consulta';
 import { type Cifra, type ContextoResuelto, definir, ErrorHerramienta } from './tipos';
 
@@ -30,11 +33,33 @@ export const eventos = definir({
     const cifras: Cifra[] = [];
 
     const cal = await ctx.datos.calendario();
+    // Las fechas oficiales de los bancos centrales (decisión 80): ponen día a lo que el banco escribe como «mediados de mes».
+    const bc = (await ctx.datos.bancosCentrales?.()) ?? null;
     const proximos = (cal?.eventos ?? [])
-      .filter((x) => x.fecha >= hoy && x.fecha <= hasta)
+      .map((x) => ({ ...x, oficial: fechasOficiales(x, bc) }))
+      // Una cita aproximada cuya reunión oficial aún no ha pasado sigue viva aunque su fecha aproximada ya sí.
+      .filter((x) => (x.fecha >= hoy || x.oficial.some((o) => o.fecha >= hoy)) && x.fecha <= hasta)
       .map((x) => ({ ...x, fuente: { fichero: cal!.fichero, pagina: cal!.pagina, publicado: cal!.publicado } }));
+    // Reuniones oficiales que el último informe del banco no comenta: se enseñan sin opinión, con su fuente.
+    const dichas: FechaOficial[] = (cal?.eventos ?? []).flatMap((x) => fechasOficiales(x, bc));
+    const oficiales = cal ? reunionesSinComentar(bc, hoy, hasta, dichas) : [];
+    // Un calendario leído del PDF por el código lleva los textos del banco tal cual, con sus porcentajes: se apuntan con su página.
+    if (cal?.leido) {
+      const fuente = [pdf(cal.fichero, cal.pagina)];
+      const r = new Registro('eventos.calendario');
+      proximos.forEach((x, i) => {
+        for (const [k, n] of extraerNumeros(`${x.evento}. ${x.esperamos}. ${x.impacto}`).entries()) {
+          if (n.unidad !== '%' && n.unidad !== 'pp') continue;
+          const etiqueta = `Dato del calendario del banco, «${x.evento}»`;
+          if (n.unidad === '%') r.pctDirecto(`${i + 1}.${k}`, etiqueta, new Decimal(n.valor), fuente, 'leído tal cual del informe');
+          else r.pp(`${i + 1}.${k}`, etiqueta, new Decimal(n.valor), fuente, 'leído tal cual del informe');
+        }
+      });
+      cifras.push(...r.cifras);
+    }
     if (!cal) avisos.push('No hay calendario de eventos del banco cargado.');
     else if (proximos.length) avisos.push(`Las citas y lo que se espera son del comité del banco (${cal.fichero}, p. ${cal.pagina}); di que son su previsión, no una certeza, y cita la página. Las fechas aproximadas, dilas como «a mediados de mes» o «a principios de mes».`);
+    if (bc && (oficiales.length || proximos.some((x) => x.oficial.length))) avisos.push(`Las fechas «oficiales» son del calendario de cada banco central (bajado el ${bc.descargado}); de las reuniones que el banco no comenta di solo la fecha: no hay previsión.`);
 
     const desvios = [];
     for (const k of ctx.ficha.carteras) {
@@ -57,7 +82,7 @@ export const eventos = definir({
       avisos.push(`Una cartera se aleja de su perfil cuando la renta variable difiere en ${UMBRAL_DESVIO} puntos o más de la cartera modelo del comité.`);
       if (desvios.some((d) => d.servicio === 'discrecional')) avisos.push('En la discrecional decide el gestor dentro del mandato: explica el desvío, no propongas cambios.');
     }
-    return { datos: { hoy, hasta, proximos, desvios }, cifras, avisos };
+    return { datos: { hoy, hasta, proximos, oficiales: oficiales.map((o) => ({ ...o, fuente: bc ? evBancoCentral(o, bc.descargado) : null })), desvios }, cifras, avisos };
   },
 });
 

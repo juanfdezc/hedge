@@ -140,6 +140,8 @@ export interface Calendario {
   pagina: number;
   publicado: string;
   eventos: EventoCalendario[];
+  /** Lo ha leído el código del PDF del banco (decisión 80), no está repasado a mano: sus textos son los del documento, tal cual. */
+  leido?: boolean;
 }
 
 export type Vision = 'infraponderar' | 'neutral' | 'sobreponderar';
@@ -526,6 +528,8 @@ export interface Datos {
   ipc?(): Promise<import('./publicos').SerieIpc | null>;
   /** Los tipos de cambio de referencia del BCE a fin de cada mes (datos/ref/tipos-cambio.json). */
   tiposCambio?(): Promise<import('./publicos').TiposCambio | null>;
+  /** Las reuniones de los bancos centrales, de su calendario oficial (decisión 80; datos/ref/bancos-centrales.json). */
+  bancosCentrales?(): Promise<import('./bancos-centrales').BancosCentrales | null>;
   /** En qué monedas invierte cada producto del catálogo, con su fuente (datos/ref/divisas-productos.json). */
   divisasProductos?(): Promise<import('./divisas').DivisasProductos | null>;
   /** La tabla de empresas cotizadas (datos/ref/empresas.json, la comprueba `pnpm empresas`; decisión 68). */

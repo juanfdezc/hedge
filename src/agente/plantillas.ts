@@ -52,7 +52,10 @@ function cita(x: Obj, pesos?: Record<string, string>, dichos = new Set<string>()
     : '';
   for (const cl of toca) dichos.add(cl);
   const que = x.paraCliente ?? `El banco espera: ${minus(punto(x.esperamos))} ${punto(x.impacto)}`;
-  return `- **${fecha(x.fecha).slice(0, 5)}${x.aproximada ? ' (aprox.)' : ''} · ${x.evento}.** ${que}${tuyo}`;
+  // El banco escribe «mediados de diciembre»; el calendario oficial de cada banco central dice el día (decisión 80).
+  const oficial: Obj[] = x.aproximada ? (x.oficial ?? []) : [];
+  const dia = oficial.length ? ` Fecha oficial: ${lista(oficial.map((o) => `${o.nombre}, el ${fecha(o.fecha).slice(0, 5)}`))}.` : '';
+  return `- **${fecha(x.fecha).slice(0, 5)}${x.aproximada ? ' (aprox.)' : ''} · ${x.evento.replace(/\.$/, '')}.** ${que}${dia}${tuyo}`;
 }
 /** El reparto por clase si el cliente tiene una sola cartera con extracto (con varias, no se mezcla). */
 const pesosDe = (r: Obj | null): Record<string, string> | undefined => (r?.carteras?.length === 1 ? r.carteras[0].porClase : undefined);
@@ -171,6 +174,9 @@ const QUE_VIENE: Plantilla = {
       partes.push(((d) => e.proximos.slice(0, 4).map((x: Obj) => cita(x, pesosDe(ok(rs, 'resumen_cartera')), d)))(new Set<string>()).join('\n'));
       partes.push('Son previsiones del comité del banco, no certezas.');
     }
+    // Reuniones de bancos centrales que el último informe del banco no comenta: solo la fecha, de su calendario oficial.
+    const oficiales: Obj[] = (e.oficiales ?? []).slice(0, 4);
+    if (oficiales.length) partes.push(`En el calendario oficial de los bancos centrales ${oficiales.length === 1 ? 'hay además una reunión' : 'hay además'}: ${lista(oficiales.map((o) => `${o.nombre}, el ${fecha(o.fecha).slice(0, 5)}`))}. De ${oficiales.length === 1 ? 'esa' : 'esas'}, tu banco aún no ha publicado qué espera.`);
     const desvios: Obj[] = e.desvios ?? [];
     for (const d of desvios) partes.push(`Además, la renta variable pesa un ${pct(d.rentaVariable)} ${desvios.length > 1 ? `en ${d.nombre}` : 'de tu cartera'}, frente al ${pct(d.modelo)} de la cartera modelo de tu perfil.`);
     return partes.join('\n\n');

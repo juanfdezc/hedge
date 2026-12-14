@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { z } from 'zod';
+import { conservarRevisado, leerCalendarioPdf } from '../ingesta/calendario-pdf';
 import { sha256 } from '../ingesta/comun';
 import type { AlmacenFormatos, ProponerMapeo } from '../ingesta/mapeo-asistido';
 import type { Movimiento } from '../motor';
@@ -40,6 +41,8 @@ export interface EstadoFichero {
   informe: InformeImportacion;
   /** La ficha con la que se leyó, para volver a leerlo si la entidad la cambia. */
   ficha: string | null;
+  /** Es un informe del banco con su calendario de eventos (decisión 80), no los datos de un cliente. */
+  calendario?: { citas: number; publicado: string; pagina: number; enUso: boolean; conservadas: number };
 }
 
 export interface Novedad {
@@ -93,6 +96,27 @@ export class CarpetaEntidad {
       const previo = this.estados.get(nombre);
       // Un fichero ya leído solo se vuelve a leer si cambia él o su ficha.
       if (previo && previo.huella === huella && previo.ficha === textoFicha) continue;
+      // Un PDF con el calendario de eventos del banco no es de ningún cliente: pone al día «Lo que viene» (decisión 80).
+      if (extname(nombre).toLowerCase() === '.pdf' && !ficha) {
+        const leido = await leerCalendarioPdf(contenido, { fichero: nombre });
+        if (leido.calendario) {
+          // Lo repasado a mano del calendario en uso se conserva donde el banco no ha cambiado ni una palabra.
+          const antes = await datos.calendario();
+          const original = antes && antes.fichero !== nombre && !antes.leido ? await datos.documento(antes.fichero) : null;
+          const antesLeido = original ? (await leerCalendarioPdf(original.bytes, { fichero: antes!.fichero })).calendario : null;
+          const { calendario: c, conservadas } = conservarRevisado(leido.calendario, antes, antesLeido);
+          const enUso = datos.ponerInformeBanco(nombre, contenido, c);
+          this.estados.set(nombre, {
+            fichero: nombre, huella, leido: new Date().toISOString(), ficha: null, estado: 'cargado', motivo: null,
+            calendario: { citas: c.eventos.length, publicado: c.publicado, pagina: c.pagina, enUso, conservadas },
+            informe: {
+              ok: true, fichero: nombre, alias: null, nombre: 'Informe del banco', contenido: null, via: null, formato: null, filas: 0, carteras: [], falta: [], reemplaza: false, errores: [],
+              avisos: [...leido.avisos, ...(enUso ? [] : ['Hay un calendario más reciente en uso: este se guarda para buscar en él, pero «Lo que viene» no cambia.'])],
+            },
+          });
+          continue;
+        }
+      }
       const informe = await importarCliente(datos, contenido, nombre, {
         ...(ficha?.alias ? { alias: ficha.alias } : {}),
         ...(ficha?.nombre ? { nombre: ficha.nombre } : {}),

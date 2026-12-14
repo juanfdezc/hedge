@@ -5,6 +5,7 @@ import { Cabecera } from '@/components/Cabecera';
 import { Mascota } from '@/components/Mascota';
 import { PruebaLectura, type UltimoInforme } from '@/components/PruebaLectura';
 import { type FraseAprendida, type PlantillaEscrita, preguntaFija, probarEscrita } from 'faro/agente';
+import { fecha } from '@/lib/formato';
 import { datos, frasesAprendidas, fuentes, plantillasEscritas, RAIZ } from '@/lib/servidor';
 import { type EmpresaAprendida, glosarioDe, resumirDudas } from 'faro/herramientas';
 import { decidirEmpresa, decidirEscrita, decidirFrase } from './acciones';
@@ -274,6 +275,8 @@ export default async function Fuentes() {
 
         <Entiende />
 
+        <LoQueViene />
+
         <div id="ficheros" className="titulo-seccion ancla">
           <h2>Lo que ha pasado la entidad</h2>
           <span>Cada fichero de la carpeta de entrada, leído entero y comprobado.</span>
@@ -284,6 +287,23 @@ export default async function Fuentes() {
         {ficheros.map((x) => {
           const e = ESTADO[x.estado];
           const i = x.informe;
+          if (x.calendario) {
+            const c = x.calendario;
+            return (
+              <article key={x.fichero} className="tarjeta" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 10 }}>
+                  <b style={{ fontSize: 17 }}>Informe del banco · calendario de eventos</b>
+                  <span className="mono" style={{ fontSize: 12, color: 'var(--gris)' }}>{x.fichero}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, padding: '5px 12px', borderRadius: 12, background: e.fondo, color: e.color }}>{c.enUso ? 'En uso' : 'Guardado'}</span>
+                </div>
+                <p style={{ fontSize: 14, lineHeight: 1.5 }}>
+                  {c.citas} citas leídas de la página {c.pagina}, publicado el {fecha(c.publicado)}. {c.enUso ? '«Lo que viene» sale ya de aquí.' : 'Hay uno más reciente en uso: «Lo que viene» no cambia.'}{' '}
+                  {c.enUso && <span style={{ color: 'var(--gris)' }}>{c.conservadas} {c.conservadas === 1 ? 'cita va' : 'citas van'} con el texto ya repasado, porque el banco no ha cambiado una palabra; {c.citas - c.conservadas === 1 ? 'la otra' : `las otras ${c.citas - c.conservadas}`}, con las palabras del banco.</span>}
+                </p>
+                {i.avisos.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6, color: 'var(--gris)' }}>{i.avisos.map((t, n) => <li key={n}>{t}</li>)}</ul>}
+              </article>
+            );
+          }
           const que = i.contenido === 'informe PDF' ? 'posiciones del informe' : i.contenido === 'posiciones' ? 'posiciones' : 'movimientos';
           const conSaldo = !!i.formato?.columnas.saldo;
           return (
@@ -343,6 +363,51 @@ const TRAS: Record<string, string> = { modelo: 'Respuestas del modelo', apertura
  * ¿Se entiende Hedge? (decisión 61): cuándo los clientes se pierden, sumado y sin nombres. Sirve para mejorar las respuestas
  * fijas y el glosario. Solo se guarda la palabra y tras qué respuesta fue, nunca lo que escribió nadie.
  */
+/** De dónde sale «Lo que viene» (decisión 80): el último calendario del banco y las fechas oficiales de los bancos centrales. */
+async function LoQueViene() {
+  const d = await datos();
+  const cal = await d.calendario();
+  const bc = await d.bancosCentrales();
+  if (!cal) return null;
+  const hoy = new Date().toISOString().slice(0, 10);
+  const repasadas = cal.eventos.filter((e) => e.paraCliente).length;
+  return (
+    <section id="calendario" className="tarjeta ancla" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <h2 style={{ fontSize: 19, fontWeight: 700 }}>¿De dónde sale «Lo que viene»?</h2>
+        <p style={{ marginTop: 6, fontSize: 14, color: 'var(--gris)', lineHeight: 1.5, maxWidth: 760 }}>
+          Del calendario de eventos del último informe del banco. Cuando la entidad deja uno nuevo en su carpeta, Hedge lee la tabla sin
+          modelo (fecha, evento, qué espera el banco y qué puede mover) y «Lo que viene» cambia solo. El día exacto de cada reunión de un
+          banco central sale de su calendario oficial. Hedge nunca añade una previsión propia.
+        </p>
+      </div>
+      <p style={{ fontSize: 14, lineHeight: 1.55 }}>
+        Ahora manda <b>{cal.fichero}</b> (p. {cal.pagina}), publicado el {fecha(cal.publicado)}: {cal.eventos.length} citas, {cal.eventos.filter((e) => e.fecha >= hoy).length} por llegar.{' '}
+        <span style={{ color: 'var(--gris)' }}>
+          {cal.leido
+            ? `Leído por Hedge. ${repasadas} ${repasadas === 1 ? 'cita va' : 'citas van'} con el texto en claro ya repasado; las demás, con las palabras del banco.`
+            : 'Sus textos en claro para el cliente están repasados a mano.'}
+        </span>
+      </p>
+      {bc && (
+        <div className="entiende-listas">
+          {(Object.keys(bc.bancos) as (keyof typeof bc.bancos)[]).map((id) => {
+            const b = bc.bancos[id];
+            const proximas = b.reuniones.filter((f) => f >= hoy).slice(0, 3);
+            return (
+              <div key={id}>
+                <h3><a href={b.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{b.nombre}</a></h3>
+                <ol>{proximas.map((f) => <li key={f}><span>{fecha(f)}</span></li>)}</ol>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {bc && <p style={{ fontSize: 12, color: 'var(--gris)' }}>Fechas de decisión, del calendario oficial de cada banco central, bajadas el {fecha(bc.descargado)} con <span className="mono">pnpm publicos</span>.</p>}
+    </section>
+  );
+}
+
 async function Entiende() {
   const d = await datos();
   const r = resumirDudas(d.dudas?.todas() ?? [], await glosarioDe(d));

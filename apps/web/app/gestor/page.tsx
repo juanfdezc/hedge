@@ -405,18 +405,25 @@ function TusCitas({ hilos }: { hilos: Hilo[] }) {
 /** Las próximas citas del calendario del banco (la gestora ve la página: abre el original). */
 function Alertas({ clientes }: { clientes: { alias: string; eventos: DatosEventos | null }[] }) {
   const hoy = new Date().toISOString().slice(0, 10);
-  const citas = (clientes.find((c) => c.eventos)?.eventos?.proximos ?? []).filter((x) => x.fecha <= new Date(Date.parse(hoy) + 10 * 86_400_000).toISOString().slice(0, 10) && ['comite', 'banco_central'].includes(x.tipo));
+  const ev = clientes.find((c) => c.eventos)?.eventos;
+  const citas = (ev?.proximos ?? []).filter((x) => x.fecha <= new Date(Date.parse(hoy) + 10 * 86_400_000).toISOString().slice(0, 10) && ['comite', 'banco_central'].includes(x.tipo));
   if (!citas.length) return null;
+  const origen = citas[0]!.fuente;
   const fila = { display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderTop: '1px solid var(--linea)', fontSize: 14 } as const;
   const chip = (texto: string, fondo: string, color: string) => <span className="mono" style={{ flex: 'none', fontSize: 11, padding: '3px 8px', borderRadius: 8, background: fondo, color }}>{texto}</span>;
   return (
     <section className="tarjeta" style={{ borderRadius: 26, padding: '20px 24px' }}>
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Lo que viene</h2>
-      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>Las citas de los próximos días en el calendario del banco. A tus clientes se lo cuenta Hedge al entrar, en palabras claras, si les dejas avisar de eventos.</p>
+      <p style={{ fontSize: 13, color: 'var(--gris)', margin: '4px 0 8px' }}>
+        Las citas de los próximos días en el calendario del banco (publicado el {fecha(origen.publicado)}). Se pone al día solo cuando la entidad deja un informe nuevo, y el día de cada banco central sale de su calendario oficial. <a href="/fuentes#calendario" style={{ color: 'var(--acento-osc)' }}>Ver de dónde sale</a>.
+      </p>
       {citas.map((x) => (
         <div key={x.fecha + x.evento} style={fila}>
           {chip(diaCita(x).toUpperCase(), 'var(--acento-claro)', 'var(--acento-osc)')}
-          <span><b>{x.evento}</b>: {x.esperamos}. <span style={{ color: 'var(--gris)' }}>{x.impacto}. Calendario del banco, p. {x.fuente.pagina}.</span></span>
+          <span>
+            <b>{x.evento}</b>: {x.esperamos.replace(/\.$/, '')}. <span style={{ color: 'var(--gris)' }}>{x.impacto.replace(/\.$/, '')}. Calendario del banco, p. {x.fuente.pagina}.</span>
+            {x.aproximada && !!x.oficial?.length && <> <b style={{ fontWeight: 600 }}>Fecha oficial: {x.oficial.map((o) => `${o.nombre}, el ${fecha(o.fecha).slice(0, 5)}`).join('; ')}.</b></>}
+          </span>
         </div>
       ))}
     </section>
