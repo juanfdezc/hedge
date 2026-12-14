@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
-import { type Cajon, cajonEnMemoria } from '../almacen';
+import { type Cajon, cajonEnMemoria, cortar } from '../almacen';
 import type { PropuestaLeida } from '../ingesta/propuesta';
 import { CERO, D, perdidaQueAplaza, type Producto, ventanasRecompra } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
@@ -55,7 +55,7 @@ export class PropuestasSubidasLocal implements PropuestasSubidas {
     const id = propuesta.huella.slice(0, 12);
     const fichero = `subido-${id}.pdf`;
     await this.guardarOriginal(fichero, bytes);
-    return this.subidas.poner({ id, dueno, fichero, original: original.slice(0, 120), subido: new Date().toISOString().slice(0, 19), propuesta: { ...propuesta, fichero } });
+    return this.subidas.poner({ id, dueno, fichero, original: cortar(original, 120), subido: new Date().toISOString().slice(0, 19), propuesta: { ...propuesta, fichero } });
   }
 
   de(dueno: string): Promise<PropuestaSubida[]> {

@@ -1,3 +1,4 @@
+import { textoLimpio } from '../almacen';
 import { extractText, getDocumentProxy } from 'unpdf';
 import type { Incidencia } from './comun';
 
@@ -24,7 +25,7 @@ export async function leerPdf(contenido: Uint8Array): Promise<DocumentoPdf> {
     // unpdf puede quedarse con el buffer: le pasamos una copia.
     const pdf = await getDocumentProxy(new Uint8Array(contenido));
     const { text } = await extractText(pdf, { mergePages: false });
-    paginas = text.map((t, i) => ({ pagina: i + 1, texto: t.replace(/[ \t]+\n/g, '\n').trim() }));
+    paginas = text.map((t, i) => ({ pagina: i + 1, texto: textoLimpio(t.replace(/[ \t]+\n/g, '\n').trim()) }));
   } catch (e) {
     errores.push({ mensaje: `No se puede leer el PDF: ${(e as Error).message}` });
     return { paginas, errores, avisos };

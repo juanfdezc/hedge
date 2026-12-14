@@ -34,17 +34,10 @@ export class Hilos implements PuertaHilos {
     return this.ahora().toISOString();
   }
 
-  /** Crea un hilo con el número siguiente; si otro lo ha cogido a la vez, con el de después. */
+  /** Crea un hilo con el número siguiente. Lo da el cajón: quien abre un hilo no ve los de los demás para contarlos. */
   private async crear(hacer: (id: string, cuando: string) => Hilo): Promise<{ id: string }> {
-    for (let n = (await this.cajon.todos()).length + 1; ; n++) {
-      const id = `hilo-${n}`;
-      let mio = false;
-      await this.cajon.cambiar(id, (ya) => {
-        mio = !ya;
-        return ya ?? hacer(id, this.cuando());
-      });
-      if (mio) return { id };
-    }
+    const { id } = await this.cajon.crear('hilo-', (clave) => hacer(clave, this.cuando()));
+    return { id };
   }
 
   /** Cambia un hilo que existe, de una vez. `f` dice si ha cambiado algo; si no (o no existe), null. */
@@ -83,7 +76,7 @@ export class Hilos implements PuertaHilos {
   }
 
   async hilos(filtro: { cliente?: string } = {}) {
-    return (await this.cajon.todos()).filter((h) => !filtro.cliente || h.cliente === filtro.cliente).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
+    return (await this.cajon.todos(filtro.cliente ? { cliente: filtro.cliente } : undefined)).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
   }
 
   verHilo(id: string, quien: string) {
@@ -134,7 +127,7 @@ export class Hilos implements PuertaHilos {
   }
 
   async avisosCliente(cliente: string): Promise<(MensajeHilo & { hilo: string })[]> {
-    return (await this.cajon.todos()).filter((h) => h.cliente === cliente)
+    return (await this.cajon.todos({ cliente }))
       .flatMap((h) => h.mensajes.filter((x) => x.de !== 'cliente' && !x.entregado).map((x) => ({ ...x, hilo: h.id })))
       .sort((a, b) => a.cuando.localeCompare(b.cuando));
   }

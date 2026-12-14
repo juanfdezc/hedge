@@ -1,8 +1,7 @@
 import Decimal from 'decimal.js';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { z } from 'zod';
+import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
 import { fechaEs } from './cartera';
 import { apuntado, Registro } from './cifras';
 import { rentabilidad, resumenCartera } from './consulta';
@@ -81,46 +80,44 @@ export function huellaActa(a: Omit<ActaReunion, 'huella'>): string {
 }
 export const actaEntera = (a: ActaReunion) => huellaActa(a) === a.huella;
 
-/** Las actas de una instalación: en el proceso y, con una ruta, en un fichero (fuera de git). */
-export class ActasLocal implements Actas {
-  private lista: ActaReunion[];
+const FORMA_ACTAS: FormaFichero<ActaReunion> = { leer: (j) => (j as { actas: ActaReunion[] }).actas, escribir: (actas) => ({ version: 1, actas }), clave: (a) => a.id };
 
-  constructor(private readonly ruta: string | null = null, private readonly ahora: () => Date = () => new Date()) {
-    this.lista = ruta && existsSync(ruta) ? (JSON.parse(readFileSync(ruta, 'utf8')) as { actas: ActaReunion[] }).actas : [];
-  }
+/**
+ * Las actas, con sus reglas una sola vez, sobre un cajón (src/almacen): en el proceso, en un fichero o en Postgres.
+ * El número de cada acta lo da el cajón: quien la guarda no ve las de otros clientes para contarlas.
+ */
+export class ActasEnCajon implements Actas {
+  constructor(private readonly cajon: Cajon<ActaReunion>, private readonly ahora: () => Date = () => new Date()) {}
 
-  private escribir() {
-    if (!this.ruta) return;
-    mkdirSync(dirname(this.ruta), { recursive: true });
-    writeFileSync(this.ruta, `${JSON.stringify({ version: 1, actas: this.lista }, null, 2)}\n`);
-  }
-
-  async guardar(a: Omit<ActaReunion, 'id' | 'creado' | 'huella'> & { creado?: string }) {
-    const base = { ...a, id: `acta-${this.lista.length + 1}`, creado: a.creado ?? this.ahora().toISOString() };
-    const acta: ActaReunion = { ...base, huella: huellaActa(base) };
-    this.lista.push(acta);
-    this.escribir();
-    return structuredClone(acta);
+  guardar(a: Omit<ActaReunion, 'id' | 'creado' | 'huella'> & { creado?: string }) {
+    return this.cajon.crear('acta-', (id) => {
+      const base = { ...a, id, creado: a.creado ?? this.ahora().toISOString() };
+      return { ...base, huella: huellaActa(base) };
+    });
   }
 
   async de(cliente: string) {
-    return structuredClone(this.lista.filter((a) => a.cliente === cliente).sort((x, y) => y.creado.localeCompare(x.creado)));
+    return (await this.cajon.todos({ cliente })).sort((x, y) => y.creado.localeCompare(x.creado));
   }
 
-  async una(id: string) {
-    const a = this.lista.find((x) => x.id === id);
-    return a ? structuredClone(a) : null;
+  una(id: string) {
+    return this.cajon.leer(id);
   }
 
-  get vacias() {
-    return this.lista.length === 0;
+  /** Si aún no hay ninguna (para sembrar las de la demo una sola vez). */
+  async vacias() {
+    return (await this.cajon.todos()).length === 0;
   }
 
   async marcarVista(cliente: string, id: string) {
-    const a = this.lista.find((x) => x.id === id && x.cliente === cliente);
-    if (!a || a.vista) return;
-    a.vista = this.ahora().toISOString();
-    this.escribir();
+    await this.cajon.cambiar(id, (a) => (a && a.cliente === cliente && !a.vista ? { ...a, vista: this.ahora().toISOString() } : a));
+  }
+}
+
+/** Las actas de una instalación: en el proceso y, con una ruta, en un fichero (fuera de git). */
+export class ActasLocal extends ActasEnCajon {
+  constructor(ruta: string | null = null, ahora: () => Date = () => new Date()) {
+    super(ruta ? cajonEnFichero(ruta, FORMA_ACTAS) : cajonEnMemoria(), ahora);
   }
 }
 

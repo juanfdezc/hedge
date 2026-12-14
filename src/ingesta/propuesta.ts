@@ -1,3 +1,4 @@
+import { cortar } from '../almacen';
 import { createHash } from 'node:crypto';
 import { isinValido } from './comun';
 import { leerPdf } from './pdf';
@@ -95,12 +96,12 @@ export async function leerPropuesta(fichero: string, bytes: Uint8Array): Promise
       const m = IMPORTE.exec(linea);
       const esTodo = !m && TODO.test(linea);
       if (!tipo || (!m && !esTodo) || (tipo === 'traspasar' && isins.length < 2) || operaciones.length >= MAX_OPERACIONES) {
-        sinEntender.push({ pagina: p.pagina, linea: linea.slice(0, 200) });
+        sinEntender.push({ pagina: p.pagina, linea: cortar(linea, 200) });
         continue;
       }
       operaciones.push({
         tipo, isin: isins[0]!, ...(tipo === 'traspasar' ? { destino: isins[1]! } : {}),
-        importe: m ? euros(m[1]!) : null, todo: esTodo, pagina: p.pagina, linea: linea.slice(0, 200),
+        importe: m ? euros(m[1]!) : null, todo: esTodo, pagina: p.pagina, linea: cortar(linea, 200),
       });
     }
   }

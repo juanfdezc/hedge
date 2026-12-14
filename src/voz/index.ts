@@ -11,6 +11,7 @@
  *   Cloud Run (el token sale del servidor de metadatos) o `GOOGLE_OAUTH_TOKEN` en local. Para producción.
  * Sin ninguna, la web usa el dictado del navegador.
  */
+import { cortar } from '../almacen/texto';
 
 export interface ConfigVoz {
   proveedor: 'gemini' | 'vertex';
@@ -157,7 +158,7 @@ export function textoDe(r: RespuestaGemini): string {
 /** Lo que vuelve a la caja del chat: una línea, sin comillas alrededor y como mucho 1.000 caracteres. */
 export function limpiar(t: string): string {
   const x = t.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().replace(/^["«“](.*)["»”]$/, '$1');
-  return x.length > 1000 ? `${x.slice(0, 999).trimEnd()}…` : x;
+  return x.length > 1000 ? `${cortar(x, 999).trimEnd()}…` : x;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { textoLimpio } from '../almacen';
 import { colocarGrafico, ejecutarGrafico, type EstadoGraficos, HERRAMIENTA_GRAFICO, NOMBRE_HERRAMIENTA_GRAFICO } from './graficos';
 import Anthropic from '@anthropic-ai/sdk';
 import type {
@@ -209,6 +210,7 @@ const sinFicha = (conv: Conversacion) => !conv.mensajes.some((m) => (m.role as s
  */
 
 export async function responder(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
+  pregunta = textoLimpio(pregunta);
   const ctx: Contexto = { datos: op.datos, cliente: op.cliente, ...(op.controles ? { controles: op.controles } : {}), hoy: op.hoy };
   const ficha = await op.datos.cliente(op.cliente);
   if (!ficha) throw new Error(`Cliente desconocido: ${op.cliente}`);
@@ -287,6 +289,7 @@ export interface OpcionesGestor {
  * pasan por el mismo auditor antes de guardarse en el hilo, y nunca se envían.
  */
 export async function responderGestor(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
+  pregunta = textoLimpio(pregunta);
   // La gestora ve de cada cliente lo que está en su entidad: lo que tenga en otra es suyo (decisión 77).
   const fichas = (await Promise.all(op.clientes.map((c) => op.datos.cliente(c)))).filter((f): f is FichaCliente => f !== null).map(soloDeLaEntidad);
   const primera = sinFicha(conv);

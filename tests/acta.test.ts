@@ -129,7 +129,7 @@ describe('lo dicho en la reunión y la huella', () => {
     const ruta = join(mkdtempSync(join(tmpdir(), 'faro-actas-')), 'actas.json');
     const una = await new ActasLocal(ruta).guardar({ cliente: 'x', gestor: 'g', fecha: HOY, hoja: [], resumen: 'Hablamos.', sinComprobar: [], acuerdos: [] });
     const otra = new ActasLocal(ruta);
-    expect(otra.vacias).toBe(false);
+    expect(await otra.vacias()).toBe(false);
     expect(await otra.una(una.id)).toEqual(una);
   });
 });

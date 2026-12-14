@@ -1,3 +1,4 @@
+import { limpiarTextos } from '../almacen';
 import { huecosGestor, pedirCita } from './agenda';
 import { z } from 'zod';
 import { compararConModelo, evolucion, fiscalidad, movimientos, periodo, posiciones, rentabilidad, resumenCartera } from './consulta';
@@ -96,7 +97,8 @@ export async function ejecutarHerramienta(nombre: string, entrada: unknown, ctx:
   if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
   if (ctx.controles?.pausado) return fallo('no_permitida', 'El gestor ha pausado Hedge para este cliente. Puede seguir hablando con su gestor.');
   if (h.control && ctx.controles?.[h.control] === false) return fallo('no_permitida', 'El gestor ha desactivado esta función de Hedge para este cliente.');
-  const e = h.entrada.safeParse(entrada ?? {});
+  // El texto que llega de fuera (el modelo, un asistente por MCP), sin lo que la base no guarda.
+  const e = h.entrada.safeParse(limpiarTextos(entrada ?? {}));
   if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   try {
     const entera = await ctx.datos.cliente(ctx.cliente);

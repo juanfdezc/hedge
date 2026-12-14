@@ -59,7 +59,11 @@ export async function leerInformeBanco(fichero: string, bytes: Uint8Array): Prom
   const { extractText, getDocumentProxy } = await import('unpdf');
   const doc = await getDocumentProxy(new Uint8Array(bytes));
   const { text } = await extractText(doc, { mergePages: false });
-  const paginas = text as string[];
+  return informeBancoDePaginas(fichero, text as string[]);
+}
+
+/** El mismo informe, a partir del texto de sus páginas ya extraído (el que guarda la base: bronze.paginas_pdf). */
+export function informeBancoDePaginas(fichero: string, paginas: string[]): InformeBanco {
   const veces = new Map<string, number>();
   for (const p of paginas) for (const l of new Set(p.split('\n').map((x) => x.trim()).filter(Boolean))) veces.set(l, (veces.get(l) ?? 0) + 1);
   const repetida = (l: string) => paginas.length >= 3 && (veces.get(l) ?? 0) > paginas.length / 2;

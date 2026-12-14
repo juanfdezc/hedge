@@ -24,6 +24,6 @@ export class Subidos<T extends { id: string; dueno: string }> {
 
   /** Los suyos, del más reciente al más antiguo. */
   async de(dueno: string): Promise<T[]> {
-    return (await this.cajon.todos()).filter((x) => x.dueno === dueno).reverse();
+    return (await this.cajon.todos({ dueno })).reverse();
   }
 }

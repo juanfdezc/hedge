@@ -1,3 +1,4 @@
+import { cortar } from '../almacen';
 import { createHash } from 'node:crypto';
 import Decimal from 'decimal.js';
 import { isinValido } from './comun';
@@ -255,7 +256,7 @@ function objetivo(paginas: PaginaPdf[]): Dato<string> | null {
   if (fin) resto = resto.slice(0, fin.index);
   const v = plano(resto);
   if (v.length < 40) return null;
-  const corto = v.length > 900 ? `${v.slice(0, 899).trimEnd()}…` : v;
+  const corto = v.length > 900 ? `${cortar(v, 899).trimEnd()}…` : v;
   return { valor: corto, pagina: h.pagina, frase: corto.length > MAX_FRASE ? `${corto.slice(0, MAX_FRASE - 1).trimEnd()}…` : corto };
 }
 

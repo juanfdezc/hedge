@@ -1,3 +1,4 @@
+import { limpiarTextos } from '../almacen';
 import Decimal from 'decimal.js';
 import { z } from 'zod';
 import { CERO, D, NORMA_COMPENSACION, NORMA_TRASPASO, normaRecompra, resumenFiscal } from '../motor';
@@ -945,7 +946,7 @@ export async function ejecutarHerramientaGestor(nombre: string, entrada: unknown
   const fallo = (motivo: Extract<ResultadoHerramienta, { ok: false }>['motivo'], mensaje: string): ResultadoHerramienta => ({ ok: false, herramienta: nombre, motivo, mensaje });
   const h = HERRAMIENTAS_GESTOR.find((x) => x.nombre === nombre);
   if (!h) return fallo('no_encontrada', `No existe la herramienta ${nombre}.`);
-  const e = h.entrada.safeParse(entrada ?? {});
+  const e = h.entrada.safeParse(limpiarTextos(entrada ?? {}));
   if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   try {
     return { ok: true, herramienta: nombre, ...(await h.ejecutar(e.data, ctx)) };

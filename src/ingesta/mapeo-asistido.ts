@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
+import type { Cajon } from '../almacen';
 import { TIPOS_MOVIMIENTO, type TipoMovimiento } from '../motor';
 import { type Extracto, type FormatoForzado, leerExtracto, type OpcionesLectura } from './excel';
 import { type Campo, COLUMNAS, huellaDeFila, type OrdenFecha } from './formato';
@@ -46,6 +47,19 @@ export class FormatosLocales implements AlmacenFormatos {
     writeFileSync(this.ruta(f.huella), `${JSON.stringify(f, null, 2)}\n`);
   }
 }
+
+/** Sobre un cajón (src/almacen), con la huella de la cabecera como clave: en Postgres, `ref.formatos`. */
+export class FormatosEnCajon implements AlmacenFormatos {
+  constructor(private readonly cajon: Cajon<FormatoGuardado>) {}
+  buscar(huella: string) {
+    return this.cajon.leer(claveFormato(huella));
+  }
+  async guardar(f: FormatoGuardado) {
+    await this.cajon.cambiar(claveFormato(f.huella), () => f);
+  }
+}
+/** Una cabecera puede ser muy larga: la clave es su resumen, como el nombre del fichero en `FormatosLocales`. */
+const claveFormato = (huella: string) => createHash('sha256').update(huella).digest('hex').slice(0, 32);
 
 export class FormatosEnMemoria implements AlmacenFormatos {
   readonly formatos = new Map<string, FormatoGuardado>();

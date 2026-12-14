@@ -1,3 +1,4 @@
+import { cortar } from '../almacen';
 import Decimal from 'decimal.js';
 import { TRAMOS_AHORRO } from '../motor';
 import type { Cifra } from '../herramientas';
@@ -88,7 +89,7 @@ export function trozosParados(a: Auditoria): string[] {
     ...a.huerfanos.map((h) => h.texto), ...a.aMano.map((x) => x.texto), ...a.desconocidas.map((d) => `{${d}}`), ...a.afirmaciones.map((x) => x.frase),
     ...a.acciones, ...a.enlaces, ...a.graficos.errores, ...a.recomendaciones,
   ];
-  return [...new Set(t.map((x) => x.trim().slice(0, 160)).filter(Boolean))];
+  return [...new Set(t.map((x) => cortar(x.trim(), 160)).filter(Boolean))];
 }
 
 /** Cómo se audita: las cifras que el código ya puso por referencia y si los números escritos a mano están prohibidos. */

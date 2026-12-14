@@ -5,6 +5,7 @@ export interface Doc {
   id: string;
   veces: number;
   notas?: string[];
+  de?: string;
 }
 
 /**
@@ -28,6 +29,20 @@ export function contratoCajon(crear: () => Promise<Cajon<Doc>> | Cajon<Doc>, rea
     expect(await c.todos()).toEqual([]);
   });
 
+  it('un documento vuelve con sus claves en el orden en que se escribieron', async () => {
+    // El código cuenta con ese orden (el reparto de un modelo, las sesiones de una visita): quien guarda no lo cambia.
+    const c = (await crear()) as unknown as Cajon<Record<string, unknown>>;
+    const doc = { zeta: 1, alfa: { tercero: 3, primero: 1, segundo: 2 }, 'una clave larga': [{ b: 1, a: 2 }], m: null };
+    const claves = (x: unknown) => JSON.stringify(x);
+    expect(claves(await c.cambiar('orden', () => doc))).toBe(claves(doc));
+    expect(claves(await c.leer('orden'))).toBe(claves(doc));
+    expect(claves(await c.todos())).toBe(claves([doc]));
+    const creado = await c.crear('orden-', () => doc);
+    expect(claves(creado)).toBe(claves(doc));
+    // Y lo que recibe `cambiar`, también: añadir una clave la deja al final.
+    expect(claves(await c.cambiar('orden', (x) => ({ ...x!, antes: 0 })))).toBe(claves({ ...doc, antes: 0 }));
+  });
+
   it('quitar una clave que no existe no hace nada', async () => {
     const c = await crear();
     expect(await c.cambiar('nada', () => null)).toBeNull();
@@ -40,6 +55,29 @@ export function contratoCajon(crear: () => Promise<Cajon<Doc>> | Cajon<Doc>, rea
     await c.cambiar('c', (x) => ({ ...x!, veces: 9 }));
     expect((await c.todos()).map((d) => d.id)).toEqual(['c', 'a', 'b']);
     expect((await c.todos())[0]!.veces).toBe(9);
+  });
+
+  it('todos({ campo: texto }) da solo los que tienen ese campo con ese texto, en su orden', async () => {
+    const c = await crear();
+    await c.cambiar('1', () => ({ id: '1', veces: 0, de: 'ana' }));
+    await c.cambiar('2', () => ({ id: '2', veces: 0, de: 'blas' }));
+    await c.cambiar('3', () => ({ id: '3', veces: 5, de: 'ana' }));
+    await c.cambiar('4', () => ({ id: '4', veces: 0 }));
+    expect((await c.todos({ de: 'ana' })).map((d) => d.id)).toEqual(['1', '3']);
+    expect(await c.todos({ de: 'nadie' })).toEqual([]);
+    expect(await c.todos({ de: 'Ana' })).toEqual([]);
+    // Varios campos: todos a la vez.
+    expect((await c.todos({ de: 'ana', id: '3' })).map((d) => d.id)).toEqual(['3']);
+    expect(await c.todos({ de: 'blas', id: '3' })).toEqual([]);
+    // Se busca un texto: un número que se escribe igual no es lo mismo.
+    expect(await c.todos({ veces: '5' })).toEqual([]);
+    // El texto que se busca puede llevar cualquier cosa; el nombre del campo, no.
+    const raro = `o'neil "x" \\ % $1 ñ`;
+    await c.cambiar('5', () => ({ id: '5', veces: 0, de: raro }));
+    expect((await c.todos({ de: raro })).map((d) => d.id)).toEqual(['5']);
+    expect(await c.todos({})).toHaveLength(5);
+    await expect(c.todos({ "de' or true --": 'x' })).rejects.toThrow(/no vale como campo/);
+    await expect(c.todos({ de: 7 as unknown as string })).rejects.toThrow(/se busca por un texto/);
   });
 
   it('lo que se lee es una copia: cambiarla no cambia lo guardado', async () => {
@@ -72,6 +110,35 @@ export function contratoCajon(crear: () => Promise<Cajon<Doc>> | Cajon<Doc>, rea
     const clave = 'cliente|¿qué tal va mi cartera?';
     await c.cambiar(clave, () => ({ id: clave, veces: 1 }));
     expect((await c.leer(clave))!.id).toBe(clave);
+  });
+
+  it('crear da la clave siguiente a la mayor con ese prefijo, y guarda el documento', async () => {
+    const c = await crear();
+    expect(await c.crear('doc-', (id) => ({ id, veces: 1 }))).toEqual({ id: 'doc-1', veces: 1 });
+    expect((await c.crear('doc-', (id) => ({ id, veces: 2 }))).id).toBe('doc-2');
+    // Otro prefijo lleva su cuenta; y una clave puesta a mano cuenta para la siguiente.
+    expect((await c.crear('otro-', (id) => ({ id, veces: 0 }))).id).toBe('otro-1');
+    await c.cambiar('doc-7', () => ({ id: 'doc-7', veces: 0 }));
+    await c.cambiar('doc-x', () => ({ id: 'doc-x', veces: 0 }));
+    expect((await c.crear('doc-', (id) => ({ id, veces: 0 }))).id).toBe('doc-8');
+    expect((await c.todos()).map((d) => d.id)).toEqual(['doc-1', 'doc-2', 'otro-1', 'doc-7', 'doc-x', 'doc-8']);
+    expect(await c.leer('doc-2')).toEqual({ id: 'doc-2', veces: 2 });
+  });
+
+  it('crear a la vez: nadie recibe la misma clave', async () => {
+    const c = await crear();
+    const hechos = await Promise.all(Array.from({ length: 20 }, () => c.crear('doc-', (id) => ({ id, veces: 0 }))));
+    expect(hechos.map((d) => Number(d.id.slice(4))).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(await c.todos()).toHaveLength(20);
+  });
+
+  it('crear no acepta un prefijo raro, y lo que devuelve es una copia', async () => {
+    const c = await crear();
+    await expect(c.crear('Con Espacios', (id) => ({ id, veces: 0 }))).rejects.toThrow();
+    await expect(c.crear('sin-guion', (id) => ({ id, veces: 0 }))).rejects.toThrow();
+    const hecho = await c.crear('doc-', (id) => ({ id, veces: 1, notas: ['uno'] }));
+    hecho.notas!.push('colada');
+    expect(await c.leer('doc-1')).toEqual({ id: 'doc-1', veces: 1, notas: ['uno'] });
   });
 
   if (reabrir) {

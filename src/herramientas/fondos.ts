@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
-import { type Cajon, cajonEnMemoria } from '../almacen';
+import { type Cajon, cajonEnMemoria, cortar } from '../almacen';
 import type { DocumentoFondo, Estilo } from '../ingesta/fondo';
 import type { DetalleFondo } from '../ingesta/fondo-detalle';
 import { leerTabla, type Valor } from '../ingesta/tabla';
@@ -60,7 +60,7 @@ export class FondosSubidosLocal implements FondosSubidos {
     const id = doc.huella.slice(0, 12);
     const fichero = `subido-${id}.pdf`;
     await this.guardarOriginal(fichero, bytes);
-    return this.subidos.poner({ id, dueno, fichero, original: original.slice(0, 120), subido: new Date().toISOString().slice(0, 19), doc: { ...doc, fichero } });
+    return this.subidos.poner({ id, dueno, fichero, original: cortar(original, 120), subido: new Date().toISOString().slice(0, 19), doc: { ...doc, fichero } });
   }
 
   de(dueno: string): Promise<FondoSubido[]> {

@@ -1,7 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import Decimal from 'decimal.js';
 import { z } from 'zod';
+import { type Cajon, cajonesEnFichero } from '../almacen';
 import { aportaciones, CERO, cubre, D, pasoMeta, procesarMovimientos, valorar } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
 import { apuntado, excel, pdf, Registro } from './cifras';
@@ -32,104 +31,100 @@ interface FicheroMemoria {
   vigias?: Vigia[];
 }
 
-/** La memoria en el proceso, y en un fichero si se le da uno (fuera de git: es de cada instalación). */
-export class MemoriaLocal implements Memoria {
-  private f: FicheroMemoria;
+/** Dónde se guarda cada cosa apuntada: un cajón (src/almacen) por lista, con el id como clave. */
+export interface CajonesMemoria {
+  objetivos: Cajon<Objetivo>;
+  vigias: Cajon<Vigia>;
+  compromisos: Cajon<Compromiso>;
+  notas: Cajon<Nota>;
+}
 
-  /** `ruta` null: solo en memoria (tests y evals). `semilla`: lo de partida si el fichero aún no existe (la demo). */
-  constructor(private readonly ruta: string | null = null, semilla?: FicheroMemoria) {
-    const leido = ruta && existsSync(ruta) ? (JSON.parse(readFileSync(ruta, 'utf8')) as FicheroMemoria) : null;
-    const base = leido ?? semilla ?? { version: 1, objetivos: [], compromisos: [], notas: [] };
-    this.f = structuredClone(base);
-  }
+/** Quita un documento si cumple la condición, de una vez. Devuelve el quitado, o null si no estaba o no la cumple. */
+async function quitarSi<T>(cajon: Cajon<T>, id: string, vale: (x: T) => boolean): Promise<T | null> {
+  const r: { quitado: T | null } = { quitado: null };
+  await cajon.cambiar(id, (x) => {
+    r.quitado = x && vale(x) ? x : null;
+    return r.quitado ? null : x;
+  });
+  return r.quitado;
+}
 
-  private id(prefijo: string, usados: { id: string }[]) {
-    const n = Math.max(0, ...usados.map((x) => Number(x.id.split('-').at(-1)) || 0)) + 1;
-    return `${prefijo}-${n}`;
-  }
+/**
+ * La memoria, con sus reglas una sola vez, sobre cuatro cajones: en el proceso, en un fichero o en Postgres. Cada cosa
+ * es de quien es: el id de otro responde igual que uno que no existe. Los ids los da el cajón (`obj-1`, `nota-2`…),
+ * porque quien apunta no ve lo de los demás para contarlo.
+ */
+export class MemoriaEnCajones implements Memoria {
+  constructor(private readonly c: CajonesMemoria, private readonly ahora: () => Date = () => new Date()) {}
 
-  private guardar() {
-    if (!this.ruta) return;
-    mkdirSync(dirname(this.ruta), { recursive: true });
-    writeFileSync(this.ruta, `${JSON.stringify(this.f, null, 2)}\n`);
+  private cuando() {
+    return this.ahora().toISOString();
   }
 
   async objetivos(cliente: string) {
-    return this.f.objetivos.filter((o) => o.cliente === cliente).map((o) => structuredClone(o));
+    return this.c.objetivos.todos({ cliente });
   }
 
-  async apuntarObjetivo(o: ObjetivoNuevo) {
-    const nuevo: Objetivo = { ...o, id: this.id('obj', this.f.objetivos), creado: new Date().toISOString() };
-    this.f.objetivos.push(nuevo);
-    this.guardar();
-    return structuredClone(nuevo);
+  apuntarObjetivo(o: ObjetivoNuevo) {
+    return this.c.objetivos.crear('obj-', (id) => ({ ...o, id, creado: this.cuando() }));
   }
 
-  async olvidarObjetivo(cliente: string, id: string) {
-    const i = this.f.objetivos.findIndex((o) => o.id === id && o.cliente === cliente);
-    if (i < 0) return null;
-    const [o] = this.f.objetivos.splice(i, 1);
-    this.guardar();
-    return o!;
+  olvidarObjetivo(cliente: string, id: string) {
+    return quitarSi(this.c.objetivos, id, (o) => o.cliente === cliente);
   }
 
   async vigias(cliente: string) {
-    return (this.f.vigias ?? []).filter((v) => v.cliente === cliente).map((v) => structuredClone(v));
+    return this.c.vigias.todos({ cliente });
   }
 
-  async apuntarVigia(v: VigiaNuevo) {
-    const todos = (this.f.vigias ??= []);
-    const nuevo: Vigia = { ...v, id: this.id('vig', todos), creado: new Date().toISOString() };
-    todos.push(nuevo);
-    this.guardar();
-    return structuredClone(nuevo);
+  apuntarVigia(v: VigiaNuevo) {
+    return this.c.vigias.crear('vig-', (id) => ({ ...v, id, creado: this.cuando() }));
   }
 
-  async quitarVigia(cliente: string, id: string) {
-    const todos = this.f.vigias ?? [];
-    const i = todos.findIndex((v) => v.id === id && v.cliente === cliente);
-    if (i < 0) return null;
-    const [v] = todos.splice(i, 1);
-    this.guardar();
-    return v!;
+  quitarVigia(cliente: string, id: string) {
+    return quitarSi(this.c.vigias, id, (v) => v.cliente === cliente);
   }
 
   async compromisos(filtro: { cliente?: string; gestor?: string } = {}) {
-    return this.f.compromisos.filter((c) => (!filtro.cliente || c.cliente === filtro.cliente) && (!filtro.gestor || c.gestor === filtro.gestor)).map((c) => structuredClone(c));
+    return this.c.compromisos.todos({ ...(filtro.cliente ? { cliente: filtro.cliente } : {}), ...(filtro.gestor ? { gestor: filtro.gestor } : {}) });
   }
 
-  async apuntarCompromiso(c: CompromisoNuevo) {
-    const nuevo: Compromiso = { ...c, id: this.id('comp', this.f.compromisos), creado: new Date().toISOString() };
-    this.f.compromisos.push(nuevo);
-    this.guardar();
-    return structuredClone(nuevo);
+  apuntarCompromiso(c: CompromisoNuevo) {
+    return this.c.compromisos.crear('comp-', (id) => ({ ...c, id, creado: this.cuando() }));
   }
 
   async cerrarCompromiso(gestor: string, id: string, como: 'hecho' | 'retirado') {
-    const c = this.f.compromisos.find((x) => x.id === id && x.gestor === gestor);
-    if (!c || c.hecho || c.retirado) return null;
-    c[como] = new Date().toISOString();
-    this.guardar();
-    return structuredClone(c);
+    let cerrado = false;
+    const queda = await this.c.compromisos.cambiar(id, (c) => {
+      cerrado = !!c && c.gestor === gestor && !c.hecho && !c.retirado;
+      return cerrado ? { ...c!, [como]: this.cuando() } : c;
+    });
+    return cerrado ? queda : null;
   }
 
   async notas(cliente: string, gestor: string) {
-    return this.f.notas.filter((n) => n.cliente === cliente && n.gestor === gestor).map((n) => structuredClone(n)).sort((a, b) => b.creado.localeCompare(a.creado));
+    return (await this.c.notas.todos({ cliente, gestor })).sort((a, b) => b.creado.localeCompare(a.creado));
   }
 
-  async apuntarNota(n: Omit<Nota, 'id' | 'creado'>) {
-    const nueva: Nota = { ...n, id: this.id('nota', this.f.notas), creado: new Date().toISOString() };
-    this.f.notas.push(nueva);
-    this.guardar();
-    return structuredClone(nueva);
+  apuntarNota(n: Omit<Nota, 'id' | 'creado'>) {
+    return this.c.notas.crear('nota-', (id) => ({ ...n, id, creado: this.cuando() }));
   }
 
-  async borrarNota(gestor: string, id: string) {
-    const i = this.f.notas.findIndex((n) => n.id === id && n.gestor === gestor);
-    if (i < 0) return null;
-    const [n] = this.f.notas.splice(i, 1);
-    this.guardar();
-    return n!;
+  borrarNota(gestor: string, id: string) {
+    return quitarSi(this.c.notas, id, (n) => n.gestor === gestor);
+  }
+}
+
+/** La memoria en el proceso, y en un fichero si se le da uno (fuera de git: es de cada instalación). */
+export class MemoriaLocal extends MemoriaEnCajones {
+  /** `ruta` null: solo en memoria (tests y evals). `semilla`: lo de partida si el fichero aún no existe (la demo). */
+  constructor(ruta: string | null = null, semilla?: FicheroMemoria) {
+    const fichero = cajonesEnFichero(ruta, {
+      ...(semilla ? { semilla: () => semilla as unknown as Record<string, unknown> } : {}),
+      vacio: { version: 1, objetivos: [], compromisos: [], notas: [] },
+    });
+    const id = (x: { id: string }) => x.id;
+    super({ objetivos: fichero.cajon<Objetivo>('objetivos', id), vigias: fichero.cajon<Vigia>('vigias', id), compromisos: fichero.cajon<Compromiso>('compromisos', id), notas: fichero.cajon<Nota>('notas', id) });
   }
 }
 

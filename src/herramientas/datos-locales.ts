@@ -217,7 +217,7 @@ export class DatosLocales implements PuertaIngesta {
     // Las actas de las reuniones (decisión 76): si el fichero aún no tiene ninguna, parte de las de la demo.
     const actas = new ActasLocal(op.actas ?? null);
     d.actas = actas;
-    if (actas.vacias && existsSync(join(raiz, ACTAS_DEMO))) await sembrarActas(d, (leer(ACTAS_DEMO) as { actas: ActaDemo[] }).actas);
+    if ((await actas.vacias()) && existsSync(join(raiz, ACTAS_DEMO))) await sembrarActas(d, (leer(ACTAS_DEMO) as { actas: ActaDemo[] }).actas);
     return d;
   }
 
@@ -322,11 +322,21 @@ export class DatosLocales implements PuertaIngesta {
    */
   async agregarCliente(c: AltaCliente, productos: Catalogo = {}) {
     Object.assign(this.catalogo, productos);
+    // Lo que el alta no dice (si invierte por su cuenta, sus pérdidas de otros años, en qué entidad está cada cartera) lo
+    // cuida la entidad: un extracto nuevo de un cliente conocido no lo borra.
+    const previo = this.clientes.find((x) => x.alias === c.alias);
+    const antes = new Map((previo?.carteras ?? []).map((k) => [k.id, k]));
     this.clientes = [...this.clientes.filter((x) => x.alias !== c.alias), {
       alias: c.alias, perfil: c.perfil,
+      ...(previo?.perfilEscala ? { perfilEscala: previo.perfilEscala } : {}), ...(previo?.canal ? { canal: previo.canal } : {}),
+      ...(previo?.perdidasAnteriores ? { perdidasAnteriores: previo.perdidasAnteriores } : {}),
       carteras: c.carteras.map((k) => {
         if (k.movimientos) this.movs.set(k.id, k.movimientos);
-        return { id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, ...(k.valoraciones ? { valoraciones: k.valoraciones } : {}) };
+        const a = antes.get(k.id);
+        return {
+          id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, ...(a?.entidad ? { entidad: a.entidad } : {}), ...(a?.externa ? { externa: true } : {}),
+          ...(k.valoraciones ? { valoraciones: k.valoraciones } : {}),
+        };
       }),
     }];
   }

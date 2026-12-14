@@ -1,3 +1,4 @@
+import { cortar } from '../almacen';
 import Decimal from 'decimal.js';
 import type { PaginaPdf } from './pdf';
 
@@ -242,7 +243,7 @@ function porAnio(paginas: PaginaPdf[]): DetalleFondo['porAnio'] {
         if (filas.some((x) => x.anio === anio)) continue;
         filas.push({ anio, fondo: numeroDe(f[2]!)!, indice: f[3] ? numeroDe(f[3])! : null });
       }
-      if (filas.length >= 2) return { filas: filas.sort((a, b) => b.anio - a.anio), pagina: p.pagina, frase: recorta(ventana.slice(0, 200)), delGrafico: false };
+      if (filas.length >= 2) return { filas: filas.sort((a, b) => b.anio - a.anio), pagina: p.pagina, frase: recorta(cortar(ventana, 200)), delGrafico: false };
       // En un gráfico de barras: una línea con los años seguidos y, después, los porcentajes en el mismo orden.
       const anios = [...ventana.matchAll(new RegExp(ANIO, 'gu'))].map((x) => ({ a: Number(x[1]), i: x.index! }));
       let mejor: { a: number; i: number }[] = [];
@@ -258,7 +259,7 @@ function porAnio(paginas: PaginaPdf[]): DetalleFondo['porAnio'] {
           const conIndice = tras.length >= 2 * n;
           return {
             filas: mejor.map((x, k) => ({ anio: x.a, fondo: tras[k]!, indice: conIndice ? tras[n + k]! : null })).sort((a, b) => b.anio - a.anio),
-            pagina: p.pagina, frase: recorta(ventana.slice(0, 200)), delGrafico: true,
+            pagina: p.pagina, frase: recorta(cortar(ventana, 200)), delGrafico: true,
           };
         }
       }

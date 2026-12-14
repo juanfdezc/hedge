@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
+import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero, cortar } from '../almacen';
 import type { Cifra, Datos } from '../herramientas';
 import { ejecutarHerramienta, FuentesCliente } from '../herramientas';
 import { CON_EFECTOS, type Recibo } from './recibo';
@@ -104,13 +104,13 @@ export class Sellos {
    * El tope por cliente se mira antes de crear: si dos peticiones del mismo cliente llegan a la vez, puede pasarse en uno.
    */
   async crear(a: { cliente: string; nombre: string; pregunta: string | null; recibo: Recibo; cifras: CifraSellada[]; dias?: number }): Promise<Sello> {
-    const vivos = (await this.cajon.todos()).filter((s) => s.cliente === a.cliente && this.vigente(s));
+    const vivos = (await this.cajon.todos({ cliente: a.cliente })).filter((s) => this.vigente(s));
     const ya = vivos.find((s) => s.recibo.id === a.recibo.id);
     if (ya) return ya;
     if (vivos.length >= MAX_SELLOS_POR_CLIENTE) throw new Error(`Ya tienes ${MAX_SELLOS_POR_CLIENTE} respuestas compartidas: retira alguna antes de compartir otra.`);
     const creado = this.ahora();
     const sello: Sello = {
-      id: randomBytes(16).toString('base64url'), cliente: a.cliente, nombre: a.nombre, pregunta: a.pregunta?.slice(0, 500) ?? null, recibo: a.recibo, cifras: a.cifras,
+      id: randomBytes(16).toString('base64url'), cliente: a.cliente, nombre: a.nombre, pregunta: a.pregunta ? cortar(a.pregunta, 500) : null, recibo: a.recibo, cifras: a.cifras,
       creado: creado.toISOString(), caduca: new Date(creado.getTime() + (a.dias ?? DIAS_SELLO) * 864e5).toISOString(),
     };
     return (await this.cajon.cambiar(sello.id, () => sello))!;
@@ -139,7 +139,7 @@ export class Sellos {
 
   /** Los sellos vigentes de un cliente, del más nuevo al más viejo (sin el recibo: para listarlos). */
   async de(cliente: string): Promise<Pick<Sello, 'id' | 'pregunta' | 'creado' | 'caduca'>[]> {
-    return (await this.cajon.todos()).filter((s) => s.cliente === cliente && this.vigente(s)).sort((a, b) => b.creado.localeCompare(a.creado))
+    return (await this.cajon.todos({ cliente })).filter((s) => this.vigente(s)).sort((a, b) => b.creado.localeCompare(a.creado))
       .map((s) => ({ id: s.id, pregunta: s.pregunta, creado: s.creado, caduca: s.caduca }));
   }
 }

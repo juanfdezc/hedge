@@ -1,3 +1,4 @@
+import { textoLimpio } from '../almacen';
 import type { FrasesAprendidas, Para } from './aprendidas';
 import { type Conversacion, type OpcionesAgente, type OpcionesGestor, type PedirTope, type Respuesta, responder, responderGestor, type Via } from './bucle';
 import { enrutable, type Enrutar, type OpcionMenu, type Ruta } from './enrutador';
@@ -21,6 +22,8 @@ import { buscarEstilo, type Datos, ejecutarHerramienta, ejecutarHerramientaGesto
  * Es lo que usan la web y `pnpm chat`.
  */
 export async function responderCliente(conv: Conversacion, pregunta: string, op: OpcionesAgente): Promise<Respuesta> {
+  // Lo que escribe alguien, sin lo que la base no guarda (un carácter nulo, medio emoji).
+  pregunta = textoLimpio(pregunta);
   const ficha = await op.datos.cliente(op.cliente);
   let previo: Ruta | undefined;
   let senal: Senal | null = null;
@@ -85,6 +88,8 @@ export async function responderCliente(conv: Conversacion, pregunta: string, op:
  * responde la plantilla, sin modelo, como si lo hubiera pulsado. Después, como el cliente: lo aprendido, el enrutador y el modelo.
  */
 export async function responderGestora(conv: Conversacion, pregunta: string, op: OpcionesGestor): Promise<Respuesta> {
+  // Lo que escribe alguien, sin lo que la base no guarda (un carácter nulo, medio emoji).
+  pregunta = textoLimpio(pregunta);
   const boton = reconocerBoton(pregunta, sugerenciasGestora());
   if (boton) return responderPlantillaGestor(conv, boton, { ...op, via: 'boton' });
   const estilo = await estiloConocido(op.datos, pregunta);

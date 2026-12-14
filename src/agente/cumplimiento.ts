@@ -1,4 +1,4 @@
-import { type Diario, diarioEnFichero, diarioEnMemoria } from '../almacen';
+import { type Diario, diarioEnFichero, diarioEnMemoria, cortar } from '../almacen';
 import { type Barrera, NOMBRE_BARRERA } from './auditor';
 import type { Respuesta } from './bucle';
 import { huella, type Recibo } from './recibo';
@@ -200,7 +200,7 @@ export class RegistroCumplimiento {
   apuntarRespuesta(a: { quien: QuienPregunta; pregunta: string | null; respuesta: Respuesta; apertura?: boolean; ejemplo?: boolean }): Promise<RespuestaApuntada> {
     const { respuesta: r } = a;
     return this.anadir<RespuestaApuntada>({
-      tipo: 'respuesta', quien: a.quien, canal: 'web', pregunta: a.pregunta?.slice(0, 2000) ?? null,
+      tipo: 'respuesta', quien: a.quien, canal: 'web', pregunta: a.pregunta ? cortar(a.pregunta, 2000) : null,
       via: a.apertura ? 'apertura' : r.traza.via ?? r.recibo?.via ?? 'modelo', modelo: r.traza.modelo,
       versiones: { prompt: r.traza.versionPrompt, motor: r.traza.versionMotor },
       herramientas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok, ...(l.motivo ? { motivo: l.motivo } : {}) })),
@@ -218,7 +218,7 @@ export class RegistroCumplimiento {
 
   /** Apunta que una gestora compartió una respuesta con su cliente. */
   apuntarCompartida(a: { quien: string; cliente: string; hilo: string; recibo: string; pregunta: string | null; nota: string | null }): Promise<CompartidaApuntada> {
-    return this.anadir<CompartidaApuntada>({ tipo: 'compartida', ...a, pregunta: a.pregunta?.slice(0, 2000) ?? null });
+    return this.anadir<CompartidaApuntada>({ tipo: 'compartida', ...a, pregunta: a.pregunta ? cortar(a.pregunta, 2000) : null });
   }
 
   async compartidas(): Promise<CompartidaApuntada[]> {

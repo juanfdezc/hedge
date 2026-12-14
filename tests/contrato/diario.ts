@@ -27,6 +27,16 @@ export function contratoDiario(crear: () => Promise<Diario<Linea>> | Diario<Line
     ]);
   });
 
+  it('una línea vuelve con sus claves en el orden en que se escribieron, también como «última»', async () => {
+    const d = (await crear()) as unknown as Diario<Record<string, unknown>>;
+    const linea = { zeta: 1, alfa: { tercero: 3, primero: 1 }, 'una clave larga': true };
+    expect(JSON.stringify(await d.anadir(() => linea))).toBe(JSON.stringify(linea));
+    expect(JSON.stringify(await d.todas())).toBe(JSON.stringify([linea]));
+    let vista = '';
+    await d.anadir((ultima) => ((vista = JSON.stringify(ultima)), { n: 2 }));
+    expect(vista).toBe(JSON.stringify(linea));
+  });
+
   it('añadir a la vez: nadie ve la misma «última» y la cadena queda entera', async () => {
     const d = await crear();
     await Promise.all(Array.from({ length: 30 }, (_, i) => d.anadir(sigue(`linea ${i}`))));

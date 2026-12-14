@@ -7,6 +7,21 @@ const fichero = (ruta: string) => new Uint8Array(readFileSync(new URL(`../${ruta
 const valor = (r: Awaited<ReturnType<typeof ejecutarHerramienta>>, id: string) => (r.ok ? r.cifras.find((c) => c.id === id)?.valor : undefined);
 
 describe('Alta de un cliente desde un fichero (la web del gestor)', () => {
+  it('un extracto nuevo de un cliente conocido no borra lo que el alta no dice', async () => {
+    // Si se perdiera que Diego invierte por su cuenta, el guardián le ofrecería las herramientas de banca privada.
+    const datos = await DatosLocales.crear();
+    const antes = { diego: await datos.cliente('diego-s'), pablo: await datos.cliente('pablo-r') };
+    const r = await importarCliente(datos, fichero('datos/ejemplos/Movimientos Diego S.csv'), 'Movimientos Diego S.csv', { alias: 'diego-s', nombre: 'Diego S.', perfil: 'dinamico', servicio: 'no_asesorada' });
+    expect(r).toMatchObject({ ok: true, reemplaza: true });
+    expect(await datos.cliente('diego-s')).toEqual(antes.diego);
+    expect((await datos.cliente('diego-s'))!.canal).toBe('por_su_cuenta');
+    const sinGestor = await ejecutarHerramienta('derivar_a_gestor', { pregunta: '¿Me llamas?' }, { datos, cliente: 'diego-s' });
+    expect(sinGestor.ok).toBe(false);
+    await importarCliente(datos, fichero('datos/ejemplos/Movimientos Pablo R.xlsx'), 'Movimientos Pablo R.xlsx', { alias: 'pablo-r', nombre: 'Pablo R.', perfil: 'dinamico', servicio: 'no_asesorada' });
+    expect(await datos.cliente('pablo-r')).toEqual(antes.pablo);
+    expect((await datos.cliente('pablo-r'))!.perdidasAnteriores).toHaveLength(1);
+  });
+
   it('un CSV de otro banco: pide el perfil si no lo trae y luego lo da de alta', async () => {
     const datos = await DatosLocales.crear();
     const csv = fichero('datos/corpus/banco-atlantico.csv');

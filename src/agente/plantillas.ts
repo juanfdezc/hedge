@@ -1,3 +1,4 @@
+import { cortar } from '../almacen';
 import { apuntarLlamada, hacerRecibo, type Quien } from './recibo';
 import { type PlantillasEscritas, type PlantillaEscrita, rellenarEscrita } from './escritas';
 import { CLASE, eur, fecha, nivel, pct, perfil as perfilTexto, SERVICIO } from '../formato';
@@ -767,7 +768,7 @@ export async function responderTemaCita(conv: Conversacion, texto: string, inici
   }
   return turnoFijo(conv, {
     pregunta: texto, apertura: false, ejecutar,
-    llamadas: [['pedir_cita', { inicio, tema: tema.length > 300 ? `${tema.slice(0, 299)}…` : tema, modo: modoDeTexto(tema) }]],
+    llamadas: [['pedir_cita', { inicio, tema: tema.length > 300 ? `${cortar(tema, 299)}…` : tema, modo: modoDeTexto(tema) }]],
     redactar(rs) {
       const d = ok(rs, 'pedir_cita');
       if (!d) return `No he podido pedirla: ${fallo(rs, 'pedir_cita')}`;
