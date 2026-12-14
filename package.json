@@ -37,6 +37,7 @@
     "fuentes": "tsx scripts/fuentes.ts",
     "publicos": "tsx scripts/datos-publicos.ts",
     "empresas": "tsx scripts/empresas.ts",
+    "base": "tsx scripts/base.ts",
     "evals": "tsx evals/ejecutar.ts",
     "evals:claude-code": "tsx evals/por-claude-code.ts",
     "informe": "tsx scripts/informe.ts",
@@ -52,6 +53,7 @@
     "decimal.js": "^10.6.0",
     "exceljs": "^4.4.0",
     "pdfkit": "0.17.2",
+    "postgres": "3.4.9",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },
