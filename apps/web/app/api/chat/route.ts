@@ -11,9 +11,6 @@ import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulad
 export const dynamic = 'force-dynamic';
 
 const simulado = () => process.env.FARO_CLAUDE === 'simulado';
-const ocupadas = new Set<string>();
-/** Sesiones en las que Faro ya ha intentado abrir la conversación: como mucho una vez por sesión. */
-const abiertas = new Set<string>();
 
 /**
  * Una pregunta del cliente, con la respuesta por SSE: los eventos de `responder()` tal cual
@@ -23,6 +20,9 @@ const abiertas = new Set<string>();
  * entrada (`{apertura: true}`, «Mientras no mirabas») se responden con plantillas fijas, sin modelo: mismas herramientas,
  * mismo guardián y mismo auditor, pero inmediatos, gratis y siempre iguales. Si no hay nada que contar al abrir, o la
  * conversación ya ha empezado, responde 204. Con sesión de gestora, la pregunta va a su Faro (todos sus clientes).
+ *
+ * La conversación no vive en este proceso: cada pregunta la **toma** (si ya hay otra en marcha, 409), trabaja con una copia
+ * y al terminar la **guarda** entera; si algo falla, la **suelta** como estaba (faro/plataforma).
  */
 /** El cliente del que habla una respuesta de la gestora, si habla de uno solo y es suyo. */
 function unSoloCliente(r: Recibo, suyos: string[]) {
@@ -41,33 +41,33 @@ export async function POST(req: Request) {
   const cuerpo = (await req.json().catch(() => ({}))) as { pregunta?: unknown; apertura?: unknown; plantilla?: unknown };
   const apertura = cuerpo.apertura === true;
   const plantilla = typeof cuerpo.plantilla === 'string' ? cuerpo.plantilla : null;
-  if (ocupadas.has(s.id)) return Response.json({ error: 'Hedge aún está respondiendo a la pregunta anterior.' }, { status: 409 });
-  let novedades: Novedades | null = null;
-  if (apertura) {
-    if (gestora) return new Response(null, { status: 204 });
-    if (abiertas.has(s.id) || conversaciones.get(s.id)?.mensajes.length) return new Response(null, { status: 204 });
-    abiertas.add(s.id);
-    novedades = await novedadesPara(s.id, s.usuario);
-    if (!novedades) return new Response(null, { status: 204 });
-  }
+  if (apertura && gestora) return new Response(null, { status: 204 });
   // Un botón que no existe (o no vale para sus carteras) se trata como una pregunta escrita: va al modelo.
   const fija = plantilla && (gestora ? plantillaGestora(plantilla) : await plantillaCliente(await datos(), s.usuario, plantilla)) ? plantilla : null;
   const pregunta = typeof cuerpo.pregunta === 'string' ? cuerpo.pregunta.trim() : '';
   if (!apertura && !fija && (!pregunta || pregunta.length > 2000)) return Response.json({ error: 'Escribe una pregunta (hasta 2.000 caracteres).' }, { status: 400 });
 
-  const conv = conversaciones.get(s.id) ?? nuevaConversacion();
-  conversaciones.set(s.id, conv);
-  // Si algo falla a mitad, la conversación vuelve a como estaba: no queda una pregunta sin respuesta en la historia.
-  const antes = { mensajes: conv.mensajes.length, cifras: conv.evidencias.cifras.length, datos: conv.evidencias.datos.length, usuario: conv.evidencias.usuario.length };
-  const deshacer = () => {
-    conv.mensajes.length = antes.mensajes;
-    conv.evidencias.cifras.length = antes.cifras;
-    conv.evidencias.datos.length = antes.datos;
-    conv.evidencias.usuario.length = antes.usuario;
-  };
+  // Una pregunta a la vez por conversación: quien la toma es el único que puede guardarla.
+  const turno = await conversaciones().tomar(s.id);
+  if (!turno) return Response.json({ error: 'Hedge aún está respondiendo a la pregunta anterior.' }, { status: 409 });
+  const conv = turno.conv;
+  let novedades: Novedades | null = null;
+  if (apertura) {
+    // Hedge abre la conversación como mucho una vez por sesión, y solo si aún no ha empezado.
+    const ya = turno.abierta || conv.mensajes.length > 0;
+    turno.abierta = true;
+    // Si mirar las novedades falla, Hedge no abre (y la conversación no se queda tomada).
+    novedades = ya ? null : await novedadesPara(s.id, s.usuario).catch((e) => {
+      console.error('Mientras no mirabas:', e);
+      return null;
+    });
+    if (!novedades) {
+      await turno.soltar();
+      return new Response(null, { status: 204 });
+    }
+  }
 
   const enc = new TextEncoder();
-  ocupadas.add(s.id);
   const cuerpoSse = new ReadableStream<Uint8Array>({
     async start(ctrl) {
       const enviar = (evento: string, d: unknown) => ctrl.enqueue(enc.encode(`event: ${evento}\ndata: ${JSON.stringify(d)}\n\n`));
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
             else fin = e.respuesta;
           },
         };
-        const delCliente = { ...comun, datos: d, cliente: s.usuario, controles: controlesDe(s.usuario) };
+        const delCliente = { ...comun, datos: d, cliente: s.usuario, controles: await controlesDe(s.usuario) };
         const deLaGestora = { ...comun, datos: d, gestor: s.usuario, clientes: clientesDe(s.usuario) };
         if (novedades) await responderApertura(conv, novedades, delCliente);
         // La ficha de un producto se pide desde el panel: en la historia queda con el nombre que vio el cliente.
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
           const r: Respuesta = fin;
           // De dónde sale cada cifra: en palabras para el cliente y, para el gestor, el fichero y las filas (con las que abre el extracto).
           const fuentes = ficha ? await FuentesCliente.crear(d, ficha) : null;
-          if (r.recibo) guardarRecibo(r.recibo, novedades ? null : pregunta || null);
+          if (r.recibo) await guardarRecibo(r.recibo, novedades ? null : pregunta || null);
           // Cada respuesta deja su apunte para cumplimiento, tal como la vio quien preguntó (decisión 75).
           await registroCumplimiento().apuntarRespuesta({
             quien: gestora ? { gestor: s.usuario } : { cliente: s.usuario }, respuesta: r, apertura: !!novedades,
@@ -138,8 +138,9 @@ export async function POST(req: Request) {
             traza: { llamadas: r.traza.llamadas.map((l) => ({ nombre: l.nombre, ok: l.ok })), reescrituras: r.traza.reescrituras, bloqueada: r.traza.bloqueada, auditadas: r.auditoria.numeros.length, ms: r.traza.ms, modelo: r.traza.modelo === MODELO_PLANTILLA || !simulado() ? r.traza.modelo : 'simulado', via: r.traza.via, enrutador: r.traza.enrutador?.modelo ?? null },
           });
         }
+        // El turno ha terminado bien: la conversación queda guardada, entera.
+        await turno.guardar();
       } catch (err) {
-        deshacer();
         const m = err instanceof Error ? err.message : String(err);
         enviar('error', {
           mensaje: /api.?key|auth|credential|401/i.test(m)
@@ -147,7 +148,8 @@ export async function POST(req: Request) {
             : `No he podido responder: ${m}`,
         });
       } finally {
-        ocupadas.delete(s.id);
+        // Si no se llegó a guardar (algo falló), la conversación queda como estaba: sin una pregunta a medias en la historia.
+        await turno.soltar().catch(() => {});
         ctrl.close();
       }
     },
@@ -168,6 +170,6 @@ function ultimaPregunta(conv: Conversacion): string | null {
 export async function DELETE() {
   const s = await leerSesion();
   if (!s) return Response.json({ error: 'Sin sesión.' }, { status: 401 });
-  conversaciones.delete(s.id);
+  await conversaciones().borrar(s.id);
   return new Response(null, { status: 204 });
 }

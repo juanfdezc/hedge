@@ -37,7 +37,8 @@ export interface OpcionesMcp {
    */
   cliente: string;
   /** Interruptores del gestor. Como función, se leen en cada petición: un cambio del gestor vale ya, sin reconectar. */
-  controles?: Controles | (() => Controles);
+  /** Fijos, o una función que se pregunta en cada petición (los interruptores de la gestora valen al momento). */
+  controles?: Controles | (() => Controles | Promise<Controles>);
   /** Fecha de hoy (AAAA-MM-DD) para la ficha del cliente. Por defecto, la del sistema. */
   hoy?: string;
   /** Para registrar cada llamada (en stdio, por stderr: stdout es del protocolo). */
@@ -58,8 +59,8 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   if (!ficha) throw new Error(`No existe el cliente "${op.cliente}".`);
   // Sin ninguna cartera asesorada, el auditor no deja pasar una recomendación personal (decisión 59).
   const sinAsesorar = !ficha.carteras.some((c) => c.servicio === 'asesorada');
-  const leer = (): Controles => (typeof op.controles === 'function' ? op.controles() : op.controles) ?? {};
-  const controles = leer();
+  const leer = async (): Promise<Controles> => (typeof op.controles === 'function' ? await op.controles() : op.controles) ?? {};
+  const controles = await leer();
   const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
   // Lo que las herramientas han devuelto en esta sesión: es contra lo que audita comprobar_cifras.
   const evidencias: Evidencias = { cifras: [], datos: [], usuario: [] };
@@ -84,7 +85,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   };
 
   servidor.setRequestHandler(ListToolsRequestSchema, async () => {
-    const controles = leer();
+    const controles = await leer();
     const herramientas = catalogo(ficha, controles);
     const lista = controles.pausado ? herramientas : [...herramientas, { nombre: COMPROBAR.nombre, descripcion: COMPROBAR.descripcion, esquema: z.toJSONSchema(COMPROBAR.entrada) as Record<string, unknown> }];
     return {
@@ -100,7 +101,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   });
 
   servidor.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
-    const controles = leer();
+    const controles = await leer();
     if (req.params.name === COMPROBAR.nombre && !controles.pausado) return comprobar(req.params.arguments);
     // Una herramienta que no existe es un error del protocolo (-32602), como dice la especificación; una que existe
     // pero este cliente no puede usar es un error de la herramienta, con el porqué, para que el modelo lo explique.
@@ -183,7 +184,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     if (req.params.name !== 'faro') throw new McpError(ErrorCode.InvalidParams, `No existe el prompt ${req.params.name}.`);
     await apuntar({ tipo: 'prompt', t: ahora(), sesion, cliente: op.cliente, nombre: 'faro' });
     const pregunta = req.params.arguments?.pregunta?.trim();
-    const texto = `${promptFaro(ficha, hoy, leer())}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
+    const texto = `${promptFaro(ficha, hoy, await leer())}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
     return { description: `Hedge · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };
   });
 

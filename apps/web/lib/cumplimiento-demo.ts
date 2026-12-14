@@ -41,7 +41,8 @@ async function sembrar() {
   const d = await datos();
   const reg = registroCumplimiento();
   const hoy = new Date().toISOString().slice(0, 10);
-  const cliente = (alias: string) => ({ datos: d, cliente: alias, controles: controlesDe(alias), hoy });
+  const interruptores = new Map(await Promise.all((['lucia-m', 'pablo-r', 'diego-s'] as const).map(async (a) => [a as string, await controlesDe(a)] as const)));
+  const cliente = (alias: string) => ({ datos: d, cliente: alias, controles: interruptores.get(alias) ?? {}, hoy });
   const apuntar = (quien: { cliente: string } | { gestor: string }, pregunta: string, respuesta: Respuesta) => reg.apuntarRespuesta({ quien, pregunta, respuesta, ejemplo: true });
   const inventa = 'Tu cartera vale 31.000 € y ya he vendido el fondo de deuda para ajustarla.';
 

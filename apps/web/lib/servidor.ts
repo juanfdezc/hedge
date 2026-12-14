@@ -1,44 +1,33 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Conversacion, FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, RegistroCumplimiento, Sellos } from 'faro/agente';
-import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, type Novedad, porSuCuenta, semanaDe } from 'faro/herramientas';
+import { FrasesAprendidas, type Novedades, pideAtencion, PlantillasEscritas, type Recibo, RegistroCumplimiento, Sellos } from 'faro/agente';
+import { CarpetaEntidad, type Controles, DatosLocales, ejecutarHerramienta, porSuCuenta, semanaDe } from 'faro/herramientas';
 import { FormatosLocales, proponerConClaude } from 'faro/ingesta';
 import { AlmacenLunes, type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
+import { type EstadoWeb, estadoEnMemoria } from 'faro/plataforma';
 import { registrarCliente } from './sesion';
 
 /**
- * Estado del servidor de la demo, en memoria. Los datos salen de datos/ (los mismos que en Supabase);
- * las conversaciones, hilos e interruptores se pierden al reiniciar hasta que exista DatosSupabase.
+ * Lo que este proceso tiene a mano. Los datos salen de datos/ (los mismos que en Supabase). Lo que la web recuerda entre
+ * una petición y la siguiente (conversaciones, interruptores, recibos, visitas, novedades) está en `web` (faro/plataforma):
+ * hoy, en la memoria del proceso; con Postgres detrás, la web no guarda nada y puede haber las instancias que hagan falta.
  */
 interface Estado {
   datos: Promise<DatosLocales>;
-  conversaciones: Map<string, Conversacion>;
-  /** Interruptores del gestor por cliente. */
-  controles: Map<string, Controles>;
-  /** «Pausar Faro»: el gestor lo para con todos sus clientes de un toque. */
-  pausaGeneral?: boolean;
+  /** Conversaciones, interruptores de la gestora, recibos, visitas y novedades (faro/plataforma). */
+  web: EstadoWeb;
   /** Las respuestas que Hedge escribe como fijas (decisión 58). */
   escritas?: PlantillasEscritas;
-  /** Los recibos de las respuestas (decisión 57), por su huella: para repetir la cuenta desde el chat. */
-  recibos?: Map<string, Recibo>;
-  /** Última vez que cada cliente abrió su página, para «Mientras no mirabas». */
-  visitas?: Map<string, string>;
-  /** Por sesión, la visita anterior a la que empezó con ella (recargar la página no la cambia). */
-  desde?: Map<string, string | null>;
   /** La carpeta de entrada de la entidad (lib/fuentes): lo que le pasa a Faro, sincronizado solo. */
   fuentes?: CarpetaEntidad;
   sincronizando?: Promise<void> | null;
   ultimaVez?: number;
-  /** Clientes que han entrado o se han puesto al día con un fichero de la entidad, con su hora. */
-  novedades?: (Novedad & { cuando: string })[];
   /** Las preguntas que Hedge aprende: el enrutador las propone y la entidad las aprueba en Fuentes. */
   frases?: FrasesAprendidas;
   /** El lunes de cada gestora (decisión 63): lo prepara de noche la API por lotes (pnpm lunes --real). */
   lunes?: AlmacenLunes;
   /** Las respuestas que un cliente ha compartido con sello (decisión 74). */
   sellos?: Sellos;
-  /** La pregunta de cada respuesta, por la huella de su recibo: el sello la enseña tal como se hizo. */
-  preguntas?: Map<string, string>;
   /** El registro de cumplimiento (decisión 75): un apunte por respuesta, encadenados. */
   cumplimiento?: RegistroCumplimiento;
   /** Las peticiones de ejemplo de la demo (decisión 79): se preparan una vez. */
@@ -56,8 +45,11 @@ const g = globalThis as typeof globalThis & { __faro?: Estado };
 // si aún no existe, parte de la demo (datos/memoria/demo.json).
 const estado: Estado = (g.__faro ??= {
   datos: DatosLocales.crear(RAIZ, { memoria: resolve(RAIZ, process.env.FARO_MEMORIA ?? 'datos/memoria/memoria.json'), dudas: resolve(RAIZ, process.env.FARO_DUDAS ?? 'datos/dudas/dudas.jsonl'), empresas: resolve(RAIZ, process.env.FARO_EMPRESAS ?? 'datos/empresas/aprendidas.json'), actas: resolve(RAIZ, process.env.FARO_REUNIONES ?? 'datos/reuniones/actas.json') }),
-  conversaciones: new Map(), controles: new Map(),
+  web: estadoEnMemoria(),
 });
+// En desarrollo, un estado creado antes de este cambio no trae `web`.
+estado.web ??= estadoEnMemoria();
+export const estadoWeb = () => estado.web;
 
 // Fuentes de la entidad: FARO_ENTRADA cambia la carpeta (por defecto datos/entrada).
 estado.fuentes ??= new CarpetaEntidad(resolve(RAIZ, process.env.FARO_ENTRADA ?? 'datos/entrada'), {
@@ -65,7 +57,6 @@ estado.fuentes ??= new CarpetaEntidad(resolve(RAIZ, process.env.FARO_ENTRADA ?? 
   // Un formato que el código no entiende lo propone un modelo y el código lo comprueba. Con Claude simulado, no.
   ...(process.env.FARO_CLAUDE === 'simulado' ? {} : { proponer: (muestra: string, correccion?: string) => proponerConClaude()(muestra, correccion) }),
 });
-estado.novedades ??= [];
 // FARO_FRASES cambia el fichero (por defecto datos/frases/aprendidas.json).
 estado.frases ??= new FrasesAprendidas(resolve(RAIZ, process.env.FARO_FRASES ?? 'datos/frases/aprendidas.json'));
 export const frasesAprendidas = () => estado.frases!;
@@ -73,7 +64,8 @@ export const frasesAprendidas = () => estado.frases!;
 estado.escritas ??= new PlantillasEscritas(resolve(RAIZ, process.env.FARO_ESCRITAS ?? 'datos/plantillas/escritas.json'));
 export const plantillasEscritas = () => estado.escritas!;
 export const fuentes = () => estado.fuentes!;
-export const novedades = () => estado.novedades!;
+/** Los ficheros de la entidad que han puesto al día a un cliente o lo han dado de alta, del más antiguo al más nuevo. */
+export const novedades = () => estado.web.novedades.todas();
 // FARO_LUNES cambia la carpeta (por defecto datos/lunes, fuera de git).
 estado.lunes ??= new AlmacenLunes(resolve(RAIZ, process.env.FARO_LUNES ?? 'datos/lunes'));
 
@@ -93,24 +85,13 @@ export async function lunesDe(gestor: string, clientes: string[], hoy = new Date
   return lunesAlDia(guardado, ctx);
 }
 
-/** Guarda el recibo de una respuesta (en memoria: como mucho los 2.000 últimos). */
-export function guardarRecibo(r: Recibo, pregunta?: string | null) {
-  const m = (estado.recibos ??= new Map());
-  m.delete(r.id);
-  m.set(r.id, r);
-  const p = (estado.preguntas ??= new Map());
-  if (pregunta) p.set(r.id, pregunta);
-  if (m.size > 2000) {
-    const viejo = m.keys().next().value!;
-    m.delete(viejo);
-    p.delete(viejo);
-  }
-}
-export const preguntaDe = (recibo: string) => estado.preguntas?.get(recibo) ?? null;
+/** Guarda el recibo de una respuesta, con su pregunta: para repetir la cuenta, compartirla o que la gestora la comparta. */
+export const guardarRecibo = (r: Recibo, pregunta?: string | null) => estado.web.turnos.guardar(r, pregunta);
+export const preguntaDe = (recibo: string) => estado.web.turnos.pregunta(recibo);
 
 /** Los sellos (decisión 74): en `datos/sellos/sellos.json` (FARO_SELLOS), fuera de git; así un enlace compartido sobrevive a un reinicio. */
 export const sellos = () => (estado.sellos ??= new Sellos(resolve(RAIZ, process.env.FARO_SELLOS ?? 'datos/sellos/sellos.json')));
-export const reciboDe = (id: string) => estado.recibos?.get(id) ?? null;
+export const reciboDe = (id: string) => estado.web.turnos.recibo(id);
 
 /**
  * El registro de cumplimiento (decisión 75): en `datos/cumplimiento/registro.jsonl` (FARO_CUMPLIMIENTO), fuera de git.
@@ -125,7 +106,7 @@ async function sincronizar(d: DatosLocales) {
   estado.sincronizando = (async () => {
     for (const n of await estado.fuentes!.sincronizar(d)) {
       registrarCliente(n.alias, n.nombre, `Datos de la entidad · ${n.fichero}`);
-      estado.novedades!.push({ ...n, cuando: new Date().toISOString() });
+      await estado.web.novedades.anadir(() => ({ ...n, cuando: new Date().toISOString() }));
     }
   })().finally(() => {
     estado.sincronizando = null;
@@ -154,28 +135,15 @@ async function sembrarSemana(d: DatosLocales): Promise<void> {
   const inicio = huecos.ok ? (huecos.datos.dias as { huecos: { inicio: string }[] }[]).flatMap((x) => x.huecos)[0]?.inicio : undefined;
   if (inicio) await ejecutarHerramienta('pedir_cita', { inicio, tema: 'Qué hacer con el depósito cuando venza', modo: 'videollamada' }, de('cliente-b'));
 }
-export const conversaciones = estado.conversaciones;
+/** Las conversaciones del chat: cada pregunta la toma, trabaja con una copia y la guarda o la suelta. */
+export const conversaciones = () => estado.web.conversaciones;
 /** Los interruptores de un cliente, con la pausa general encima. */
-export const controlesDe = (cliente: string): Controles => {
-  const c = estado.controles.get(cliente) ?? {};
-  return estado.pausaGeneral ? { ...c, pausado: true } : c;
-};
+export const controlesDe = (cliente: string): Promise<Controles> => estado.web.controles.de(cliente);
 /** Solo los del cliente, sin la pausa general (para la consola). */
-export const controlesPropios = (cliente: string): Controles => estado.controles.get(cliente) ?? {};
-export const pausaGeneral = () => !!estado.pausaGeneral;
-/** Apunta que el cliente ha entrado ahora y devuelve cuándo entró la vez anterior (null la primera). */
-export function visita(cliente: string): string | null {
-  estado.visitas ??= new Map();
-  const antes = estado.visitas.get(cliente) ?? null;
-  estado.visitas.set(cliente, new Date().toISOString());
-  return antes;
-}
+export const controlesPropios = (cliente: string): Promise<Controles> => estado.web.controles.propios(cliente);
+export const pausaGeneral = () => estado.web.controles.pausaGeneral();
 /** La visita anterior a esta sesión: se fija la primera vez que la sesión abre la página. */
-export function inicioVisita(sesion: string, cliente: string): string | null {
-  estado.desde ??= new Map();
-  if (!estado.desde.has(sesion)) estado.desde.set(sesion, visita(cliente));
-  return estado.desde.get(sesion) ?? null;
-}
+export const inicioVisita = (sesion: string, cliente: string): Promise<string | null> => estado.web.visitas.inicio(sesion, cliente);
 
 const DIAS_APERTURA = 7;
 /**
@@ -184,10 +152,10 @@ const DIAS_APERTURA = 7;
  * entonces Faro no habla primero (y no se llama al modelo).
  */
 export async function novedadesPara(sesion: string, cliente: string): Promise<Novedades | null> {
-  const c = controlesDe(cliente);
+  const c = await controlesDe(cliente);
   if (c.pausado) return null;
-  const desde = inicioVisita(sesion, cliente);
-  const extractos = novedades()
+  const desde = await inicioVisita(sesion, cliente);
+  const extractos = (await novedades())
     .filter((n) => n.alias === cliente && !n.nuevo && (!desde || n.cuando > desde))
     .map((n) => ({
       fichero: n.fichero, cuando: n.cuando, movimientos: n.movimientos.length, confirmaPropuesta: n.confirmados.length > 0,
@@ -208,5 +176,7 @@ export async function novedadesPara(sesion: string, cliente: string): Promise<No
   if (!extractos.length && !citas && !memoria) return null;
   return { ultimaVisita: desde, extractos, citas, dias: DIAS_APERTURA, ...(memoria ? { memoria } : {}) };
 }
-export const ponerPausaGeneral = (v: boolean) => void (estado.pausaGeneral = v);
-export const ponerControles = (cliente: string, c: Controles) => void estado.controles.set(cliente, c);
+/** Da la vuelta a la pausa general; devuelve cómo queda. */
+export const alternarPausaGeneral = () => estado.web.controles.alternarPausaGeneral();
+/** Cambia los interruptores de un cliente, de una vez. */
+export const cambiarControles = (cliente: string, f: (c: Controles) => Controles) => estado.web.controles.cambiar(cliente, f);

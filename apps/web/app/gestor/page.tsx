@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import Decimal from 'decimal.js';
-import { type Cifra, compromisosDelCliente, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, soloDeLaEntidad, vigilar, SERVICIOS_VIDEOLLAMADA } from 'faro/herramientas';
+import { type Cifra, compromisosDelCliente, type Controles, cuandoTexto, dudasRecientes, type Evidencia, glosarioDe, type Hilo, MODOS, Registro, soloDeLaEntidad, vigilar, SERVICIOS_VIDEOLLAMADA } from 'faro/herramientas';
 import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { Chat } from '@/components/Chat';
@@ -41,7 +41,7 @@ function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado 
 export default async function Gestor() {
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') redirect('/entrar');
-  const general = pausaGeneral();
+  const general = await pausaGeneral();
   const u = usuario(s.usuario)!;
   const d = await datos();
 
@@ -62,7 +62,7 @@ export default async function Gestor() {
       // Lo que le ha costado entender en el chat (decisión 61): palabras y veces, nunca lo que escribió.
       dudas: await dudasRecientes(d, alias, undefined, glosario),
     };
-    return { alias, resumen, rv, eventos, memoria, controles: controlesPropios(alias) };
+    return { alias, resumen, rv, eventos, memoria, controles: await controlesPropios(alias) };
   }));
   const total = clientes.reduce((t, c) => t.add(c.resumen ? (c.resumen.valorTotal ?? c.resumen.carteras[0]!.valor) : 0), new Decimal(0)).toFixed(2);
   const carteras = clientes.reduce((n, c) => n + (c.resumen?.carteras.length ?? 0), 0);
@@ -150,7 +150,7 @@ export default async function Gestor() {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {clientes.map(({ alias, resumen, rv, controles, memoria }) => (
-          <FichaCliente key={alias} alias={alias} resumen={resumen} rv={rv} pausado={general || !!controles.pausado} mensaje={conMensaje.has(alias)} memoria={memoria} />
+          <FichaCliente key={alias} alias={alias} resumen={resumen} rv={rv} general={general} controles={controles} pausado={general || !!controles.pausado} mensaje={conMensaje.has(alias)} memoria={memoria} />
         ))}
       </div>
       <ResumenFuentes />
@@ -283,10 +283,8 @@ function MemoriaFicha({ alias, m }: { alias: string; m: MemoriaCliente }) {
   );
 }
 
-function FichaCliente({ alias, resumen, rv, pausado, mensaje, memoria }: { alias: string; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean; memoria: MemoriaCliente }) {
+function FichaCliente({ alias, resumen, rv, general, controles: c, pausado, mensaje, memoria }: { alias: string; general: boolean; controles: Controles; resumen: Resumen | null; rv?: Comparacion['clases'][number]; pausado: boolean; mensaje: boolean; memoria: MemoriaCliente }) {
   const cu = usuario(alias)!;
-  const general = pausaGeneral();
-  const c = controlesPropios(alias);
   const servicios = new Set(resumen?.carteras.map((k) => k.servicio));
   const asesorada = servicios.has('asesorada');
   const apagado = general || !!c.pausado;
@@ -354,7 +352,7 @@ async function resumenDeEntrada(n: { esperan: number; sinLeer: number; porContes
   const lineas: string[] = [];
   if (n.porContestar) lineas.push(`Tienes ${n.porContestar === 1 ? 'un mensaje' : `${n.porContestar} mensajes`} de clientes por contestar${n.sinLeer ? `, ${n.sinLeer === n.porContestar ? 'sin leer' : `${n.sinLeer} sin leer`}` : ''}.`);
   const semana = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const extractos = novedades().filter((x) => x.cuando >= semana && !x.nuevo && x.movimientos.length);
+  const extractos = (await novedades()).filter((x) => x.cuando >= semana && !x.nuevo && x.movimientos.length);
   if (extractos.length) lineas.push(`Han llegado extractos nuevos de ${enLista([...new Set(extractos.map((x) => nombre(x.alias)))])}.`);
   // Solo quien la espera (decisión 79): lo que ya ve en la ficha de cada cliente no se repite aquí.
   lineas.push(n.esperan ? `${n.esperan === 1 ? 'Te espera un cliente' : `Te esperan ${n.esperan} clientes`} esta semana: lo tienes en «Tu semana», por orden.` : 'Esta semana nadie te espera.');

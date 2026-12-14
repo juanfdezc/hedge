@@ -3,7 +3,7 @@
 import { cuandoTexto, ejecutarHerramientaGestor, enlaceVideollamada, enviarAviso, ErrorHerramienta, memoriaDe, MODOS } from 'faro/herramientas';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { controlesPropios, datos, pausaGeneral, ponerControles, ponerPausaGeneral } from '@/lib/servidor';
+import { alternarPausaGeneral, cambiarControles, datos } from '@/lib/servidor';
 import { clientesDe, leerSesion, usuario } from '@/lib/sesion';
 
 async function gestor() {
@@ -21,17 +21,19 @@ export async function cambiarControl(formData: FormData) {
   const cliente = String(formData.get('cliente'));
   const control = String(formData.get('control'));
   if (!esSuyo(cliente, s.usuario) || !['proponer', 'fiscalidad', 'eventos', 'pausado'].includes(control)) return;
-  const c = { ...controlesPropios(cliente) };
-  if (control === 'pausado') c.pausado = !c.pausado;
-  else c[control as 'proponer' | 'fiscalidad' | 'eventos'] = c[control as 'proponer' | 'fiscalidad' | 'eventos'] === false;
-  ponerControles(cliente, c);
+  // De una vez: dos pestañas de la gestora (o dos gestoras) no se pisan.
+  await cambiarControles(cliente, (c) => {
+    if (control === 'pausado') return { ...c, pausado: !c.pausado };
+    const k = control as 'proponer' | 'fiscalidad' | 'eventos';
+    return { ...c, [k]: c[k] === false };
+  });
   revalidatePath('/gestor');
 }
 
 /** «Pausar Faro»: lo para (o lo reactiva) con todos los clientes a la vez. */
 export async function cambiarPausaGeneral() {
   await gestor();
-  ponerPausaGeneral(!pausaGeneral());
+  await alternarPausaGeneral();
   revalidatePath('/gestor');
 }
 

@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (trimestre && !/^\d{4}-T[1-4]$/.test(trimestre)) return Response.json({ error: 'El trimestre va como 2026-T3.' }, { status: 400 });
   try {
     const inf = await prepararInforme(
-      { datos: await datos(), cliente, controles: controlesDe(cliente) },
+      { datos: await datos(), cliente, controles: await controlesDe(cliente) },
       { trimestre, para: s.rol === 'gestor' ? 'gestora' : 'cliente', nombre: usuario(cliente)?.nombre ?? cliente },
     );
     const nombre = `Hedge - ${inf.cliente.nombre} - ${inf.trimestre ?? inf.fechaDatos}.pdf`;

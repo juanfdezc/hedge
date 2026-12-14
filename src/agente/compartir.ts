@@ -33,7 +33,7 @@ export interface ParaCompartir {
   /** Una línea suya encima («Te lo paso para la reunión del lunes»). */
   nota?: string | undefined;
   /** Los interruptores de ese cliente (pausa, fiscalidad, proponer), si los hay. */
-  controles?: ((cliente: string) => Controles | undefined) | undefined;
+  controles?: ((cliente: string) => Controles | undefined | Promise<Controles | undefined>) | undefined;
   /** Cómo se llama ese cliente, para los mensajes a la gestora. Sin ella, su alias. */
   nombre?: ((cliente: string) => string | undefined) | undefined;
 }
@@ -75,7 +75,7 @@ export async function prepararCompartir(datos: Datos, a: ParaCompartir): Promise
   const ficha = soloDeLaEntidad(entera!);
   const nombre = a.nombre?.(cliente) ?? cliente;
   // 2 y 3. Cada consulta, repetida como el cliente y por su guardián; cada cifra citada, igual.
-  const controles = a.controles?.(cliente);
+  const controles = await a.controles?.(cliente);
   const ctx = { datos, cliente, soloDeLaEntidad: true, ...(r.hoy ? { hoy: r.hoy } : {}), ...(controles ? { controles } : {}) };
   const rehechas = [];
   for (const l of r.llamadas) {

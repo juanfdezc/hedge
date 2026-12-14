@@ -6,7 +6,7 @@ import { controlesDe, datos } from './servidor';
  * puestos a ese cliente; el panel de la cartera no los aplica, porque enseña datos del banco, no respuestas de Faro.
  */
 export async function herramienta(cliente: string, nombre: string, entrada: unknown = {}, deFaro = true): Promise<ResultadoHerramienta> {
-  return ejecutarHerramienta(nombre, entrada, { datos: await datos(), cliente, controles: deFaro ? controlesDe(cliente) : {} });
+  return ejecutarHerramienta(nombre, entrada, { datos: await datos(), cliente, controles: deFaro ? await controlesDe(cliente) : {} });
 }
 
 /** Los datos de una herramienta para el panel; si no se puede (servicio, sin movimientos…), null. */

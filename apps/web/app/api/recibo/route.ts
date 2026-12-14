@@ -24,7 +24,7 @@ async function comprobar(r: Recibo) {
  */
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
-  const r = reciboDe(q.get('id') ?? '');
+  const r = await reciboDe(q.get('id') ?? '');
   if (!r || !(await suyo(r))) return Response.json({ error: 'No hay ningún recibo con esa huella.' }, { status: 404 });
   if (q.get('descargar')) {
     return new Response(JSON.stringify(r, null, 2), {

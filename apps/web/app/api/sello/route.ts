@@ -14,14 +14,14 @@ export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s || s.rol !== 'cliente') return Response.json({ error: 'Solo el cliente puede compartir sus respuestas.' }, { status: 403 });
   const cuerpo = (await req.json().catch(() => null)) as { recibo?: unknown } | null;
-  const r = typeof cuerpo?.recibo === 'string' ? reciboDe(cuerpo.recibo) : null;
+  const r = typeof cuerpo?.recibo === 'string' ? await reciboDe(cuerpo.recibo) : null;
   if (!r) return Response.json({ error: 'No encuentro esa respuesta. Pregúntamelo otra vez y compártela entonces.' }, { status: 404 });
   const pega = sePuedeSellar(r, s.usuario);
   if (pega) return Response.json({ error: pega }, { status: 422 });
   const cifras = await cifrasSelladas(r, await datos());
   if (!cifras) return Response.json({ error: 'Tus datos han cambiado desde esta respuesta. Pregúntamelo otra vez y comparte la nueva.' }, { status: 409 });
   try {
-    const sello = await sellos().crear({ cliente: s.usuario, nombre: usuario(s.usuario)?.nombre ?? s.usuario, pregunta: preguntaDe(r.id), recibo: r, cifras });
+    const sello = await sellos().crear({ cliente: s.usuario, nombre: usuario(s.usuario)?.nombre ?? s.usuario, pregunta: await preguntaDe(r.id), recibo: r, cifras });
     return Response.json({ id: sello.id, ruta: `/sello/${sello.id}`, caduca: sello.caduca });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : 'No he podido compartirla.' }, { status: 422 });

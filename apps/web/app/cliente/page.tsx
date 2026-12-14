@@ -20,7 +20,7 @@ export default async function Cliente() {
   if (!ficha) redirect('/entrar');
   const servicios = new Set(ficha.carteras.map((k) => k.servicio));
   // Fija la visita anterior de esta sesión: Faro abre el chat con lo que ha pasado desde entonces.
-  inicioVisita(s.id, s.usuario);
+  await inicioVisita(s.id, s.usuario);
   // El saldo va también en la pestaña del móvil: se ve sin salir del chat.
   const resumen = await datosPanel<Resumen>(s.usuario, 'resumen_cartera');
   const saldo = resumen ? (resumen.valorTotal ?? resumen.carteras[0]!.valor) : null;

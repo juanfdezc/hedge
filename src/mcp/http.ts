@@ -8,7 +8,7 @@ import { crearServidorMcp } from './servidor';
 export interface Acceso {
   cliente: string;
   /** Fijos, o una función para leer en cada petición los que tenga el gestor en ese momento. */
-  controles?: Controles | (() => Controles);
+  controles?: Controles | (() => Controles | Promise<Controles>);
 }
 
 export interface OpcionesHttp {

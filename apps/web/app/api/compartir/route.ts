@@ -15,10 +15,10 @@ export async function POST(req: Request) {
   const s = await leerSesion();
   if (!s || s.rol !== 'gestor') return Response.json({ error: 'Solo la gestora puede compartir con sus clientes.' }, { status: 403 });
   const cuerpo = (await req.json().catch(() => null)) as { recibo?: unknown; nota?: unknown } | null;
-  const r = typeof cuerpo?.recibo === 'string' ? reciboDe(cuerpo.recibo) : null;
+  const r = typeof cuerpo?.recibo === 'string' ? await reciboDe(cuerpo.recibo) : null;
   if (!r) return Response.json({ error: 'No encuentro esa respuesta. Pregúntalo otra vez y compártela entonces.' }, { status: 404 });
   const nombre = (c: string) => usuario(c)?.nombre ?? c;
-  const pregunta = preguntaDe(r.id);
+  const pregunta = await preguntaDe(r.id);
   try {
     const hecho = await compartirConCliente(await datos(), {
       gestor: s.usuario, clientes: clientesDe(s.usuario), recibo: r, pregunta, nombre, controles: controlesDe,
