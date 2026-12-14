@@ -21,8 +21,8 @@ export type LineaActa =
       };
     };
 
-/** Lo que reparte el acta: una función que apunta cada línea. */
-export type Apuntar = (l: LineaActa) => void;
+/** Lo que reparte el acta: una función que apunta cada línea (en un fichero, o en la base: por eso puede tardar). */
+export type Apuntar = (l: LineaActa) => void | Promise<void>;
 
 /** Apunta cada línea como JSON en un fichero (una por línea). Crea la carpeta si hace falta. */
 export function actaEnFichero(ruta: string): Apuntar {

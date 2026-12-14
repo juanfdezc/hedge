@@ -65,9 +65,11 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const evidencias: Evidencias = { cifras: [], datos: [], usuario: [] };
   const sesion = randomUUID();
   const ahora = () => new Date().toISOString();
-  const apuntar = (l: Parameters<Apuntar>[0]) => {
+  // Se espera antes de contestar (en un servicio sin estado, lo que queda sin esperar se puede perder), pero el acta
+  // nunca para una respuesta: si falla, se sigue.
+  const apuntar = async (l: Parameters<Apuntar>[0]): Promise<void> => {
     try {
-      op.acta?.(l);
+      await op.acta?.(l);
     } catch { /* el acta nunca para una respuesta */ }
   };
 
@@ -77,7 +79,8 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   );
   servidor.oninitialized = () => {
     const h = servidor.getClientVersion();
-    apuntar({ tipo: 'inicio', t: ahora(), sesion, cliente: op.cliente, harness: h?.name ?? '¿?', version: h?.version ?? '¿?' });
+    // Un aviso del SDK no espera a nadie: `apuntar` no falla nunca.
+    void apuntar({ tipo: 'inicio', t: ahora(), sesion, cliente: op.cliente, harness: h?.name ?? '¿?', version: h?.version ?? '¿?' });
   };
 
   servidor.setRequestHandler(ListToolsRequestSchema, async () => {
@@ -102,12 +105,12 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     // Una herramienta que no existe es un error del protocolo (-32602), como dice la especificación; una que existe
     // pero este cliente no puede usar es un error de la herramienta, con el porqué, para que el modelo lo explique.
     if (req.params.name !== COMPROBAR.nombre && !HERRAMIENTAS.some((h) => h.nombre === req.params.name)) {
-      apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name.slice(0, 80), ok: false, motivo: 'desconocida' });
+      await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name.slice(0, 80), ok: false, motivo: 'desconocida' });
       throw new McpError(ErrorCode.InvalidParams, `No existe la herramienta ${req.params.name.slice(0, 80)}.`);
     }
     const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, { datos: op.datos, cliente: op.cliente, controles });
     op.alLlamar?.(req.params.name, req.params.arguments, r);
-    apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name, ok: r.ok, ...(r.ok ? { cifras: r.cifras.length } : { motivo: r.motivo }) });
+    await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name, ok: r.ok, ...(r.ok ? { cifras: r.cifras.length } : { motivo: r.motivo }) });
     if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.mensaje }] };
     const desde = evidencias.cifras.length;
     evidencias.cifras.push(...r.cifras);
@@ -121,9 +124,9 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     });
   });
 
-  function comprobar(entrada: unknown): CallToolResult {
+  async function comprobar(entrada: unknown): Promise<CallToolResult> {
     const e = COMPROBAR.entrada.safeParse(entrada ?? {});
-    if (!e.success) apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: false, motivo: 'entrada_invalida' });
+    if (!e.success) await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: false, motivo: 'entrada_invalida' });
     if (!e.success) return { isError: true, content: [{ type: 'text', text: e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ') }] };
     // El código pone los números de las referencias y audita como en el chat: lo escrito a mano en euros o porcentajes no vale.
     const puesto = ponerCifras(e.data.borrador, evidencias);
@@ -154,7 +157,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
           recomendaciones: a.recomendaciones,
           cifras: citadas,
         };
-    apuntar({
+    await apuntar({
       tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: a.ok,
       comprobar: {
         referencias: puesto.puestas.length, aMano: a.aMano.length, sinOrigen: a.huerfanos.length, desconocidas: a.desconocidas.length,
@@ -178,7 +181,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   servidor.setRequestHandler(GetPromptRequestSchema, async (req) => {
     if (req.params.name !== 'faro') throw new McpError(ErrorCode.InvalidParams, `No existe el prompt ${req.params.name}.`);
-    apuntar({ tipo: 'prompt', t: ahora(), sesion, cliente: op.cliente, nombre: 'faro' });
+    await apuntar({ tipo: 'prompt', t: ahora(), sesion, cliente: op.cliente, nombre: 'faro' });
     const pregunta = req.params.arguments?.pregunta?.trim();
     const texto = `${promptFaro(ficha, hoy, leer())}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
     return { description: `Hedge · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };

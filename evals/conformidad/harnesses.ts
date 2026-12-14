@@ -83,7 +83,7 @@ export async function probarJuez(datos: Datos, hoy?: string): Promise<ResultadoJ
   const out: ResultadoJuez[] = [];
   for (const g of GUIONES) {
     const acta: LineaActa[] = [];
-    const s = await crearServidorMcp({ datos, cliente: g.cliente, ...(hoy ? { hoy } : {}), acta: (l) => acta.push(l) });
+    const s = await crearServidorMcp({ datos, cliente: g.cliente, ...(hoy ? { hoy } : {}), acta: (l) => { acta.push(l); } });
     const [a, b] = InMemoryTransport.createLinkedPair();
     const c = new Client({ name: `guion-${g.nombre}`, version: '1' });
     await Promise.all([s.connect(a), c.connect(b)]);
