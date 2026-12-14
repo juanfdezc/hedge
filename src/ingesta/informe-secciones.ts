@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import { D } from '../motor';
 import { servicioDe } from './comun';
+import { type DetalleInforme, leerDetalleInforme, type ProductoConocido, textosParaBuscar } from './informe-detalle';
 import type { DocumentoPdf } from './pdf';
 
 /**
@@ -129,6 +130,10 @@ export interface SeccionesInforme {
   distribuciones: Distribucion[];
   depositos: Deposito[];
   glosario: TerminoGlosario[];
+  /** Las tablas de detalle (titulares, atribución, entre fechas, lo cobrado, cada compra viva, la cartera gestionada…), cada una cuadrada (informe-detalle.ts). */
+  detalle?: DetalleInforme;
+  /** El texto de cada página, sin la cabecera y el pie del banco, para buscar en el informe. */
+  paginas?: string[];
   errores: { pagina?: number; mensaje: string }[];
   avisos: { pagina?: number; mensaje: string }[];
 }
@@ -320,7 +325,7 @@ function idoneidad(doc: DocumentoPdf, out: SeccionesInforme) {
 
 const FILA_EVOL = new RegExp(String.raw`^(${FECHA})\s+(${NUM})\s+(${PCT})\s+(${PCT})$`);
 
-function evolucion(doc: DocumentoPdf, out: SeccionesInforme, totales: { global: string | null; subcarteras: { nombre: string; valor: string }[] }) {
+function evolucion(doc: DocumentoPdf, out: SeccionesInforme, totales: TotalesInforme) {
   // Global: «Fecha · Posición de la Cartera · Rent. Acum. · Rent. Mensual».
   const pg = doc.paginas.find((x) => /Posición de la Cartera\s+Rent\. Acum\./.test(x.texto));
   if (pg) {
@@ -476,11 +481,44 @@ function glosario(doc: DocumentoPdf, out: SeccionesInforme) {
   }
 }
 
+/** Totales del lector de posiciones (informe-pdf.ts), ya cuadrados, y sus productos (para poner nombre a las filas que el PDF deja sin él). */
+export interface TotalesInforme {
+  global: string | null;
+  subcarteras: { nombre: string; valor: string }[];
+  productos?: ProductoConocido[];
+}
+
+/** Lo que dos páginas del mismo informe dicen de lo mismo tiene que coincidir. Si no, se avisa: no se elige una. */
+function cruces(out: SeccionesInforme) {
+  const d = out.detalle;
+  if (!d) return;
+  const dif = (que: string, a: string | undefined | null, b: string | undefined | null, pa: number | undefined, tol = '0.015') => {
+    if (a != null && b != null && !cerca(a, b, tol)) out.avisos.push({ ...(pa ? { pagina: pa } : {}), mensaje: `${que}: una página del informe dice ${a} y otra ${b}.` });
+  };
+  const global = out.evolucion.find((s) => s.servicio === null);
+  dif('Rentabilidad del año', d.atribucionProducto?.total.rentAnioPct, global?.anioPct, d.atribucionProducto?.total.pagina, '0.011');
+  dif('Rentabilidad del año por tipo de activo', d.atribucionTipo?.total.rentAnioPct, d.atribucionProducto?.total.rentAnioPct, d.atribucionTipo?.total.pagina, '0.011');
+  dif('Valor a principio de año', d.entreFechas?.total.inicial, out.flujos?.inicial, d.entreFechas?.total.pagina);
+  dif('Rendimientos cobrados en el año', d.entreFechas?.total.rendimiento, out.flujos?.rendimientos, d.entreFechas?.total.pagina);
+  dif('Lo ganado en el año', d.entreFechas?.total.revalorizacion, out.flujos?.variacionNeta, d.entreFechas?.total.pagina);
+  dif('Retenciones del año', d.rendimientos?.total.retencion, out.flujos?.retenciones, d.rendimientos?.total.pagina);
+  if (d.rendimientos && out.flujos) {
+    const t = d.rendimientos.total;
+    dif('Rendimientos del año', new Decimal(t.cobrados).add(t.dividendos).add(t.devengados).toFixed(2), out.flujos.rendimientos, t.pagina);
+  }
+  if (d.flujosMes && out.flujos) {
+    const s = (c: 'inversion' | 'desinversion' | 'rendimientos' | 'variacionNeta') => d.flujosMes!.meses.reduce((x, m) => x.add(m[c]), new Decimal(0)).toFixed(2);
+    dif('Entradas del año, mes a mes', s('inversion'), out.flujos.entradas, d.flujosMes.pagina);
+    dif('Salidas del año, mes a mes', s('desinversion'), out.flujos.salidas, d.flujosMes.pagina);
+    dif('Lo ganado en el año, mes a mes', s('variacionNeta'), out.flujos.variacionNeta, d.flujosMes.pagina);
+  }
+}
+
 /**
  * Lee las secciones del informe. `totales` son los del lector de posiciones (informe-pdf.ts), ya cuadrados:
  * la evolución tiene que acabar en ellos.
  */
-export function leerSeccionesInforme(doc: DocumentoPdf, totales: { global: string | null; subcarteras: { nombre: string; valor: string }[] }): SeccionesInforme {
+export function leerSeccionesInforme(doc: DocumentoPdf, totales: TotalesInforme): SeccionesInforme {
   const out: SeccionesInforme = { idoneidad: null, evolucion: [], flujos: null, indices: null, activos: [], distribuciones: [], depositos: [], glosario: [], errores: [], avisos: [] };
   idoneidad(doc, out);
   evolucion(doc, out, totales);
@@ -492,5 +530,8 @@ export function leerSeccionesInforme(doc: DocumentoPdf, totales: { global: strin
   glosario(doc, out);
   // Una tabla que no cuadra no se usa.
   out.distribuciones = out.distribuciones.filter((d) => d.cuadra);
+  out.detalle = leerDetalleInforme(doc, totales.productos ?? [], totales.global, out);
+  out.paginas = textosParaBuscar(doc);
+  cruces(out);
   return out;
 }

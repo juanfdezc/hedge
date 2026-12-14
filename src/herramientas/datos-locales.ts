@@ -88,7 +88,11 @@ export function valoracionDeInforme(inf: InformeCartera, sub: SubcarteraInforme,
 
 /** Las secciones del informe, comprobadas contra los totales de sus posiciones. */
 export const seccionesDe = (doc: Parameters<typeof leerInformeCartera>[0], inf: InformeCartera) =>
-  leerSeccionesInforme(doc, { global: inf.total?.valor ?? null, subcarteras: inf.subcarteras.map((s) => ({ nombre: s.nombre, valor: s.valor })) });
+  leerSeccionesInforme(doc, {
+    global: inf.total?.valor ?? null,
+    subcarteras: inf.subcarteras.map((s) => ({ nombre: s.nombre, valor: s.valor })),
+    productos: inf.subcarteras.flatMap((s) => s.posiciones.map((p) => ({ nombre: p.producto, grupo: p.grupo, valor: p.valor }))),
+  });
 
 /** Un informe en PDF se lee una vez por proceso, y solo cuando se pide. Sus cifras solo se usan si cuadran con sus totales. */
 const informes = new Map<string, Promise<{ inf: InformeCartera; secciones: SeccionesInforme }>>();

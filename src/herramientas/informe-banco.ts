@@ -3,6 +3,7 @@ import { D, diasEntre } from '../motor';
 import type { SerieEvolucion, TipoDistribucion } from '../ingesta/informe-secciones';
 import { fechaEs } from './cartera';
 import { pdf, Registro } from './cifras';
+import { SECCIONES_DETALLE, type SeccionDetalle, seccionDetalle } from './informe-detalle';
 import { type ContextoResuelto, definir, ErrorHerramienta, type ValoracionInforme } from './tipos';
 
 /**
@@ -13,6 +14,7 @@ import { type ContextoResuelto, definir, ErrorHerramienta, type ValoracionInform
 
 export const SECCIONES_INFORME = [
   'idoneidad', 'evolucion', 'entradas_y_salidas', 'indices', 'clases_de_activo', 'divisas', 'renta_fija', 'renta_variable', 'alternativos', 'depositos', 'glosario',
+  ...SECCIONES_DETALLE,
 ] as const;
 export type SeccionInforme = (typeof SECCIONES_INFORME)[number];
 
@@ -48,17 +50,22 @@ function serieDe(series: SerieEvolucion[], ctx: ContextoResuelto) {
 export const informeDelBanco = definir({
   nombre: 'informe_del_banco',
   descripcion:
-    'Lo que dice el informe de cartera del banco, más allá de las posiciones (solo clientes con informe en PDF). Secciones: idoneidad (su test MiFID frente a la cartera: volatilidad, liquidez, sostenibilidad, concentración y productos no idóneos; «¿estoy dentro de mi perfil?»), evolucion (valor y rentabilidad mes a mes del año; sin cartera, la global), entradas_y_salidas (posición inicial, entradas, salidas, rendimientos y final del año), indices (rentabilidad de los índices de referencia a 1 mes, año, 1, 3 y 5 años, y la del cliente en el año: «¿y el mercado?»), clases_de_activo (liquidez, renta fija, variable…; sin cartera, la global), divisas («¿cuánto tengo en dólares?»), renta_fija (por rating, vencimiento, emisor y región), renta_variable (por región y sector), alternativos, depositos (importe, tipo, TAE, vencimiento e intereses) y glosario (definiciones del banco: VaR, Sharpe…; pasa el término). Las cifras son del banco, con su página; no las juzgues: explica qué son.',
+    'Lo que dice el informe de cartera del banco, más allá de las posiciones (solo clientes con informe en PDF). Secciones: idoneidad (su test MiFID frente a la cartera: volatilidad, liquidez, sostenibilidad, concentración y productos no idóneos; «¿estoy dentro de mi perfil?»), evolucion (valor y rentabilidad mes a mes del año; sin cartera, la global), entradas_y_salidas (posición inicial, entradas, salidas, rendimientos y final del año, y cada mes), indices (rentabilidad de los índices de referencia a 1 mes, año, 1, 3 y 5 años, y la del cliente en el año: «¿y el mercado?»), clases_de_activo (liquidez, renta fija, variable…; sin cartera, la global), divisas («¿cuánto tengo en dólares?»), renta_fija (por rating, vencimiento, emisor y región), renta_variable (por región y sector), alternativos, depositos (importe, tipo, TAE, vencimiento e intereses) y glosario (definiciones del banco: VaR, Sharpe…; pasa el término). ' +
+    'Y el detalle producto a producto: atribucion (qué producto ha aportado más y menos a la rentabilidad del año y de 12 meses: «¿qué me ha ido mejor?»), entre_fechas (lo que valía cada producto a principio de año y hoy, lo que entró, lo que salió, lo cobrado y lo ganado), rendimientos (intereses, cupones y dividendos cobrados, retenciones, ganancias de ventas y lo que lleva ganado sin vender con cada producto), lo_invertido (cuánto puso y cuándo en cada fondo, plan de pensiones, seguro de inversión, acción y en la cartera gestionada, y cuánto vale hoy: «¿cuánto he metido en mi plan?»; con producto, cada compra o aportación), rentabilidad_productos (fondos y acciones a 1 y 3 meses, 1, 3 y 5 años, y su volatilidad), cartera_gestionada (la ficha de la cartera de gestión discrecional: aportado, rentabilidad, el comentario del gestor, en qué está invertida y qué ha cambiado), sostenibilidad (inversión sostenible según el reglamento europeo), titulares (qué parte es de cada grupo de titularidad), tarjetas_y_seguros y vencimientos. ' +
+    'Para cualquier otra cosa del informe, buscar (con consulta): devuelve el trozo literal de las páginas donde se habla de ello. Las cifras son del banco, con su página; no las juzgues: explica qué son.',
   entrada: z.object({
     seccion: z.enum(SECCIONES_INFORME),
     cartera: z.string().optional().describe('Id de la cartera para idoneidad, evolucion y clases_de_activo. Sin ella, la cartera global. Los demás repartos son siempre de toda la cartera.'),
     termino: z.string().optional().describe('Para glosario: el término que se busca («VaR», «Sharpe»). Sin él, la lista de términos.'),
+    producto: z.string().optional().describe('Para lo_invertido: el producto del que se quiere cada compra o aportación («Cabk Destino», «Repsol»). Sin él, el resumen de todos.'),
+    consulta: z.string().optional().describe('Para buscar: las palabras del tema, como las diría el informe («comentario del gestor», «tarjetas», «taxonomía»).'),
   }),
   servicios: ['asesorada', 'no_asesorada', 'discrecional'],
   porCartera: 'opcional',
   soloConInforme: true,
   async ejecutar(e, ctx) {
     const { v } = await delInforme(ctx);
+    if ((SECCIONES_DETALLE as readonly string[]).includes(e.seccion)) return seccionDetalle({ ...e, seccion: e.seccion as SeccionDetalle }, ctx, v);
     const s = v.secciones;
     const f = v.fichero;
     const r = new Registro('informe');
@@ -142,6 +149,19 @@ export const informeDelBanco = definir({
             retenciones: r.eur('flujos.retenciones', 'Retenciones a cuenta del IRPF en el año', x.retenciones, ev),
             variacionNeta: r.eur('flujos.variacion_neta', 'Lo que ha ganado la cartera en el año, quitando entradas y salidas', x.variacionNeta, ev, 'final − inicial + salidas − entradas + rendimientos (definición del banco)'),
             final: r.eur('flujos.final', `Valor de la cartera el ${fechaEs(x.hasta)}`, x.final, ev),
+            ...(s.detalle?.flujosMes ? {
+              porMes: s.detalle.flujosMes.meses.map((m) => {
+                const em = [pdf(f, s.detalle!.flujosMes!.pagina)];
+                const k = `flujos.mes.${m.fecha}`;
+                return {
+                  hasta: m.fecha,
+                  entradas: r.eur(`${k}.entradas`, `Entradas del mes que acaba el ${fechaEs(m.fecha)}`, m.inversion, em),
+                  salidas: r.eur(`${k}.salidas`, `Salidas del mes que acaba el ${fechaEs(m.fecha)}`, D(m.desinversion).abs(), em),
+                  rendimientos: r.eur(`${k}.rendimientos`, `Rendimientos cobrados en el mes que acaba el ${fechaEs(m.fecha)}`, m.rendimientos, em),
+                  ganado: r.eur(`${k}.ganado`, `Lo que ganó la cartera en el mes que acaba el ${fechaEs(m.fecha)}, quitando entradas y salidas`, m.variacionNeta, em),
+                };
+              }),
+            } : {}),
           },
           cifras: r.cifras,
           avisos: ['Muchas entradas y salidas son movimientos entre productos del propio banco (vencimientos, traspasos, depósitos), no dinero nuevo.'],
@@ -231,7 +251,7 @@ export const informeDelBanco = definir({
       }
 
       default: {
-        const tipos = DISTRIBUCIONES[e.seccion]!;
+        const tipos = DISTRIBUCIONES[e.seccion as SeccionInforme]!;
         const ds = tipos.map((t) => s.distribuciones.find((d) => d.tipo === t)).filter((d) => d !== undefined);
         if (!ds.length) falta(`el reparto de ${e.seccion.replace('_', ' ')}`);
         if (ctx.cartera) avisos.push(`El banco da este reparto para toda la cartera, no para la ${ctx.cartera.nombre}.`);
