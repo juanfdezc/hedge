@@ -10,6 +10,7 @@ import { encolarEn } from './cola-postgres';
 import { comprobarSubida } from '../ingesta/seguridad';
 import { cortar } from '../almacen/texto';
 import { MAX_EJEMPLOS, TRABAJO_INGERIR } from './ejemplos';
+import { type AccesosMcp, huellaDeToken, tokenNuevo } from './accesos';
 import { entradaA, entradaEn, type Quien } from './entrada';
 import { apuntarLlegados, DemasiadosEspacios, type Hedge, type Plataforma } from './hedge';
 import type { Originales } from './originales';
@@ -82,6 +83,38 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
         return { ok: true, ejemplo };
       },
       cerrarTurno: (turno, c) => cerrarTurnoEnPostgres(op.app, quien, turno, { ...c, trabajos: [...(c.trabajos ?? []), ...pendientes.splice(0)] }, ahora),
+      accesos: accesosEn(e),
+      sesionesMcp: a.sesionesMcp(),
+    };
+  }
+
+  /** Los accesos de quien ha entrado, por las funciones de la base: `faro_app` no ve la tabla. */
+  function accesosEn(e: ReturnType<typeof entradaA>): AccesosMcp {
+    const iso = (x: Date | string | null) => (x === null ? null : new Date(x).toISOString());
+    return {
+      disponible: true,
+      async crear(pide = {}) {
+        const token = tokenNuevo();
+        try {
+          const [f] = await e.tx((t) => t<{ id: string; caduca_en: Date | null }[]>`
+            select id, caduca_en from plataforma.crear_mi_acceso(${huellaDeToken(token)}, ${pide.nota ? cortar(pide.nota, 80) : null}, ${pide.dias ?? 30}::int)`);
+          return { ok: true, acceso: { id: f!.id, token, caduca: iso(f!.caduca_en) } };
+        } catch (err) {
+          const c = (err as { code?: string }).code;
+          if (c === '54000' || c === '42501') return { ok: false, motivo: (err as Error).message };
+          throw err;
+        }
+      },
+      async mios() {
+        const filas = await e.tx((t) => t<{ id: string; nota: string | null; creado_en: Date; caduca_en: Date | null; usado_en: Date | null }[]>`
+          select id, nota, creado_en, caduca_en, usado_en from plataforma.mis_accesos()`);
+        return filas.map((f) => ({ id: f.id, nota: f.nota, creado: iso(f.creado_en)!, caduca: iso(f.caduca_en), usado: iso(f.usado_en) }));
+      },
+      async retirar(id) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return false;
+        const [f] = await e.tx((t) => t<{ ok: boolean }[]>`select plataforma.retirar_mi_acceso(${id}::uuid) as ok`);
+        return !!f?.ok;
+      },
     };
   }
 
@@ -108,6 +141,11 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       return f.hasta === 'infinity' || (f.hasta instanceof Date && !Number.isFinite(f.hasta.getTime())) ? 'siempre' : new Date(f.hasta).toISOString();
     },
     para,
+    async accesoMcp(huella) {
+      if (!/^[0-9a-f]{64}$/.test(huella)) return null;
+      const [f] = await op.app<{ espacio_id: string | null; persona: string | null }[]>`select espacio_id, persona from plataforma.resolver_acceso(${huella})`;
+      return f?.espacio_id && f.persona ? { espacio: f.espacio_id, persona: f.persona } : null;
+    },
     topes: topesEn(op.app, op.limites, op.ahora),
     ...(op.carpeta ? {
       async sincronizar(): Promise<Novedad[]> {

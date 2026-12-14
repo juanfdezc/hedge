@@ -3,23 +3,38 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { Controles, Datos, ResultadoHerramienta } from '../herramientas';
 import type { Apuntar } from './acta';
 import { crearServidorMcp } from './servidor';
+import { type SesionesMcp, sesionesEnMemoria } from './sesiones';
 
-/** A quién da acceso un token: un cliente, con los interruptores de su gestor. */
+/** A quién da acceso un token: un cliente, o una gestora con sus clientes (decisión 90). */
 export interface Acceso {
-  cliente: string;
+  cliente?: string;
+  /** Una gestora: sus herramientas, sobre estos clientes y solo ellos. */
+  gestora?: { alias: string; clientes: string[] | (() => Promise<string[]>) };
   /** Fijos, o una función para leer en cada petición los que tenga el gestor en ese momento. */
   controles?: Controles | (() => Controles | Promise<Controles>);
+  /** Sus datos, si son suyos (con Postgres, una puerta que entra en su espacio como esa persona). Si no, los de `OpcionesHttp`. */
+  datos?: () => Promise<Datos>;
+  /** Dónde viven sus sesiones (con Postgres, el cajón de evidencias, como esa persona). Si no, las de `OpcionesHttp`. */
+  sesiones?: SesionesMcp;
 }
 
+/** Quién es un acceso: el alias del cliente o de la gestora. */
+export const personaDe = (a: Acceso) => a.gestora?.alias ?? a.cliente ?? '';
+
 export interface OpcionesHttp {
-  /** Los datos, o cómo pedirlos para un cliente en cada llamada (con Postgres, entrando como él). */
-  datos: Datos | ((cliente: string) => Promise<Datos>);
-  /** Token → acceso. Solo se guarda su hash. */
-  tokens: Record<string, Acceso>;
+  /** Los datos, o cómo pedirlos para un acceso en cada llamada (con Postgres, entrando como esa persona). */
+  datos?: Datos | ((a: Acceso) => Promise<Datos>);
+  /** Token → acceso, fijos (por variable de entorno). Solo se guarda su huella. */
+  tokens?: Record<string, Acceso>;
+  /**
+   * O cómo saber de quién es un token por su huella, en cada petición (con Postgres, `plataforma.resolver_acceso`): un
+   * acceso nuevo vale al momento y uno retirado deja de valer, sin reiniciar nada.
+   */
+  accesos?: (huella: string) => Promise<Acceso | null>;
+  /** Dónde viven las sesiones. Por defecto, en la memoria del proceso (`pnpm mcp:http`, los tests). */
+  sesiones?: SesionesMcp;
   hoy?: string;
-  alLlamar?: (cliente: string, nombre: string, entrada: unknown, r: ResultadoHerramienta) => void;
-  /** Sesiones abiertas a la vez; al pasarse se cierra la más antigua. */
-  maxSesiones?: number;
+  alLlamar?: (persona: string, nombre: string, entrada: unknown, r: ResultadoHerramienta) => void;
   /**
    * Orígenes de navegador que pueden llamar (`https://…`). La especificación pide validar la cabecera Origin contra el
    * DNS rebinding: una petición con un Origin que no está en la lista recibe 403. Los harnesses de escritorio y de
@@ -28,9 +43,14 @@ export interface OpcionesHttp {
   origenes?: string[];
   /** El acta de cada sesión (decisión 64). */
   acta?: Apuntar;
+  /**
+   * Dónde están los metadatos del recurso protegido (RFC 9728), si los hay: cada 401 lo dice, para que un asistente que
+   * entra con OAuth sepa a quién pedir el token (decisión 90).
+   */
+  metadatosRecurso?: string;
 }
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+export const huellaDeToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** "https://a.es,https://b.es" → la lista de orígenes permitidos. */
 export const leerOrigenes = (texto: string | undefined) => (texto ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -48,63 +68,119 @@ export function leerTokens(texto: string | undefined): Record<string, Acceso> {
   return tokens;
 }
 
+/** Lo que dice el que se conecta al saludar, para el acta. Null si no es un saludo. */
+function saludo(cuerpo: unknown): { harness: string; version: string } | null {
+  const mensajes = Array.isArray(cuerpo) ? cuerpo : [cuerpo];
+  const init = mensajes.find((m) => (m as { method?: unknown } | null)?.method === 'initialize') as { params?: { clientInfo?: { name?: unknown; version?: unknown } } } | undefined;
+  if (!init) return null;
+  const texto = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 80) : '¿?');
+  return { harness: texto(init.params?.clientInfo?.name), version: texto(init.params?.clientInfo?.version) };
+}
+
 /**
- * Servidor MCP por Streamable HTTP, como un manejador Request → Response (vale para Node y para Next.js/Vercel).
- * El cliente sale del token Bearer, nunca de la entrada. Cada sesión tiene su servidor y sus evidencias,
- * y solo la puede usar el mismo token que la abrió.
+ * Servidor MCP por Streamable HTTP, como un manejador Request → Response (vale para Node y para Next.js).
+ * **Sin estado en el proceso** (decisión 90): cada petición arma su servidor; la sesión (de quién es y lo que han devuelto
+ * las herramientas) vive en `sesiones`, así que cualquier instancia contesta cualquier petición. El cliente o la gestora
+ * salen del token, nunca de la entrada; una sesión solo la usa el token que la abrió.
  */
 export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<Response> {
-  const accesos = new Map(Object.entries(op.tokens).map(([t, a]) => [hash(t), a]));
-  const sesiones = new Map<string, { transporte: WebStandardStreamableHTTPServerTransport; token: string }>();
-  const max = op.maxSesiones ?? 100;
+  const fijos = new Map(Object.entries(op.tokens ?? {}).map(([t, a]) => [huellaDeToken(t), a]));
+  const sesionesPorDefecto = op.sesiones ?? sesionesEnMemoria();
+  const origenes = new Set(op.origenes ?? []);
 
   const json = (status: number, mensaje: string, cabeceras: Record<string, string> = {}) =>
     new Response(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: mensaje }, id: null }), {
       status, headers: { 'content-type': 'application/json', ...cabeceras },
     });
+  const sinToken = () =>
+    json(401, 'Falta un token válido (Authorization: Bearer …).', {
+      'www-authenticate': op.metadatosRecurso ? `Bearer realm="faro", resource_metadata="${op.metadatosRecurso}"` : 'Bearer realm="faro"',
+    });
 
-  const origenes = new Set(op.origenes ?? []);
-  return async (req) => {
-    const origen = req.headers.get('origin');
-    if (origen !== null && !origenes.has(origen)) return json(403, `Origen no permitido: ${origen.slice(0, 100)}.`);
-    const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
-    const h = token ? hash(token) : '';
-    const acceso = accesos.get(h);
-    if (!acceso) return json(401, 'Falta un token válido (Authorization: Bearer …).', { 'www-authenticate': 'Bearer realm="faro"' });
+  const datosDe = (a: Acceso): Datos | (() => Promise<Datos>) => {
+    if (a.datos) return a.datos;
+    const d = op.datos;
+    if (!d) throw new Error('Este acceso no tiene datos.');
+    return typeof d === 'function' ? () => (d as (a: Acceso) => Promise<Datos>)(a) : d;
+  };
 
-    const id = req.headers.get('mcp-session-id');
-    if (id) {
-      const s = sesiones.get(id);
-      // Una sesión de otro token responde igual que una que no existe.
-      if (!s || s.token !== h) return json(404, 'La sesión no existe o ha caducado. Vuelve a conectar.');
-      return s.transporte.handleRequest(req);
-    }
-    if (req.method !== 'POST') return json(400, 'Falta la cabecera mcp-session-id.');
-
+  /** Arma el servidor de esta petición y la contesta. */
+  async function atender(req: Request, acceso: Acceso, sesion: string, sesiones: SesionesMcp): Promise<Response> {
+    const persona = personaDe(acceso);
     let servidor;
     try {
+      const g = acceso.gestora;
+      const clientes = g ? (typeof g.clientes === 'function' ? await g.clientes() : g.clientes) : [];
       servidor = await crearServidorMcp({
-        datos: typeof op.datos === 'function' ? () => (op.datos as (c: string) => Promise<Datos>)(acceso.cliente) : op.datos, cliente: acceso.cliente, ...(acceso.controles ? { controles: acceso.controles } : {}), ...(op.hoy ? { hoy: op.hoy } : {}),
+        datos: datosDe(acceso),
+        ...(g ? { gestora: { alias: g.alias, clientes } } : { cliente: persona }),
+        ...(acceso.controles ? { controles: acceso.controles } : {}),
+        ...(op.hoy ? { hoy: op.hoy } : {}),
         ...(op.acta ? { acta: op.acta } : {}),
-        ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(acceso.cliente, n, e, r) } : {}),
+        ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(persona, n, e, r) } : {}),
+        estado: sesiones.estado(sesion), sesion, sinInicio: true,
       });
     } catch (err) {
       return json(500, `No se puede abrir la sesión: ${err instanceof Error ? err.message : String(err)}`);
     }
-    const transporte = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: randomUUID,
-      onsessioninitialized: (sid) => {
-        sesiones.set(sid, { transporte, token: h });
-        while (sesiones.size > max) {
-          const [antigua, s] = sesiones.entries().next().value!;
-          sesiones.delete(antigua);
-          void s.transporte.close();
-        }
-      },
-      onsessionclosed: (sid) => void sesiones.delete(sid),
-    });
+    // Sin estado: el transporte no recuerda nada; la sesión la comprueba este manejador antes de llegar aquí.
+    const transporte = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await servidor.connect(transporte);
-    // Si no es un initialize, el transporte responde 400 y la sesión nunca se guarda.
-    return transporte.handleRequest(req);
+    try {
+      return await transporte.handleRequest(req);
+    } finally {
+      await servidor.close();
+    }
+  }
+
+  return async (req) => {
+    const origen = req.headers.get('origin');
+    if (origen !== null && !origenes.has(origen)) return json(403, `Origen no permitido: ${origen.slice(0, 100)}.`);
+    const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
+    if (!token) return sinToken();
+    const h = huellaDeToken(token);
+    const acceso = fijos.get(h) ?? (op.accesos ? await op.accesos(h) : null);
+    if (!acceso || !personaDe(acceso)) return sinToken();
+    const sesiones = acceso.sesiones ?? sesionesPorDefecto;
+    const persona = personaDe(acceso);
+
+    const id = req.headers.get('mcp-session-id');
+    if (id) {
+      // Una sesión de otro token responde igual que una que no existe.
+      const s = await sesiones.de(id, h);
+      if (!s) return json(404, 'La sesión no existe o ha caducado. Vuelve a conectar.');
+      if (req.method === 'DELETE') {
+        await sesiones.cerrar(id, h);
+        return new Response(null, { status: 200 });
+      }
+      // No hay un canal abierto del servidor al asistente: Hedge no manda nada sin que se lo pidan.
+      if (req.method === 'GET') return json(405, 'Este servidor no abre un canal de avisos.', { allow: 'POST, DELETE' });
+      return atender(req, acceso, id, sesiones);
+    }
+    if (req.method !== 'POST') return json(400, 'Falta la cabecera mcp-session-id.');
+    let cuerpo: unknown;
+    try {
+      cuerpo = await req.clone().json();
+    } catch {
+      return json(400, 'El cuerpo no es JSON.');
+    }
+    const hola = saludo(cuerpo);
+    if (!hola) return json(400, 'Falta la cabecera mcp-session-id.');
+    if (Array.isArray(cuerpo) && cuerpo.length > 1) return json(400, 'El saludo (initialize) va solo.');
+
+    const nueva = randomUUID();
+    // Se abre antes de contestar: el asistente puede mandar lo siguiente en cuanto tenga la respuesta.
+    await sesiones.abrir({ id: nueva, token: h, persona, ...hola });
+    const r = await atender(req, acceso, nueva, sesiones);
+    if (!r.ok) {
+      await sesiones.cerrar(nueva, h);
+      return r;
+    }
+    try {
+      await op.acta?.({ tipo: 'inicio', t: new Date().toISOString(), sesion: nueva, cliente: persona, harness: hola.harness, version: hola.version });
+    } catch { /* el acta nunca para una respuesta */ }
+    const cabeceras = new Headers(r.headers);
+    cabeceras.set('mcp-session-id', nueva);
+    return new Response(r.body, { status: r.status, headers: cabeceras });
   };
 }

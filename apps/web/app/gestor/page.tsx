@@ -166,7 +166,7 @@ export default async function Gestor() {
 
   return (
     <div className="app">
-      <Cabecera titulo="Consola del gestor" nombre={u.nombre} iniciales={u.iniciales} gestor />
+      <Cabecera titulo="Consola del gestor" nombre={u.nombre} iniciales={u.iniciales} gestor conectar />
       <ConsolaGestora
         aviso={bienvenida[0] ?? 'Pregúntale por tus clientes.'}
         consola={<>

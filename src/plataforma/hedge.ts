@@ -20,6 +20,8 @@ import { CarpetaEntidad, type EstadoCarpeta, type Novedad, type OpcionesFuentes 
 import { DatosLocales } from '../herramientas/datos-locales';
 import type { Datos } from '../herramientas/tipos';
 import { AlmacenLunes } from '../lunes';
+import { type SesionesMcp, sesionesEnMemoria } from '../mcp/sesiones';
+import { type AccesosMcp, sinAccesos } from './accesos';
 import type { Conversaciones, Turno } from './conversaciones';
 import type { ControlesGestora } from './controles';
 import { type Ejemplo, Ejemplos, type FichaEjemplo } from './ejemplos';
@@ -61,6 +63,10 @@ export interface Hedge {
    * False si la cesión ya no era de ese turno (entonces no se guarda nada).
    */
   cerrarTurno(turno: Turno, c: CierreTurno): Promise<boolean>;
+  /** Los accesos de esta persona al MCP: crear uno (el token se ve una vez), verlos y retirarlos (decisión 90). */
+  readonly accesos: AccesosMcp;
+  /** Las sesiones del MCP de esta persona, fuera del proceso: cualquier instancia contesta cualquier petición. */
+  readonly sesionesMcp: SesionesMcp;
 }
 
 /** Un espacio recién abierto: su id y hasta cuándo vale (ISO), o null si no caduca. */
@@ -90,6 +96,8 @@ export interface Plataforma {
   /** Hasta cuándo vale un espacio (ISO; 'siempre' si no caduca), o null si no existe o ha caducado. */
   espacioVivo(espacio: string): Promise<string | null>;
   para(quien: Quien): Hedge;
+  /** De quién es un token del MCP, por su huella: su espacio y su persona, o null si no existe, se retiró o caducó. */
+  accesoMcp(huella: string): Promise<{ espacio: string; persona: string } | null>;
   /** Los topes de gasto: de toda la plataforma, no de un espacio. */
   readonly topes: Topes;
   /**
@@ -145,7 +153,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
   const cumplimiento = new RegistroCumplimiento(r('cumplimiento'));
   const { FormatosLocales } = await import('../ingesta/mapeo-asistido');
   const carpeta = new CarpetaEntidad(r('entrada'), { formatos: new FormatosLocales(r('formatos')), ...op.fuentes });
-  const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento, ejemplos: new Ejemplos(cajonEnMemoria()) };
+  const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento, ejemplos: new Ejemplos(cajonEnMemoria()), accesos: sinAccesos, sesionesMcp: sesionesEnMemoria() };
   return {
     modo: 'ficheros',
     espacios: 'uno',
@@ -153,6 +161,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
     // En ficheros todo está en este proceso: no hay espacios aparte que abrir. Todos entran en el de la demo.
     abrirEspacio: async () => ({ espacio: 'demo', hasta: null }),
     espacioVivo: async (espacio) => (espacio === 'demo' ? 'siempre' : null),
+    accesoMcp: async () => null,
     topes: web.topes,
     para: (quien) => ({
       quien, ...comun,

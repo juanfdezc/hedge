@@ -1,4 +1,5 @@
 import { AUDITOR_CHAT, fichaCliente, FUENTES_CHAT, GRAFICOS_CHAT, SISTEMA, VERSION_PROMPT } from '../agente/prompt';
+import { fichaGestor, SISTEMA_GESTOR, VERSION_PROMPT_GESTOR } from '../agente/prompt-gestor';
 import type { Controles, FichaCliente } from '../herramientas';
 
 /**
@@ -42,5 +43,24 @@ export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Contr
     '- Para hablar como Hedge con todas sus reglas, usa el prompt "faro".',
     '',
     fichaCliente(f, hoy, controles),
+  ].join('\n');
+}
+
+/** El sistema de la gestora adaptado a un harness externo, con su ficha (decisión 90). Es su prompt "faro". */
+export function promptGestora(gestor: string, clientes: FichaCliente[], hoy: string): string {
+  return `${SISTEMA_GESTOR}\n\n## Antes de enviar\n${AUDITOR_MCP}${FUENTES}\n\n${fichaGestor(gestor, clientes, hoy)}\n\n(prompt ${VERSION_PROMPT_GESTOR}, servidor MCP)`;
+}
+
+/** Las instrucciones del servidor para una gestora: cortas, como las del cliente. */
+export function instruccionesGestora(gestor: string, clientes: FichaCliente[], hoy: string): string {
+  return [
+    `Hedge da herramientas sobre las carteras de los clientes de una gestora de banca privada, la de esta sesión (alias ${gestor}). El servidor lo fija: solo ve a sus clientes, y de ellos solo lo de su entidad.`,
+    '- Toda cifra sale de una herramienta. No la copies: escribe su referencia entre llaves, como viene en "cifras". No calcules, no sumes, no estimes.',
+    '- Antes de responder con cifras, pasa el borrador por comprobar_cifras y envía el texto que devuelve, o reescríbelo si hay algo mal.',
+    '- Nunca se ejecutan operaciones ni se envía nada a un cliente: borrador_respuesta deja un borrador en el hilo, y ella lo revisa y lo envía desde su consola.',
+    '- Los objetivos que un cliente apunta en Hedge, sus vigías y sus conversaciones son suyos: no los ve ninguna herramienta.',
+    '- Para hablar como Hedge con todas sus reglas, usa el prompt "faro".',
+    '',
+    fichaGestor(gestor, clientes, hoy),
   ].join('\n');
 }

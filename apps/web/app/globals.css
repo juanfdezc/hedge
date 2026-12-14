@@ -1317,3 +1317,16 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .forma-tarjeta { display: contents; }
 .subir-ejemplo, .form-ejemplo, .form-ejemplo label { min-width: 0; }
 .form-ejemplo input, .form-ejemplo select { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }
+
+/* /conectar: Hedge en tu asistente, por MCP (fase 6 de la plataforma). */
+.pagina-conectar { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 14px; }
+.pagina-conectar h1 { font-size: 28px; margin: 0; }
+.pagina-conectar h2 { font-size: 17px; margin: 0 0 8px; }
+.tarjeta-conectar { padding: 18px 20px; }
+.aviso-conectar { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--acento) 8%, transparent); font-size: 14px; }
+.acceso-nuevo { display: grid; gap: 8px; }
+.acceso-nuevo p { margin: 0; font-size: 14px; }
+.token-acceso { display: block; padding: 10px 12px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--linea); font-size: 12.5px; overflow-wrap: anywhere; user-select: all; }
+.enlace-conectar { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); text-decoration: none; }
+.enlace-conectar:hover { color: var(--tinta); }
+@media (max-width: 640px) { .enlace-conectar span { display: none; } }

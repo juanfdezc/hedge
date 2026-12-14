@@ -75,3 +75,52 @@ describe('servidor MCP por HTTP', () => {
     expect(leerTokens('')).toEqual({});
   });
 });
+
+describe('la gestora por MCP', () => {
+  const MARTA = 'token-de-prueba-marta-0004';
+  let m: (req: Request) => Promise<Response>;
+  beforeAll(async () => {
+    m = crearManejadorMcp({ datos: await DatosLocales.crear(), tokens: { [MARTA]: { gestora: { alias: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b', 'carmen-v'] } } } });
+  });
+  const entrar = async () => {
+    const t = new StreamableHTTPClientTransport(URL_MCP, { requestInit: { headers: { authorization: `Bearer ${MARTA}` } }, fetch: (url, init) => m(new Request(url, init)) });
+    const c = new Client({ name: 'test', version: '0' });
+    await c.connect(t);
+    return c;
+  };
+
+  it('ve sus herramientas, sus clientes y su prompt; comprobar_cifras audita en su voz', async () => {
+    const c = await entrar();
+    const nombres = (await c.listTools()).tools.map((t) => t.name);
+    expect(nombres).toEqual(expect.arrayContaining(['mis_clientes', 'mi_semana', 'preparar_reunion', 'comprobar_cifras']));
+    const r = await c.callTool({ name: 'resumen_cartera', arguments: { cliente: 'lucia-m' } });
+    const cifra = (r.structuredContent as { cifras: { ref: string; valor: string }[] }).cifras.find((x) => x.valor === '28910.04')!;
+    const bien = await c.callTool({ name: 'comprobar_cifras', arguments: { borrador: `La cartera de lucia-m vale ${cifra.ref}.` } });
+    expect((bien.structuredContent as { ok: boolean }).ok).toBe(true);
+    // En su voz, «se lo he enviado» es una acción que Hedge no hace.
+    const mal = await c.callTool({ name: 'comprobar_cifras', arguments: { borrador: `Ya se lo he enviado a lucia-m: vale ${cifra.ref}.` } });
+    expect((mal.structuredContent as { ok: boolean }).ok).toBe(false);
+    const p = await c.getPrompt({ name: 'faro', arguments: { pregunta: '¿Quién me necesita?' } });
+    const texto = (p.messages[0]!.content as { text: string }).text;
+    expect(texto).toMatch(/asistente de una gestora/);
+    expect(texto).toMatch(/comprobar_cifras/);
+    expect(texto).toMatch(/Primera pregunta de la gestora: ¿Quién me necesita\?$/);
+  });
+
+  it('solo sus clientes: Diego no es suyo', async () => {
+    const c = await entrar();
+    const r = await c.callTool({ name: 'resumen_cartera', arguments: { cliente: 'diego-s' } });
+    expect(r.isError).toBe(true);
+  });
+
+  it('GET sin canal de avisos (405) y DELETE cierra la sesión', async () => {
+    const t = new StreamableHTTPClientTransport(URL_MCP, { requestInit: { headers: { authorization: `Bearer ${MARTA}` } }, fetch: (url, init) => m(new Request(url, init)) });
+    const c = new Client({ name: 'test', version: '0' });
+    await c.connect(t);
+    const sesion = t.sessionId!;
+    const cab = { authorization: `Bearer ${MARTA}`, 'mcp-session-id': sesion };
+    expect((await m(new Request(URL_MCP, { method: 'GET', headers: { ...cab, accept: 'text/event-stream' } }))).status).toBe(405);
+    expect((await m(new Request(URL_MCP, { method: 'DELETE', headers: cab }))).status).toBe(200);
+    expect((await m(new Request(URL_MCP, { method: 'DELETE', headers: cab }))).status).toBe(404);
+  });
+});

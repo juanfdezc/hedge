@@ -6,11 +6,14 @@ import {
 import { z } from 'zod';
 import { auditar, avisoAuditor, type Evidencias } from '../agente/auditor';
 import { CON_EFECTOS } from '../agente/recibo';
-import { nombrarCifras, ponerCifras } from '../agente/referencias';
-import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, HERRAMIENTAS, type ResultadoHerramienta, textoEvidencia } from '../herramientas';
+import { ponerCifras } from '../agente/referencias';
+import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, HERRAMIENTAS, type ResultadoHerramienta, soloDeLaEntidad, textoEvidencia } from '../herramientas';
+import { catalogoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR } from '../herramientas/gestor';
+import type { FichaCliente } from '../herramientas';
 import { VERSION_MOTOR } from '../motor';
 import type { Apuntar } from './acta';
-import { instruccionesFaro, promptFaro } from './instrucciones';
+import { instruccionesFaro, instruccionesGestora, promptFaro, promptGestora } from './instrucciones';
+import { type EstadoMcp, estadoEnMemoria } from './sesiones';
 
 /**
  * Anotaciones de cada herramienta. Solo escriben las que tienen efectos (las mismas que un recibo no repite): las demás
@@ -39,7 +42,12 @@ export interface OpcionesMcp {
    * Cliente de la sesión. Sale de cómo se arranca el servidor (stdio) o del token (HTTP),
    * nunca de la entrada de una herramienta: así el modelo no puede pedir datos de otro cliente.
    */
-  cliente: string;
+  cliente?: string;
+  /**
+   * O una gestora (decisión 90): sus herramientas, sobre sus clientes y solo ellos (los de `clientes`). Sale del token, como
+   * el cliente.
+   */
+  gestora?: { alias: string; clientes: string[] };
   /** Interruptores del gestor. Como función, se leen en cada petición: un cambio del gestor vale ya, sin reconectar. */
   /** Fijos, o una función que se pregunta en cada petición (los interruptores de la gestora valen al momento). */
   controles?: Controles | (() => Controles | Promise<Controles>);
@@ -49,6 +57,74 @@ export interface OpcionesMcp {
   alLlamar?: (nombre: string, entrada: unknown, r: ResultadoHerramienta) => void;
   /** El acta de la sesión, para calificar al harness (decisión 64): qué pidió y qué le contestó Hedge, sin texto. */
   acta?: Apuntar;
+  /**
+   * Lo que han devuelto las herramientas en la sesión, contra lo que audita comprobar_cifras. Por HTTP, guardado fuera del
+   * proceso (sesiones.ts); si no se da, en la memoria del servidor (stdio).
+   */
+  estado?: EstadoMcp;
+  /** El id de la sesión para el acta (por HTTP, el de la cabecera). Si no se da, uno nuevo. */
+  sesion?: string;
+  /** Si el saludo ya lo apuntó quien abrió la sesión (por HTTP): entonces el servidor no lo apunta otra vez. */
+  sinInicio?: boolean;
+}
+
+/** Lo que cambia entre el Hedge de un cliente y el de una gestora; lo demás (auditar, citar, el acta) es igual. */
+interface Puerta {
+  quien: string;
+  voz: 'cliente' | 'gestor';
+  sinAsesorar: boolean;
+  existe(nombre: string): boolean;
+  lista(controles: Controles): { nombre: string; descripcion: string; esquema: Record<string, unknown> }[];
+  ejecutar(nombre: string, entrada: unknown, controles: Controles, ev: () => Promise<Evidencias>): Promise<ResultadoHerramienta>;
+  instrucciones(controles: Controles): string;
+  prompt(controles: Controles): string;
+  descripcionPrompt: string;
+  presentarse: string;
+}
+
+async function puertaDe(op: OpcionesMcp, datos: () => Promise<Datos>, hoy: string): Promise<Puerta> {
+  if (op.gestora) {
+    const g = op.gestora;
+    const d = await datos();
+    const fichas = (await Promise.all(g.clientes.map((c) => d.cliente(c)))).filter((f): f is FichaCliente => f !== null).map(soloDeLaEntidad);
+    const clientes = fichas.map((f) => f.alias);
+    return {
+      quien: g.alias,
+      voz: 'gestor',
+      // La gestora es la profesional: la barrera de recomendación es del cliente no asesorado (decisión 59).
+      sinAsesorar: false,
+      existe: (n) => HERRAMIENTAS_GESTOR.some((h) => h.nombre === n),
+      lista: () => catalogoGestor(),
+      ejecutar: async (nombre, entrada, _c, ev) => {
+        const evidencias = await ev();
+        return ejecutarHerramientaGestor(nombre, entrada, {
+          datos: await datos(), gestor: g.alias, clientes, hoy,
+          comprobar: (texto) => auditar(texto, evidencias, 'gestor').huerfanos.map((h) => h.texto),
+        });
+      },
+      instrucciones: () => instruccionesGestora(g.alias, fichas, hoy),
+      prompt: () => promptGestora(g.alias, fichas, hoy),
+      descripcionPrompt: `Convierte la conversación en Hedge, el asistente de la gestora ${g.alias} con sus clientes, con todas sus reglas.`,
+      presentarse: 'Preséntate en una frase y pregunta a la gestora qué quiere saber de sus clientes.',
+    };
+  }
+  if (!op.cliente) throw new Error('Falta el cliente o la gestora de la sesión.');
+  const cliente = op.cliente;
+  const ficha = await (await datos()).cliente(cliente);
+  if (!ficha) throw new Error(`No existe el cliente "${cliente}".`);
+  return {
+    quien: cliente,
+    voz: 'cliente',
+    // Sin ninguna cartera asesorada, el auditor no deja pasar una recomendación personal (decisión 59).
+    sinAsesorar: !ficha.carteras.some((c) => c.servicio === 'asesorada'),
+    existe: (n) => HERRAMIENTAS.some((h) => h.nombre === n),
+    lista: (controles) => catalogo(ficha, controles),
+    ejecutar: async (nombre, entrada, controles) => ejecutarHerramienta(nombre, entrada, { datos: await datos(), cliente, controles }),
+    instrucciones: (controles) => instruccionesFaro(ficha, hoy, controles),
+    prompt: (controles) => promptFaro(ficha, hoy, controles),
+    descripcionPrompt: `Convierte la conversación en Hedge, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
+    presentarse: 'Preséntate en una frase y pregunta al cliente qué quiere saber de su cartera.',
+  };
 }
 
 const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
@@ -60,16 +136,14 @@ const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
  */
 export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const datos = () => (typeof op.datos === 'function' ? op.datos() : Promise.resolve(op.datos));
-  const ficha = await (await datos()).cliente(op.cliente);
-  if (!ficha) throw new Error(`No existe el cliente "${op.cliente}".`);
-  // Sin ninguna cartera asesorada, el auditor no deja pasar una recomendación personal (decisión 59).
-  const sinAsesorar = !ficha.carteras.some((c) => c.servicio === 'asesorada');
+  const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
+  const puerta = await puertaDe(op, datos, hoy);
+  const quien = puerta.quien;
   const leer = async (): Promise<Controles> => (typeof op.controles === 'function' ? await op.controles() : op.controles) ?? {};
   const controles = await leer();
-  const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
   // Lo que las herramientas han devuelto en esta sesión: es contra lo que audita comprobar_cifras.
-  const evidencias: Evidencias = { cifras: [], datos: [], usuario: [] };
-  const sesion = randomUUID();
+  const estado = op.estado ?? estadoEnMemoria();
+  const sesion = op.sesion ?? randomUUID();
   const ahora = () => new Date().toISOString();
   // Se espera antes de contestar (en un servicio sin estado, lo que queda sin esperar se puede perder), pero el acta
   // nunca para una respuesta: si falla, se sigue.
@@ -81,17 +155,19 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   const servidor = new Server(
     { name: 'faro', title: 'Hedge', version: VERSION_MOTOR },
-    { capabilities: { tools: {}, prompts: {} }, instructions: instruccionesFaro(ficha, hoy, controles) },
+    { capabilities: { tools: {}, prompts: {} }, instructions: puerta.instrucciones(controles) },
   );
-  servidor.oninitialized = () => {
-    const h = servidor.getClientVersion();
-    // Un aviso del SDK no espera a nadie: `apuntar` no falla nunca.
-    void apuntar({ tipo: 'inicio', t: ahora(), sesion, cliente: op.cliente, harness: h?.name ?? '¿?', version: h?.version ?? '¿?' });
-  };
+  if (!op.sinInicio) {
+    servidor.oninitialized = () => {
+      const h = servidor.getClientVersion();
+      // Un aviso del SDK no espera a nadie: `apuntar` no falla nunca.
+      void apuntar({ tipo: 'inicio', t: ahora(), sesion, cliente: quien, harness: h?.name ?? '¿?', version: h?.version ?? '¿?' });
+    };
+  }
 
   servidor.setRequestHandler(ListToolsRequestSchema, async () => {
     const controles = await leer();
-    const herramientas = catalogo(ficha, controles);
+    const herramientas = puerta.lista(controles);
     const lista = controles.pausado ? herramientas : [...herramientas, { nombre: COMPROBAR.nombre, descripcion: COMPROBAR.descripcion, esquema: z.toJSONSchema(COMPROBAR.entrada) as Record<string, unknown> }];
     return {
       tools: lista.map(
@@ -110,18 +186,15 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     if (req.params.name === COMPROBAR.nombre && !controles.pausado) return comprobar(req.params.arguments);
     // Una herramienta que no existe es un error del protocolo (-32602), como dice la especificación; una que existe
     // pero este cliente no puede usar es un error de la herramienta, con el porqué, para que el modelo lo explique.
-    if (req.params.name !== COMPROBAR.nombre && !HERRAMIENTAS.some((h) => h.nombre === req.params.name)) {
-      await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name.slice(0, 80), ok: false, motivo: 'desconocida' });
+    if (req.params.name !== COMPROBAR.nombre && !puerta.existe(req.params.name)) {
+      await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: req.params.name.slice(0, 80), ok: false, motivo: 'desconocida' });
       throw new McpError(ErrorCode.InvalidParams, `No existe la herramienta ${req.params.name.slice(0, 80)}.`);
     }
-    const r = await ejecutarHerramienta(req.params.name, req.params.arguments ?? {}, { datos: await datos(), cliente: op.cliente, controles });
+    const r = await puerta.ejecutar(req.params.name, req.params.arguments ?? {}, controles, () => estado.leer());
     op.alLlamar?.(req.params.name, req.params.arguments, r);
-    await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: req.params.name, ok: r.ok, ...(r.ok ? { cifras: r.cifras.length } : { motivo: r.motivo }) });
+    await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: req.params.name, ok: r.ok, ...(r.ok ? { cifras: r.cifras.length } : { motivo: r.motivo }) });
     if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.mensaje }] };
-    const desde = evidencias.cifras.length;
-    evidencias.cifras.push(...r.cifras);
-    const nombres = nombrarCifras(evidencias, desde);
-    evidencias.datos.push({ herramienta: r.herramienta, datos: r.datos });
+    const nombres = await estado.apuntar(r.herramienta, r.datos, r.cifras);
     // Cada cifra va con su referencia (la que se escribe en el borrador) y su fuente.
     return resultado({
       datos: r.datos,
@@ -132,12 +205,13 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   async function comprobar(entrada: unknown): Promise<CallToolResult> {
     const e = COMPROBAR.entrada.safeParse(entrada ?? {});
-    if (!e.success) await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: false, motivo: 'entrada_invalida' });
+    if (!e.success) await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: COMPROBAR.nombre, ok: false, motivo: 'entrada_invalida' });
     if (!e.success) return { isError: true, content: [{ type: 'text', text: e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ') }] };
     // El código pone los números de las referencias y audita como en el chat: lo escrito a mano en euros o porcentajes no vale.
+    const evidencias = await estado.leer();
     const puesto = ponerCifras(e.data.borrador, evidencias);
-    const a = auditar(puesto.texto, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] }, 'cliente', {
-      puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true, sinAsesorar,
+    const a = auditar(puesto.texto, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] }, puerta.voz, {
+      puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true, sinAsesorar: puerta.sinAsesorar,
     });
     const citadas = a.numeros.map((n) => {
       const o = n.origen;
@@ -164,7 +238,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
           cifras: citadas,
         };
     await apuntar({
-      tipo: 'llamada', t: ahora(), sesion, cliente: op.cliente, herramienta: COMPROBAR.nombre, ok: a.ok,
+      tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: COMPROBAR.nombre, ok: a.ok,
       comprobar: {
         referencias: puesto.puestas.length, aMano: a.aMano.length, sinOrigen: a.huerfanos.length, desconocidas: a.desconocidas.length,
         afirmaciones: a.afirmaciones.length, acciones: a.acciones.length, recomendaciones: a.recomendaciones.length,
@@ -179,7 +253,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       {
         name: 'faro',
         title: 'Habla con Hedge',
-        description: `Convierte la conversación en Hedge, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
+        description: puerta.descripcionPrompt,
         arguments: [{ name: 'pregunta', description: 'La primera pregunta del cliente (opcional)', required: false }],
       },
     ],
@@ -187,10 +261,10 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   servidor.setRequestHandler(GetPromptRequestSchema, async (req) => {
     if (req.params.name !== 'faro') throw new McpError(ErrorCode.InvalidParams, `No existe el prompt ${req.params.name}.`);
-    await apuntar({ tipo: 'prompt', t: ahora(), sesion, cliente: op.cliente, nombre: 'faro' });
+    await apuntar({ tipo: 'prompt', t: ahora(), sesion, cliente: quien, nombre: 'faro' });
     const pregunta = req.params.arguments?.pregunta?.trim();
-    const texto = `${promptFaro(ficha, hoy, await leer())}${pregunta ? `\n\nPrimera pregunta del cliente: ${pregunta}` : '\n\nPreséntate en una frase y pregunta al cliente qué quiere saber de su cartera.'}`;
-    return { description: `Hedge · ${ficha.alias}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };
+    const texto = `${puerta.prompt(await leer())}${pregunta ? `\n\nPrimera pregunta ${puerta.voz === 'gestor' ? 'de la gestora' : 'del cliente'}: ${pregunta}` : `\n\n${puerta.presentarse}`}`;
+    return { description: `Hedge · ${quien}`, messages: [{ role: 'user', content: { type: 'text', text: texto } }] };
   });
 
   return servidor;

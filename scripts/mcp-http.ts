@@ -36,7 +36,7 @@ if (!Object.keys(tokens).length) {
 }
 const datos = await DatosLocales.crear(raiz);
 for (const { cliente } of Object.values(tokens)) {
-  if (!(await datos.cliente(cliente))) {
+  if (!cliente || !(await datos.cliente(cliente))) {
     console.error(`FARO_MCP_TOKENS: no existe el cliente "${cliente}".`);
     process.exit(1);
   }

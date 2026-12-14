@@ -24,13 +24,14 @@ import { type Limites, Topes } from './topes';
 import { type TurnoGuardado, Turnos } from './turnos';
 import { Visitas, type VisitasCliente } from './visitas';
 import type { Controles, EstadoCarpeta } from '../herramientas';
+import { type SesionMcp, SesionesMcp } from '../mcp/sesiones';
 
 /** En qué tabla va cada almacén. Los nombres son los de `supabase/migrations/`. */
 export const TABLAS = {
   hilos: 'agent.hilos', objetivos: 'agent.objetivos', vigias: 'agent.vigias', compromisos: 'agent.compromisos', notas: 'agent.notas',
   actas: 'agent.actas', dudas: 'agent.dudas', fondosSubidos: 'agent.fondos_subidos', propuestasSubidas: 'agent.propuestas_subidas',
   empresasAprendidas: 'ref.empresas_aprendidas', formatos: 'ref.formatos', frases: 'agent.frases', escritas: 'agent.escritas',
-  compartidas: 'agent.compartidas', lunes: 'agent.lunes', cumplimiento: 'agent.cumplimiento', mcpActas: 'agent.mcp_actas',
+  compartidas: 'agent.compartidas', lunes: 'agent.lunes', cumplimiento: 'agent.cumplimiento', mcpActas: 'agent.mcp_actas', mcpSesiones: 'agent.mcp_evidencias',
   personas: 'sec.personas', controles: 'sec.controles', conversaciones: 'agent.conversaciones', turnos: 'agent.turnos', carpeta: 'agent.carpeta',
   visitas: 'agent.visitas', novedades: 'agent.novedades', consumo: 'plataforma.consumo', ejemplos: 'agent.ejemplos',
 } as const;
@@ -80,6 +81,8 @@ export function almacenesEn(e: Entrada, op: { guardarOriginal?: (fichero: string
     carpeta: () => cajon<EstadoCarpeta>(TABLAS.carpeta),
     /** Los clientes de ejemplo que ha subido el visitante (los escribe el sistema). */
     ejemplos: () => new Ejemplos(cajon<Ejemplo>(TABLAS.ejemplos)),
+    /** Las sesiones del MCP de quien entra: solo las lee y las cambia esa persona (decisión 90). */
+    sesionesMcp: () => new SesionesMcp(cajon<SesionMcp>(TABLAS.mcpSesiones)),
   };
 }
 export type AlmacenesPostgres = ReturnType<typeof almacenesEn>;
