@@ -23,9 +23,14 @@ export interface Cajon<T> {
 
 const copia = <T>(x: T): T => structuredClone(x);
 
-/** En memoria: tests, evals y lo que no tiene que sobrevivir al proceso. `inicial`, lo de partida (clave → documento). */
-export function cajonEnMemoria<T>(inicial: Iterable<[string, T]> = []): Cajon<T> {
-  return cajonCon(new Map([...inicial].map(([k, v]) => [k, copia(v)])), () => {});
+/**
+ * En memoria: tests, evals y lo que no tiene que sobrevivir al proceso. `inicial`, lo de partida (clave → documento).
+ * `max`: como mucho tantos; al pasarse se va el que se creó primero (para que la memoria del proceso no crezca sin fin).
+ */
+export function cajonEnMemoria<T>(inicial: Iterable<[string, T]> = [], op: { max?: number } = {}): Cajon<T> {
+  return cajonCon(new Map([...inicial].map(([k, v]) => [k, copia(v)])), (m) => {
+    while (op.max !== undefined && m.size > op.max) m.delete(m.keys().next().value!);
+  });
 }
 
 /** Cómo es el fichero de un cajón: los ficheros que ya existen (y los de la demo, en git) conservan su forma. */
