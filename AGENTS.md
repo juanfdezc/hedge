@@ -54,10 +54,10 @@ Los tests de `tests/lucia.test.ts` son la referencia: si una cifra cambia, expli
 
 ```
 src/motor/        motor determinista: cartera.ts (FIFO, traspasos, recompra), fiscal.ts, valoracion.ts
-src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts e informe-secciones.ts leen el informe de cartera del banco
-                  (posiciones y el resto de secciones, cada tabla cuadrada), calendario-pdf.ts lee el calendario de eventos de un informe del banco, preparar.ts arma la carga, supabase.ts la envía
+src/ingesta/      importador: excel.ts y pdf.ts leen y validan, informe-pdf.ts, informe-secciones.ts e informe-detalle.ts leen el informe de cartera del banco
+                  (posiciones, el resto de secciones y las tablas de detalle producto a producto, cada tabla cuadrada), calendario-pdf.ts lee el calendario de eventos de un informe del banco, preparar.ts arma la carga, supabase.ts la envía
 src/herramientas/ herramientas del agente (las mismas para el chat y el MCP): guardian.ts es la única puerta;
-                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts, escenarios.ts, renta.ts, recompra.ts, firmar.ts (la propuesta del banco), vigias.ts,
+                  consulta.ts, simulacion.ts, gestion.ts, informe-banco.ts e informe-detalle.ts (el informe del banco, por secciones), escenarios.ts, renta.ts, recompra.ts, firmar.ts (la propuesta del banco), vigias.ts,
                   acta.ts (la reunión con acta), entidades.ts (todas las entidades juntas), aviso.ts (lo que la gestora escribe a sus clientes) y bancos-centrales.ts (las fechas oficiales de sus reuniones);
                   cifras.ts apunta cada cifra con su evidencia
 src/agente/       bucle.ts (Claude + herramientas + auditoría), auditor.ts (cifras sin origen), prompt.ts; carriles.ts (botón → intención → respuesta
