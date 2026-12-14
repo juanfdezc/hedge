@@ -130,6 +130,26 @@ describe.skipIf(!hay)('la base de datos de la plataforma', () => {
       expect(abiertas).toEqual([]);
     });
 
+    it('ninguna política pregunta fila a fila quién ve a quién: se calcula una vez por consulta', async () => {
+      // `ve_a(dueno)` en una política se llama una vez por fila; con volumen se nota (pnpm base medir). Una migración que
+      // cree un almacén nuevo llama al final a plataforma.politicas_de_una_vez().
+      const filaAFila = await admin<{ politica: string }[]>`
+        select schemaname || '.' || tablename || ' ' || policyname as politica from pg_policies
+         where coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'plataforma\\.(ve_a|es_mio)\\(|(?<!SELECT )plataforma\\.papel_actual\\(\\)'`;
+      expect(filaAFila).toEqual([]);
+      // Reescribir no cambia a quién se deja pasar, y repetirlo no hace nada.
+      expect((await admin<{ n: number }[]>`select plataforma.politicas_de_una_vez() as n`)[0]!.n).toBe(0);
+      const casos = await admin<{ antes: string; despues: string }[]>`
+        select x as antes, plataforma.de_una_vez(x) as despues
+          from unnest(array['plataforma.ve_a(dueno)', '(plataforma.papel_actual() = ''gestor''::text) AND plataforma.es_mio(dueno)',
+                            '( SELECT plataforma.papel_actual() AS papel_actual) = ''gestor''::text']) x`;
+      expect(casos.map((c) => c.despues)).toEqual([
+        '((select plataforma.ve_todo()) or dueno in (select plataforma.visibles()))',
+        "((select plataforma.papel_actual()) = 'gestor'::text) AND ((select plataforma.soy_sistema()) or dueno = (select plataforma.yo()))",
+        "( SELECT plataforma.papel_actual() AS papel_actual) = 'gestor'::text",
+      ]);
+    });
+
     it('la puerta de la ingesta solo la abre el servicio', async () => {
       const funciones = await admin<{ f: string; app: boolean; servicio: boolean; anon: boolean }[]>`
         select p.oid::regprocedure::text as f, has_function_privilege('faro_app', p.oid, 'execute') as app,
@@ -599,7 +619,7 @@ describe.skipIf(!hay)('las migraciones nuevas, sobre datos que ya estaban cargad
   });
 
   it('las ya aplicadas con otra marca de tiempo se reconocen por su nombre: solo se aplican las nuevas', async () => {
-    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge']);
+    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres']);
     expect(await migracionesPendientes(admin, leerMigraciones(join(raiz, 'supabase/migrations')))).toEqual([]);
   });
 

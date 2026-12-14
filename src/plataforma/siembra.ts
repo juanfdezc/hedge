@@ -13,6 +13,7 @@ import { actasDe } from '../herramientas/acta';
 import { DatosLocales } from '../herramientas/datos-locales';
 import { type Catalogo, leerExcel, leerPdf, prepararExtracto, prepararPdf, VERSION_LECTORES } from '../ingesta';
 import type { Sql } from './base';
+import type { Originales } from './originales';
 import { PERSONAS_DEMO } from './personas-demo';
 
 /** Los documentos de referencia: cuáles son públicos (los lee cualquier espacio) y cuáles son de la entidad. */
@@ -48,12 +49,18 @@ interface ClienteJson {
 export interface OpcionesSiembra {
   /** El espacio que se siembra. Por defecto, la plantilla. */
   espacio?: string;
+  /** Dónde guardar el contenido de cada fichero (para abrirlo y repetir las cuentas). Sin ellos, solo se apunta que existe. */
+  originales?: Originales;
 }
 
 /** Siembra un espacio con la demo. Devuelve lo que ha hecho, en líneas para enseñar. Todo o nada. */
 export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiembra = {}): Promise<string[]> {
   const leer = (ruta: string) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
   const bytesDe = (ruta: string) => new Uint8Array(readFileSync(join(raiz, ruta)));
+  // El original, guardado por su huella antes de apuntarlo en la base: lo que la base cita, se puede abrir.
+  const guardar = async (contenido: Uint8Array) => (op.originales ? (await op.originales.poner(contenido)).ruta : null);
+  // Un documento, tal como se escribió: su JSON en un texto, para que la base conserve el orden de sus claves.
+  const escrito = (x: unknown) => JSON.stringify(x);
   const lineas: string[] = [];
   const clientes = (leer('datos/clientes.json') as { clientes: ClienteJson[] }).clientes;
   const catalogoPublico = (leer('datos/productos.json') as { productos: Catalogo }).productos;
@@ -88,7 +95,7 @@ export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiemb
     for (const r of REFERENCIA) {
       if (!existsSync(join(raiz, r.ruta))) continue;
       const texto = readFileSync(join(raiz, r.ruta), 'utf8');
-      const contenido = r.ruta.endsWith('.json') ? { datos: JSON.parse(texto) } : { texto };
+      const contenido = r.ruta.endsWith('.json') ? { escrito: escrito(JSON.parse(texto)) } : { texto };
       const hecho = await llamar<string>('faro_poner_documento', {
         espacio: r.de === 'publico' ? 'publico' : espacio, nombre: r.nombre, version: sha256(texto).slice(0, 16), fuente: r.fuente, ...contenido,
       });
@@ -100,7 +107,7 @@ export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiemb
     for (const [alias, p] of PERSONAS_DEMO) await llamar('faro_poner_persona', en({ alias, ...p }));
     for (const c of clientes) {
       await llamar('faro_poner_cliente', en({
-        alias: c.alias, perfil: c.perfil, perfil_escala: c.perfilEscala ?? null, canal: c.canal ?? 'banca_privada', perdidas_anteriores: c.perdidasAnteriores ?? [],
+        alias: c.alias, perfil: c.perfil, perfil_escala: c.perfilEscala ?? null, canal: c.canal ?? 'banca_privada', perdidas_escritas: escrito(c.perdidasAnteriores ?? []),
         carteras: c.carteras.map((k) => ({ clave: k.id, nombre: k.nombre, servicio: k.servicio, servicio_supuesto: k.servicioSupuesto ?? false, entidad: k.entidad ?? null, externa: k.externa ?? false })),
       }));
     }
@@ -119,7 +126,7 @@ export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiemb
         if (!prep.payload) throw new Error(`${k.movimientos}: ${prep.errores.map((e) => e.mensaje).join('; ')}`);
         for (const { isin, ...ficha } of prep.payload.productos) catalogo[isin] = ficha;
         const r = await llamar<{ estado: string; movimientos?: number }>('faro_importar_extracto', en({
-          fichero: { ...prep.payload.fichero, dueno: c.alias, externo: k.externa ?? false },
+          fichero: { ...prep.payload.fichero, ruta_storage: await guardar(contenido), dueno: c.alias, externo: k.externa ?? false },
           cartera: k.id, productos: prep.payload.productos, filas: prep.payload.filas, movimientos: prep.payload.movimientos,
           formato: ex.formato, version_lector: VERSION_LECTORES, version_motor: prep.payload.version_motor, instantaneas: prep.payload.instantaneas,
         }));
@@ -149,12 +156,12 @@ export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiemb
         for (const v of await datos.valoraciones(cartera)) {
           const { secciones: s, ...valoracion } = v;
           secciones ??= s ?? null;
-          derivados.push({ clase: 'valoracion', cartera, version_lector: VERSION_LECTORES, datos: valoracion });
+          derivados.push({ clase: 'valoracion', cartera, version_lector: VERSION_LECTORES, escrito: escrito(valoracion) });
           valoraciones.push({ cartera, fecha: v.fecha, valor: v.valor, rent_anio_pct: v.rentAnioPct, pagina: v.pagina });
         }
       }
-      if (secciones) derivados.push({ clase: 'secciones', version_lector: VERSION_LECTORES, datos: secciones });
-      const r = await llamar<{ paginas_nuevas: number }>('faro_importar_pdf', en({ fichero: { ...pdf.fichero, dueno: i.alias }, paginas: pdf.paginas, derivados, valoraciones }));
+      if (secciones) derivados.push({ clase: 'secciones', version_lector: VERSION_LECTORES, escrito: escrito(secciones) });
+      const r = await llamar<{ paginas_nuevas: number }>('faro_importar_pdf', en({ fichero: { ...pdf.fichero, ruta_storage: await guardar(contenido), dueno: i.alias }, paginas: pdf.paginas, derivados, valoraciones }));
       lineas.push(`${i.alias}: ${basename(ruta)}, ${doc.paginas.length} páginas (${r.paginas_nuevas} nuevas), ${i.carteras.length} carteras valoradas.`);
     }
 
@@ -167,7 +174,7 @@ export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiemb
       const doc = await leerPdf(contenido);
       if (doc.errores.length) throw new Error(`${f}: ${doc.errores.map((e) => e.mensaje).join('; ')}`);
       const pdf = prepararPdf(contenido, doc.paginas, { nombreFichero: f, categoria: 'estrategia', origen: 'siembra' });
-      await llamar('faro_importar_pdf', en({ fichero: pdf.fichero, paginas: pdf.paginas }));
+      await llamar('faro_importar_pdf', en({ fichero: { ...pdf.fichero, ruta_storage: await guardar(contenido) }, paginas: pdf.paginas }));
       paginas += doc.paginas.length;
     }
     lineas.push(`Estrategia de la entidad: ${pdfs.length} informes, ${paginas} páginas.`);
@@ -176,12 +183,12 @@ export async function sembrarPlantilla(sql: Sql, raiz: string, op: OpcionesSiemb
     const memoria = existsSync(join(raiz, 'datos/memoria/demo.json')) ? (leer('datos/memoria/demo.json') as Record<string, { id: string }[]>) : {};
     const cuantos: string[] = [];
     for (const [lista, almacen] of MEMORIA) {
-      const documentos = (memoria[lista] ?? []).map((x) => ({ clave: x.id, doc: x }));
+      const documentos = (memoria[lista] ?? []).map((x) => ({ clave: x.id, escrito: escrito(x) }));
       if (documentos.length) await llamar('faro_poner_en_cajon', en({ almacen, documentos }));
       cuantos.push(`${documentos.length} ${lista}`);
     }
     const actas = (await Promise.all(clientes.map((c) => actasDe(datos).de(c.alias)))).flat();
-    if (actas.length) await llamar('faro_poner_en_cajon', en({ almacen: 'agent.actas', documentos: actas.map((a) => ({ clave: a.id, doc: a })) }));
+    if (actas.length) await llamar('faro_poner_en_cajon', en({ almacen: 'agent.actas', documentos: actas.map((a) => ({ clave: a.id, escrito: escrito(a) })) }));
     lineas.push(`Memoria de partida: ${cuantos.join(', ')} y ${actas.length} ${actas.length === 1 ? 'acta' : 'actas'}.`);
   });
   return lineas;

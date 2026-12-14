@@ -28,3 +28,5 @@ datos/actas/
 datos/sellos/
 datos/cumplimiento/
 datos/reuniones/actas.json
+# El contenido de los ficheros que la base local conoce, por su huella (pnpm base sembrar)
+datos/originales/

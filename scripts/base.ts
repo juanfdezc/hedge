@@ -4,7 +4,8 @@
  *   pnpm base arrancar     levanta Postgres 17 (la imagen de Supabase) en el contenedor faro-db, puerto 54329
  *   pnpm base aplicar      aplica las migraciones que falten (supabase/migrations), cada una en su transacción
  *   pnpm base desde-cero   vacía la base local y las aplica todas. Solo en una base de este ordenador
- *   pnpm base sembrar      carga la plantilla de la demo desde datos/
+ *   pnpm base sembrar      carga la plantilla de la demo desde datos/; los originales, en datos/originales (FARO_ORIGINALES)
+ *   pnpm base medir        en una base aparte, la demo con mucho más volumen: cuánto tarda cada lectura con las políticas (--clientes 1000)
  *   pnpm base estado       qué migraciones hay aplicadas y cuántas filas tiene cada tabla
  *   pnpm base lista        todo seguido: arrancar, desde-cero y sembrar
  *   pnpm base parar        para el contenedor (no lo borra)
@@ -108,10 +109,13 @@ async function sembrar(): Promise<void> {
     return;
   }
   const { sembrarPlantilla } = await import('../src/plataforma/siembra');
+  const { originalesEnCarpeta } = await import('../src/plataforma/originales');
+  // El contenido de cada fichero, por su huella, en una carpeta de este ordenador (en la web desplegada, en Storage).
+  const donde = process.env.FARO_ORIGINALES ?? `${raiz}datos/originales`;
   const sql = conectar(direccion, { max: 1 });
   try {
-    for (const linea of await sembrarPlantilla(sql, raiz)) console.log(`  ${linea}`);
-    console.log('Plantilla sembrada.');
+    for (const linea of await sembrarPlantilla(sql, raiz, { originales: originalesEnCarpeta(donde) })) console.log(`  ${linea}`);
+    console.log(`Plantilla sembrada. Los originales, en ${donde}.`);
   } finally {
     await sql.end({ timeout: 2 });
   }
@@ -123,6 +127,7 @@ try {
   else if (orden === 'desde-cero') await aplicar(true);
   else if (orden === 'estado') await estado();
   else if (orden === 'sembrar') await sembrar();
+  else if (orden === 'medir') await (await import('./medir-base')).medir(raiz, process.argv);
   else if (orden === 'lista') {
     await arrancar();
     await aplicar(true);
@@ -131,7 +136,7 @@ try {
     if (estadoContenedor() === 'en_marcha') docker('stop', CONTENEDOR);
     console.log('La base local está parada.');
   } else {
-    console.log('pnpm base lista | arrancar | aplicar | desde-cero | sembrar | estado | parar   (la base local de Hedge, con Docker)');
+    console.log('pnpm base lista | arrancar | aplicar | desde-cero | sembrar | estado | medir | parar   (la base local de Hedge, con Docker)');
     process.exit(orden === 'ayuda' ? 0 : 1);
   }
 } catch (e) {

@@ -16,7 +16,8 @@
     "./mcp/nodo": "./src/mcp/nodo.ts",
     "./voz": "./src/voz/index.ts",
     "./almacen": "./src/almacen/index.ts",
-    "./plataforma": "./src/plataforma/index.ts"
+    "./plataforma": "./src/plataforma/index.ts",
+    "./plataforma/postgres": "./src/plataforma/postgres.ts"
   },
   "scripts": {
     "test": "vitest run",
