@@ -60,7 +60,23 @@ pnpm mcp:http --puerto 3333
 claude mcp add --transport http faro http://127.0.0.1:3333/mcp --header "Authorization: Bearer <token>"
 ```
 
-`crearManejadorMcp()` es un manejador `Request → Response`, el mismo que irá en `/api/mcp` de Next.js. Para conectarlo desde claude.ai hace falta una URL pública con HTTPS (paso 6, Vercel) y, para un conector de verdad, OAuth en lugar de tokens fijos.
+`crearManejadorMcp()` es un manejador `Request → Response`, el mismo que usa `/api/mcp` de la web. No guarda nada en el proceso: la sesión va en un cajón (en la base, con la web sobre Postgres), así que cualquier instancia contesta (decisión 90).
+
+### Con tu propio token, desde la web (la web sobre Postgres)
+
+Entra en la web como un cliente o como la gestora y abre **Tu asistente** (`/conectar`). Crea un token: se enseña una vez, con la orden de Claude Code lista para copiar:
+
+```bash
+claude mcp add --transport http hedge http://localhost:<puerto>/api/mcp --header "Authorization: Bearer hedge_…"
+```
+
+El token entra como tú, con tus barreras: un cliente, sus carteras; la gestora, sus herramientas y solo sus clientes. Caduca cuando dijiste (y nunca después que tu espacio) y se retira en la misma página. La gestora por stdio: `pnpm --silent mcp --gestora marta-r`.
+
+Para claude.ai hace falta la web publicada (fase 7). Con un emisor de OAuth configurado (`FARO_OAUTH_EMISOR` y `FARO_URL_PUBLICA`), el servidor publica sus metadatos (RFC 9728) y cada 401 dice dónde están; quién emite los tokens está por decidir (D4).
+
+### Pantallas dentro de la conversación (MCP Apps)
+
+Un asistente que pinta pantallas (Claude Desktop, claude.ai, ChatGPT) recibe dos: **Tu cartera** con `resumen_cartera` y **Tu semana** (la gestora) con `mi_semana`. Pintan lo que devuelve la herramienta, con la fuente de cada cifra, y solo enseñan: no piden red ni hacen nada. Un asistente que no las pinta (Claude Code, Gemini CLI) recibe el texto de siempre.
 
 ## Qué preguntar
 

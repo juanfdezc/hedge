@@ -1,6 +1,6 @@
 # La plataforma de Hedge · diseño (fase 0)
 
-> **Estado: diseño aprobado el 14/12/2026 («Sí, fase 1»). Hechas las fases 1 (el contrato), 2 (el esquema) y 3 (Postgres detrás de la puerta), estas dos en local: ver §17 y `docs/decisiones.md` §85 a §87. La fase 4 espera el sí del usuario. Añadidas el 14/12, con su sí: las pantallas dentro de la conversación (§10b), en la fase 6.**
+> **Estado: diseño aprobado el 14/12/2026 («Sí, fase 1»). Hechas las fases 1 a 6; de la 2 a la 6, en local: ver §17 y `docs/decisiones.md` §85 a §90. Las cinco primeras migraciones están aplicadas en su proyecto; las de las fases 5 y 6, no. Esperan su sí: D3, D4, D6 y D8, vaciar lo del 12/12, sembrar, la contraseña de `faro_app` y las dos migraciones. Las fases 7 y 8, también.**
 > Escrito el 14/12/2026. Lo que diga «comprobado» lleva su fuente en §2. Lo que no se ha comprobado está en la lista «Por comprobar», con la fase en la que se comprueba.
 
 ## 1. Qué cambia y qué no
@@ -330,7 +330,7 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 | 3 ✅ (en local) | **Postgres detrás de la puerta.** `DatosPostgres` y cada almacén | El contrato pasa por las dos. Las cifras de referencia, al céntimo. Storage y el repartidor de conexiones, contra tu proyecto (**pendiente**) |
 | 4 ✅ (en local) | **Web sin estado.** Conversación, turno atómico, cesión, cola | Dos procesos de la web contra la misma base; se mata uno a media respuesta y no queda nada a medias. Hecho con procesos de verdad y con dos instancias de la web |
 | 5 ✅ (en local) | **Espacios y subir ejemplos.** Copia de la plantilla, caducidad, la pantalla de subida, el servicio de ingesta | Un test por puerta: un visitante no ve nada de otro. Ficheros rotos y hostiles, parados. Hecho: decisión 89; la migración, **por aplicar** en tu proyecto (con tu sí) |
-| 6 | **MCP.** Sin estado, accesos en la base, OAuth; la gestora por MCP y las pantallas dentro de la conversación (§10b) | `pnpm conformidad` ampliado, sin fallos, también con OAuth y con las pantallas; lo de «Hecha cuando» de §10b |
+| 6 ✅ (en local) | **MCP.** Sin estado, accesos en la base, OAuth; la gestora por MCP y las pantallas dentro de la conversación (§10b) | `pnpm conformidad` ampliado, sin fallos, también con las pantallas. Hecho: decisión 90. **Pendiente:** el emisor de OAuth (D4), los botones con efecto (D8), la migración en tu proyecto, y Claude Desktop y claude.ai con las pantallas (fase 8) |
 | 7 | **Infraestructura.** Imagen, Cloud Run, secretos, entrega continua, trabajos, registros, alertas y copias | Un cambio llega solo a preproducción y, con tu sí, a producción. Se vuelve atrás en un paso |
 | 8 | **Pruebas de verdad.** Conformidad contra lo desplegado, evals reales (Opus y Sonnet), ataque real, carga, revisión de seguridad, Playwright entero y los asistentes de verdad | Los informes, en el repo. Los que gastan los lanzas tú |
 | 9 | README, documentación, vídeo y entrega | — |
@@ -392,6 +392,15 @@ Cada fase se cierra funcionando, con sus tests, `CONTEXTO.md` y su decisión en 
 - **Los movimientos de un extracto se recuerdan entre peticiones:** un test que borra filas por debajo tiene que hacerlo antes de que nadie los lea (en la vida real un extracto no cambia).
 - **`new URL('./x', import.meta.url)` lo empaqueta Next como un fichero:** lo que solo usa el trabajador calcula sus rutas al usarlas.
 - **Para la fase 6:** los accesos del MCP llevan su espacio; un cliente subido por un visitante puede recibir el suyo. La carpeta de la entidad escribe en la plantilla: lo nuevo lo reciben los espacios que se abran después.
+
+### Lo aprendido al hacer la fase 6 (para las siguientes)
+
+- **Hecho, decisión 90:** el MCP sin estado (la sesión en un cajón, también en la base), un acceso por persona desde `/conectar`, la gestora por MCP (HTTP y stdio), la parte del recurso de OAuth y dos pantallas para ver (`ui://hedge/cartera` y `ui://hedge/semana`).
+- **El transporte sin sesiones del SDK 1.32.2 sirve tal cual:** no comprueba la cabecera de sesión, pero sí la versión del protocolo. La sesión la lleva el manejador, que es quien sabe de quién es.
+- **Sin estado, lo que el asistente dijo al saludar solo existe en esa petición:** si pinta pantallas hay que apuntarlo en la sesión, o el `tools/list` siguiente (otra petición, otro servidor) no lo sabe.
+- **Una pantalla se prueba sin asistente:** un anfitrión de prueba con un iframe aislado que contesta `ui/initialize` y pasa el resultado real enseña en un minuto si pinta, si mide su altura y si el tema le llega. Fuera de la carpeta del proyecto el navegador de la app la abre como imagen sin guiones: se sirve un momento desde la web local.
+- **Lo que comprueba la conformidad no se trae del servidor:** las constantes de MCP Apps están copiadas de la especificación; si el servidor se equivoca de nombre, la comprobación lo ve.
+- **Para la fase 7:** `FARO_URL_PUBLICA` y `FARO_OAUTH_EMISOR` encienden los metadatos de OAuth; sin el emisor (D4), claude.ai entra con un token de `/conectar` en la cabecera.
 
 ## 18. Riesgos
 

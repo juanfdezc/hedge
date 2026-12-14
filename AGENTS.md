@@ -39,8 +39,8 @@ pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta de
 pnpm informe <cliente> [--trimestre 2026-T4] [--gestora]   # escribe el informe trimestral en PDF
 pnpm recibo <recibo.json>            # repite la cuenta de una respuesta con su recibo, sin modelo
 pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KEY en .env o `ant auth login`; gasta). --sin-enrutador: sin el carril barato
-pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness). Ver docs/mcp.md
-pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS)
+pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness); --gestora marta-r, la gestora. Ver docs/mcp.md
+pnpm mcp:http                        # servidor MCP por HTTP; el cliente sale del token (FARO_MCP_TOKENS). En la web con Postgres, cada persona crea el suyo en /conectar
 pnpm web                             # la web en el primer puerto libre; FARO_CLAUDE=simulado pnpm web para probarla sin API
 python3 scripts/portada-desde-lienzo.py   # regenera la portada de la web desde el lienzo (docs/diseno/portada.dc.html)
 pnpm evals                           # evals sin modelo: extractos de bancos inventados y barreras. --agente --real y --enrutador --real gastan (evals/README.md)
@@ -84,8 +84,9 @@ src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesi�
                   turno.ts y turno-postgres.ts (el turno entero de una vez), trabajos.ts, cola-postgres.ts y trabajos-de-hedge.ts (la cola y su trabajador);
                   espacios.ts (caducar los espacios de visitante y sus originales) y ejemplos.ts (los clientes de ejemplo que sube un visitante)
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
-src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras), instrucciones.ts, http.ts (token → cliente), acta.ts (cómo trabaja el harness), nodo.ts
-apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE), app/api/mcp y app/api/ejemplo (subir un cliente de ejemplo);
+src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras; el cliente o la gestora), instrucciones.ts, http.ts (token → persona, sin estado), sesiones.ts (la sesión, en un cajón),
+                  pantallas.ts (MCP Apps: ui://hedge/cartera y ui://hedge/semana, para ver), oauth.ts (los metadatos del recurso), acta.ts (cómo trabaja el harness), nodo.ts
+apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE), app/api/mcp, app/conectar (los tokens del MCP de cada persona) y app/api/ejemplo (subir un cliente de ejemplo);
                   lib/servidor.ts (una puerta por petición, de faro/plataforma: en ficheros, o en Postgres con FARO_DATOS=postgres),
                   lib/sesion.ts (cookie firmada con espacio y persona, y la de la visita con su espacio; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
@@ -110,8 +111,9 @@ Una herramienta nueva: defínela con `definir()`, apunta cada cifra calculada co
 ## Datos y Supabase
 
 - Proyecto Supabase `faro` (ref `pswydxouhvhwcqmhcegt`, eu-central-1).
-- El navegador nunca habla con la base. Las siete migraciones están aplicadas en el proyecto (las cinco de la plataforma, el 14/12, con el sí del usuario; decisiones 86, 87 y 88). Lo cargado el 12/12 sigue ahí, sin sembrar la demo, y `faro_app` aún no tiene contraseña: vaciar lo del 12/12 (un borrado) y sembrar esperan su sí. La sexta de la plataforma (`espacios_de_visitante`, decisión 89) solo está en la base local.
+- El navegador nunca habla con la base. Las siete migraciones están aplicadas en el proyecto (las cinco de la plataforma, el 14/12, con el sí del usuario; decisiones 86, 87 y 88). Lo cargado el 12/12 sigue ahí, sin sembrar la demo, y `faro_app` aún no tiene contraseña: vaciar lo del 12/12 (un borrado) y sembrar esperan su sí. La sexta y la séptima de la plataforma (`espacios_de_visitante` y `accesos_por_persona`, decisiones 89 y 90) solo están en la base local.
 - La web sobre la base: `FARO_DATOS=postgres` (con `pnpm trabajos` al lado). Lo que una petición necesita lo da `Hedge` (`faro/plataforma`): nada de estado en el proceso. Un turno se cierra con `cerrarTurno`, de una vez y antes de decir `fin`; lo que haya que hacer después va a la cola (`plataforma.trabajos`), nunca «en segundo plano».
+- El MCP no guarda nada en el proceso (decisión 90): cada petición arma su servidor y la sesión va en `SesionesMcp` (en la base, `agent.mcp_evidencias`). Un token es de una persona (`plataforma.accesos`, solo su huella) y abre su puerta: la del cliente o la de la gestora. Una pantalla nueva (MCP Apps) va en `src/mcp/pantallas.ts`: pinta el resultado de su herramienta, sin red ni efectos, y su caso en `tests/pantallas.test.ts`.
 - Un espacio por visitante (decisión 89): la web abre a cada uno una copia de la plantilla que caduca (`FARO_ESPACIO_HORAS`, 48; `FARO_ESPACIOS_MAXIMO`, 300) y la apunta en la cookie de la visita; `FARO_ESPACIOS=uno` (o `FARO_ESPACIO`) los junta a todos. Un almacén nuevo que deba llegar a un espacio recién abierto se marca `de_partida` en `plataforma.almacenes`. Un fichero que sube alguien no lo abre la web: lo comprueba (`comprobarSubida`) y lo deja a la cola, y el trabajador lo lee con `leerAislado`.
 - Con la plataforma, la web entra con el rol `faro_app`, que no puede saltarse las políticas: en cada transacción entra a un espacio como una persona (`plataforma.entrar`) y la base solo le deja ver lo de ese espacio y lo que esa persona puede ver. Todo dato de cliente lleva `espacio_id`.
 - Cambios de esquema: una migración nueva en `supabase/migrations/`. No se editan las ya aplicadas. Una tabla para un almacén nuevo: `plataforma.crear_cajon` o `crear_diario`, diciendo de quién es cada documento y quién lo lee; al final de esa migración, `select plataforma.politicas_de_una_vez();` (las políticas se calculan una vez por consulta, no por fila); y su caso en `tests/base.test.ts`.
