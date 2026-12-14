@@ -140,7 +140,7 @@ describe('fondo_frente_indice y solapamiento_fondos', () => {
   async function conFichas(cliente: string) {
     const datos = await DatosLocales.crear();
     for (const [nombre, bytes] of [['atalaya.pdf', await fichaMensual(F.valor, DETALLE_ATALAYA)], ['mirador.pdf', await fichaMensual(MIRADOR_INVENTADO, DETALLE_MIRADOR)]] as const) {
-      datos.fondosSubidos.guardar(cliente, nombre, (await leerDocumentoFondo(nombre, bytes)).doc!, bytes);
+      await datos.fondosSubidos.guardar(cliente, nombre, (await leerDocumentoFondo(nombre, bytes)).doc!, bytes);
     }
     return datos;
   }
@@ -160,7 +160,7 @@ describe('fondo_frente_indice y solapamiento_fondos', () => {
   it('un KID no trae el índice: lo dice y pide la ficha mensual', async () => {
     const datos = await DatosLocales.crear();
     const bytes = await kidCompleto(F.valor, DETALLE_ATALAYA);
-    datos.fondosSubidos.guardar('lucia-m', 'kid.pdf', (await leerDocumentoFondo('kid.pdf', bytes)).doc!, bytes);
+    await datos.fondosSubidos.guardar('lucia-m', 'kid.pdf', (await leerDocumentoFondo('kid.pdf', bytes)).doc!, bytes);
     const r = await ejecutarHerramienta('fondo_frente_indice', {}, { datos, cliente: 'lucia-m' });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.mensaje).toMatch(/ficha comercial mensual/);
@@ -186,7 +186,7 @@ describe('fondo_frente_indice y solapamiento_fondos', () => {
   it('con una sola ficha pide otra; con con_mi_cartera, el Cliente B ya tiene Repsol', async () => {
     const datos = await DatosLocales.crear();
     const bytes = await fichaMensual(F.valor, DETALLE_ATALAYA);
-    datos.fondosSubidos.guardar('cliente-b', 'atalaya.pdf', (await leerDocumentoFondo('atalaya.pdf', bytes)).doc!, bytes);
+    await datos.fondosSubidos.guardar('cliente-b', 'atalaya.pdf', (await leerDocumentoFondo('atalaya.pdf', bytes)).doc!, bytes);
     expect((await ejecutarHerramienta('solapamiento_fondos', {}, { datos, cliente: 'cliente-b' })).ok).toBe(false);
     const r = ok(await ejecutarHerramienta('solapamiento_fondos', { con_mi_cartera: true }, { datos, cliente: 'cliente-b' }));
     const d = r.datos as { conTuCartera: { coinciden: { empresa: string }[] }[] };

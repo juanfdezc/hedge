@@ -128,7 +128,7 @@ import { ejecutarHerramientaGestor } from '../src/herramientas/gestor';
 describe('analizar_fondo y buscar_en_fondo con todo el documento', () => {
   async function subir(cliente: string, bytes: Uint8Array, nombre = 'ficha.pdf') {
     const datos = await DatosLocales.crear();
-    const f = datos.fondosSubidos.guardar(cliente, nombre, (await leerDocumentoFondo(nombre, bytes)).doc!, bytes);
+    const f = await datos.fondosSubidos.guardar(cliente, nombre, (await leerDocumentoFondo(nombre, bytes)).doc!, bytes);
     return { datos, f };
   }
 
@@ -180,7 +180,7 @@ describe('analizar_fondo y buscar_en_fondo con todo el documento', () => {
     // Otro cliente no busca en lo que subió Lucía; la gestora busca en lo suyo.
     expect((await ejecutarHerramienta('buscar_en_fondo', { consulta: 'depositario' }, { datos, cliente: 'pablo-r' })).ok).toBe(false);
     const bytes = await fichaBonos(BONOS_INVENTADO);
-    datos.fondosSubidos.guardar('marta-r', 'bonos.pdf', (await leerDocumentoFondo('bonos.pdf', bytes)).doc!, bytes);
+    await datos.fondosSubidos.guardar('marta-r', 'bonos.pdf', (await leerDocumentoFondo('bonos.pdf', bytes)).doc!, bytes);
     const g = await ejecutarHerramientaGestor('buscar_en_fondo', { consulta: 'rating medio' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'], hoy: '2026-12-13' });
     expect(g.ok && (g.datos as any).resultados[0].extracto).toMatch(/BBB\+/);
   });

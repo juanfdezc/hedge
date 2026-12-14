@@ -149,7 +149,7 @@ export const exposicionDivisas = definir({
     const v = D(e.variacion ?? 10).div(100);
     const cat = await ctx.datos.divisasProductos?.();
     const tipos = await ctx.datos.tiposCambio?.();
-    const subidos = ctx.datos.fondosSubidos?.de(ctx.subidoPor ?? ctx.cliente) ?? [];
+    const subidos = (await ctx.datos.fondosSubidos?.de(ctx.subidoPor ?? ctx.cliente)) ?? [];
     const r = new Registro('divisas');
     const por = new Map<string, { euros: Decimal; ev: Evidencia[]; de: string[] }>();
     const sinDato: Record<string, unknown>[] = [];
@@ -314,7 +314,7 @@ export const calendarioRentas = definir({
     const cobrado: Record<string, unknown>[] = [];
     const productos: Record<string, unknown>[] = [];
     const avisos = new Set<string>();
-    const subidos = ctx.datos.fondosSubidos?.de(ctx.subidoPor ?? ctx.cliente) ?? [];
+    const subidos = (await ctx.datos.fondosSubidos?.de(ctx.subidoPor ?? ctx.cliente)) ?? [];
     let informeVisto = false;
     for (const k of ctx.cartera ? [ctx.cartera] : ctx.ficha.carteras) {
       if (!(await ctx.datos.movimientos(k.id))) {

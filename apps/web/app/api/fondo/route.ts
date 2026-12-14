@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   // ¿Es la propuesta que le da su banco a firmar? (Decisión 72.) Solo para el cliente: se guarda y se contesta «Antes de firmar».
   const prop = s.rol === 'cliente' ? await leerPropuesta(nombre, bytes) : null;
   if (prop?.ok && prop.propuesta && d.propuestasSubidas) {
-    const sub = d.propuestasSubidas.guardar(s.usuario, nombre, prop.propuesta, bytes);
+    const sub = await d.propuestasSubidas.guardar(s.usuario, nombre, prop.propuesta, bytes);
     return Response.json({ id: sub.id, fichero: nombre, nombre: null, tipo: 'propuesta', plantilla: `firmar:${sub.id}` });
   }
   const r = await leerDocumentoFondo(nombre, bytes);
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     return Response.json({ error: dePropuesta ?? r.errores.join(' ') }, { status: 422 });
   }
   if (!d.fondosSubidos) return Response.json({ error: 'Esta instalación de Hedge no guarda documentos subidos.' }, { status: 501 });
-  const sub = d.fondosSubidos.guardar(s.usuario, nombre, r.doc, bytes);
+  const sub = await d.fondosSubidos.guardar(s.usuario, nombre, r.doc, bytes);
   await reconocerEmpresas(d, r.doc, s.rol === 'cliente' ? s.usuario : null);
   return Response.json({ id: sub.id, fichero: nombre, nombre: r.doc.nombre?.valor ?? null, plantilla: `fondo:${sub.id}` });
 }

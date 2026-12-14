@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
+import { type Cajon, cajonEnMemoria } from '../almacen';
 import type { DocumentoFondo, Estilo } from '../ingesta/fondo';
 import type { DetalleFondo } from '../ingesta/fondo-detalle';
 import { leerTabla, type Valor } from '../ingesta/tabla';
@@ -10,6 +11,7 @@ import { excel, pdf, Registro, supuesto } from './cifras';
 import { buscar } from './informes';
 import { buscarFicha, catalogoFichas, costeAnual, type FichaProducto, RIESGO, sinTildes } from './fichas';
 import { claveEmpresa, ReconocedorEmpresas, type Reconocida } from './empresas';
+import { type GuardarOriginal, Subidos } from './subidos';
 import { type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
 
 /**
@@ -37,37 +39,36 @@ export interface FondoSubido {
 }
 
 export interface FondosSubidos {
-  guardar(dueno: string, original: string, doc: DocumentoFondo, bytes: Uint8Array): FondoSubido;
+  guardar(dueno: string, original: string, doc: DocumentoFondo, bytes: Uint8Array): Promise<FondoSubido>;
   /** Los suyos, del más reciente al más antiguo. */
-  de(dueno: string): FondoSubido[];
+  de(dueno: string): Promise<FondoSubido[]>;
   /** Uno suyo por id, por el nombre del fichero o por el del fondo; sin nada, el último. */
-  uno(dueno: string, q?: string): FondoSubido | null;
+  uno(dueno: string, q?: string): Promise<FondoSubido | null>;
 }
 
-/** Documentos subidos en memoria (como los hilos de la demo). El original se guarda para el recibo y el visor. */
-export class FondosSubidosLocal implements FondosSubidos {
-  private lista: FondoSubido[] = [];
-  constructor(private guardarOriginal: (fichero: string, bytes: Uint8Array) => void = () => {}) {}
+/** Como mucho 20 por persona: lo más antiguo se olvida. */
+export const MAX_FONDOS_SUBIDOS = 20;
 
-  guardar(dueno: string, original: string, doc: DocumentoFondo, bytes: Uint8Array): FondoSubido {
+/** Documentos subidos, sobre un cajón (por defecto, en memoria). El original se guarda aparte, para el recibo y el visor. */
+export class FondosSubidosLocal implements FondosSubidos {
+  private readonly subidos: Subidos<FondoSubido>;
+  constructor(private readonly guardarOriginal: GuardarOriginal = () => {}, cajon: Cajon<FondoSubido> = cajonEnMemoria()) {
+    this.subidos = new Subidos(cajon, MAX_FONDOS_SUBIDOS);
+  }
+
+  async guardar(dueno: string, original: string, doc: DocumentoFondo, bytes: Uint8Array): Promise<FondoSubido> {
     const id = doc.huella.slice(0, 12);
     const fichero = `subido-${id}.pdf`;
-    this.guardarOriginal(fichero, bytes);
-    this.lista = this.lista.filter((f) => !(f.dueno === dueno && f.id === id));
-    const f: FondoSubido = { id, dueno, fichero, original: original.slice(0, 120), subido: new Date().toISOString().slice(0, 19), doc: { ...doc, fichero } };
-    this.lista.unshift(f);
-    // Como mucho 20 por persona: lo más antiguo se olvida.
-    const suyos = this.lista.filter((x) => x.dueno === dueno);
-    if (suyos.length > 20) this.lista = this.lista.filter((x) => x !== suyos.at(-1));
-    return f;
+    await this.guardarOriginal(fichero, bytes);
+    return this.subidos.poner({ id, dueno, fichero, original: original.slice(0, 120), subido: new Date().toISOString().slice(0, 19), doc: { ...doc, fichero } });
   }
 
-  de(dueno: string): FondoSubido[] {
-    return this.lista.filter((f) => f.dueno === dueno);
+  de(dueno: string): Promise<FondoSubido[]> {
+    return this.subidos.de(dueno);
   }
 
-  uno(dueno: string, q?: string): FondoSubido | null {
-    const suyos = this.de(dueno);
+  async uno(dueno: string, q?: string): Promise<FondoSubido | null> {
+    const suyos = await this.de(dueno);
     if (!q?.trim()) return suyos[0] ?? null;
     const t = q.trim();
     const exacto = suyos.find((f) => f.id === t || f.fichero === t || f.original === t || f.doc.isin?.valor === t.toUpperCase());
@@ -283,9 +284,9 @@ export const analizarFondo = definir({
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
     const almacen = ctx.datos.fondosSubidos;
-    const f = almacen?.uno(dueno(ctx), e.documento);
+    const f = await almacen?.uno(dueno(ctx), e.documento);
     if (!f) {
-      const suyos = almacen?.de(dueno(ctx)) ?? [];
+      const suyos = (await almacen?.de(dueno(ctx))) ?? [];
       throw new ErrorHerramienta('no_encontrada', suyos.length
         ? `No encuentro «${e.documento}» entre los documentos subidos: ${suyos.map((x) => `${x.doc.nombre?.valor ?? x.original} (${x.id})`).join('; ')}.`
         : 'Aún no ha subido ningún documento. Puede subir la ficha de un fondo (el KID o la ficha de la gestora, en PDF) con el clip del chat.');
@@ -383,7 +384,7 @@ export const estiloFondo = definir({
   async ejecutar(e, ctx) {
     const cat = await ctx.datos.estilosFondos?.();
     const enCatalogo = cat ? buscarEstilo(cat.fondos, e.fondo) : [];
-    const subido = ctx.datos.fondosSubidos?.uno(dueno(ctx), e.fondo);
+    const subido = await ctx.datos.fondosSubidos?.uno(dueno(ctx), e.fondo);
     const explicar = (es: Estilo[]) => es.map((x) => ({ estilo: x, nombre: NOMBRE_ESTILO[x], queEs: QUE_ES_ESTILO[x] }));
     if (enCatalogo.length > 1) {
       return {
@@ -432,7 +433,7 @@ export const buscarEnFondo = definir({
   servicios: [...TODOS],
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
-    const f = ctx.datos.fondosSubidos?.uno(dueno(ctx), e.documento);
+    const f = await ctx.datos.fondosSubidos?.uno(dueno(ctx), e.documento);
     if (!f) throw new ErrorHerramienta('no_encontrada', 'No encuentro ese documento entre los que ha subido. Puede subir la ficha del fondo (en PDF) con el clip del chat.');
     const nombre = f.doc.nombre?.valor ?? f.original;
     const hallazgos = buscar([{ fichero: f.fichero, titulo: nombre, publicado: f.doc.fecha?.valor ?? null, paginas: f.doc.textos }], e.consulta, e.max ?? 3);
@@ -462,8 +463,8 @@ export const buscarEnFondo = definir({
 // ——— El fondo frente a su índice y el solapamiento entre fondos (decisión 67) ———
 
 /** Un documento subido que tiene que existir: si no, qué subir. */
-function subidoOError(ctx: ContextoResuelto, q?: string): FondoSubido {
-  const f = ctx.datos.fondosSubidos?.uno(dueno(ctx), q);
+async function subidoOError(ctx: ContextoResuelto, q?: string): Promise<FondoSubido> {
+  const f = await ctx.datos.fondosSubidos?.uno(dueno(ctx), q);
   if (!f) throw new ErrorHerramienta('no_encontrada', q ? `No encuentro «${q}» entre los documentos que has subido. Súbelo con el clip del chat (KID o ficha comercial, en PDF).` : 'Aún no has subido ninguna ficha de fondo. Súbela con el clip del chat (KID o ficha comercial, en PDF).');
   return f;
 }
@@ -479,7 +480,7 @@ export const fondoFrenteIndice = definir({
   servicios: [...TODOS],
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
-    const f = subidoOError(ctx, e.documento);
+    const f = await subidoOError(ctx, e.documento);
     const d = f.doc.detalle;
     const nombre = nombreDe(f);
     const anios = (d.porAnio?.filas ?? []).filter((x) => x.indice);
@@ -576,8 +577,10 @@ export const solapamientoFondos = definir({
   servicios: [...TODOS],
   porCartera: 'opcional',
   async ejecutar(e, ctx) {
-    const subidos = ctx.datos.fondosSubidos?.de(dueno(ctx)) ?? [];
-    const docs = e.documentos?.length ? [...new Set(e.documentos.map((q) => subidoOError(ctx, q)))] : subidos.slice(0, 2);
+    const subidos = (await ctx.datos.fondosSubidos?.de(dueno(ctx))) ?? [];
+    // El mismo documento pedido dos veces (por su id y por su nombre) cuenta una.
+    const pedidos = e.documentos?.length ? await Promise.all(e.documentos.map((q) => subidoOError(ctx, q))) : null;
+    const docs = pedidos ? pedidos.filter((f, i) => pedidos.findIndex((x) => x.id === f.id) === i) : subidos.slice(0, 2);
     if (docs.length < (e.con_mi_cartera ? 1 : 2)) {
       throw new ErrorHerramienta('no_encontrada', docs.length ? 'Para ver si se pisan necesito la ficha de otro fondo: súbela con el clip del chat. O pídeme compararlo con lo que ya tienes.' : 'Aún no has subido ninguna ficha de fondo. Súbelas con el clip del chat (la ficha comercial trae las principales posiciones).');
     }

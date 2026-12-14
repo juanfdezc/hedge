@@ -20,9 +20,9 @@ const valor = (r: ResultadoHerramienta, id: string) => ok(r).cifras.find((c) => 
 
 async function subir(cliente: string) {
   const kid = await kidEspanol(FONDOS_INVENTADOS.calidad);
-  datos.fondosSubidos.guardar(cliente, 'kid.pdf', (await leerDocumentoFondo('kid.pdf', kid)).doc!, kid);
+  await datos.fondosSubidos.guardar(cliente, 'kid.pdf', (await leerDocumentoFondo('kid.pdf', kid)).doc!, kid);
   const bytes = await propuestaBanco(PROPUESTA_LUCIA);
-  return datos.propuestasSubidas.guardar(cliente, 'propuesta.pdf', (await leerPropuesta('propuesta.pdf', bytes)).propuesta!, bytes);
+  return await datos.propuestasSubidas.guardar(cliente, 'propuesta.pdf', (await leerPropuesta('propuesta.pdf', bytes)).propuesta!, bytes);
 }
 
 describe('leerPropuesta: las operaciones del PDF, con su página', () => {
@@ -73,7 +73,8 @@ describe('antes_de_firmar: costes, impuestos, cartera y lo que se pisa, con el m
     expect(valor(r, 'firmar.costes.anual_hoy')).toBe('3.30');
     expect(valor(r, 'firmar.costes.diferencia')).toBe('26.40');
     const entrada = ok(r).cifras.find((c) => c.id === 'firmar.op2.entrada')!;
-    expect(entrada.evidencias.some((e) => e.tipo === 'pdf' && e.fichero === `subido-${datos.fondosSubidos.uno('lucia-m')!.id}.pdf`)).toBe(true);
+    const kidSubido = (await datos.fondosSubidos.uno('lucia-m'))!;
+    expect(entrada.evidencias.some((e) => e.tipo === 'pdf' && e.fichero === `subido-${kidSubido.id}.pdf`)).toBe(true);
     expect(entrada.evidencias.some((e) => e.tipo === 'pdf' && e.fichero === sub.fichero && e.pagina === 1)).toBe(true);
     // 2. Impuestos: la venta del S&P 500 por FIFO, con el mismo motor que simular_operacion.
     expect(valor(r, 'firmar.op1.resultado')).toBe('492.69');

@@ -133,7 +133,7 @@ describe('en el solapamiento, con la tabla de empresas de verdad', () => {
     const uno = { ...DETALLE_ATALAYA, posiciones: [['Banco Bilbao Vizcaya Argentaria SA', '4,0'], ['Industria de Diseno Textil SA', '3,0'], ['Golar LNG', '2,0']] as [string, string][] };
     const otro = { ...DETALLE_MIRADOR, posiciones: [['BBVA', '5,0'], ['Inditex', '2,5'], ['Shell plc', '2,0']] as [string, string][] };
     for (const [n, b] of [['uno.pdf', await fichaMensual(F.valor, uno)], ['otro.pdf', await fichaMensual(MIRADOR_INVENTADO, otro)]] as const) {
-      datos.fondosSubidos!.guardar('lucia-m', n, (await leerDocumentoFondo(n, b)).doc!, b);
+      await datos.fondosSubidos!.guardar('lucia-m', n, (await leerDocumentoFondo(n, b)).doc!, b);
     }
     const d = ok(await ejecutarHerramienta('solapamiento_fondos', {}, { datos, cliente: 'lucia-m' }));
     const p = d.pares[0].posiciones;
@@ -158,7 +158,7 @@ describe('en el solapamiento, con la tabla de empresas de verdad', () => {
       }],
     }, { ES0113211835: { nombre: 'BBVA', tipo: 'etf', cotiza: true, clase: 'renta_variable' } });
     const b = await fichaMensual(F.valor, { ...DETALLE_ATALAYA, posiciones: [['Banco Bilbao Vizcaya Argentaria SA', '4,0'], ['Repsol', '3,0']] });
-    datos.fondosSubidos!.guardar('prueba-acciones', 'f.pdf', (await leerDocumentoFondo('f.pdf', b)).doc!, b);
+    await datos.fondosSubidos!.guardar('prueba-acciones', 'f.pdf', (await leerDocumentoFondo('f.pdf', b)).doc!, b);
     const d = ok(await ejecutarHerramienta('solapamiento_fondos', { con_mi_cartera: true }, { datos, cliente: 'prueba-acciones' }));
     const t = d.conTuCartera[0];
     expect(t.coinciden).toHaveLength(1);

@@ -1,11 +1,13 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
+import { type Cajon, cajonEnMemoria } from '../almacen';
 import type { PropuestaLeida } from '../ingesta/propuesta';
 import { CERO, D, perdidaQueAplaza, type Producto, ventanasRecompra } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
 import { excel, norma, pdf, Registro, supuesto } from './cifras';
 import { buscarFicha, costeAnual, type FichaProducto, RIESGO } from './fichas';
 import type { FondoSubido } from './fondos';
+import { type GuardarOriginal, Subidos } from './subidos';
 import { evaluarIdoneidad } from './idoneidad';
 import { type OperacionInterna, simular } from './simulacion';
 import { type Cifra, type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
@@ -33,35 +35,35 @@ export interface PropuestaSubida {
 }
 
 export interface PropuestasSubidas {
-  guardar(dueno: string, original: string, propuesta: PropuestaLeida, bytes: Uint8Array): PropuestaSubida;
-  de(dueno: string): PropuestaSubida[];
+  guardar(dueno: string, original: string, propuesta: PropuestaLeida, bytes: Uint8Array): Promise<PropuestaSubida>;
+  de(dueno: string): Promise<PropuestaSubida[]>;
   /** Una suya por id o por el nombre del fichero; sin nada, la última. */
-  una(dueno: string, q?: string): PropuestaSubida | null;
+  una(dueno: string, q?: string): Promise<PropuestaSubida | null>;
 }
 
-/** En memoria, como los fondos subidos. El original se guarda para el recibo y el visor. */
-export class PropuestasSubidasLocal implements PropuestasSubidas {
-  private lista: PropuestaSubida[] = [];
-  constructor(private guardarOriginal: (fichero: string, bytes: Uint8Array) => void = () => {}) {}
+/** Como mucho 10 por persona: lo más antiguo se olvida. */
+export const MAX_PROPUESTAS_SUBIDAS = 10;
 
-  guardar(dueno: string, original: string, propuesta: PropuestaLeida, bytes: Uint8Array): PropuestaSubida {
+/** Propuestas subidas, sobre un cajón (por defecto, en memoria). El original se guarda aparte, para el recibo y el visor. */
+export class PropuestasSubidasLocal implements PropuestasSubidas {
+  private readonly subidas: Subidos<PropuestaSubida>;
+  constructor(private readonly guardarOriginal: GuardarOriginal = () => {}, cajon: Cajon<PropuestaSubida> = cajonEnMemoria()) {
+    this.subidas = new Subidos(cajon, MAX_PROPUESTAS_SUBIDAS);
+  }
+
+  async guardar(dueno: string, original: string, propuesta: PropuestaLeida, bytes: Uint8Array): Promise<PropuestaSubida> {
     const id = propuesta.huella.slice(0, 12);
     const fichero = `subido-${id}.pdf`;
-    this.guardarOriginal(fichero, bytes);
-    this.lista = this.lista.filter((p) => !(p.dueno === dueno && p.id === id));
-    const p: PropuestaSubida = { id, dueno, fichero, original: original.slice(0, 120), subido: new Date().toISOString().slice(0, 19), propuesta: { ...propuesta, fichero } };
-    this.lista.unshift(p);
-    const suyas = this.lista.filter((x) => x.dueno === dueno);
-    if (suyas.length > 10) this.lista = this.lista.filter((x) => x !== suyas.at(-1));
-    return p;
+    await this.guardarOriginal(fichero, bytes);
+    return this.subidas.poner({ id, dueno, fichero, original: original.slice(0, 120), subido: new Date().toISOString().slice(0, 19), propuesta: { ...propuesta, fichero } });
   }
 
-  de(dueno: string): PropuestaSubida[] {
-    return this.lista.filter((p) => p.dueno === dueno);
+  de(dueno: string): Promise<PropuestaSubida[]> {
+    return this.subidas.de(dueno);
   }
 
-  una(dueno: string, q?: string): PropuestaSubida | null {
-    const suyas = this.de(dueno);
+  async una(dueno: string, q?: string): Promise<PropuestaSubida | null> {
+    const suyas = await this.de(dueno);
     if (!q?.trim()) return suyas[0] ?? null;
     const t = q.trim().toLowerCase();
     return suyas.find((p) => p.id === t || p.fichero.toLowerCase() === t || p.original.toLowerCase() === t) ?? suyas.find((p) => p.original.toLowerCase().includes(t)) ?? null;
@@ -87,8 +89,8 @@ async function conocer(ctx: ContextoResuelto, q: string): Promise<Conocido> {
   const productos = await ctx.datos.productos();
   const cat = await ctx.datos.fichasProducto?.();
   const t = q.trim();
-  const subido = ctx.datos.fondosSubidos?.de(dueno(ctx)).find((f) => f.id === t || f.doc.isin?.valor === t.toUpperCase())
-    ?? (/^[A-Z]{2}[A-Z0-9]{9}\d$/i.test(t) ? null : ctx.datos.fondosSubidos?.uno(dueno(ctx), t) ?? null);
+  const subido = (await ctx.datos.fondosSubidos?.de(dueno(ctx)))?.find((f) => f.id === t || f.doc.isin?.valor === t.toUpperCase())
+    ?? (/^[A-Z]{2}[A-Z0-9]{9}\d$/i.test(t) ? null : (await ctx.datos.fondosSubidos?.uno(dueno(ctx), t)) ?? null);
   const isin = subido?.doc.isin?.valor ?? (/^[A-Z]{2}[A-Z0-9]{9}\d$/i.test(t) ? t.toUpperCase() : null);
   const fichas = cat ? buscarFicha(cat.fichas, isin ?? t) : [];
   const ficha = fichas.length === 1 ? fichas[0]! : null;
@@ -174,7 +176,7 @@ export const antesDeFirmar = definir({
   soloConMovimientos: true,
   async ejecutar(e, ctx) {
     const hoy = ctx.hoy ?? new Date().toISOString().slice(0, 10);
-    const subida = e.operaciones ? null : ctx.datos.propuestasSubidas?.una(dueno(ctx), e.documento) ?? null;
+    const subida = e.operaciones ? null : (await ctx.datos.propuestasSubidas?.una(dueno(ctx), e.documento)) ?? null;
     if (!e.operaciones && !subida) {
       throw new ErrorHerramienta('no_encontrada', e.documento
         ? `No encuentro «${e.documento}» entre las propuestas subidas.`

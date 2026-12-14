@@ -78,7 +78,7 @@ describe('analizar_fondo y estilo_fondo', () => {
     const datos = await DatosLocales.crear();
     const bytes = await kidEspanol(F.valor);
     const doc = (await leer('atalaya.pdf', bytes)).doc!;
-    const f = datos.fondosSubidos.guardar('lucia-m', 'atalaya.pdf', doc, bytes);
+    const f = await datos.fondosSubidos.guardar('lucia-m', 'atalaya.pdf', doc, bytes);
     const r = await ejecutarHerramienta('analizar_fondo', {}, { datos, cliente: 'lucia-m' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -97,7 +97,7 @@ describe('analizar_fondo y estilo_fondo', () => {
   it('la gestora sube el suyo y lo compara con un cliente', async () => {
     const datos = await DatosLocales.crear();
     const bytes = await kidIngles(F.calidad);
-    datos.fondosSubidos.guardar('marta-r', 'q.pdf', (await leer('q.pdf', bytes)).doc!, bytes);
+    await datos.fondosSubidos.guardar('marta-r', 'q.pdf', (await leer('q.pdf', bytes)).doc!, bytes);
     const ctx = { datos, gestor: 'marta-r', clientes: ['lucia-m', 'pablo-r'], hoy: '2026-12-13' };
     const r = await ejecutarHerramientaGestor('analizar_fondo', { cliente: 'lucia-m' }, ctx);
     expect(r.ok && (r.datos as any).estilo.estilos[0]).toBe('quality');
