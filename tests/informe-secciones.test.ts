@@ -7,15 +7,20 @@ let s: SeccionesInforme;
 beforeAll(async () => {
   const doc = await leerPdf(new Uint8Array(readFileSync('datos/reto/Informe de la cartera.pdf')));
   const inf = leerInformeCartera(doc);
-  s = leerSeccionesInforme(doc, { global: inf.total!.valor, subcarteras: inf.subcarteras.map((x) => ({ nombre: x.nombre, valor: x.valor })) });
+  s = leerSeccionesInforme(doc, {
+    global: inf.total!.valor,
+    subcarteras: inf.subcarteras.map((x) => ({ nombre: x.nombre, valor: x.valor })),
+    productos: inf.subcarteras.flatMap((x) => x.posiciones.map((p) => ({ nombre: p.producto, grupo: p.grupo, valor: p.valor }))),
+  });
 });
 
 describe('Secciones del informe del cliente B', () => {
-  it('lee todo sin errores; solo avisa del desglose de «Otros», que en el propio informe no suma', () => {
+  it('lee todo sin errores; solo avisa de lo que en el propio informe no suma: el desglose de «Otros» y las divisas de la cartera gestionada', () => {
     expect(s.errores).toEqual([]);
     expect(s.avisos.map((a) => a.mensaje)).toEqual([
       expect.stringMatching(/Cartera global.*Otros/),
       expect.stringMatching(/Cartera Asesorada.*Otros/),
+      expect.stringMatching(/Cartera gestionada, «Divisas».*no se usa/),
     ]);
   });
 

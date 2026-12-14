@@ -936,7 +936,7 @@ const INVERTIDO: Plantilla = {
     ];
     for (const c of d.clases as Obj[]) {
       partes.push(`**${c.clase}**${c.puesto ? `: pusiste ${eur(c.puesto)} y valen ${eur(c.valor)}` : ''}`);
-      partes.push(tabla(['Producto', 'Puesto', 'Vale hoy', 'Resultado'], (c.productos as Obj[]).map((x) => [x.producto, eur(x.puesto), eur(x.valor), eur(x.ganado, true)]), [1, 2, 3]));
+      partes.push(tabla(['Producto', 'Puesto', 'Vale hoy'], (c.productos as Obj[]).map((x) => [x.producto, eur(x.puesto), eur(x.valor)]), [1, 2]));
     }
     const g = d.carteraGestionada as Obj | undefined;
     if (g) partes.push(`**Tu cartera gestionada** («${g.nombre}»${g.desde ? `, desde el ${fecha(g.desde)}` : ''}): has aportado ${eur(g.puesto)}, vale ${eur(g.valor)} y el resultado es de ${eur(g.ganado, true)}.`);
@@ -965,7 +965,7 @@ const GESTIONADA: Plantilla = {
     const c = d.comentarioDelGestor as Obj | undefined;
     if (c) {
       partes.push(`Esto es lo que escribió tu gestor el ${fecha(c.fecha)} (página ${c.pagina} del informe):`);
-      partes.push((c.texto as string[]).map((t) => `> ${t}`).join('\n>\n'));
+      partes.push((c.texto as string[]).map((t) => `«${t}»`).join('\n\n'));
     }
     const activos = (d.repartos as Obj[]).find((x) => x.tipo === 'Clases de activo');
     if (activos) {
@@ -994,7 +994,6 @@ const SOSTENIBLE: Plantilla = {
       tabla(['Qué mide', 'Valor', 'Parte'], ms.map((m) => [m.medida, eur(m.valor), pct(m.peso)]), [1, 2]),
     ];
     if (evo && evo.length > 1) partes.push(`Hace un año, la primera línea era el ${pct(evo[0]!.peso)}; hoy es el ${pct(evo.at(-1)!.peso)}.`);
-    if (d.suPreferencia) partes.push(`En tu test dijiste: «${d.suPreferencia}».`);
     partes.push('Son las etiquetas del reglamento europeo de divulgación (SFDR) que cada gestora pone a su producto. No miden si un fondo es mejor o peor: dicen qué tiene en cuenta al invertir.');
     return partes.join('\n\n');
   },

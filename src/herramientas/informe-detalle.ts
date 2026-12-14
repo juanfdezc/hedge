@@ -33,6 +33,10 @@ function claves(nombres: string[]): string[] {
   });
 }
 
+/** Como abrevia el banco las clases de activo en la ficha de la cartera gestionada. */
+const CLASE_ENTERA: Record<string, string> = { 'r.fija': 'Renta fija', 'r.variable': 'Renta variable', 'a. alternativo': 'Alternativos' };
+const entera = (t: string) => CLASE_ENTERA[t.toLowerCase()] ?? t;
+
 const TITULO_CLASE: Record<ClaseOperaciones, string> = {
   fondos: 'Fondos de inversión', planes_pensiones: 'Planes de pensiones', unit_linked: 'Seguros de inversión (unit linked)', acciones: 'Acciones',
 };
@@ -111,7 +115,7 @@ export function seccionDetalle(e: Entrada, ctx: ContextoResuelto, v: Valoracion)
           return { medida: etq, valor: r.eur(`sostenibilidad.${k}.valor`, etq, m.valor, ev(x.pagina)), peso: r.pctDirecto(`sostenibilidad.${k}.peso`, `${etq}: parte de la base`, m.pct, ev(x.pagina)) };
         }),
         ...(x.evolucion.length ? { evolucionArticulo8: x.evolucion.map((p) => ({ mes: p.mes, peso: r.pctDirecto(`sostenibilidad.evolucion.${clave(p.mes)}`, `Inversión sostenible (artículo 8) en ${p.mes}`, p.pct, ev(x.pagina)) })) } : {}),
-        ...(s.idoneidad?.sostenibilidad ? { suPreferencia: s.idoneidad.sostenibilidad.test } : {}),
+        ...(s.idoneidad?.sostenibilidad ? { preferenciaEnSuTest: s.idoneidad.sostenibilidad.test } : {}),
         productosEnLaCuenta: x.productos.filter((p) => esSuyo(p.producto)).map((p) => p.producto),
       }, ['Son las etiquetas de sostenibilidad del reglamento europeo (SFDR) que el banco pone a cada producto. Las cuentas, los depósitos y las acciones no entran en la cuenta.']);
     }
@@ -120,11 +124,11 @@ export function seccionDetalle(e: Entrada, ctx: ContextoResuelto, v: Valoracion)
       const a = d?.atribucionProducto ?? falta('la atribución de resultados por producto');
       const ks = claves(a.filas.map((x) => x.producto));
       const cinco = (k: string, etq: string, x: Pick<FilaAtribucion, 'pesoPct' | 'rent12mPct' | 'atrib12mPct' | 'rentAnioPct' | 'atribAnioPct' | 'pagina'>) => ({
-        peso: r.pctDirecto(`${k}.peso`, `Peso de ${etq} en la cartera`, x.pesoPct, ev(x.pagina)),
-        ...(x.rentAnioPct !== null ? { rentabilidadAnio: r.pctDirecto(`${k}.rent_anio`, `Rentabilidad de ${etq} en el año`, x.rentAnioPct, ev(x.pagina)) } : {}),
-        aportaAnio: r.pctDirecto(`${k}.aporta_anio`, `Lo que ${etq} aporta a la rentabilidad de la cartera en el año`, x.atribAnioPct, ev(x.pagina), 'puntos de la rentabilidad de toda la cartera'),
-        ...(x.rent12mPct !== null ? { rentabilidad12Meses: r.pctDirecto(`${k}.rent_12m`, `Rentabilidad de ${etq} en los últimos 12 meses`, x.rent12mPct, ev(x.pagina)) } : {}),
-        aporta12Meses: r.pctDirecto(`${k}.aporta_12m`, `Lo que ${etq} aporta a la rentabilidad de la cartera en 12 meses`, x.atrib12mPct, ev(x.pagina), 'puntos de la rentabilidad de toda la cartera'),
+        peso: r.pctDec(`${k}.peso`, `Peso de ${etq} en la cartera`, x.pesoPct, 2, ev(x.pagina)),
+        ...(x.rentAnioPct !== null ? { rentabilidadAnio: r.pctDec(`${k}.rent_anio`, `Rentabilidad de ${etq} en el año`, x.rentAnioPct, 2, ev(x.pagina)) } : {}),
+        aportaAnio: r.pctDec(`${k}.aporta_anio`, `Lo que ${etq} aporta a la rentabilidad de la cartera en el año`, x.atribAnioPct, 2, ev(x.pagina), 'puntos de la rentabilidad de toda la cartera'),
+        ...(x.rent12mPct !== null ? { rentabilidad12Meses: r.pctDec(`${k}.rent_12m`, `Rentabilidad de ${etq} en los últimos 12 meses`, x.rent12mPct, 2, ev(x.pagina)) } : {}),
+        aporta12Meses: r.pctDec(`${k}.aporta_12m`, `Lo que ${etq} aporta a la rentabilidad de la cartera en 12 meses`, x.atrib12mPct, 2, ev(x.pagina), 'puntos de la rentabilidad de toda la cartera'),
       });
       const cero = (x: FilaAtribucion) => D(x.atribAnioPct).isZero() && D(x.atrib12mPct).isZero();
       const filas = a.filas.map((x, i) => ({ x, k: ks[i]! })).filter(({ x }) => esSuyo(x.producto));
@@ -350,9 +354,9 @@ export function seccionDetalle(e: Entrada, ctx: ContextoResuelto, v: Valoracion)
         repartos: g.repartos.map((x) => ({
           tipo: x.titulo, antesEl: x.antes, ahoraEl: x.ahora,
           filas: x.filas.filter((y) => !(D(y.antesPct).isZero() && D(y.ahoraPct).isZero())).map((y) => ({
-            etiqueta: y.etiqueta,
-            ahora: r.pctDirecto(`${k}.${x.tipo}.${clave(y.etiqueta)}.ahora`, `${g.nombre}, ${x.titulo.toLowerCase()}: ${y.etiqueta} el ${fechaEs(x.ahora)}`, y.ahoraPct, ev(x.pagina)),
-            antes: r.pctDirecto(`${k}.${x.tipo}.${clave(y.etiqueta)}.antes`, `${g.nombre}, ${x.titulo.toLowerCase()}: ${y.etiqueta} el ${fechaEs(x.antes)}`, y.antesPct, ev(x.pagina)),
+            etiqueta: entera(y.etiqueta),
+            ahora: r.pctDec(`${k}.${x.tipo}.${clave(y.etiqueta)}.ahora`, `${g.nombre}, ${x.titulo.toLowerCase()}: ${entera(y.etiqueta)} el ${fechaEs(x.ahora)}`, y.ahoraPct, 2, ev(x.pagina)),
+            antes: r.pctDec(`${k}.${x.tipo}.${clave(y.etiqueta)}.antes`, `${g.nombre}, ${x.titulo.toLowerCase()}: ${entera(y.etiqueta)} el ${fechaEs(x.antes)}`, y.antesPct, 2, ev(x.pagina)),
           })),
         })),
         ...(g.gestoras ? {

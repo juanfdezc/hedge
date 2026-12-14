@@ -471,6 +471,8 @@ const PISTAS: [RegExp, string][] = [
   [/^(cuanto|que) (gano|he ganado|rindo) (de verdad|en realidad)/, 'real'],
   [/^(cuando|que) (cobro|me pagan|me ingresan)/, 'rentas'],
   [/^(acerte|me equivoque|lo hice bien|lo hice mal) (al meter|metiendo|al poner|poniendo) (el|mi) dinero/, 'momento'],
+  [/^(cual|que) de mis (productos|fondos) (ha|han) (tirado|aportado|subido|ganado) mas/, 'aporta'],
+  [/^que (esta haciendo|hace|ha hecho) (el|mi) gestor con (la|mi) cartera/, 'gestionada'],
 ];
 export const enrutarSimulado: Enrutar = async (pregunta, menu) => {
   const q = normalizar(pregunta);

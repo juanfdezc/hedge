@@ -119,6 +119,8 @@ describe('informe_del_banco: las secciones de detalle, cada cifra con su página
     expect((r.datos.productos as any[])[0]).toMatchObject({ producto: 'Seleccion Tendencias, Fi Clase Sin Retro', peso: '8.22', rentabilidadAnio: '15.98', aportaAnio: '1.15' });
     expect(pagina(r, 'informe.atribucion.cartera.anio')).toEqual([28]);
     expect((r.datos.productos as any[]).at(-1)).toMatchObject({ producto: 'Rv Capital Reservado', aportaAnio: '-0.27' });
+    // Los decimales del banco se conservan: 0,30, no 0,3.
+    expect((r.datos.productos as any[]).find((x) => x.producto === 'Cabk Tendencias')).toMatchObject({ aportaAnio: '0.30' });
   });
 
   it('lo invertido: lo puesto y lo que vale, por clase, y la suma la hace el código y lo dice', async () => {
@@ -205,7 +207,7 @@ describe('las respuestas fijas del detalle del informe: sin modelo y sin una cif
     const r = await fija('invertido');
     expect(r.auditoria.ok).toBe(true);
     expect(r.texto).toMatch(/pusiste 870\.964,94 € y hoy valen 1\.267\.141,38 €: el resultado es de \+396\.176,44 €/);
-    expect(r.texto).toMatch(/Acc Repsol, S\.a\. \| 9\.994,51 € \| 18\.141,76 € \| \+8\.147,25 €/);
+    expect(r.texto).toMatch(/Acc Repsol, S\.a\. \| 9\.994,51 € \| 18\.141,76 € \|/);
     expect(r.texto).toMatch(/has aportado 428\.888,27 €, vale 547\.236,21 €/);
   });
 
@@ -214,7 +216,8 @@ describe('las respuestas fijas del detalle del informe: sin modelo y sin una cif
     expect(r.auditoria.ok).toBe(true);
     expect(r.texto).toMatch(/vale 547\.236,21 € a 23\/10\/2026/);
     expect(r.texto).toMatch(/escribió tu gestor el 22\/10\/2026 \(página 43 del informe\)/);
-    expect(r.texto).toMatch(/> La cartera mantiene un perfil muy equilibrado, con un peso en renta variable del entorno del 40%/);
+    expect(r.texto).toMatch(/«La cartera mantiene un perfil muy equilibrado, con un peso en renta variable del entorno del 40%/);
+    expect(r.texto).toMatch(/\| Renta fija \| 70,49 % \| 53,15 % \|/);
     expect(r.texto).toMatch(/decide tu gestor/);
   });
 

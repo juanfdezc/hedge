@@ -34,6 +34,8 @@ export const CASOS_ENRUTADOR: CasoEnrutador[] = [
   { id: 'crisis', quien: 'lucia-m', pregunta: '¿Qué le pasaría a mi cartera si el año que viene hay una crisis?', espera: 'escenarios' },
   { id: 'dolares', quien: 'cliente-b', pregunta: '¿Cuánto dinero tengo en otras monedas?', espera: 'divisas' },
   { id: 'deposito', quien: 'cliente-b', pregunta: '¿Para cuándo termina mi depósito?', espera: 'depositos' },
+  { id: 'que-fue-mejor', quien: 'cliente-b', pregunta: '¿Cuál de mis productos ha tirado más de la cartera este año?', espera: 'aporta' },
+  { id: 'gestor-gestionada', quien: 'cliente-b', pregunta: '¿Qué está haciendo el gestor con la cartera que me lleva?', espera: 'gestionada' },
   { id: 'atencion', quien: 'gestora', pregunta: '¿Quién me necesita hoy?', espera: 'atencion' },
   { id: 'mensajes', quien: 'gestora', pregunta: '¿Tengo mensajes de clientes sin contestar?', espera: 'mensajes' },
   { id: 'semana', quien: 'gestora', pregunta: '¿Por quién empiezo esta semana?', espera: 'semana' },
