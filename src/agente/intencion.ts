@@ -11,7 +11,7 @@ import type { Conversacion } from './bucle';
  * - encaja con una sola intención, y esa plantilla vale para el cliente (servicio y canal).
  * Equivocarse hacia el modelo cuesta unos céntimos; equivocarse hacia una plantilla sería contestar otra cosa.
  */
-export const VERSION_INTENCION = '2026-12-14.i14';
+export const VERSION_INTENCION = '2026-12-14.i15';
 
 /** Palabras que no cambian lo que se pregunta. Si una pregunta trae otra cualquiera, va al modelo. */
 const RELLENO = new Set(`
@@ -208,6 +208,27 @@ const INTENCIONES: Intencion[] = [
     plantilla: 'recompra',
     frases: ['volver a comprar', 'recomprar', 'recompra', 'regla de recompra', 'regla de los dos meses', 'semaforo de recompra', 'comprar otra vez', 'comprar de nuevo'],
     admite: ['puedo', 'podria', 'lo', 'vendi', 'vendido', 'he', 'perdidas', 'perdida', 'cuando', 'hasta', 'desde', 'regla', 'afecta', 'toca', 'si', 'se', 'sin', 'problema', 'problemas', 'semaforo', 'fiscal', 'fiscales', 'algo', 'tengo', 'esperar'],
+  },
+  // El detalle producto a producto del informe del banco (decisión 83).
+  {
+    plantilla: 'aporta',
+    frases: ['que producto me ha dado mas', 'que me ha dado mas', 'que me ha ido mejor', 'que me ha ido peor', 'que producto ha ido mejor', 'que producto ha ido peor', 'que ha aportado mas', 'atribucion', 'que ha tirado de mi cartera', 'de donde viene mi rentabilidad', 'de donde sale mi rentabilidad'],
+    admite: ['producto', 'productos', 'fondo', 'fondos', 'mejor', 'peor', 'mas', 'menos', 'dado', 'aportado', 'ido', 'ha', 'han', 'me', 'y', 'resultados', 'rentabilidad', 'viene', 'sale', 'donde', 'tirado'],
+  },
+  {
+    plantilla: 'invertido',
+    frases: ['cuanto puse', 'cuanto he puesto', 'cuanto he metido', 'cuanto meti', 'cuanto he invertido', 'cuanto inverti', 'cuanto he aportado a mi plan', 'cuanto he aportado a mis planes', 'cuanto llevo ganado con cada', 'cuanto he ganado con cada', 'ganancias sin vender', 'plusvalias latentes', 'cada compra', 'mis aportaciones'],
+    admite: ['puse', 'puesto', 'metido', 'meti', 'invertido', 'inverti', 'aportado', 'en', 'cada', 'producto', 'productos', 'fondo', 'fondos', 'plan', 'planes', 'pensiones', 'seguros', 'acciones', 'vale', 'valen', 'hoy', 'ahora', 'y', 'cuanto', 'llevo', 'ganado', 'he', 'uno', 'ellos', 'total', 'latentes', 'plusvalias', 'compra', 'compras', 'aportaciones'],
+  },
+  {
+    plantilla: 'gestionada',
+    frases: ['cartera gestionada', 'mi gestionada', 'gestion discrecional', 'cartera discrecional', 'que ha hecho el gestor', 'que ha hecho mi gestor', 'que dice el gestor', 'que dice mi gestor', 'comentario del gestor'],
+    admite: ['que', 'ha', 'hecho', 'hace', 'dice', 'gestor', 'gestora', 'gestionada', 'discrecional', 'cartera', 'esta', 'invertida', 'en', 'tiene', 'dentro', 'lleva', 'comentario', 'explica', 'explicame', 'ido', 'tal'],
+  },
+  {
+    plantilla: 'sostenible',
+    frases: ['sostenible', 'sostenibles', 'sostenibilidad', 'esg', 'sfdr', 'inversion responsable', 'articulo 8', 'articulo 9'],
+    admite: ['inversion', 'inversiones', 'cuanto', 'cuanta', 'parte', 'de', 'es', 'son', 'tengo', 'mi', 'cartera', 'responsable', 'fondos', 'productos', 'articulo'],
   },
   {
     plantilla: 'calidad_renta_fija',

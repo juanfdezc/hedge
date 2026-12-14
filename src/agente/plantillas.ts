@@ -18,7 +18,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-14.f23';
+export const VERSION_PLANTILLAS = '2026-12-14.f24';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -891,6 +891,115 @@ const MERCADO: Plantilla = {
 
 const MONEDA: Record<string, string> = { USD: 'dólares', GBP: 'libras', JPY: 'yenes', CHF: 'francos suizos', SEK: 'coronas suecas', DKK: 'coronas danesas', NOK: 'coronas noruegas', CAD: 'dólares canadienses', AUD: 'dólares australianos', HKD: 'dólares de Hong Kong', EUR: 'euros' };
 
+// ——— El detalle producto a producto del informe del banco (decisión 83) ———
+
+const APORTA: Plantilla = {
+  id: 'aporta',
+  pregunta: '¿Qué producto me ha dado más este año?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'atribucion' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'atribucion');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'atribucion')}`;
+    const ps = d.productos as Obj[];
+    const suben = ps.filter((x) => Number(x.aportaAnio) > 0).slice(0, 6);
+    const restan = ps.filter((x) => Number(x.aportaAnio) < 0);
+    const fila = (x: Obj) => [x.producto, pct(x.peso), x.rentabilidadAnio ? rent(x.rentabilidadAnio) : '—', rent(x.aportaAnio)];
+    const partes = [
+      `En lo que va de año tu cartera lleva un ${rent(d.cartera.rentabilidadAnio)}, según el informe del banco. Estos son los productos que más han puesto en esa cifra:`,
+      tabla(['Producto', 'Pesa', 'Su año', 'Aporta'], suben.map(fila), [1, 2, 3]),
+    ];
+    if (restan.length) {
+      partes.push(restan.length === 1 ? 'Y este ha restado:' : 'Y estos han restado:');
+      partes.push(tabla(['Producto', 'Pesa', 'Su año', 'Aporta'], restan.map(fila), [1, 2, 3]));
+    }
+    partes.push('«Aporta» es lo que cada producto suma a la rentabilidad de toda la cartera: su rentabilidad por lo que pesa. Por eso un producto pequeño puede subir mucho y aportar poco.');
+    partes.push('Son rentabilidades pasadas: no dicen qué hará cada uno. ¿Quieres ver cuánto pusiste en cada producto y cuánto vale hoy?');
+    return partes.join('\n\n');
+  },
+  oferta: () => 'invertido',
+};
+
+const INVERTIDO: Plantilla = {
+  id: 'invertido',
+  pregunta: '¿Cuánto puse en cada producto y cuánto vale hoy?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'lo_invertido' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'lo_invertido');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'lo_invertido')}`;
+    const t = d.enTotal;
+    const partes = [
+      `En los productos que el informe del banco detalla compra a compra pusiste ${eur(t.puesto)} y hoy valen ${eur(t.valor)}: el resultado es de ${eur(t.ganado, true)}, sin vender.`,
+    ];
+    for (const c of d.clases as Obj[]) {
+      partes.push(`**${c.clase}**${c.puesto ? `: pusiste ${eur(c.puesto)} y valen ${eur(c.valor)}` : ''}`);
+      partes.push(tabla(['Producto', 'Puesto', 'Vale hoy', 'Resultado'], (c.productos as Obj[]).map((x) => [x.producto, eur(x.puesto), eur(x.valor), eur(x.ganado, true)]), [1, 2, 3]));
+    }
+    const g = d.carteraGestionada as Obj | undefined;
+    if (g) partes.push(`**Tu cartera gestionada** («${g.nombre}»${g.desde ? `, desde el ${fecha(g.desde)}` : ''}): has aportado ${eur(g.puesto)}, vale ${eur(g.valor)} y el resultado es de ${eur(g.ganado, true)}.`);
+    partes.push('Es el resultado de todo el tiempo que llevas dentro, no de un año: algunas compras tienen más de diez años. Las cuentas, los depósitos y otros seguros no entran, porque el informe no dice cuánto se puso en ellos.');
+    partes.push('Lo ganado sin vender no ha pagado impuestos todavía: se paga al vender o al rescatar, y cada tipo de producto tiene sus reglas.');
+    return partes.join('\n\n');
+  },
+};
+
+const GESTIONADA: Plantilla = {
+  id: 'gestionada',
+  pregunta: '¿Qué ha hecho el gestor con mi cartera gestionada?',
+  informe: true,
+  para: (s) => s.has('discrecional'),
+  llamadas: () => [['informe_del_banco', { seccion: 'cartera_gestionada' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'cartera_gestionada');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'cartera_gestionada')}`;
+    const partes = [
+      `Tu cartera gestionada «${d.nombre}» vale ${eur(d.valor)} a ${fecha(d.fecha)}. Has aportado ${eur(d.aportado)}${d.desde ? ` desde el ${fecha(d.desde)}` : ''} y el resultado es de ${eur(d.ganado, true)}.`,
+    ];
+    const r: string[] = [];
+    if (d.rentabilidadAnio) r.push(`En lo que va de año lleva un ${rent(d.rentabilidadAnio)}`);
+    if (d.rentabilidadDesdeInicio) r.push(`${r.length ? 'y desde el inicio' : 'Desde el inicio lleva'} un ${rent(d.rentabilidadDesdeInicio)}${d.taeDesdeInicio ? ` (un ${pct(d.taeDesdeInicio)} al año)` : ''}`);
+    if (r.length) partes.push(`${r.join(' ')}.${d.volatilidad ? ` Su volatilidad a un año es del ${pct(d.volatilidad)}: cuanto más alta, más se mueve por el camino.` : ''}`);
+    const c = d.comentarioDelGestor as Obj | undefined;
+    if (c) {
+      partes.push(`Esto es lo que escribió tu gestor el ${fecha(c.fecha)} (página ${c.pagina} del informe):`);
+      partes.push((c.texto as string[]).map((t) => `> ${t}`).join('\n>\n'));
+    }
+    const activos = (d.repartos as Obj[]).find((x) => x.tipo === 'Clases de activo');
+    if (activos) {
+      partes.push(`Y así está invertida, frente a cómo estaba el ${fecha(activos.antesEl)}:`);
+      partes.push(tabla(['Clase de activo', 'Ahora', 'Antes'], (activos.filas as Obj[]).map((x) => [x.etiqueta, pct(x.ahora), pct(x.antes)]), [1, 2]));
+      if ((activos.filas as Obj[]).some((x) => Number(x.ahora) < 0)) partes.push('«Otros» en negativo son coberturas con derivados: por eso el resto suma más de cien.');
+    }
+    partes.push('En esta cartera decide tu gestor, dentro del mandato que firmaste. Yo te explico lo que ha hecho; si quieres cambiar algo, se habla con tu gestora.');
+    return partes.join('\n\n');
+  },
+};
+
+const SOSTENIBLE: Plantilla = {
+  id: 'sostenible',
+  pregunta: '¿Cuánto de mi cartera es inversión sostenible?',
+  informe: true,
+  para: () => true,
+  llamadas: () => [['informe_del_banco', { seccion: 'sostenibilidad' }]],
+  redactar(rs) {
+    const d = delInforme(rs, 'sostenibilidad');
+    if (!d) return `Ahora no puedo mirarlo: ${falloInforme(rs, 'sostenibilidad')}`;
+    const ms = d.medidas as Obj[];
+    const evo = d.evolucionArticulo8 as Obj[] | undefined;
+    const partes = [
+      `El banco mira la sostenibilidad de tus fondos, tu cartera gestionada, tus planes y tus seguros: ${eur(d.base)}. Las cuentas, los depósitos y las acciones no entran en la cuenta.`,
+      tabla(['Qué mide', 'Valor', 'Parte'], ms.map((m) => [m.medida, eur(m.valor), pct(m.peso)]), [1, 2]),
+    ];
+    if (evo && evo.length > 1) partes.push(`Hace un año, la primera línea era el ${pct(evo[0]!.peso)}; hoy es el ${pct(evo.at(-1)!.peso)}.`);
+    if (d.suPreferencia) partes.push(`En tu test dijiste: «${d.suPreferencia}».`);
+    partes.push('Son las etiquetas del reglamento europeo de divulgación (SFDR) que cada gestora pone a su producto. No miden si un fondo es mejor o peor: dicen qué tiene en cuenta al invertir.');
+    return partes.join('\n\n');
+  },
+};
+
 const DEPOSITOS: Plantilla = {
   id: 'depositos',
   pregunta: '¿Cuándo vence mi depósito?',
@@ -1544,7 +1653,7 @@ const SOLAPAMIENTO: Plantilla = {
   },
 };
 
-const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS, REAL, RENTAS];
+const PLANTILLAS_CLIENTE = [COMO_VOY, CADA_CARTERA, MI_ANIO, QUE_PUEDO, HACIENDA, COSTES, QUE_VIENE, PERFIL, COMITE, QUE_VENDER, AFECTA_PETROLEO, VOLVER, IDONEIDAD, APORTA, DIVISAS, CITA, INFORME, ESCENARIOS, RENTA, CIERRE_FISCAL, OBJETIVOS, REAL, RENTAS];
 /** Las que no son botón: se llega a ellas escribiendo (ver `intencion.ts`) o desde el panel (la ficha de un producto). */
 /**
  * «¿Me ha salido bien el momento de aportar?»: lo que hicieron sus productos (TWR) frente a lo que hizo su dinero (TIR), y la
@@ -1713,7 +1822,7 @@ function firmarDe(id?: string): Plantilla {
   };
 }
 
-const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS, ACTA, ENTIDADES];
+const OCULTAS_CLIENTE = [CADA_PRODUCTO, ...POR_CLASE, MERCADO, DEPOSITOS, CALIDAD_RF, MOMENTO, COSTES_TIEMPO, frenteDe(), SOLAPAMIENTO, RECOMPRA, firmarDe(), VIGIAS, ACTA, ENTIDADES, INVERTIDO, GESTIONADA, SOSTENIBLE];
 /** La cifra del propio cliente que ilustra una palabra del glosario: la herramienta que la da (solo con una cartera). */
 function llamadasTuyas(id: string, ficha: FichaCliente): [string, Record<string, unknown>][] {
   const t = CIFRA_DEL_CLIENTE[id];
