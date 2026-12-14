@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type Conversacion, type Llamar, MODELO, nuevaConversacion, type Recibo, responder, responderCliente, responderPlantilla } from '../src/agente';
 import { cajonEnMemoria } from '../src/almacen';
 import { DatosLocales } from '../src/herramientas';
-import { type ConversacionGuardada, Conversaciones, ControlesGestora, estadoEnMemoria, Turnos, Visitas } from '../src/plataforma';
+import { type ConversacionGuardada, Conversaciones, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, leerSesionFirmada, secretoDeSesion, Turnos, Visitas } from '../src/plataforma';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden. */
 function guion(...pasos: { texto?: string; herramientas?: { nombre: string; entrada: unknown }[] }[]): Llamar {
@@ -251,5 +251,48 @@ describe('recibos y visitas', () => {
     expect(await e.novedades.todas()).toEqual([]);
     await e.novedades.anadir(() => ({ alias: 'ana-p', nombre: 'Ana P.', fichero: 'e.csv', nuevo: false, movimientos: [], confirmados: [], carteras: ['ana'], cuando: '2026-12-14T10:00:00.000Z' }));
     expect(await e.novedades.todas()).toHaveLength(1);
+  });
+});
+
+describe('la sesión: espacio, persona y caducidad, firmados', () => {
+  const secreto = Buffer.from('un-secreto-de-prueba-de-treinta-y-dos-o-mas');
+  const ahora = new Date('2026-12-14T10:00:00Z');
+
+  it('lo que se firma se lee igual: en qué espacio, quién, qué conversación y hasta cuándo', () => {
+    const s = leerSesionFirmada(secreto, firmarSesion(secreto, { persona: 'lucia-m' }, ahora), ahora)!;
+    expect(s).toMatchObject({ espacio: ESPACIO_DEMO, persona: 'lucia-m', hasta: '2026-12-21T10:00:00.000Z' });
+    expect(s.id).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    // Cada sesión, su conversación.
+    expect(leerSesionFirmada(secreto, firmarSesion(secreto, { persona: 'lucia-m' }, ahora), ahora)!.id).not.toBe(s.id);
+    expect(leerSesionFirmada(secreto, firmarSesion(secreto, { persona: 'ana-p', espacio: 'v-7f3a', dias: 2 }, ahora), ahora)).toMatchObject({ espacio: 'v-7f3a', persona: 'ana-p', hasta: '2026-12-16T10:00:00.000Z' });
+  });
+
+  it('caduca: pasado su plazo ya no vale', () => {
+    const valor = firmarSesion(secreto, { persona: 'lucia-m', dias: 2 }, ahora);
+    expect(leerSesionFirmada(secreto, valor, new Date('2026-12-16T09:59:59Z'))).not.toBeNull();
+    expect(leerSesionFirmada(secreto, valor, new Date('2026-12-16T10:00:00Z'))).toBeNull();
+  });
+
+  it('una cookie tocada, de otro secreto o con otra forma no vale', () => {
+    const valor = firmarSesion(secreto, { persona: 'lucia-m' }, ahora);
+    const [cuerpo, firma] = valor.split('.') as [string, string];
+    // Cambiar de persona o de espacio sin volver a firmar.
+    const otro = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(cuerpo, 'base64url').toString()), u: 'marta-r' })).toString('base64url');
+    expect(leerSesionFirmada(secreto, `${otro}.${firma}`, ahora)).toBeNull();
+    const espacio = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(cuerpo, 'base64url').toString()), e: 'otro' })).toString('base64url');
+    expect(leerSesionFirmada(secreto, `${espacio}.${firma}`, ahora)).toBeNull();
+    expect(leerSesionFirmada(Buffer.from('otro-secreto-de-prueba-de-treinta-y-dos-o-mas'), valor, ahora)).toBeNull();
+    for (const malo of [undefined, null, '', 'x', 'a.b.c', `${cuerpo}.`, `.${firma}`, `${cuerpo}.${firma}x`, 'a'.repeat(2000)]) expect(leerSesionFirmada(secreto, malo, ahora)).toBeNull();
+    // Lo que no es un nombre (una ruta, mayúsculas, espacios) no se firma.
+    expect(() => firmarSesion(secreto, { persona: '../otro' }, ahora)).toThrow();
+    expect(() => firmarSesion(secreto, { persona: 'lucia-m', espacio: 'Con Mayúsculas' }, ahora)).toThrow();
+  });
+
+  it('el secreto: fijo y largo en producción; en local, uno por proceso', () => {
+    const azar = () => Buffer.from('al-azar');
+    expect(secretoDeSesion({ FARO_SESION_SECRETO: 'x'.repeat(32) }, azar).toString()).toBe('x'.repeat(32));
+    expect(() => secretoDeSesion({ FARO_SESION_SECRETO: 'corto' }, azar)).toThrow(/32/);
+    expect(() => secretoDeSesion({ NODE_ENV: 'production' }, azar)).toThrow(/FARO_SESION_SECRETO/);
+    expect(secretoDeSesion({ NODE_ENV: 'development' }, azar).toString()).toBe('al-azar');
   });
 });

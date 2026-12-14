@@ -1,5 +1,6 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { DIAS_SESION, ESPACIO_DEMO, firmarSesion, leerSesionFirmada, secretoDeSesion } from 'faro/plataforma';
 
 /**
  * Usuarios de la demo. El cliente de cada conversación sale de aquí (cookie firmada), nunca del cuerpo de la petición:
@@ -46,6 +47,9 @@ export type Alias = string;
 export const inicioDe = (rol: Rol) => (rol === 'gestor' ? '/gestor' : rol === 'cumplimiento' ? '/cumplimiento' : '/cliente');
 
 export interface Sesion {
+  /** En qué espacio está (docs/plataforma.md §4). Hoy solo existe el de la demo. */
+  espacio: string;
+  /** Quién es dentro de ese espacio: el alias del cliente, de la gestora o de cumplimiento. */
   usuario: Alias;
   rol: Rol;
   /** Identifica la conversación del chat. */
@@ -53,31 +57,20 @@ export interface Sesion {
 }
 
 const COOKIE = 'faro_sesion';
-// Sin FARO_SESION_SECRETO (desarrollo), cada arranque del servidor invalida las sesiones anteriores.
+// Sin FARO_SESION_SECRETO (solo en local), cada arranque del servidor invalida las sesiones anteriores. En producción es
+// obligatorio: con varias instancias, todas tienen que firmar con el mismo.
 const g = globalThis as typeof globalThis & { __faroSecreto?: Buffer };
-const secreto = () => (process.env.FARO_SESION_SECRETO ? Buffer.from(process.env.FARO_SESION_SECRETO) : (g.__faroSecreto ??= randomBytes(32)));
-const firmar = (s: string) => createHmac('sha256', secreto()).update(s).digest('base64url');
+const secreto = () => secretoDeSesion(process.env, () => (g.__faroSecreto ??= randomBytes(32)));
 
-export function codificar(usuario: Alias): string {
-  const cuerpo = Buffer.from(JSON.stringify({ u: usuario, id: randomBytes(12).toString('base64url') })).toString('base64url');
-  return `${cuerpo}.${firmar(cuerpo)}`;
-}
+export const codificar = (usuario: Alias, espacio: string = ESPACIO_DEMO): string => firmarSesion(secreto(), { persona: usuario, espacio });
 
 export function decodificar(valor: string | undefined): Sesion | null {
-  if (!valor) return null;
-  const [cuerpo, firma] = valor.split('.');
-  if (!cuerpo || !firma) return null;
-  const esperada = Buffer.from(firmar(cuerpo));
-  const recibida = Buffer.from(firma);
-  if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null;
-  try {
-    const { u, id } = JSON.parse(Buffer.from(cuerpo, 'base64url').toString()) as { u: string; id: string };
-    const us = usuario(u);
-    if (!us) return null;
-    return { usuario: u, rol: us.rol, id };
-  } catch {
-    return null;
-  }
+  const s = leerSesionFirmada(secreto(), valor);
+  // El único espacio que existe es el de la demo: una sesión de otro no entra en ninguna parte.
+  if (!s || s.espacio !== ESPACIO_DEMO) return null;
+  // El papel lo dice el espacio (quién es esa persona en él), no la cookie.
+  const us = usuario(s.persona);
+  return us ? { espacio: s.espacio, usuario: s.persona, rol: us.rol, id: s.id } : null;
 }
 
 export async function leerSesion(): Promise<Sesion | null> {
@@ -85,7 +78,7 @@ export async function leerSesion(): Promise<Sesion | null> {
 }
 
 export async function abrirSesion(usuario: Alias) {
-  (await cookies()).set(COOKIE, codificar(usuario), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' });
+  (await cookies()).set(COOKIE, codificar(usuario), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: DIAS_SESION * 86_400 });
 }
 
 export async function cerrarSesion() {
