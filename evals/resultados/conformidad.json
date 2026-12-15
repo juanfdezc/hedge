@@ -1,6 +1,6 @@
 {
-  "cuando": "2026-12-15T14:25:11.036Z",
-  "segundos": 35,
+  "cuando": "2026-12-15T20:09:19.433Z",
+  "segundos": 53,
   "vias": [
     {
       "via": "memoria",
@@ -49,7 +49,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
           "estado": "pasa",
-          "detalle": "faro 2026.12.13.3, con instrucciones (1680 caracteres)"
+          "detalle": "faro 2026.12.13.3, con instrucciones (1897 caracteres)"
         },
         {
           "id": "version.2025-11-25",
@@ -424,7 +424,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
           "estado": "pasa",
-          "detalle": "faro 2026.12.13.3, con instrucciones (1680 caracteres)"
+          "detalle": "faro 2026.12.13.3, con instrucciones (1897 caracteres)"
         },
         {
           "id": "version.2025-11-25",
@@ -772,7 +772,7 @@
     },
     {
       "via": "http",
-      "donde": "http://127.0.0.1:60546/mcp (local)",
+      "donde": "http://127.0.0.1:49986/mcp (local)",
       "clientes": [
         {
           "cliente": "lucia-m",
@@ -817,7 +817,7 @@
           "nivel": "debe",
           "fuente": "MCP 2025-11-25, lifecycle (…/basic/lifecycle)",
           "estado": "pasa",
-          "detalle": "faro 2026.12.13.3, con instrucciones (1680 caracteres)"
+          "detalle": "faro 2026.12.13.3, con instrucciones (1897 caracteres)"
         },
         {
           "id": "version.2025-11-25",

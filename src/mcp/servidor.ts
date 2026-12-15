@@ -308,7 +308,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   // Una pantalla solo la ve quien tiene su herramienta: la del cliente, el cliente; la de la gestora, la gestora.
   const pantallasMias = async () => {
     const mias = new Set(puerta.lista(await leer()).map((h) => h.nombre));
-    return PANTALLAS.filter((p) => mias.has(p.herramienta));
+    return PANTALLAS.filter((p) => p.herramientas.some((h) => mias.has(h)));
   };
   servidor.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: conPantallas() ? (await pantallasMias()).map((p) => ({ uri: p.uri, name: p.nombre, description: p.descripcion, mimeType: MIME_PANTALLA })) : [],

@@ -1,11 +1,12 @@
 # Lo que falta, por fases
 
-Estado a 15/12/2026. Producción va con la imagen `70ab2eb`; la entrega es el 17/12 a las 23:59.
+Estado a 15/12/2026 por la noche. Producción va con la imagen `37a7326` y la base con sus 12 migraciones; la entrega es el 17/12 a las 23:59.
 Cada fase dice qué hace falta para empezarla y cuándo está terminada.
 
-## Fase A · Cerrar lo de hoy
+## Fase A · Cerrar lo de hoy · **hecha**
 
-Sin gastar y sin tocar nada fuera de este ordenador hasta el último paso.
+Desplegada (decisiones 97 a 100). Solo queda una comprobación, que va con la fase B: que la pantalla de Lucía en claude.ai
+no enseñe ninguna fuente.
 
 - Las pantallas del MCP sin la fuente para el cliente (la gestora la sigue viendo).
 - Las láminas de la arquitectura cuadradas y la lámina nueva de la base.
@@ -20,7 +21,7 @@ Sin gastar y sin tocar nada fuera de este ordenador hasta el último paso.
 Lo haces tú, con tu suscripción de Claude: no gasta API.
 
 - claude.ai y Claude Desktop: conectar Hedge por OAuth (pegar la dirección del MCP), preguntar como Lucía y como Marta R.
-  y mirar las cuatro pantallas (cartera, evolución, costes y «Tu semana»).
+  y mirar las seis pantallas (cartera, evolución, costes y el acta; de la gestora, «Tu semana» y la reunión).
 - ChatGPT: la conexión por OAuth (solo admite OAuth).
 - La web publicada, en ordenador y en el móvil: «Ver un ejemplo» y «Pruébalo con tus datos» con un extracto inventado.
 - Opcional: `pnpm conformidad --acta` con el acta de una sesión de verdad, para calificar al asistente.
@@ -42,10 +43,12 @@ Gasta. Lo lanzas tú.
 **Terminada cuando:** las preguntas libres de la web contestan con el modelo, sin bloqueos, y los informes de
 `evals/resultados/` están al día con modelos de verdad.
 
-## Fase D · Pulir lo que se nota
+## Fase D · Pulir lo que se nota · **hecha**
 
-Código, sin gastar. Se puede hacer a la vez que la B y la C. **Hecho en `feat/pulir` (decisión 99), salvo las pantallas
-de la reunión y la cesión.**
+Código, sin gastar. Las capturas, el recordatorio de las cifras del MCP y los ataques, en producción (decisión 99). Las
+pantallas de la reunión y el acta y la cesión que se renueva, en `feat/pantallas-reunion` (decisión 101): falta tu sí
+para fusionar y desplegar. Si Haiku ya pone todas las referencias solo se sabe con `pnpm evals:claude-code --real` (tu
+suscripción).
 
 - Con Haiku, la gestora por MCP a veces deja una referencia sin poner: reforzar las instrucciones o rechazarlo en
   `comprobar_cifras`.

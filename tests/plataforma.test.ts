@@ -4,7 +4,7 @@ import { type Conversacion, type Llamar, MODELO, nuevaConversacion, type Recibo,
 import { cajonEnMemoria } from '../src/almacen';
 import { DatosLocales } from '../src/herramientas';
 import {
-  type ConversacionGuardada, Conversaciones, sinNumeros, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas, costeParaTope, LIMITES, limitesDeEntorno, mensajeTope, RECURSOS, SIN_LIMITES, Topes, contarGasto,
+  type ConversacionGuardada, Conversaciones, mantenerTurno, sinNumeros, ControlesGestora, ESPACIO_DEMO, estadoEnMemoria, firmarSesion, inicialesDe, leerSesionFirmada, type Persona, secretoDeSesion, Turnos, Visitas, costeParaTope, LIMITES, limitesDeEntorno, mensajeTope, RECURSOS, SIN_LIMITES, Topes, contarGasto,
 } from '../src/plataforma';
 
 /** Claude de mentira: devuelve las respuestas del guion en orden. */
@@ -78,6 +78,57 @@ describe('conversaciones: una pregunta a la vez, y nada a medias', () => {
     expect(t2.abierta).toBe(true);
     await t2.guardar();
     expect((await cs.tomar('lucia-m'))!.abierta).toBe(true);
+  });
+
+  it('mientras responde, la cesión se renueva: una respuesta larga no la pierde, y al caer, otro la toma en un minuto', async () => {
+    const largo = (await cs.tomar('lucia-m'))!;
+    // Cinco minutos respondiendo, renovando cada 20 s: nadie se la quita.
+    for (let i = 0; i < 15; i++) {
+      mas(20_000);
+      expect(await largo.renovar()).toBe(true);
+      expect(await cs.tomar('lucia-m')).toBeNull();
+    }
+    largo.conv.mensajes.push({ role: 'user', content: 'Larga' });
+    expect(await largo.guardar(visto('Larga'))).toBe(true);
+    expect(await largo.renovar()).toBe(false); // cerrado: ya no renueva
+    // Uno que cae: deja de renovar y, pasado un minuto, la conversación es de otro.
+    const caido = (await cs.tomar('lucia-m'))!;
+    mas(20_000);
+    expect(await caido.renovar()).toBe(true);
+    mas(59_000);
+    expect(await cs.tomar('lucia-m')).toBeNull();
+    mas(2_000);
+    const otro = (await cs.tomar('lucia-m'))!;
+    expect(otro).not.toBeNull();
+    // El caído vuelve en sí: no la recupera renovando, ni guarda encima.
+    expect(await caido.renovar()).toBe(false);
+    expect(await caido.guardar()).toBe(false);
+    await otro.soltar();
+  });
+
+  it('mantenerTurno renueva solo y avisa si la pierde', async () => {
+    let veces = 0;
+    let sigue = true;
+    let perdida = 0;
+    const parar = mantenerTurno({ renovar: async () => { veces++; return sigue; } }, { cada: 5, alPerder: () => perdida++ });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(veces).toBeGreaterThan(1);
+    sigue = false;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(perdida).toBe(1);
+    const tras = veces;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(veces).toBe(tras); // tras perderla, deja de renovar
+    parar();
+    // Parado a mano, no vuelve a llamar; y una renovación que falla no rompe nada.
+    let llamadas = 0;
+    const parar2 = mantenerTurno({ renovar: async () => { llamadas++; throw new Error('la base no contesta'); } }, { cada: 5 });
+    await new Promise((r) => setTimeout(r, 25));
+    parar2();
+    const n = llamadas;
+    expect(n).toBeGreaterThan(1);
+    await new Promise((r) => setTimeout(r, 25));
+    expect(llamadas).toBe(n);
   });
 
   it('si el proceso muere a mitad, la cesión caduca; y el que llega tarde no pisa al que la tomó después', async () => {

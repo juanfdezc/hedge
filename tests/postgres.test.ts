@@ -449,6 +449,21 @@ describe.skipIf(!hay)('la puerta de Postgres: los demás almacenes, entrando com
       expect(await de('marta-r').controles().alternarPausaGeneral()).toBe(false);
     });
 
+    it('la cesión se renueva también en la base: renovada, otra instancia no la toma aunque haya pasado su minuto', async () => {
+      let desfase = 0;
+      const convs = almacenesEn(entradaA(b.app, { espacio, persona: 'lucia-m' }), { ahora: () => new Date(Date.now() + desfase) }).conversaciones();
+      const t = (await convs.tomar('lucia-m'))!;
+      desfase = 50_000;
+      expect(await t.renovar()).toBe(true);
+      desfase = 90_000; // sin renovar, ya sería libre
+      expect(await convs.tomar('lucia-m')).toBeNull();
+      desfase = 115_000;
+      const otra = (await convs.tomar('lucia-m'))!; // renovada a los 50 s, caduca a los 110 s
+      expect(otra.id).toBe(t.id);
+      expect(await t.renovar()).toBe(false);
+      await otra.soltar();
+    });
+
     it('una conversación: una pregunta a la vez, el turno entero o nada, y solo la ve quien la tiene', async () => {
       const convs = de('lucia-m').conversaciones();
       const turno = (await convs.tomar('lucia-m'))!;

@@ -4,7 +4,7 @@ import {
   type Recibo,
 } from 'faro/agente';
 import { CIFRA_DEL_CLIENTE, FuentesCliente, glosarioDe, terminosEn, textoEvidencia } from 'faro/herramientas';
-import type { CierreTurno } from 'faro/plataforma';
+import { type CierreTurno, mantenerTurno } from 'faro/plataforma';
 import { alDia, gasto, hedgeDe, novedadesPara, topeDe } from '@/lib/servidor';
 import { directorio, leerSesion } from '@/lib/sesion';
 import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
@@ -77,6 +77,9 @@ export async function POST(req: Request) {
   const enc = new TextEncoder();
   const cuerpoSse = new ReadableStream<Uint8Array>({
     async start(ctrl) {
+      // Mientras responde, la cesión se renueva: una respuesta larga no la pierde, y si esta instancia cae, la conversación
+      // queda libre en un minuto como mucho.
+      const dejarDeRenovar = mantenerTurno(turno);
       const enviar = (evento: string, d: unknown) => ctrl.enqueue(enc.encode(`event: ${evento}\ndata: ${JSON.stringify(d)}\n\n`));
       enviar('inicio', { simulado: simulado(), conversacion: turno.id });
       try {
@@ -173,6 +176,7 @@ export async function POST(req: Request) {
               : `No he podido responder: ${m}`,
         });
       } finally {
+        dejarDeRenovar();
         // Si no se llegó a guardar (algo falló), la conversación queda como estaba: sin una pregunta a medias en la historia.
         await turno.soltar().catch(() => {});
         ctrl.close();

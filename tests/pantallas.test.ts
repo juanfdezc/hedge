@@ -39,7 +39,7 @@ describe('pantallas (MCP Apps)', () => {
     const c = await conectar({ cliente: 'lucia-m' }, true);
     expect((await meta(c, 'resumen_cartera'))?.ui?.resourceUri).toBe('ui://hedge/cartera');
     expect(await meta(c, 'posiciones')).toBeUndefined();
-    expect((await c.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/evolucion', 'ui://hedge/costes']);
+    expect((await c.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/evolucion', 'ui://hedge/costes', 'ui://hedge/acta']);
     expect((await meta(c, 'evolucion'))?.ui?.resourceUri).toBe('ui://hedge/evolucion');
     expect((await meta(c, 'costes_cartera'))?.ui?.resourceUri).toBe('ui://hedge/costes');
     const r = await c.readResource({ uri: 'ui://hedge/cartera' });
@@ -59,7 +59,11 @@ describe('pantallas (MCP Apps)', () => {
     const marta = await conectar({ gestora: { alias: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'] } }, true);
     expect((await meta(marta, 'mi_semana'))?.ui?.resourceUri).toBe('ui://hedge/semana');
     // La gestora también tiene resumen_cartera (de un cliente suyo): ve las dos.
-    expect((await marta.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/semana', 'ui://hedge/costes']);
+    expect((await marta.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/semana', 'ui://hedge/costes', 'ui://hedge/reunion', 'ui://hedge/acta']);
+    // La reunión es de la gestora: el cliente no la lee.
+    await expect(lucia.readResource({ uri: 'ui://hedge/reunion' })).rejects.toThrow(/No existe el recurso/);
+    expect((await meta(marta, 'preparar_reunion'))?.ui?.resourceUri).toBe('ui://hedge/reunion');
+    expect((await meta(marta, 'cerrar_reunion'))?.ui?.resourceUri).toBe('ui://hedge/acta');
     expect((await meta(marta, 'resumen_cartera'))?.ui?.resourceUri).toBe('ui://hedge/cartera');
   });
 
@@ -133,6 +137,46 @@ describe('pantallas (MCP Apps)', () => {
     expect(vista).toContain('28.910,04 €');
     expect(vista).toMatch(/Datos a 30\/10\/2026 · .*\.xlsx/); // la gestora, con su fichero
     expect(vista).toContain('Valorado al precio');
+  });
+
+  it('la reunión y el acta pintan lo de la herramienta, y el acta le marca al cliente lo que no se ha comprobado', async () => {
+    const marta = await conectar({ gestora: { alias: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'] } }, true);
+    const de = (uri: string) => PANTALLAS.find((x) => x.uri === uri)!;
+    const reunion = await pintar(de('ui://hedge/reunion').html.gestor, await marta.callTool({ name: 'preparar_reunion', arguments: { cliente: 'lucia-m' } }));
+    expect(reunion).toContain('la reunión con lucia-m, perfil moderado');
+    expect(reunion).toContain('De qué hablar');
+    expect(reunion).toContain('28.910,04 €');
+    expect(reunion).toContain('+20,8 %'); // su dinero (TIR) en el periodo
+    expect(reunion).toContain('+252,88 €'); // lo que le dio el momento de aportar
+    expect(reunion).toContain('79,0 % / 25 %');
+    expect(reunion).toContain('Revisar contigo el fondo de deuda');
+    expect(reunion).toContain('neutral → infraponderar · p. 4');
+    expect(reunion).toContain('Solo las ves tú');
+    expect(reunion).toMatch(/Datos a 30\/10\/2026 · .*\.xlsx/); // la gestora, con la fuente
+    // Sin movimientos, la cartera sale con su valor y dice por qué no hay más.
+    const b = await pintar(de('ui://hedge/reunion').html.gestor, await marta.callTool({ name: 'preparar_reunion', arguments: { cliente: 'cliente-b' } }));
+    expect(b).toContain('1.469.797,46 €');
+    expect(b).toContain('Solo hay informe de posiciones');
+
+    const lucia = await conectar({ cliente: 'lucia-m' }, true);
+    const acta = await pintar(de('ui://hedge/acta').html.cliente, await lucia.callTool({ name: 'acta_reunion', arguments: {} }));
+    expect(acta).toContain('el acta de la reunión del 02/12/2026');
+    expect(acta).toContain('Así estaba ese día');
+    expect(acta).toContain('28.910,04 €');
+    expect(acta).toContain('79,0 %');
+    expect(acta).toContain('252,88 €'); // como en la hoja de la web: tal cual
+    expect(acta).toMatch(/\| 500 € \|/); // lo dicho en la reunión, en su propia marca
+    expect(acta).toContain('Hedge no lo ha comprobado');
+    expect(acta).toContain('Tu gestora: Revisar contigo el fondo de deuda antes del comité de enero (antes del 20/01/2027)');
+    expect(acta).toContain('Tú: Decirme si quieres empezar los traspasos en enero');
+    expect(acta).not.toMatch(/extracto|\.xlsx|Huella/); // al cliente, sin fuentes
+    const suya = await pintar(de('ui://hedge/acta').html.gestor, await marta.callTool({ name: 'acta_reunion', arguments: { cliente: 'lucia-m' } }));
+    expect(suya).toContain('Tú: Revisar contigo el fondo de deuda');
+    expect(suya).toContain('El cliente: Decirme si quieres empezar');
+    expect(suya).toMatch(/Datos a 30\/10\/2026 · .*\.xlsx/);
+    // Sin acta, lo dice.
+    const pablo = await conectar({ cliente: 'pablo-r' }, true);
+    expect(await pintar(de('ui://hedge/acta').html.cliente, await pablo.callTool({ name: 'acta_reunion', arguments: {} }))).toContain('Aún no hay ningún acta');
   });
 });
 

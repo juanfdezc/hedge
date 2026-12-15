@@ -85,7 +85,7 @@ En la plantilla y en el espacio de una entidad no existen para nada útil (conte
 
 ### Pantallas dentro de la conversación (MCP Apps)
 
-Un asistente que pinta pantallas (Claude Desktop, claude.ai, ChatGPT) recibe dos: **Tu cartera** con `resumen_cartera` y **Tu semana** (la gestora) con `mi_semana`. Pintan lo que devuelve la herramienta, con la fuente de cada cifra, y solo enseñan: no piden red ni hacen nada. Un asistente que no las pinta (Claude Code, Gemini CLI) recibe el texto de siempre.
+Un asistente que pinta pantallas (Claude Desktop, claude.ai, ChatGPT) recibe seis: **Tu cartera** con `resumen_cartera`, **Cómo ha ido** con `evolucion`, **Lo que te cuestan tus productos** con `costes_cartera`, **El acta de la reunión** con `acta_reunion` y `cerrar_reunion`, y, solo la gestora, **Tu semana** con `mi_semana` y **La reunión** con `preparar_reunion`. Pintan lo que devuelve la herramienta (la fuente de cada cifra, solo para la gestora) y solo enseñan: no piden red ni hacen nada. Un asistente que no las pinta (Claude Code, Gemini CLI) recibe el texto de siempre.
 
 ## Qué preguntar
 

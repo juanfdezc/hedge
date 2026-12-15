@@ -16,14 +16,14 @@
 export const EXTENSION_UI = 'io.modelcontextprotocol/ui';
 export const MIME_PANTALLA = 'text/html;profile=mcp-app';
 const VERSION_PROTOCOLO_UI = '2026-01-26';
-export const VERSION_PANTALLAS = '2026-12-15.p3';
+export const VERSION_PANTALLAS = '2026-12-15.p4';
 
 export interface Pantalla {
   uri: string;
   nombre: string;
   descripcion: string;
-  /** La herramienta cuyo resultado pinta. */
-  herramienta: string;
+  /** Las herramientas cuyo resultado pinta (el acta, la que la abre y la que la cierra: dan lo mismo en `datos.acta`). */
+  herramientas: readonly string[];
   /** El documento, para el cliente (sin fuentes) y para la gestora (con la fuente de cada cifra). */
   html: Record<VozPantalla, string>;
 }
@@ -86,6 +86,14 @@ svg.linea .eje { font-size: 15px; fill: var(--gris); font-family: var(--letra); 
 svg.linea .ultimo { font-size: 16px; font-weight: 650; font-family: var(--letra); }
 .total { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--linea); padding-top: 8px; font-size: 13px; }
 .mono { font-family: var(--mono); font-size: 12px; }
+.lista { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+.filas { display: grid; gap: 6px; font-size: 13px; }
+.fila { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; }
+.fila > span { color: var(--gris); }
+.fila b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.parrafo { margin: 0; font-size: 13.5px; }
+mark.dicho { background: color-mix(in srgb, var(--aviso) 18%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
+.estado { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--c, var(--linea)); color: var(--c, var(--gris)); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -346,6 +354,131 @@ const PINTAR_COSTES = `
   }
 `;
 
+/**
+ * La reunión (solo la gestora: `preparar_reunion` es suya): de qué hablar, lo ordena el código; cada cartera con sus cifras;
+ * lo que le ha prometido, lo que viene, lo que cambia el comité en sus productos, lo que le ha costado entender y sus notas.
+ */
+const PINTAR_REUNION = `
+  var SERVICIO = { asesorada: "Asesorada", no_asesorada: "No asesorada", discrecional: "Discrecional" };
+  var ESTADO = { pendiente: ["PENDIENTE", "#5f6b64"], vence_pronto: ["VENCE PRONTO", "#a8651c"], vencido: ["VENCIDO", "#b3412e"], hecho: ["HECHO", "#2f7d4f"], retirado: ["RETIRADO", "#5f6b64"] };
+  function pct(s, signo) { return decimal(s, signo) + " %"; }
+  function fila(etiqueta, valor, clase) { return el("div", "fila", null, [el("span", null, etiqueta), el("b", clase || null, valor)]); }
+  function tarjeta(titulo, pildora) { var t = el("section", "tarjeta"); t.appendChild(el("div", "titulo", null, [el("b", null, titulo), pildora ? el("span", "pildora", pildora) : null])); return t; }
+  function pintar(s) {
+    var d = s.datos || {};
+    raiz.appendChild(cabeza("la reunión con " + (d.cliente || "tu cliente") + (d.perfil ? ", perfil " + d.perfil : "")));
+    var temas = d.temas || [], t = tarjeta("De qué hablar", "Lo ordena el código");
+    t.appendChild(temas.length ? el("ol", "lista", null, temas.map(function (x) { return el("li", null, x); })) : el("p", "vacio", "Nada especial esta vez."));
+    raiz.appendChild(t);
+    (d.carteras || []).forEach(function (c) {
+      var k = tarjeta(c.nombre || c.id, c.servicio ? (SERVICIO[c.servicio] || c.servicio) + (c.servicioSupuesto ? " (supuesto)" : "") : null);
+      if (c.valor != null) k.appendChild(el("div", "valor", euros(c.valor)));
+      var f = el("div", "filas");
+      if (c.aportadoNeto != null) f.appendChild(fila("Ha puesto", euros(c.aportadoNeto)));
+      if (c.resultado != null) f.appendChild(fila("Resultado", euros(c.resultado, true), sube(c.resultado)));
+      var r = c.rentabilidad;
+      if (r && r.tirPeriodo != null) f.appendChild(fila("Su dinero (TIR) desde el " + fecha(r.desde), pct(r.tirPeriodo, true), sube(r.tirPeriodo)));
+      if (r && r.productosPeriodo != null) f.appendChild(fila("Sus productos (TWR)", pct(r.productosPeriodo, true), sube(r.productosPeriodo)));
+      if (r && r.momento != null) f.appendChild(fila("Lo que le dio el momento de aportar", euros(r.momento, true), sube(r.momento)));
+      var rv = c.rentaVariable;
+      if (rv) f.appendChild(fila("Renta variable, frente a su modelo", pct(rv.cartera) + " / " + pct(rv.modelo)));
+      var fi = c.fiscalidad;
+      if (fi) {
+        f.appendChild(fila("Ganancias de " + fi.anio + " y su cuota", euros(fi.saldo, true) + " · " + euros(fi.cuota)));
+        if (fi.perdidasPendientes != null) f.appendChild(fila("Pérdidas que aún no cuentan", euros(fi.perdidasPendientes)));
+      }
+      k.appendChild(f);
+      if (c.nota) k.appendChild(el("div", "fuente", c.nota));
+      k.appendChild(pie("Datos a " + fecha(c.fechaDatos), fuenteDe(s.cifras, "resumen." + c.id + ".valor")));
+      raiz.appendChild(k);
+    });
+    var prometido = d.compromisos || [];
+    if (prometido.length) {
+      var p = tarjeta("Lo que le has prometido");
+      prometido.forEach(function (c) {
+        var e = ESTADO[c.estado] || [String(c.estado).toUpperCase(), "#5f6b64"], et = el("span", "estado", e[0]); et.style.setProperty("--c", e[1]);
+        p.appendChild(el("div", "motivo", null, [et, el("span", null, c.texto + (c.vence ? " (antes del " + fecha(c.vence) + ")" : ""))]));
+      });
+      raiz.appendChild(p);
+    }
+    var abiertos = d.mensajesAbiertos || [];
+    if (abiertos.length) raiz.appendChild(el("div", "fuente", abiertos.length === 1 ? "Tiene 1 conversación abierta contigo." : "Tiene " + abiertos.length + " conversaciones abiertas contigo."));
+    var cambios = (d.comite && d.comite.cambiosEnSusProductos) || [];
+    if (cambios.length) {
+      var co = tarjeta("El comité del " + fecha(d.comite.fecha) + ", en sus productos");
+      co.appendChild(el("div", "filas", null, cambios.map(function (c) { return fila(c.producto, c.antes + " \\u2192 " + c.vision + " \\u00b7 p. " + c.pagina); })));
+      raiz.appendChild(co);
+    }
+    var viene = d.proximos || [];
+    if (viene.length) {
+      var v = tarjeta("Lo que viene");
+      v.appendChild(el("div", "filas", null, viene.map(function (x) { return fila(x.evento, (x.aproximada ? "hacia el " : "") + fecha(x.fecha)); })));
+      raiz.appendChild(v);
+    }
+    var cuesta = (d.leCuesta && d.leCuesta.palabras) || [];
+    if (cuesta.length) raiz.appendChild(el("div", "fuente", "En el chat le ha costado entender: " + cuesta.map(function (x) { return x.termino; }).join(", ") + "."));
+    var notas = d.notas || [];
+    if (notas.length) {
+      var n = tarjeta("Tus notas", "Solo las ves tú");
+      n.appendChild(el("ul", "lista", null, notas.map(function (x) { return el("li", null, x.texto + " (" + fecha(x.fecha) + ")"); })));
+      raiz.appendChild(n);
+    }
+    var a = avisos(s.avisos); if (a) raiz.appendChild(a);
+  }
+`;
+
+/**
+ * El acta de la reunión: la misma hoja para el cliente y su gestora (decisión 76). Las cifras de aquel día, lo hablado
+ * con lo que se dijo y no sale de sus datos marcado, y lo acordado con su estado de hoy. Al cliente, sin fuentes.
+ */
+const PINTAR_ACTA = `
+  var ESTADO = { pendiente: ["PENDIENTE", "#5f6b64"], vence_pronto: ["VENCE PRONTO", "#a8651c"], vencido: ["VENCIDO", "#b3412e"], hecho: ["HECHO", "#2f7d4f"], retirado: ["RETIRADO", "#5f6b64"], escrito: ["APUNTADO", "#5f6b64"] };
+  function valor(c) { return c.unidad === "EUR" ? euros(c.valor, /^-/.test(String(c.valor))) : c.unidad === "%" || c.unidad === "pp" ? decimal(c.valor) + (c.unidad === "pp" ? " p. p." : " %") : decimal(c.valor); }
+  // Lo hablado, con cada cifra que no sale de los datos marcada: trozos de texto, nunca HTML.
+  function hablado(texto, sueltas) {
+    var p = el("p", "parrafo"), resto = String(texto || "");
+    while (resto) {
+      var mejor = -1, cual = "";
+      (sueltas || []).forEach(function (x) { var i = resto.indexOf(x); if (x && i >= 0 && (mejor < 0 || i < mejor)) { mejor = i; cual = x; } });
+      if (mejor < 0) { p.appendChild(document.createTextNode(resto)); break; }
+      if (mejor) p.appendChild(document.createTextNode(resto.slice(0, mejor)));
+      p.appendChild(el("mark", "dicho", cual));
+      resto = resto.slice(mejor + cual.length);
+    }
+    return p;
+  }
+  function pintar(s) {
+    var d = s.datos || {}, acta = d.acta;
+    if (!acta) { raiz.appendChild(cabeza("el acta de la reunión")); raiz.appendChild(el("p", "vacio", "Aún no hay ningún acta: la deja la gestora al cerrar una reunión.")); return; }
+    var de = typeof d.cliente === "string" ? d.cliente : typeof entrada.cliente === "string" ? entrada.cliente : "";
+    raiz.appendChild(cabeza("el acta de la reunión del " + fecha(acta.fecha) + (de ? " con " + de : "")));
+    (acta.hoja || []).forEach(function (h) {
+      var t = el("section", "tarjeta");
+      t.appendChild(el("div", "titulo", null, [el("b", null, h.nombre || h.cartera), el("span", "pildora", "Así estaba ese día")]));
+      t.appendChild(el("div", "filas", null, (h.cifras || []).map(function (c) { return el("div", "fila", null, [el("span", null, c.etiqueta), el("b", null, valor(c))]); })));
+      t.appendChild(pie("Datos a " + fecha(h.fechaDatos), fuenteDe(s.cifras, "resumen." + h.cartera + ".valor")));
+      raiz.appendChild(t);
+    });
+    var habl = el("section", "tarjeta");
+    habl.appendChild(el("div", "titulo", null, [el("b", null, "Lo que se habló")]));
+    habl.appendChild(hablado(acta.resumen, acta.sinComprobar));
+    if ((acta.sinComprobar || []).length) habl.appendChild(el("div", "fuente", "Lo marcado se dijo en la reunión y no sale de los datos del banco: Hedge no lo ha comprobado."));
+    raiz.appendChild(habl);
+    var acuerdos = acta.acuerdos || [];
+    var ac = el("section", "tarjeta");
+    ac.appendChild(el("div", "titulo", null, [el("b", null, "Lo que se acordó"), acta.pendientes ? el("span", "pildora", acta.pendientes === 1 ? "1 pendiente" : acta.pendientes + " pendientes") : null]));
+    if (!acuerdos.length) ac.appendChild(el("p", "vacio", "Sin acuerdos."));
+    acuerdos.forEach(function (x) {
+      var e = ESTADO[x.estado] || [String(x.estado).toUpperCase(), "#5f6b64"], et = el("span", "estado", e[0]); et.style.setProperty("--c", e[1]);
+      var quien = x.quien === "gestora" ? (GESTORA ? "Tú" : "Tu gestora") : (GESTORA ? "El cliente" : "Tú");
+      ac.appendChild(el("div", "motivo", null, [et, el("span", null, quien + ": " + x.texto + (x.para ? " (antes del " + fecha(x.para) + ")" : ""))]));
+    });
+    raiz.appendChild(ac);
+    raiz.appendChild(el("div", "fuente", GESTORA && acta.huella ? "Huella del acta: " + String(acta.huella).slice(0, 12) + "…" : "Tu gestora y tú veis la misma acta."));
+    var a = avisos(s.avisos); if (a) raiz.appendChild(a);
+  }
+`;
+
 const versiones = (titulo: string, pintar: string): Record<VozPantalla, string> => ({
   cliente: documento(titulo, pintar, 'cliente'),
   gestor: documento(titulo, pintar, 'gestor'),
@@ -356,31 +489,45 @@ export const PANTALLAS: readonly Pantalla[] = [
     uri: 'ui://hedge/cartera',
     nombre: 'Tu cartera',
     descripcion: 'Lo que vale tu cartera, lo que has puesto, el resultado y su reparto.',
-    herramienta: 'resumen_cartera',
+    herramientas: ['resumen_cartera'],
     html: versiones('Hedge · Tu cartera', PINTAR_CARTERA),
   },
   {
     uri: 'ui://hedge/semana',
     nombre: 'Tu semana',
     descripcion: 'Los clientes que te esperan esta semana y por qué, lo más urgente primero.',
-    herramienta: 'mi_semana',
+    herramientas: ['mi_semana'],
     html: versiones('Hedge · Tu semana', PINTAR_SEMANA),
   },
   {
     uri: 'ui://hedge/evolucion',
     nombre: 'Cómo ha ido',
     descripcion: 'El valor de tu cartera frente a lo que has puesto, mes a mes, en una línea.',
-    herramienta: 'evolucion',
+    herramientas: ['evolucion'],
     html: versiones('Hedge · Cómo ha ido', PINTAR_EVOLUCION),
   },
   {
     uri: 'ui://hedge/costes',
     nombre: 'Lo que te cuestan tus productos',
     descripcion: 'Cuánto te cuesta al año cada producto, en euros, según su ficha (KID), y el total.',
-    herramienta: 'costes_cartera',
+    herramientas: ['costes_cartera'],
     html: versiones('Hedge · Lo que te cuestan tus productos', PINTAR_COSTES),
+  },
+  {
+    uri: 'ui://hedge/reunion',
+    nombre: 'La reunión',
+    descripcion: 'Para preparar la reunión con un cliente: de qué hablar, sus carteras, lo que le has prometido y lo que viene.',
+    herramientas: ['preparar_reunion'],
+    html: versiones('Hedge · La reunión', PINTAR_REUNION),
+  },
+  {
+    uri: 'ui://hedge/acta',
+    nombre: 'El acta de la reunión',
+    descripcion: 'La misma acta para el cliente y su gestora: las cifras de aquel día, lo que se habló y lo que se acordó.',
+    herramientas: ['acta_reunion', 'cerrar_reunion'],
+    html: versiones('Hedge · El acta de la reunión', PINTAR_ACTA),
   },
 ];
 
-export const pantallaDeHerramienta = (nombre: string) => PANTALLAS.find((p) => p.herramienta === nombre);
+export const pantallaDeHerramienta = (nombre: string) => PANTALLAS.find((p) => p.herramientas.includes(nombre));
 export const pantallaDeUri = (uri: string) => PANTALLAS.find((p) => p.uri === uri);

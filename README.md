@@ -335,9 +335,10 @@ tipo de servicio, interruptores de la gestora y solo los datos de quien se ha co
 | **ChatGPT**, Gemini CLI y otros | OAuth o el token en la cabecera, según lo que admita cada uno |
 | **En local** | `pnpm --silent mcp --cliente lucia-m` (stdio) o `--gestora marta-r` |
 
-- **Pantallas dentro de la conversación (MCP Apps).** A un asistente que las admite, cuatro herramientas le dan una
+- **Pantallas dentro de la conversación (MCP Apps).** A un asistente que las admite, seis herramientas le dan una
   pantalla que pinta su resultado, nunca el texto del modelo: «Tu cartera» (con el reparto en euros), «Cómo ha ido» (la
-  línea mes a mes), «Lo que te cuestan tus productos» y, a la gestora, «Tu semana».
+  línea mes a mes), «Lo que te cuestan tus productos» y «El acta de la reunión» (la misma para el cliente y su gestora);
+  a la gestora, además, «Tu semana» y «La reunión».
 - **Con tus datos.** «Quiero que Hedge lea otro documento mío» da un enlace para subirlo. Lo lee el trabajador, en otro
   proceso, y desde entonces Hedge contesta con esos datos.
 - **Fuentes.** Al cliente, en palabras («Tu extracto del banco: …»), y solo si pregunta. A la gestora, con el fichero, la
@@ -555,7 +556,7 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
 - [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
   con `scripts/diagramas-readme.py`.
-- [`docs/decisiones.md`](docs/decisiones.md): las 100 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 101 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.

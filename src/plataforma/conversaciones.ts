@@ -4,8 +4,14 @@ import { type Cajon, cajonEnMemoria } from '../almacen';
 import { cortar, textoLimpio } from '../almacen/texto';
 import type { Historial, RecuerdoConversacion } from '../herramientas/tipos';
 
-/** Cuánto dura como mucho un turno tomado: si el proceso muere a mitad, pasado ese tiempo otro lo puede tomar. */
-export const CESION_MS = 5 * 60_000;
+/**
+ * Cuánto dura un turno tomado sin renovar: si el proceso muere a mitad, pasado ese tiempo otro lo puede tomar. Mientras
+ * responde, quien lo tiene lo renueva cada `RENOVAR_MS` (`mantenerTurno`): una respuesta larga no lo pierde y una
+ * instancia caída deja la conversación libre en un minuto como mucho, no en cinco.
+ */
+export const CESION_MS = 60_000;
+/** Cada cuánto se renueva la cesión mientras se responde: un tercio de la cesión, para aguantar una renovación que falle. */
+export const RENOVAR_MS = 20_000;
 /**
  * Una conversación sin tocar más de tanto tiempo se archiva sola al preguntar de nuevo: la siguiente pregunta empieza
  * otra (y Hedge puede abrirla con «Mientras no mirabas»). Desde otro dispositivo el mismo día, se sigue donde se dejó.
@@ -79,6 +85,31 @@ export interface Turno {
   guardar(cierre?: Cierre): Promise<boolean>;
   /** El turno no ha llegado a nada (o ha fallado): la conversación queda como estaba, y se suelta. */
   soltar(): Promise<void>;
+  /** Alarga la cesión otro `CESION_MS` desde ahora. False si ya no es de este turno (o el turno ya se cerró). */
+  renovar(): Promise<boolean>;
+}
+
+/**
+ * Renueva la cesión de un turno cada `cada` ms hasta que se llama a lo que devuelve (en el `finally` de quien responde).
+ * Si una renovación dice que ya no es suya, avisa con `alPerder` y deja de renovar: el turno llegará tarde al guardar y no
+ * pisará nada. Un fallo al renovar (la base no contesta) no para nada: se reintenta en la siguiente.
+ */
+export function mantenerTurno(turno: Pick<Turno, 'renovar'>, op: { cada?: number; alPerder?: () => void } = {}): () => void {
+  let parado = false;
+  const reloj = setInterval(() => {
+    turno.renovar().then((sigue) => {
+      if (!sigue && !parado) {
+        parar();
+        op.alPerder?.();
+      }
+    }, () => {});
+  }, op.cada ?? RENOVAR_MS);
+  reloj.unref?.();
+  const parar = () => {
+    parado = true;
+    clearInterval(reloj);
+  };
+  return parar;
 }
 
 /** Lo que el turno deja, además de la conversación: lo que vio la persona y lo que consultó. */
@@ -195,7 +226,8 @@ export class Conversaciones implements Historial {
   private async tomarId(persona: string, id: string): Promise<Turno | null> {
     const por = randomUUID();
     const ahora = this.ahora();
-    const hasta = new Date(ahora.getTime() + (this.op.cesionMs ?? CESION_MS)).toISOString();
+    const cesion = this.op.cesionMs ?? CESION_MS;
+    const hasta = new Date(ahora.getTime() + cesion).toISOString();
     let mia = false;
     const doc = await this.cajon.cambiar(id, (d) => {
       mia = !!d && d.persona === persona && (!d.tomada || d.tomada.hasta <= ahora.toISOString());
@@ -216,6 +248,17 @@ export class Conversaciones implements Historial {
         if (cerrado) return;
         cerrado = true;
         await this.cerrar(turno, null);
+      },
+      renovar: async () => {
+        if (cerrado) return false;
+        const nueva = new Date(this.ahora().getTime() + cesion).toISOString();
+        let sigue = false;
+        await this.cajon.cambiar(id, (d) => {
+          // Solo la alarga quien la tiene: si caducó y otro la tomó, este turno ya no la recupera.
+          sigue = d?.tomada?.por === por;
+          return sigue ? { ...d!, tomada: { por, hasta: nueva } } : d;
+        });
+        return sigue && !cerrado;
       },
     };
     return turno;

@@ -1,4 +1,4 @@
-export { CESION_MS, type Cierre, type ConversacionEnLista, type ConversacionGuardada, Conversaciones, INACTIVA_MS, sinNumeros, type Temas, temasTras, type Turno, type Visto } from './conversaciones';
+export { CESION_MS, mantenerTurno, RENOVAR_MS, type Cierre, type ConversacionEnLista, type ConversacionGuardada, Conversaciones, INACTIVA_MS, sinNumeros, type Temas, temasTras, type Turno, type Visto } from './conversaciones';
 export { ControlesGestora } from './controles';
 export { contarGasto } from './gasto';
 export { type EstadoWeb, estadoEnMemoria, MAX_NOVEDADES, type NovedadApuntada } from './estado';
