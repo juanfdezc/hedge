@@ -146,11 +146,34 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     }
   }
 
+  const conCors = (res: Response, origen: string | null) => {
+    if (!origen || !origenes.has(origen)) return res;
+    const h = new Headers(res.headers);
+    h.set('access-control-allow-origin', origen);
+    h.set('access-control-expose-headers', 'Mcp-Session-Id');
+    h.set('vary', 'Origin');
+    return new Response(res.body, { status: res.status, headers: h });
+  };
+
   return async (req) => {
     const origen = req.headers.get('origin');
     if (origen !== null && !origenes.has(origen)) return json(403, `Origen no permitido: ${origen.slice(0, 100)}.`);
+    if (req.method === 'OPTIONS') {
+      if (origen === null) return new Response(null, { status: 204, headers: { allow: 'POST, DELETE, OPTIONS' } });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': origen,
+          'access-control-allow-methods': 'POST, DELETE, OPTIONS',
+          'access-control-allow-headers': 'Authorization, Content-Type, Mcp-Session-Id, Accept',
+          'access-control-expose-headers': 'Mcp-Session-Id',
+          'access-control-max-age': '600',
+          vary: 'Origin',
+        },
+      });
+    }
     const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
-    if (!token) return sinToken();
+    if (!token) return conCors(sinToken(), origen);
     let h = huellaDeToken(token);
     let acceso = fijos.get(h) ?? null;
     if (!acceso && op.identificar && pareceJwt(token)) {
@@ -158,7 +181,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
       const quien = await op.identificar(token, req);
       if (quien) ({ huella: h, acceso } = quien);
     } else if (!acceso && op.accesos) acceso = await op.accesos(h, req);
-    if (!acceso || !personaDe(acceso)) return sinToken();
+    if (!acceso || !personaDe(acceso)) return conCors(sinToken(), origen);
     const sesiones = acceso.sesiones ?? sesionesPorDefecto;
     const persona = personaDe(acceso);
 
@@ -166,25 +189,26 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     if (id) {
       // Una sesión de otro token responde igual que una que no existe.
       const s = await sesiones.de(id, h);
-      if (!s) return json(404, 'La sesión no existe o ha caducado. Vuelve a conectar.');
+      if (!s) return conCors(json(404, 'La sesión no existe o ha caducado. Vuelve a conectar.'), origen);
       if (req.method === 'DELETE') {
         await sesiones.cerrar(id, h);
-        return new Response(null, { status: 200 });
+        return conCors(new Response(null, { status: 200 }), origen);
       }
       // No hay un canal abierto del servidor al asistente: Hedge no manda nada sin que se lo pidan.
-      if (req.method === 'GET') return json(405, 'Este servidor no abre un canal de avisos.', { allow: 'POST, DELETE' });
-      return atender(req, acceso, id, sesiones, s.pantallas ?? false);
+      if (req.method === 'GET') return conCors(json(405, 'Este servidor no abre un canal de avisos.', { allow: 'POST, DELETE' }), origen);
+      return conCors(await atender(req, acceso, id, sesiones, s.pantallas ?? false), origen);
     }
-    if (req.method !== 'POST') return json(400, 'Falta la cabecera mcp-session-id.');
+    if (req.method !== 'POST') return conCors(json(400, 'Falta la cabecera mcp-session-id.'), origen);
+    if (Number(req.headers.get('content-length') ?? 0) > 64 * 1024) return conCors(json(413, 'El saludo es demasiado grande.'), origen);
     let cuerpo: unknown;
     try {
       cuerpo = await req.clone().json();
     } catch {
-      return json(400, 'El cuerpo no es JSON.');
+      return conCors(json(400, 'El cuerpo no es JSON.'), origen);
     }
     const hola = saludo(cuerpo);
-    if (!hola) return json(400, 'Falta la cabecera mcp-session-id.');
-    if (Array.isArray(cuerpo) && cuerpo.length > 1) return json(400, 'El saludo (initialize) va solo.');
+    if (!hola) return conCors(json(400, 'Falta la cabecera mcp-session-id.'), origen);
+    if (Array.isArray(cuerpo) && cuerpo.length > 1) return conCors(json(400, 'El saludo (initialize) va solo.'), origen);
 
     const nueva = randomUUID();
     // Se abre antes de contestar: el asistente puede mandar lo siguiente en cuanto tenga la respuesta.
@@ -192,13 +216,13 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     const r = await atender(req, acceso, nueva, sesiones, hola.pantallas);
     if (!r.ok) {
       await sesiones.cerrar(nueva, h);
-      return r;
+      return conCors(r, origen);
     }
     try {
       await op.acta?.({ tipo: 'inicio', t: new Date().toISOString(), sesion: nueva, cliente: persona, harness: hola.harness, version: hola.version });
     } catch { /* el acta nunca para una respuesta */ }
     const cabeceras = new Headers(r.headers);
     cabeceras.set('mcp-session-id', nueva);
-    return new Response(r.body, { status: r.status, headers: cabeceras });
+    return conCors(new Response(r.body, { status: r.status, headers: cabeceras }), origen);
   };
 }

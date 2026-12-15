@@ -83,15 +83,17 @@ export class SesionesMcp {
     return (await this.cajon.cambiar(s.id, () => nueva))!;
   }
 
-  /** La sesión, si existe, es de ese token y no ha caducado. Si no, null (para el que pregunta, es lo mismo: 404). */
+  /** La sesión, si existe, es de ese token y no ha caducado. Refresca `usada` bajo cerrojo para no caducar sesiones vivas. */
   async de(id: string, token: string): Promise<SesionMcp | null> {
-    const s = await this.cajon.leer(id);
-    if (!s || s.token !== token) return null;
-    if (this.reloj() - Date.parse(s.usada) > INACTIVA_MCP_MS) {
-      await this.cajon.cambiar(id, () => null);
-      return null;
-    }
-    return s;
+    let viva: SesionMcp | null = null;
+    await this.cajon.cambiar(id, (s) => {
+      if (!s || s.token !== token) return s;
+      if (this.reloj() - Date.parse(s.usada) > INACTIVA_MCP_MS) return null;
+      const ahora = new Date(this.reloj()).toISOString();
+      viva = { ...s, usada: ahora };
+      return viva;
+    });
+    return viva;
   }
 
   async cerrar(id: string, token: string): Promise<boolean> {

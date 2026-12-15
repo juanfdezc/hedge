@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { usuarioAnonimo } from 'faro/mcp/supabase-oauth';
-import { configOauth, guardarPermiso, guardarVolver, idAutorizacion } from '@/lib/oauth';
+import { mensajeTope } from 'faro/plataforma';
+import { configOauth, guardarPermiso, guardarVolver, idAutorizacion, leerPermiso } from '@/lib/oauth';
+import { topes } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,12 @@ export async function GET(req: Request) {
     return aqui('/empezar');
   }
   if (s.rol !== 'cliente' && s.rol !== 'gestor') return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
+  // Si ya hay un permiso en curso para esta misma autorización, se reutiliza sin crear otro usuario anónimo.
+  if (await leerPermiso(id, { espacio: s.espacio, persona: s.usuario })) {
+    return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
+  }
+  const sitio = await (await topes()).pedir('espacio', `oauth:${s.id}`);
+  if (!sitio.ok) return aqui('/empezar?aviso=' + encodeURIComponent(mensajeTope(sitio)));
   try {
     const anonimo = await usuarioAnonimo(c);
     await guardarPermiso({ id, usuario: anonimo.usuario, jwt: anonimo.jwt, espacio: s.espacio, persona: s.usuario });
