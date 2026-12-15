@@ -215,3 +215,27 @@ export function leerInformeCartera(doc: DocumentoPdf): InformeCartera {
     cuadra: !errores.length && subcarteras.every((s) => s.cuadra),
   };
 }
+
+/**
+ * ¿Es el informe de la cartera de un cliente o un informe de estrategia del banco? Por lo que dice, no por el nombre del
+ * fichero: un informe de otro banco puede llamarse de cualquier forma. Si el lector encuentra posiciones, es de cartera;
+ * si no, se cuentan las señales de cada tipo en el texto. Ante la duda, de cartera: así, si no se puede leer, se dice qué
+ * tabla no se ha entendido, en lugar de guardarlo callado como un informe más del banco.
+ */
+export function clasePdf(doc: DocumentoPdf): { clase: 'informe_cliente' | 'estrategia'; motivo: string } {
+  const inf = leerInformeCartera(doc);
+  if (inf.subcarteras.length || inf.total) return { clase: 'informe_cliente', motivo: 'tiene tablas de posición' };
+  const texto = doc.paginas.map((p) => p.texto).join('\n');
+  const cuenta = (res: RegExp[]) => res.filter((re) => re.test(texto)).length;
+  const deCartera = cuenta([
+    /\b[A-Z]{2}[A-Z0-9]{9}\d\b/, /posici[oó]n(?:es)?\b/i, /\btitular\b/i, /\bcontrato\b|cuenta de valores|n\.?[ºo] de cuenta/i,
+    /\bpatrimonio\b|valoraci[oó]n|valor de mercado/i, /\bt[ií]tulos\b|participaciones|\bunidades\b/i, /plusval[ií]a|minusval[ií]a|rentabilidad de (?:tu|su) cartera/i,
+  ]);
+  const deEstrategia = cuenta([
+    /\bcomit[eé]\b/i, /\bestrategia\b/i, /perspectivas?|outlook/i, /sobreponder|infraponder|recomendamos/i, /bancos? centrales?|\bBCE\b|\bFed\b/,
+    /escenario (?:central|adverso)|previsi[oó]n(?:es)?/i,
+  ]);
+  return deCartera >= 2 && deCartera >= deEstrategia
+    ? { clase: 'informe_cliente', motivo: `habla de una cartera (${deCartera} señales), pero el lector no ha encontrado sus tablas` }
+    : { clase: 'estrategia', motivo: `parece un informe del banco (${deEstrategia} señales de estrategia, ${deCartera} de cartera)` };
+}

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type DocumentoPdf, leerInformeCartera, leerPdf } from '../src/ingesta';
+import { clasePdf, type DocumentoPdf, leerInformeCartera, leerPdf } from '../src/ingesta';
+import { readdirSync } from 'node:fs';
 
 const pagina = (n: number, texto: string) => ({ pagina: n, texto });
 const pie = 'Cliente\nBanco Ejemplo\nAsesoramiento';
@@ -53,5 +54,25 @@ describe('Informe de cartera en PDF', () => {
   it('un PDF sin tablas de posición lo dice', () => {
     const inf = leerInformeCartera({ errores: [], avisos: [], paginas: [pagina(1, 'Visión del comité de inversiones')] });
     expect(inf.errores[0]!.mensaje).toMatch(/No encuentro tablas de posición/);
+  });
+});
+
+describe('Qué es un PDF, por lo que dice (no por su nombre)', () => {
+  it('el informe del Cliente B y uno pequeño de otro banco son de cartera; los seis del banco, de estrategia', async () => {
+    expect(clasePdf(await leerPdf(readFileSync('datos/reto/Informe de la cartera.pdf'))).clase).toBe('informe_cliente');
+    expect(clasePdf(informe())).toEqual({ clase: 'informe_cliente', motivo: 'tiene tablas de posición' });
+    for (const f of readdirSync('datos/estrategia').filter((x) => x.endsWith('.pdf'))) {
+      expect(clasePdf(await leerPdf(readFileSync(`datos/estrategia/${f}`))).clase, f).toBe('estrategia');
+    }
+  }, 60_000);
+
+  it('una cartera con un formato que el lector no entiende se trata como cartera, para decir qué no se ha podido leer', () => {
+    const otro: DocumentoPdf = {
+      errores: [], avisos: [],
+      paginas: [pagina(1, 'Banco Mirlo · Resumen de posiciones\nTitular: Cliente de prueba · Contrato 0042-7781\nValor ISIN Títulos Precio Valoración (EUR)\nIberdrola SA ES0144580Y14 300 12,915 3.874,50\nPatrimonio total 3.874,50')],
+    };
+    const r = clasePdf(otro);
+    expect(r.clase).toBe('informe_cliente');
+    expect(r.motivo).toMatch(/no ha encontrado sus tablas/);
   });
 });

@@ -9,7 +9,7 @@ import { basename, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import catalogoLocal from '../datos/productos.json' with { type: 'json' };
 import {
-  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, leerConAyuda, leerInformeCartera, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
+  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, clasePdf, leerConAyuda, leerInformeCartera, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
 } from '../src/ingesta';
 import { clienteSupabase, importarExtracto, importarPdf, leerCatalogo, subirOriginal } from '../src/ingesta/supabase';
 
@@ -121,7 +121,10 @@ for (const ruta of ficheros) {
         conErrores++;
         continue;
       }
-      const categoria = (o.categoria ?? (/informe de la cartera|informe.*cliente|extracto/i.test(nombre) ? 'informe_cliente' : 'estrategia')) as CategoriaPdf;
+      // Si no se dice, por lo que pone dentro (no por el nombre): un informe de otro banco se llama de cualquier forma.
+      const clase = o.categoria ? null : clasePdf(doc);
+      const categoria = (o.categoria ?? clase!.clase) as CategoriaPdf;
+      if (clase) console.log(`  · Lo trato como ${categoria === 'estrategia' ? 'informe del banco' : 'informe de una cartera'}: ${clase.motivo}. Si no lo es, usa --categoria.`);
       const payload = prepararPdf(contenido, doc.paginas, { nombreFichero: nombre, categoria, origen: o.origen });
       const caracteres = doc.paginas.reduce((s, p) => s + p.texto.length, 0);
       console.log(`  ✓ ${doc.paginas.length} páginas, ${miles(caracteres)} caracteres · ${categoria.replace('_', ' ')}`);
