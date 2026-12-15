@@ -334,8 +334,11 @@ export class DatosLocales implements PuertaIngesta {
       ...(previo?.perfilEscala ? { perfilEscala: previo.perfilEscala } : {}), ...(previo?.canal ? { canal: previo.canal } : c.canal ? { canal: c.canal } : {}),
       ...(previo?.perdidasAnteriores ? { perdidasAnteriores: previo.perdidasAnteriores } : {}),
       carteras: c.carteras.map((k) => {
-        if (k.movimientos) this.movs.set(k.id, k.movimientos);
         const a = antes.get(k.id);
+        if (k.movimientos) {
+          this.movs.set(k.id, k.movimientos);
+          if (a?.externa) this.externos.add(k.movimientos.fichero);
+        }
         return {
           id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, ...(a?.entidad ? { entidad: a.entidad } : {}), ...(a?.externa ? { externa: true } : {}),
           ...(k.valoraciones ? { valoraciones: k.valoraciones } : {}),

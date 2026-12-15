@@ -196,8 +196,10 @@ export const exposicionDivisas = definir({
         const lista = subido?.doc.detalle.listas.find((l) => l.id === 'divisas');
         if (subido && lista) {
           const suma = lista.filas.reduce((s, x) => s.add(D(x.peso)), CERO);
-          for (const x of lista.filas) sumar(codigoDivisa(x.nombre), p.valor.mul(D(x.peso)).div(suma), [...evPos, pdf(subido.fichero, lista.pagina)], `la ficha de ${p.nombre} que subiste`);
-          continue;
+          if (suma.gt(0)) {
+            for (const x of lista.filas) sumar(codigoDivisa(x.nombre), p.valor.mul(D(x.peso)).div(suma), [...evPos, pdf(subido.fichero, lista.pagina)], `la ficha de ${p.nombre} que subiste`);
+            continue;
+          }
         }
         // «EUR Hedged»: la gestora cubre la divisa, así que se mueve como el euro.
         if (/hedged|cubiert/i.test(p.nombre) && /\beur\b/i.test(p.nombre)) {
