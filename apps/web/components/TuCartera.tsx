@@ -5,7 +5,9 @@ import { useState } from 'react';
 
 export interface Capsula { clase: string; importe: string; peso: string }
 export interface Producto {
-  isin: string; nombre: string; tipo: string; clase: string; valor: string; peso: string; latente: string; rentabilidad: string | null;
+  isin: string; nombre: string; tipo: string; clase: string; valor: string; peso: string; latente: string | null; rentabilidad: string | null;
+  /** De un informe del banco: el grupo en que lo pone (no trae tipo de producto). */
+  grupo?: string | null;
   /** Indicador de riesgo de su ficha (KID), de 1 a 7, si la entidad la ha pasado. */
   riesgo?: number;
 }
@@ -80,14 +82,16 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
               <button className="fila-producto" onClick={() => escribir(`¿Cómo va ${p.nombre}?`)} title="Preguntar a Hedge por este producto">
                 <span className="nombre">
                   <b>{p.nombre}</b>
-                  <small>{p.tipo === 'etf' ? 'ETF' : p.tipo === 'fondo' ? 'Fondo' : p.tipo.toUpperCase()} · {pct(p.peso)} de tu cartera</small>
+                  <small>{p.tipo === 'etf' ? 'ETF' : p.tipo === 'fondo' ? 'Fondo' : p.tipo ? p.tipo.toUpperCase() : p.grupo ?? 'Producto'} · {pct(p.peso)} de tu cartera</small>
                   <span className="peso"><i style={{ width: `${(Number(p.peso) / max) * 100}%`, background: COLOR[p.clase] ?? 'var(--acento)' }} /></span>
                 </span>
                 <span className="cifras">
                   <b>{eur(p.valor)}</b>
-                  <small style={{ color: p.latente.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
-                    {eur(p.latente, true)}{p.rentabilidad != null && ` · ${p.rentabilidad.startsWith('-') ? '' : '+'}${pct(p.rentabilidad)}`}
-                  </small>
+                  {p.latente != null && (
+                    <small style={{ color: p.latente.startsWith('-') ? 'var(--naranja)' : 'var(--cian-osc)' }}>
+                      {eur(p.latente, true)}{p.rentabilidad != null && ` · ${p.rentabilidad.startsWith('-') ? '' : '+'}${pct(p.rentabilidad)}`}
+                    </small>
+                  )}
                 </span>
               </button>
               {p.riesgo !== undefined && (

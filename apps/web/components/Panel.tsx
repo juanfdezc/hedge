@@ -141,7 +141,8 @@ export async function Panel({ cliente, gestora, porSuCuenta }: { cliente: string
   const productos: Producto[] = [...(posiciones?.posiciones ?? [])]
     .sort((a, b) => Number(b.valor) - Number(a.valor))
     .map((p) => ({
-      isin: p.isin, nombre: p.nombre, tipo: p.tipo, clase: p.clase, valor: p.valor, peso: p.peso, latente: p.latente, rentabilidad: p.rentabilidad ?? null,
+      isin: p.isin, nombre: p.nombre ?? p.producto, tipo: p.tipo, clase: p.clase, valor: p.valor, peso: p.peso, latente: p.latente ?? null, rentabilidad: p.rentabilidad ?? null,
+      ...(p.grupo !== undefined ? { grupo: p.grupo } : {}),
       ...(riesgo.has(p.isin) ? { riesgo: riesgo.get(p.isin)! } : {}),
     }));
   const movimientos: Mov[] = (movs?.movimientos ?? []).slice(-8).reverse()

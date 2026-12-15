@@ -28,6 +28,9 @@ export interface Comparacion {
 export interface Posicion {
   isin: string;
   nombre: string;
+  /** De un informe del banco: su nombre en el informe y el grupo en que lo pone. */
+  producto?: string;
+  grupo?: string | null;
   clase: string;
   tipo: string;
   valor: string;
