@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero, cortar } from '../almacen';
 import type { Cifra, Datos } from '../herramientas';
 import { ejecutarHerramienta, FuentesCliente } from '../herramientas';
-import { ejecutarGrafico, NOMBRE_HERRAMIENTA_GRAFICO } from './grafico';
+import { ejecutarGrafico, NOMBRE_HERRAMIENTA_GRAFICO } from './graficos';
 import { CON_EFECTOS, type Recibo } from './recibo';
 
 /**
