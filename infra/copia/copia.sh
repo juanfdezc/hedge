@@ -18,8 +18,7 @@ trap 'su postgres -c "pg_ctl -D $TMP/datos -m fast stop" >/dev/null 2>&1 || true
 echo "1/3 · Copia de la base → $COPIA"
 args=(); for e in "${ESQUEMAS[@]}"; do args+=(--schema="$e"); done
 pg_dump "$FARO_BASE_URL" --format=custom --no-owner "${args[@]}" --file="$TMP/copia.dump"
-cp "$TMP/copia.dump" "$COPIA.parcial" && mv "$COPIA.parcial" "$COPIA"
-echo "    $(du -h "$COPIA" | cut -f1)"
+echo "    $(du -h "$TMP/copia.dump" | cut -f1)"
 
 echo "2/3 · Restaurarla en un Postgres vacío"
 chown postgres "$TMP"
@@ -46,8 +45,10 @@ clientes=$("${P[@]}" -c "select count(*) from sec.clientes")
 {
   echo "{\"copia\": \"$(basename "$COPIA")\", \"tablas\": $tablas, \"filas\": $filas, \"clientes\": $clientes, \"plantilla\": $plantilla,"
   echo " \"no_cuadran\": $(printf '%s' "$mal" | awk 'BEGIN{printf "["} NF{printf "%s\"%s: %s en la copia, %s restauradas\"", (n++?", ":""), $1, $2, $3} END{printf "]"}')}"
-} > "$COPIA.json"
-cat "$COPIA.json"
+} > "$TMP/copia.json"
+cat "$TMP/copia.json"
 if [ -n "$mal" ]; then echo "La copia no se restaura igual:"; echo "$mal"; exit 1; fi
 if [ "$plantilla" != "1" ] || [ "$clientes" = "0" ]; then echo "La copia restaurada no tiene la plantilla de la demo o no tiene clientes."; exit 1; fi
+cp "$TMP/copia.dump" "$COPIA.parcial" && mv "$COPIA.parcial" "$COPIA"
+cp "$TMP/copia.json" "$COPIA.json.parcial" && mv "$COPIA.json.parcial" "$COPIA.json"
 echo "Bien: $tablas tablas y $filas filas, restauradas igual."

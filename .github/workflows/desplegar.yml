@@ -79,9 +79,11 @@ jobs:
         # Si falla a mitad de actualizar o falla la prueba de humo: todo vuelve a lo que había antes.
         if: failure() && (steps.actualizar.outcome == 'failure' || steps.humo.outcome == 'failure')
         run: |
+          fallos=0
           for s in $SERVICIOS; do
             v="ANTES_${s//-/_}"
-            gcloud run services update $s --project=$PROYECTO --region=$REGION --image="${!v}" --quiet
+            gcloud run services update $s --project=$PROYECTO --region=$REGION --image="${!v}" --quiet || fallos=1
           done
-          gcloud run jobs update hedge-humo --project=$PROYECTO --region=$REGION --image="$ANTES_humo" --quiet
+          gcloud run jobs update hedge-humo --project=$PROYECTO --region=$REGION --image="$ANTES_humo" --quiet || fallos=1
           echo "El despliegue falló: los servicios han vuelto a la imagen de antes." >> "$GITHUB_STEP_SUMMARY"
+          exit $fallos

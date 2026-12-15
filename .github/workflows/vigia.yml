@@ -18,7 +18,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 env:
   WEB: https://hedge-web-967414239596.europe-west3.run.app
@@ -47,6 +46,9 @@ jobs:
     if: github.event.schedule == '40 5 * * *' || inputs.humo
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: google-github-actions/auth@v2
         with:
@@ -68,3 +70,5 @@ jobs:
           echo "Última copia: $(basename "$ultimo"), hace $horas horas. $informe" >> "$GITHUB_STEP_SUMMARY"
           if [ "$horas" -gt 30 ]; then echo "::error::La última copia de la base es de hace $horas horas."; exit 1; fi
           if ! echo "$informe" | grep -q '"no_cuadran": \[\]'; then echo "::error::La última copia no se restauró igual: $informe"; exit 1; fi
+          if ! echo "$informe" | grep -q '"plantilla": 1'; then echo "::error::La última copia no tiene la plantilla de la demo: $informe"; exit 1; fi
+          if echo "$informe" | grep -q '"clientes": 0'; then echo "::error::La última copia no tiene clientes: $informe"; exit 1; fi

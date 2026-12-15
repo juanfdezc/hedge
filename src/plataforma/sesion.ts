@@ -61,7 +61,8 @@ export function leerSesionFirmada(secreto: Buffer, valor: string | undefined | n
   try {
     const { e, u, id, x } = JSON.parse(Buffer.from(cuerpo, 'base64url').toString()) as Record<string, unknown>;
     if (typeof e !== 'string' || typeof u !== 'string' || typeof id !== 'string' || typeof x !== 'string') return null;
-    if (!NOMBRE.test(e) || !NOMBRE.test(u) || !ID.test(id) || Number.isNaN(Date.parse(x)) || x <= ahora.toISOString()) return null;
+    const caduca = Date.parse(x);
+    if (!NOMBRE.test(e) || !NOMBRE.test(u) || !ID.test(id) || Number.isNaN(caduca) || caduca <= ahora.getTime()) return null;
     return { espacio: e, persona: u, id, hasta: x };
   } catch {
     return null;
@@ -84,8 +85,9 @@ const firmaVisita = (secreto: Buffer, cuerpo: string) => createHmac('sha256', se
 /** La visita firmada, para la cookie. `hasta`: lo que dure su espacio (como mucho, una semana). */
 export function firmarVisita(secreto: Buffer, v: { espacio: string; hasta?: string | null }, ahora: Date = new Date()): string {
   if (!NOMBRE.test(v.espacio)) throw new Error('Visita no válida.');
-  const tope = new Date(ahora.getTime() + DIAS_SESION * 86_400_000).toISOString();
-  const hasta = v.hasta && !Number.isNaN(Date.parse(v.hasta)) && v.hasta < tope ? v.hasta : tope;
+  const topeMs = ahora.getTime() + DIAS_SESION * 86_400_000;
+  const pedidoMs = v.hasta ? Date.parse(v.hasta) : Number.NaN;
+  const hasta = new Date(!Number.isNaN(pedidoMs) && pedidoMs < topeMs ? pedidoMs : topeMs).toISOString();
   const cuerpo = Buffer.from(JSON.stringify({ e: v.espacio, x: hasta })).toString('base64url');
   return `${cuerpo}.${firmaVisita(secreto, cuerpo)}`;
 }
@@ -100,7 +102,8 @@ export function leerVisitaFirmada(secreto: Buffer, valor: string | undefined | n
   if (esperada.length !== dada.length || !timingSafeEqual(esperada, dada)) return null;
   try {
     const { e, x } = JSON.parse(Buffer.from(cuerpo, 'base64url').toString()) as Record<string, unknown>;
-    if (typeof e !== 'string' || typeof x !== 'string' || !NOMBRE.test(e) || Number.isNaN(Date.parse(x)) || x <= ahora.toISOString()) return null;
+    const caduca = typeof x === 'string' ? Date.parse(x) : Number.NaN;
+    if (typeof e !== 'string' || typeof x !== 'string' || !NOMBRE.test(e) || Number.isNaN(caduca) || caduca <= ahora.getTime()) return null;
     return { espacio: e, hasta: x };
   } catch {
     return null;

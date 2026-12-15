@@ -155,6 +155,7 @@ export class Topes {
 
   /** Apunta dinero gastado hoy (dólares). Se guarda en millonésimas, entero: sumar no pierde céntimos. */
   async gastar(usd: number): Promise<void> {
+    if (!Number.isFinite(usd) || usd <= 0) return;
     const micro = Math.ceil(usd * 1e6);
     if (!(micro > 0)) return;
     await this.cajon.cambiar(`${this.dia()}|usd`, (c) => ({ n: (c?.n ?? 0) + micro }));
