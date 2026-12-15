@@ -400,7 +400,7 @@ function inferirTipos(lineas: Linea[], i: number, celdas: { texto: string; x0: n
     if (a >= b || a === imp || b === imp || tipos[a] !== 'otra' || tipos[b] !== 'otra') continue;
     const xa = deTodas(a);
     const xb = deTodas(b);
-    const con = valores.map((v, k) => [xa[k], xb[k], v] as const).filter(([x, y]) => x && y);
+    const con = valores.map((v, k) => [xa[k], xb[k], v] as const).filter(([x, y, v]) => x && y && v);
     const dan = con.filter(([x, y, v]) => {
       const c = x!.mul(y!);
       const m = Decimal.max(x!.abs(), y!.abs()).mul('0.00005').add('0.011');
@@ -477,7 +477,7 @@ export function leerInformeGeneral(doc: DocumentoPdf, op: OpcionesGeneral = {}):
           const { tipos } = inferido;
           const textos = cab.celdas.map((x) => x.texto);
           const aprendida = { huella: huellaDe(textos), tipos };
-          aprendidas.push(aprendida);
+          aprendidas.unshift(aprendida);
           inferidas.push(aprendida);
           avisos.push({ pagina: p.pagina, mensaje: `Las columnas de la tabla de la p. ${p.pagina} tienen nombres que no conozco (${textos.join(' · ')}). Las he reconocido por sus cifras: ${textos.flatMap((x, k) => (tipos[k] !== 'otra' ? [`«${x}» es ${NOMBRE_TIPO[tipos[k]!]}`] : [])).join(', ')}. Cada cifra se comprueba igual que en cualquier otro informe.` });
           i--;

@@ -1,5 +1,6 @@
 import { cortar } from '../almacen';
 import { createHash } from 'node:crypto';
+import { D, r2 } from '../motor/util';
 import { isinValido } from './comun';
 import { leerPdf } from './pdf';
 
@@ -57,7 +58,7 @@ const ISIN = /\b[A-Z]{2}[A-Z0-9]{9}\d\b/g;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 const plano = (t: string) => t.replace(/\s+/g, ' ').trim();
-const euros = (t: string) => Number(t.replace(/\./g, '').replace(',', '.')).toFixed(2);
+const euros = (t: string) => r2(D(t.replace(/\./g, '').replace(',', '.'))).toFixed(2);
 
 function fechaDe(texto: string): string | null {
   const m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/.exec(texto);
