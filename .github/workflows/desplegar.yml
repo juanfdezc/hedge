@@ -1,7 +1,7 @@
 # Desplegar Hedge en Cloud Run (docs/despliegue.md). Solo a mano (Actions → Desplegar → Run workflow), solo desde main
 # y solo si las pruebas de ese commit han pasado. Entra en Google Cloud sin claves guardadas (Workload Identity: el
 # proveedor solo acepta este repo y la cuenta, solo la rama main). Construye la imagen, actualiza los tres servicios y
-# pasa la prueba de humo; si falla, vuelve a la imagen de antes.
+# pasa la prueba de humo; si algo de eso falla, vuelve a la imagen de antes.
 name: Desplegar
 
 on:
@@ -59,6 +59,7 @@ jobs:
           echo "ANTES_humo=$(gcloud run jobs describe hedge-humo --project=$PROYECTO --region=$REGION --format='value(spec.template.spec.template.spec.containers[0].image)')" >> "$GITHUB_ENV"
 
       - name: Actualizar los servicios
+        id: actualizar
         run: |
           for s in $SERVICIOS; do gcloud run services update $s --project=$PROYECTO --region=$REGION --image=$IMAGEN --quiet; done
           gcloud run jobs update hedge-humo --project=$PROYECTO --region=$REGION --image=$IMAGEN --quiet
@@ -71,11 +72,12 @@ jobs:
           echo "Desplegada $IMAGEN; la prueba de humo pasa." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Volver a la imagen de antes
-        if: failure() && steps.humo.outcome == 'failure'
+        # Si falla a mitad de actualizar o falla la prueba de humo: todo vuelve a lo que había antes.
+        if: failure() && (steps.actualizar.outcome == 'failure' || steps.humo.outcome == 'failure')
         run: |
           for s in $SERVICIOS; do
             v="ANTES_${s//-/_}"
             gcloud run services update $s --project=$PROYECTO --region=$REGION --image="${!v}" --quiet
           done
           gcloud run jobs update hedge-humo --project=$PROYECTO --region=$REGION --image="$ANTES_humo" --quiet
-          echo "La prueba de humo falló: los servicios han vuelto a la imagen de antes." >> "$GITHUB_STEP_SUMMARY"
+          echo "El despliegue falló: los servicios han vuelto a la imagen de antes." >> "$GITHUB_STEP_SUMMARY"
