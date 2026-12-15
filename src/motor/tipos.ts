@@ -137,4 +137,6 @@ export interface Estado {
   /** Último precio conocido por ISIN (el de su última operación). */
   ultimoPrecio: Map<string, { precio: Decimal; fecha: string; fila: number }>;
   fechaUltimoMovimiento: string;
+  /** Importe de traspasos internos cuya salida ocurrió antes de un corte de fecha y cuya entrada llega después. */
+  enTransito?: Decimal;
 }

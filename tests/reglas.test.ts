@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, lotesRecientes, n2, perdidaQueAplaza, procesarMovimientos, resumenFiscal, simularVenta, sumarMeses,
+  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, lotesRecientes, n2, perdidaQueAplaza, periodo, procesarMovimientos, resumenFiscal, simularVenta, sumarMeses,
   valorar, ventanasRecompra,
 } from '../src/motor';
 
@@ -229,6 +229,64 @@ describe('simularVenta y valorar en casos borde (LIRPF art. 49)', () => {
     const sim = simularVenta(st, productos, 'ETF', { unidades: 10, precio: 80, fecha: '2026-04-01', comision: 0 });
     expect(n2(sim.resultado)).toBe(-200);
     expect(n2(sim.perdidaNoComputable)).toBe(-80);
+  });
+
+  it('recompra el mismo día y sin doble asignación de lotes (LIRPF art. 33.5.f)', () => {
+    // Mismo día: venta con pérdidas seguida de compra del mismo ISIN → la pérdida se aplaza.
+    const mismoDia: Movimiento[] = [
+      { fila: 1, fecha: '2026-01-05', tipo: 'Ingreso', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '20000', comision: '0', retencion: '0' },
+      { fila: 2, fecha: '2026-01-10', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '100', importe: '1000', comision: '0', retencion: '0' },
+      { fila: 3, fecha: '2026-03-10', tipo: 'Venta', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '80', importe: '800', comision: '0', retencion: '0' },
+      { fila: 4, fecha: '2026-03-10', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '80', importe: '800', comision: '0', retencion: '0' },
+    ];
+    const st1 = procesarMovimientos(mismoDia, productos);
+    expect(n2(st1.ventas[0]!.perdidaNoComputable)).toBe(-200);
+    expect(n2(resumenFiscal(st1, 2026).saldo)).toBe(0);
+
+    // Dos ventas con pérdidas de 10 uds. antes de una única compra de 10 uds.: solo se aplaza la primera, no ambas.
+    const doble: Movimiento[] = [
+      { fila: 1, fecha: '2026-01-05', tipo: 'Ingreso', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '30000', comision: '0', retencion: '0' },
+      { fila: 2, fecha: '2026-01-10', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '20', precio: '100', importe: '2000', comision: '0', retencion: '0' },
+      { fila: 3, fecha: '2026-04-01', tipo: 'Venta', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '80', importe: '800', comision: '0', retencion: '0' },
+      { fila: 4, fecha: '2026-04-05', tipo: 'Venta', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '80', importe: '800', comision: '0', retencion: '0' },
+      { fila: 5, fecha: '2026-04-10', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '80', importe: '800', comision: '0', retencion: '0' },
+    ];
+    const st2 = procesarMovimientos(doble, productos);
+    expect(n2(st2.ventas[0]!.perdidaNoComputable)).toBe(-200);
+    expect(n2(st2.ventas[1]!.perdidaNoComputable)).toBe(0);
+    expect(n2(resumenFiscal(st2, 2026).saldo)).toBe(-200);
+  });
+
+  it('traspasos simultáneos y traspaso entre trimestres no fabrican aportaciones ni rentabilidades (LIRPF art. 94.1.a)', () => {
+    const prods: Record<string, Producto> = {
+      ...productos,
+      FON2: { nombre: 'Fondo 2', tipo: 'fondo', cotiza: false, clase: 'renta_fija' },
+      FON3: { nombre: 'Fondo 3', tipo: 'fondo', cotiza: false, clase: 'renta_fija' },
+      FON4: { nombre: 'Fondo 4', tipo: 'fondo', cotiza: false, clase: 'oro' },
+    };
+    // Dos salidas el mismo día y luego sus dos entradas: cada una hereda su propio coste y no hay traspasos externos.
+    const sim: Movimiento[] = [
+      { fila: 1, fecha: '2026-01-05', tipo: 'Ingreso', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '8000', comision: '0', retencion: '0' },
+      { fila: 2, fecha: '2026-01-10', tipo: 'Compra', isin: 'FON', producto: 'FON', participaciones: '50', precio: '100', importe: '5000', comision: '0', retencion: '0' },
+      { fila: 3, fecha: '2026-01-10', tipo: 'Compra', isin: 'FON2', producto: 'FON2', participaciones: '30', precio: '100', importe: '3000', comision: '0', retencion: '0' },
+      { fila: 4, fecha: '2026-03-30', tipo: 'Traspaso salida', isin: 'FON', producto: 'FON', participaciones: '50', precio: '100', importe: '5000', comision: '0', retencion: '0' },
+      { fila: 5, fecha: '2026-03-30', tipo: 'Traspaso salida', isin: 'FON2', producto: 'FON2', participaciones: '30', precio: '100', importe: '3000', comision: '0', retencion: '0' },
+      { fila: 6, fecha: '2026-04-02', tipo: 'Traspaso entrada', isin: 'FON3', producto: 'FON3', participaciones: '50', precio: '100', importe: '5000', comision: '0', retencion: '0' },
+      { fila: 7, fecha: '2026-04-02', tipo: 'Traspaso entrada', isin: 'FON4', producto: 'FON4', participaciones: '30', precio: '100', importe: '3000', comision: '0', retencion: '0' },
+    ];
+    const st = procesarMovimientos(sim, prods);
+    expect(st.traspasosExternos).toEqual([]);
+    expect(st.traspasos).toHaveLength(2);
+    expect(st.traspasos.map((t) => [t.isinOrigen, t.isinDestino, n2(t.costeHeredado)])).toEqual([
+      ['FON', 'FON3', 5000],
+      ['FON2', 'FON4', 3000],
+    ]);
+    // Al pedir Q2 (2026-04-01..2026-06-30), los traspasos salidos el 30/03 están en tránsito: ni aportado fantasma ni TIR falsa.
+    const q2 = periodo(sim, prods, '2026-04-01', '2026-06-30');
+    expect(n2(q2.inicial)).toBe(8000);
+    expect(n2(q2.final)).toBe(8000);
+    expect(n2(q2.aportado)).toBe(0);
+    expect(n2(q2.resultado)).toBe(0);
   });
 });
 

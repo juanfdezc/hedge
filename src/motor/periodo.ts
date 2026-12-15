@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { procesarMovimientos } from './cartera';
+import { emparejarTraspasos, procesarMovimientos } from './cartera';
 import { flujosCliente, tasaDelPeriodo, tirAnual, type Flujo } from './rentabilidad';
 import type { Movimiento, Producto } from './tipos';
 import { CERO } from './util';
@@ -59,10 +59,12 @@ export function periodo(movs: Movimiento[], productos: Record<string, Producto>,
   const fin = hasta < ultimo ? hasta : ultimo;
   const inicio = diaAnterior(desde);
 
-  const antes = movs.filter((m) => m.fecha <= inicio);
-  const hastaFin = movs.filter((m) => m.fecha <= fin);
-  const vIni = antes.length ? valorar(procesarMovimientos(antes, productos), productos) : null;
-  const stFin = procesarMovimientos(hastaFin, productos);
+  const orden = [...movs].sort((a, b) => (a.fecha === b.fecha ? a.fila - b.fila : a.fecha < b.fecha ? -1 : 1));
+  const pares = emparejarTraspasos(orden);
+  const antes = orden.filter((m) => m.fecha <= inicio);
+  const hastaFin = orden.filter((m) => m.fecha <= fin);
+  const vIni = antes.length ? valorar(procesarMovimientos(antes, productos, { pares }), productos) : null;
+  const stFin = procesarMovimientos(hastaFin, productos, { pares });
   const vFin = valorar(stFin, productos);
 
   const inicial = vIni?.total ?? CERO;

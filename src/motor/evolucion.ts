@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { procesarMovimientos } from './cartera';
+import { emparejarTraspasos, procesarMovimientos } from './cartera';
 import type { Movimiento, Producto } from './tipos';
 import { valorar } from './valoracion';
 
@@ -33,11 +33,13 @@ export function fechasDeCierre(desde: string, hasta: string): string[] {
  * no se mueve: no es la cotización de cada día, y quien lo enseñe tiene que decirlo.
  */
 export function evolucion(movs: Movimiento[], productos: Record<string, Producto>, fechas: string[]): PuntoEvolucion[] {
+  const orden = [...movs].sort((a, b) => (a.fecha === b.fecha ? a.fila - b.fila : a.fecha < b.fecha ? -1 : 1));
+  const pares = emparejarTraspasos(orden);
   const out: PuntoEvolucion[] = [];
   for (const fecha of fechas) {
-    const hasta = movs.filter((x) => x.fecha <= fecha);
+    const hasta = orden.filter((x) => x.fecha <= fecha);
     if (!hasta.length) continue;
-    const v = valorar(procesarMovimientos(hasta, productos), productos);
+    const v = valorar(procesarMovimientos(hasta, productos, { pares }), productos);
     if (v.total.isZero()) continue;
     out.push({ fecha, valor: v.total, aportado: v.aportadoNeto, filas: hasta.map((x) => x.fila).sort((a, b) => a - b) });
   }

@@ -18,23 +18,34 @@ export const gastoDeducible = (concepto: string) =>
   !/gesti[oó]n|management|asesor|advis/i.test(concepto) && /custodia|dep[oó]sito|administraci|mantenimiento|custody|safekeeping|cobro|dividend/i.test(concepto);
 
 /**
- * Empareja cada traspaso de salida con su entrada: la primera entrada después de ella, antes de la siguiente salida
- * y dentro de un mes. Una salida o una entrada sin pareja es un traspaso desde o hacia otra entidad.
- * La usan el motor y el importador, para que los dos lo vean igual.
+ * Empareja cada traspaso de salida con su entrada dentro de un mes, soportando varios traspasos simultáneos:
+ * prioriza la primera entrada no reclamada del mismo importe (hasta 0,05 €) y, si no coincide, la primera disponible (FIFO).
+ * Una salida o una entrada sin pareja es un traspaso desde o hacia otra entidad.
  */
 export function emparejarTraspasos(orden: Movimiento[]): Map<number, number> {
   const pares = new Map<number, number>();
-  orden.forEach((m, i) => {
-    if (m.tipo !== 'Traspaso salida') return;
+  const usadas = new Set<number>();
+  for (let i = 0; i < orden.length; i++) {
+    const m = orden[i]!;
+    if (m.tipo !== 'Traspaso salida') continue;
     const limite = sumarMeses(m.fecha, 1);
-    for (const n of orden.slice(i + 1)) {
-      if (n.tipo === 'Traspaso salida' || n.fecha > limite) break;
-      if (n.tipo === 'Traspaso entrada') {
-        pares.set(m.fila, n.fila);
+    const impSalida = D(m.importe);
+    let mejor: Movimiento | null = null;
+    for (let j = i + 1; j < orden.length; j++) {
+      const n = orden[j]!;
+      if (n.fecha > limite) break;
+      if (n.tipo !== 'Traspaso entrada' || usadas.has(n.fila)) continue;
+      if (D(n.importe).sub(impSalida).abs().lte('0.05')) {
+        mejor = n;
         break;
       }
+      if (!mejor) mejor = n;
     }
-  });
+    if (mejor) {
+      pares.set(m.fila, mejor.fila);
+      usadas.add(mejor.fila);
+    }
+  }
   return pares;
 }
 
@@ -95,7 +106,11 @@ interface PendienteFutura {
  * Recorre los movimientos en orden y construye el estado de la cartera:
  * lotes FIFO, ventas con su resultado fiscal, traspasos con coste heredado y efectivo.
  */
-export function procesarMovimientos(movs: Movimiento[], productos: Record<string, Producto>): Estado {
+export function procesarMovimientos(
+  movs: Movimiento[],
+  productos: Record<string, Producto>,
+  op: { pares?: Map<number, number> } = {},
+): Estado {
   const orden = [...movs].sort((a, b) => (a.fecha === b.fecha ? a.fila - b.fila : a.fecha < b.fecha ? -1 : 1));
   const st: Estado = {
     efectivo: CERO,
@@ -110,6 +125,7 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
     comisiones: CERO,
     ultimoPrecio: new Map(),
     fechaUltimoMovimiento: orden.at(-1)?.fecha ?? '',
+    enTransito: CERO,
   };
   const lotesDe = (isin: string) => {
     let ls = st.lotes.get(isin);
@@ -121,10 +137,12 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
     if (!p) throw new Error(`Producto sin ficha: ${isin}`);
     return p;
   };
-  // Pérdidas no computadas que deben asignarse a compras futuras (por fila de compra).
+  // Pérdidas no computadas que deben asignarse a compras futuras (por fila de compra), y participaciones ya comprometidas.
   const pendientesFuturas = new Map<number, PendienteFutura[]>();
-  let salidaPendiente: { mov: Movimiento; salientes: Lote[]; coste: Decimal } | null = null;
-  const pares = emparejarTraspasos(orden);
+  const comprometidasLote = new WeakMap<Lote, Decimal>();
+  const comprometidasFuturas = new Map<number, Decimal>();
+  const salidasPendientes = new Map<number, { mov: Movimiento; salientes: Lote[]; coste: Decimal }>();
+  const pares = op.pares ?? emparejarTraspasos(orden);
   const entradasEmparejadas = new Set(pares.values());
 
   for (const m of orden) {
@@ -172,8 +190,8 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
         st.efectivo = st.efectivo.add(importe.sub(comision).sub(retencion));
         let perdidaNoComputable = CERO;
         const filasRecompra: number[] = [];
-        if (resultado.lt(0)) {
-          // Regla de recompra: unidades homogéneas compradas dentro del plazo antes o después de la venta.
+        if (resultado.lt(0) && unidades.gt(EPS)) {
+          // Regla de recompra (LIRPF art. 33.5.f y g): unidades homogéneas compradas dentro del plazo antes o después de la venta.
           const meses = plazoRecompraMeses(prod);
           const desde = sumarMeses(m.fecha, -meses);
           const hasta = sumarMeses(m.fecha, meses);
@@ -182,7 +200,11 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
           for (const l of lotesDe(isin)) {
             if (restante.lte(EPS)) break;
             if (l.fechaAdquisicion < desde || l.fechaAdquisicion > m.fecha || l.fila === m.fila) continue;
-            const q = Decimal.min(restante, l.unidades);
+            const yaUsadas = comprometidasLote.get(l) ?? CERO;
+            const disponible = l.unidades.sub(yaUsadas);
+            if (disponible.lte(EPS)) continue;
+            const q = Decimal.min(restante, disponible);
+            comprometidasLote.set(l, yaUsadas.add(q));
             l.perdidaPendiente = l.perdidaPendiente.add(porUnidad.mul(q));
             perdidaNoComputable = perdidaNoComputable.add(porUnidad.mul(q));
             filasRecompra.push(l.fila);
@@ -190,8 +212,12 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
           }
           for (const f of orden) {
             if (restante.lte(EPS)) break;
-            if (f.tipo !== 'Compra' || f.isin !== isin || f.fecha <= m.fecha || f.fecha > hasta) continue;
-            const q = Decimal.min(restante, D(f.participaciones!));
+            if (f.tipo !== 'Compra' || f.isin !== isin || f.fecha < m.fecha || (f.fecha === m.fecha && f.fila <= m.fila) || f.fecha > hasta) continue;
+            const yaUsadas = comprometidasFuturas.get(f.fila) ?? CERO;
+            const disponible = D(f.participaciones!).sub(yaUsadas);
+            if (disponible.lte(EPS)) continue;
+            const q = Decimal.min(restante, disponible);
+            comprometidasFuturas.set(f.fila, yaUsadas.add(q));
             const lista = pendientesFuturas.get(f.fila) ?? [];
             lista.push({ filaCompra: f.fila, unidades: q, perdidaPorUnidad: porUnidad });
             pendientesFuturas.set(f.fila, lista);
@@ -239,8 +265,11 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
       case 'Traspaso salida': {
         const isin = m.isin!;
         const consumo = consumirFIFO(lotesDe(isin), D(m.participaciones!));
-        if (pares.has(m.fila)) salidaPendiente = { mov: m, salientes: consumo.salientes, coste: consumo.coste };
-        else {
+        const filaEntrada = pares.get(m.fila);
+        if (filaEntrada !== undefined) {
+          salidasPendientes.set(filaEntrada, { mov: m, salientes: consumo.salientes, coste: consumo.coste });
+          st.enTransito = (st.enTransito ?? CERO).add(importe);
+        } else {
           // A otra entidad: el patrimonio sale de esta cuenta sin tributar (el coste fiscal viaja con él).
           st.traspasosExternos.push({ fila: m.fila, fecha: m.fecha, isin, sentido: 'salida', valor: importe });
           st.retiradas = st.retiradas.add(importe);
@@ -258,7 +287,9 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
           st.aportaciones = st.aportaciones.add(importe);
           break;
         }
+        const salidaPendiente = salidasPendientes.get(m.fila);
         if (!salidaPendiente) throw new Error(`Traspaso de entrada sin salida previa (fila ${m.fila})`);
+        salidasPendientes.delete(m.fila);
         const nuevas = D(m.participaciones!);
         const totalSalida = salidaPendiente.salientes.reduce((s, l) => s.add(l.unidades), CERO);
         // Cada lote de origen pasa al fondo destino conservando su coste y su fecha de adquisición.
@@ -270,12 +301,12 @@ export function procesarMovimientos(movs: Movimiento[], productos: Record<string
         }
         lotesDe(isin).sort((a, b) => (a.fechaAdquisicion < b.fechaAdquisicion ? -1 : a.fechaAdquisicion > b.fechaAdquisicion ? 1 : a.fila - b.fila));
         const valor = D(salidaPendiente.mov.importe);
+        st.enTransito = Decimal.max((st.enTransito ?? CERO).sub(valor), CERO);
         st.traspasos.push({
           filaSalida: salidaPendiente.mov.fila, filaEntrada: m.fila, fecha: m.fecha,
           isinOrigen: salidaPendiente.mov.isin!, isinDestino: isin, valor,
           costeHeredado: salidaPendiente.coste, gananciaAplazada: valor.sub(salidaPendiente.coste),
         });
-        salidaPendiente = null;
         break;
       }
     }

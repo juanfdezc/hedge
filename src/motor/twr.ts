@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import { procesarMovimientos } from './cartera';
+import { emparejarTraspasos, procesarMovimientos } from './cartera';
 import { diasEntre, flujosCliente, tasaDelPeriodo, tirAnual } from './rentabilidad';
 import type { Movimiento, Producto } from './tipos';
 import { CERO, D } from './util';
@@ -82,17 +82,26 @@ export interface OpcionesTwr {
  * aportaciones, o todo el mismo día, como un extracto de solo posiciones).
  */
 export function rentabilidadTiempo(todos: Movimiento[], productos: Record<string, Producto>, op: OpcionesTwr = {}): ResultadoTwr | null {
-  const movs = op.hasta ? todos.filter((m) => m.fecha <= op.hasta!) : todos;
+  const ordenTodos = [...todos].sort((a, b) => (a.fecha === b.fecha ? a.fila - b.fila : a.fecha < b.fecha ? -1 : 1));
+  const pares = emparejarTraspasos(ordenTodos);
+  const movs = op.hasta ? ordenTodos.filter((m) => m.fecha <= op.hasta!) : ordenTodos;
   if (!movs.length) return null;
-  const st = procesarMovimientos(movs, productos);
+  const st = procesarMovimientos(movs, productos, { pares });
   const fin = st.fechaUltimoMovimiento;
   // Lo que había al empezar el día, al precio que se conoce ese día: si ese día hay una operación, su precio es el mejor dato
-  // de lo que valía. Así la subida que destapa la compra del mismo día cuenta en el tramo que acaba, no en el que empieza.
+  // de lo que valía. Salvo desdoblamientos del mismo día: no mezclar participaciones pre-split con precio post-split.
   const valorAntes = (fecha: string) => {
     const antes = movs.filter((m) => m.fecha < fecha);
     if (!antes.length) return CERO;
-    const precios = procesarMovimientos(movs.filter((m) => m.fecha <= fecha), productos).ultimoPrecio;
-    return valorar({ ...procesarMovimientos(antes, productos), ultimoPrecio: precios }, productos).total;
+    const stAntes = procesarMovimientos(antes, productos, { pares });
+    const precios = new Map(procesarMovimientos(movs.filter((m) => m.fecha <= fecha), productos, { pares }).ultimoPrecio);
+    for (const m of movs) {
+      if (m.fecha === fecha && m.tipo === 'Desdoblamiento' && m.isin) {
+        const previo = stAntes.ultimoPrecio.get(m.isin);
+        if (previo) precios.set(m.isin, previo);
+      }
+    }
+    return valorar({ ...stAntes, ultimoPrecio: precios }, productos).total;
   };
 
   const flujos = flujosPorDia(movs, productos);
@@ -134,7 +143,8 @@ export function rentabilidadTiempo(todos: Movimiento[], productos: Record<string
   const encadenar = (ts: TramoTwr[]) => ts.reduce((p, t) => p.mul(t.rendimiento.add(1)), D(1)).sub(1);
   const twr = encadenar(tramos);
   const dias = diasEntre(inicio, fin);
-  const twrAnual = D(1).add(twr).pow(D(365).div(dias)).sub(1);
+  const basePeriodo = D(1).add(twr);
+  const twrAnual = basePeriodo.gt(0) ? basePeriodo.pow(D(365).div(dias)).sub(1) : D(-1);
 
   const anios = [...new Set(tramos.map((t) => Number(t.desde.slice(0, 4))))];
   const porAnio = anios.map((anio) => {
