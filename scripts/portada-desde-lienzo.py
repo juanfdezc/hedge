@@ -181,10 +181,10 @@ k = iter(ids)
 html = re.sub(r'<section\b', lambda m: f'<section id="{next(k)}"', html)
 
 # botones y enlaces
-BOTON = re.compile(r'<button([^>]*)>(Probar la demo|Ver cómo funciona)</button>')
-html = BOTON.sub(lambda m: f'<a href="{"/entrar" if m.group(2) == "Probar la demo" else "#como-funciona"}"{m.group(1)}>{m.group(2)}</a>'.replace('cursor:pointer', 'cursor:pointer;text-decoration:none;display:inline-block'), html)
-html = html.replace('<span style="font-size:15px;font-weight:600">Entrar</span>', '<a href="/entrar" data-entrar style="font-size:15px;font-weight:600;text-decoration:none">Entrar</a>', 1)
-for txt, href in [('Entrar en la demo', '/entrar'), ('Conectarlo a tu asistente', '#asistentes')]:
+BOTON = re.compile(r'<button([^>]*)>(Pruébalo con tus datos|Ver cómo funciona)</button>')
+html = BOTON.sub(lambda m: f'<a href="{"/empezar" if m.group(2) == "Pruébalo con tus datos" else "#como-funciona"}"{m.group(1)}>{m.group(2)}</a>'.replace('cursor:pointer', 'cursor:pointer;text-decoration:none;display:inline-block'), html)
+html = html.replace('<span style="font-size:15px;font-weight:600">Entrar</span>', '<a href="/empezar" data-entrar style="font-size:15px;font-weight:600;text-decoration:none">Entrar</a>', 1)
+for txt, href in [('Subir mis datos', '/empezar'), ('Ver un ejemplo', '/entrar'), ('Conectarlo a tu asistente', '#asistentes')]:
     html, n = re.subn(r'<span style="([^"]*)">%s</span>' % txt, lambda m: f'<a href="{href}" style="{m.group(1)};text-decoration:none;color:inherit">{txt}</a>', html)
     assert n == 1, txt
 NAV = {'Para ti': ('#para-ti', 'seg:0'), 'Para gestoras': ('#para-ti', 'seg:2'), 'Para entidades': ('#entidades', None), 'Cómo funciona': ('#como-funciona', None), 'Seguridad': ('#seguridad', None)}

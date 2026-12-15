@@ -16,9 +16,12 @@ export function Portada({ entrar }: { entrar: { href: string; texto: string } | 
     const el = raiz.current;
     if (!el) return;
     if (entrar) {
-      el.querySelectorAll<HTMLAnchorElement>('a[href="/entrar"]').forEach((a) => { a.href = entrar.href; });
+      // Con sesión, «Entrar» lleva a su sitio; «Pruébalo con tus datos» y «Ver un ejemplo» siguen donde estaban.
       const nav = el.querySelector<HTMLAnchorElement>('a[data-entrar]');
-      if (nav) nav.textContent = entrar.texto;
+      if (nav) {
+        nav.href = entrar.href;
+        nav.textContent = entrar.texto;
+      }
     }
     const alPulsar = (e: MouseEvent) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pon]');
