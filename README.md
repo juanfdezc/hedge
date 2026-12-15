@@ -1,15 +1,32 @@
+<p align="center">
+  <a href="https://hedge-web-967414239596.europe-west3.run.app"><img src="docs/imagenes/cabecera.svg" alt="Hedge: ¿qué quieres saber de tu dinero?" width="100%"></a>
+</p>
+
 <div align="center">
 
 # 🌿 Hedge · habla con tu cartera
 
-**Un agente para que un cliente de banca privada, y su gestora, hablen con su cartera de inversión.**
+**Un agente para que un cliente de banca privada, y su gestora, hablen con su cartera de inversión.**<br>
 **Claude conversa; el código calcula. Cada cifra lleva su fuente, y un auditor para la que no la tenga.**
 
-[Probar la web](https://hedge-web-967414239596.europe-west3.run.app) ·
-[Conectarlo a Claude (MCP)](#conectar-hedge-a-tu-asistente-mcp) ·
-[Cómo funciona](#cómo-funciona) ·
+<p>
+  <a href="https://hedge-web-967414239596.europe-west3.run.app"><img src="https://img.shields.io/badge/Probar_la_web-0B8457?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Probar la web"></a>
+  <a href="#conectar-hedge-a-tu-asistente-mcp"><img src="https://img.shields.io/badge/Conectarlo_a_Claude-D97757?style=for-the-badge&logo=claude&logoColor=FFFFFF" alt="Conectarlo a Claude"></a>
+  <a href="#cómo-funciona"><img src="https://img.shields.io/badge/C%C3%B3mo_funciona-0A8FBE?style=for-the-badge&logo=mermaid&logoColor=FFFFFF" alt="Cómo funciona"></a>
+</p>
+<p>
+  <img src="https://img.shields.io/badge/tests_%C2%B7_m%C3%A1s_de_1.030-06140E?style=for-the-badge&logo=vitest&logoColor=3FD39A" alt="tests · más de 1.030">
+  <img src="https://img.shields.io/badge/ataques_%C2%B7_0_de_338_pasan-06140E?style=for-the-badge&logo=owasp&logoColor=3FD39A" alt="ataques · 0 de 338 pasan">
+  <img src="https://img.shields.io/badge/MCP_%C2%B7_conforme-06140E?style=for-the-badge&logo=modelcontextprotocol&logoColor=3FD39A" alt="MCP · conforme">
+  <img src="https://img.shields.io/badge/Cloud_Run_%C2%B7_Fr%C3%A1ncfort-06140E?style=for-the-badge&logo=googlecloud&logoColor=3FD39A" alt="Cloud Run · Fráncfort">
+</p>
+
+[Cómo se ve](#cómo-se-ve) ·
+[Pruébalo](#pruébalo) ·
+[Arquitectura](#cómo-funciona) ·
 [Herramientas](#las-herramientas-del-agente) ·
-[Calidad](#cómo-sabemos-que-funciona)
+[Calidad](#cómo-sabemos-que-funciona) ·
+[Stack](#stack-y-herramientas-usadas)
 
 </div>
 
@@ -31,6 +48,45 @@ euros. Hedge separa las dos cosas:
   número, con su fuente: la fila del extracto, la página del informe o el artículo de la ley.
 - **Un auditor revisa cada respuesta antes de que salga.** Para una cifra sin origen, una afirmación falsa («ha subido»
   cuando bajó), una operación que Hedge no hace («he vendido») o una recomendación en una cartera no asesorada.
+
+---
+
+## Cómo se ve
+
+<table>
+<tr>
+<td colspan="3"><img src="docs/imagenes/cliente.png" alt="Lucía pregunta cuánto le cuestan sus fondos"></td>
+</tr>
+<tr>
+<td colspan="3"><b>El cliente.</b> Lucía pregunta «¿Cuánto me cuestan mis fondos?». La tabla y las barras las pone el
+código; cada cifra subrayada se toca y dice de dónde sale (aquí, la ficha oficial de cada fondo). «Repetir la cuenta» la
+rehace sin modelo.</td>
+</tr>
+<tr>
+<td width="30%" valign="top"><img src="docs/imagenes/movil-cartera.png" alt="Tu cartera en el móvil"></td>
+<td width="30%" valign="top"><img src="docs/imagenes/movil-chat.png" alt="Sus impuestos del año en el móvil"></td>
+<td width="40%" valign="middle"><b>En el móvil</b>, la cartera y Hedge en dos pestañas.<br><br>
+A la izquierda, lo que vale, lo ganado y las dos rentabilidades: la de <b>su dinero</b> (TIR) y la de <b>sus
+productos</b> (TWR).<br><br>
+A la derecha, sus impuestos del año: la base, la cuota, el traspaso que no tributa y la pérdida que la regla de
+recompra deja para más adelante, cada regla con su artículo de la ley.</td>
+</tr>
+<tr>
+<td colspan="3"><img src="docs/imagenes/gestora.png" alt="La consola de la gestora"></td>
+</tr>
+<tr>
+<td colspan="3"><b>La gestora.</b> «Tu semana» solo trae a quien la espera (un mensaje, una cita, algo que prometió y se le
+pasó). Su Hedge, a la derecha, le prepara borradores y la reunión, pero nunca envía nada.</td>
+</tr>
+<tr>
+<td colspan="3"><img src="docs/imagenes/mcp-pantallas.png" alt="Las pantallas de Hedge dentro de Claude"></td>
+</tr>
+<tr>
+<td colspan="3"><b>Dentro de Claude (MCP Apps).</b> Conectado por MCP, Hedge pinta sus pantallas en la conversación con el
+resultado de la herramienta, no con lo que escribe el modelo: la cartera, cómo ha ido mes a mes y lo que cuesta cada
+producto.</td>
+</tr>
+</table>
 
 ---
 
@@ -155,6 +211,53 @@ flowchart LR
    mucho dos veces. Después se bloquea con un texto prudente.
 6. **Cada respuesta tiene su recibo**: la huella de los ficheros, las consultas al motor y las cifras. «Repetir la
    cuenta» la vuelve a hacer sin modelo y dice si sale igual.
+
+### La arquitectura, por capas
+
+<table>
+<tr><th align="left" width="22%">Capa</th><th align="left">Qué hace</th><th align="left" width="28%">Dónde está</th></tr>
+<tr><td>🗣️ <b>Quién pregunta</b></td><td>El cliente, su gestora o cumplimiento, en la web; o cualquier asistente (Claude, Claude Code, ChatGPT) por MCP.</td><td><code>apps/web</code> · <code>src/mcp</code></td></tr>
+<tr><td>🛤️ <b>Carriles</b></td><td>Botón → pregunta reconocida → frase aprendida → enrutador (Haiku) → Claude. Lo que el código entiende sale sin modelo.</td><td><code>src/agente/carriles.ts</code></td></tr>
+<tr><td>🧠 <b>Claude</b></td><td>Entiende y explica. Elige herramientas y cita cifras por referencia. Nunca escribe un número.</td><td><code>src/agente/bucle.ts</code></td></tr>
+<tr><td>🚪 <b>Guardián</b></td><td>La única puerta, la misma para el chat y el MCP: servicio de la cartera, interruptores de la gestora y quién pregunta.</td><td><code>src/herramientas/guardian.ts</code></td></tr>
+<tr><td>🧰 <b>Herramientas</b></td><td>47 del cliente, 15 más de la gestora y 3 solo por MCP. Cada cifra se apunta al calcularla, con su evidencia.</td><td><code>src/herramientas</code></td></tr>
+<tr><td>🧮 <b>Motor</b></td><td>Puro y determinista: FIFO, traspasos, recompra, IRPF, TIR, TWR, inflación. Todo con <code>decimal.js</code>.</td><td><code>src/motor</code></td></tr>
+<tr><td>🔎 <b>Auditor</b></td><td>Revisa el borrador entero: cifras sin origen, afirmaciones falsas, acciones que Hedge no hace, enlaces y recomendaciones.</td><td><code>src/agente/auditor.ts</code> · <code>afirmaciones.ts</code></td></tr>
+<tr><td>🧾 <b>Recibo y registro</b></td><td>Cada respuesta se puede repetir sin modelo; cumplimiento ve un registro encadenado.</td><td><code>src/agente/recibo.ts</code> · <code>cumplimiento.ts</code></td></tr>
+<tr><td>📥 <b>Ingesta</b></td><td>Excel, CSV y PDF de cualquier banco, leídos por el código y cuadrados al céntimo, en otro proceso.</td><td><code>src/ingesta</code></td></tr>
+<tr><td>🗄️ <b>Datos</b></td><td>Postgres con RLS por espacio y persona, los originales en Storage, una cola de trabajos.</td><td><code>src/plataforma</code> · <code>supabase/</code></td></tr>
+<tr><td>☁️ <b>Nube</b></td><td>Tres servicios y tres trabajos en Cloud Run, desplegados desde GitHub sin claves guardadas.</td><td><code>Dockerfile</code> · <code>.github/workflows</code></td></tr>
+</table>
+
+### Una pregunta, de principio a fin
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor L as Lucía
+  participant K as Carriles
+  participant M as Claude
+  participant G as Guardián
+  participant H as costes_cartera
+  participant MO as Motor
+  participant A as Auditor
+  L->>K: «¿Mis fondos me cuestan mucho para lo que tengo?»
+  K->>M: el código no la reconoce entera: al modelo
+  M->>G: costes_cartera {}
+  G->>G: ¿asesorada? ¿interruptores? ¿es su cartera?
+  G->>H: adelante
+  H->>MO: valor de cada fondo × coste de su KID
+  MO-->>H: 44,84 € al año · 0,16 %
+  H-->>M: datos y cifras con nombre: costes.lucia.total…
+  Note over M: «Te cuestan {costes.lucia.total} al año…»
+  M->>A: el borrador
+  A->>A: ¿cada cifra tiene origen? ¿lo que afirma es cierto? ¿recomienda?
+  A-->>L: «Te cuestan 44,84 € al año», con su fuente y su recibo
+```
+
+Si el auditor encuentra algo, el borrador no sale: se le dice al modelo qué falla y lo reescribe, como mucho dos veces.
+Por MCP no hay bucle propio: el asistente pasa su texto por `comprobar_cifras`, que hace lo mismo y le devuelve el texto
+con los números puestos.
 
 ### Las reglas que no se rompen
 
@@ -390,6 +493,58 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
 
 ## Stack y herramientas usadas
 
+<div align="center">
+
+<p><b>🧠 Modelo e IA</b><br>
+  <img src="https://img.shields.io/badge/Claude-06140E?style=for-the-badge&logo=claude&logoColor=D97757" alt="Claude">
+  <img src="https://img.shields.io/badge/Anthropic_API-06140E?style=for-the-badge&logo=anthropic&logoColor=F5F0E8" alt="Anthropic API">
+  <img src="https://img.shields.io/badge/Model_Context_Protocol-06140E?style=for-the-badge&logo=modelcontextprotocol&logoColor=FFFFFF" alt="Model Context Protocol">
+  <img src="https://img.shields.io/badge/Gemini_Transcribe-06140E?style=for-the-badge&logo=googlegemini&logoColor=8E75B2" alt="Gemini Transcribe">
+</p>
+<p><b>🌐 Lenguaje y web</b><br>
+  <img src="https://img.shields.io/badge/TypeScript-06140E?style=for-the-badge&logo=typescript&logoColor=3178C6" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Node.js-06140E?style=for-the-badge&logo=nodedotjs&logoColor=5FA04E" alt="Node.js">
+  <img src="https://img.shields.io/badge/Next.js_16-06140E?style=for-the-badge&logo=nextdotjs&logoColor=FFFFFF" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/React_19-06140E?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19">
+  <img src="https://img.shields.io/badge/pnpm-06140E?style=for-the-badge&logo=pnpm&logoColor=F69220" alt="pnpm">
+</p>
+<p><b>🧮 Cálculo y ficheros</b><br>
+  <img src="https://img.shields.io/badge/decimal.js-06140E?style=for-the-badge" alt="decimal.js">
+  <img src="https://img.shields.io/badge/zod-06140E?style=for-the-badge&logo=zod&logoColor=3E67B1" alt="zod">
+  <img src="https://img.shields.io/badge/ExcelJS-06140E?style=for-the-badge" alt="ExcelJS">
+  <img src="https://img.shields.io/badge/unpdf-06140E?style=for-the-badge" alt="unpdf">
+  <img src="https://img.shields.io/badge/pdfkit-06140E?style=for-the-badge" alt="pdfkit">
+</p>
+<p><b>🗄️ Datos</b><br>
+  <img src="https://img.shields.io/badge/Supabase-06140E?style=for-the-badge&logo=supabase&logoColor=3FCF8E" alt="Supabase">
+  <img src="https://img.shields.io/badge/PostgreSQL_17-06140E?style=for-the-badge&logo=postgresql&logoColor=4169E1" alt="PostgreSQL 17">
+  <img src="https://img.shields.io/badge/postgres.js-06140E?style=for-the-badge" alt="postgres.js">
+  <img src="https://img.shields.io/badge/Storage-06140E?style=for-the-badge&logo=googlecloudstorage&logoColor=AECBFA" alt="Storage">
+</p>
+<p><b>☁️ Nube y entrega</b><br>
+  <img src="https://img.shields.io/badge/Google_Cloud-06140E?style=for-the-badge&logo=googlecloud&logoColor=4285F4" alt="Google Cloud">
+  <img src="https://img.shields.io/badge/Cloud_Run-06140E?style=for-the-badge&logo=googlecloud&logoColor=4285F4" alt="Cloud Run">
+  <img src="https://img.shields.io/badge/Docker-06140E?style=for-the-badge&logo=docker&logoColor=2496ED" alt="Docker">
+  <img src="https://img.shields.io/badge/GitHub_Actions-06140E?style=for-the-badge&logo=githubactions&logoColor=2088FF" alt="GitHub Actions">
+</p>
+<p><b>✅ Calidad</b><br>
+  <img src="https://img.shields.io/badge/Vitest-06140E?style=for-the-badge&logo=vitest&logoColor=6E9F18" alt="Vitest">
+  <img src="https://img.shields.io/badge/oxlint-06140E?style=for-the-badge&logo=oxc&logoColor=00F7F1" alt="oxlint">
+  <img src="https://img.shields.io/badge/Playwright-06140E?style=for-the-badge" alt="Playwright">
+  <img src="https://img.shields.io/badge/Mermaid-06140E?style=for-the-badge&logo=mermaid&logoColor=FF3670" alt="Mermaid">
+</p>
+<p><b>📊 Datos públicos</b><br>
+  <img src="https://img.shields.io/badge/INE_%C2%B7_IPC-06140E?style=for-the-badge" alt="INE · IPC">
+  <img src="https://img.shields.io/badge/BCE_%C2%B7_tipos_de_cambio-06140E?style=for-the-badge" alt="BCE · tipos de cambio">
+  <img src="https://img.shields.io/badge/Fed_%C2%B7_BoE_%C2%B7_BoJ-06140E?style=for-the-badge" alt="Fed · BoE · BoJ">
+  <img src="https://img.shields.io/badge/OpenFIGI-06140E?style=for-the-badge" alt="OpenFIGI">
+</p>
+
+</div>
+
+<details>
+<summary><b>Qué hace cada una</b></summary>
+
 | Para | Qué |
 |---|---|
 | Lenguaje | **TypeScript 7** en todo (núcleo, web, scripts, tests), en un espacio de trabajo **pnpm** |
@@ -405,6 +560,8 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
 | Calidad | **Vitest 5**, **oxlint** con tipos (para las promesas sin esperar), **Docker** para la base local |
 | Voz | **Gemini Transcribe** (AI Studio o Vertex en la UE), o el dictado del navegador |
 | Datos públicos | INE, BCE, Fed, Banco de Inglaterra, Banco de Japón y **OpenFIGI** |
+
+</details>
 
 ---
 
@@ -425,7 +582,7 @@ supabase/          las migraciones por capas (bronze, silver, ref, sec, gold, ag
 evals/             evals, ataques, conformidad MCP y la prueba de humo
 infra/copia/       la copia de la base de cada noche, con su prueba de restaurar
 .github/workflows/ pruebas, desplegar, vigía y ataque nocturno
-docs/              arquitectura, decisiones (96), datos, MCP, plataforma y despliegue
+docs/              arquitectura, decisiones (97), datos, MCP, plataforma y despliegue
 ```
 
 <details>
@@ -458,7 +615,7 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 ## Para leer más
 
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
-- [`docs/decisiones.md`](docs/decisiones.md): las 96 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 97 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.
@@ -467,7 +624,10 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 
 ## Lo que falta
 
-- **Claude de verdad en la web publicada:** espera a que haya crédito en la API. Hoy contesta sin modelo todo lo que
-  reconoce.
+- **Claude de verdad en la web publicada.** Espera a que haya crédito en la API. Hoy la web contesta sin modelo todo lo
+  que reconoce, y por MCP el modelo lo pone el asistente de cada uno.
+- **Probar las pantallas en Claude Desktop y claude.ai**, y la conexión por OAuth desde ChatGPT.
+- **Asistentes pequeños con la gestora.** Con Haiku, a veces se deja una referencia sin poner; Sonnet y Opus, no
+  ([`evals/resultados/claude-code-mcp.md`](evals/resultados/claude-code-mcp.md)).
 - **PDF escaneados** (sin texto) y las secciones que no son posiciones en los informes de otros bancos.
 - **Preproducción**, y el calendario de verdad de la gestora (Microsoft Graph o Google Calendar).
