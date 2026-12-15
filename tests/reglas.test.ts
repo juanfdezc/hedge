@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, lotesRecientes, n2, perdidaQueAplaza, procesarMovimientos, resumenFiscal, sumarMeses,
-  ventanasRecompra,
+  type Movimiento, type Producto, ahorroEstatalPlan, cuotaAhorro, D, integrarConAnteriores, lotesRecientes, n2, perdidaQueAplaza, procesarMovimientos, resumenFiscal, simularVenta, sumarMeses,
+  valorar, ventanasRecompra,
 } from '../src/motor';
 
 const productos: Record<string, Producto> = {
@@ -184,6 +184,34 @@ describe('plan de pensiones (LIRPF arts. 52.1 y 63.1)', () => {
     expect(ahorroEstatalPlan().map((t) => n2(t.ahorro))).toEqual([142.5, 180, 225, 277.5, 337.5, 367.5]);
     // Más de 1.500 € no reduce más.
     expect(n2(ahorroEstatalPlan(3000)[0]!.ahorro)).toBe(142.5);
+  });
+});
+
+describe('simularVenta y valorar en casos borde (LIRPF art. 49)', () => {
+  it('simularVenta integra los rendimientos del capital mobiliario al calcular el impuesto adicional', () => {
+    const movs: Movimiento[] = [
+      { fila: 1, fecha: '2026-01-05', tipo: 'Ingreso', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '10000', comision: '0', retencion: '0' },
+      { fila: 2, fecha: '2026-01-10', tipo: 'Compra', isin: 'FON', producto: 'FON', participaciones: '100', precio: '100', importe: '10000', comision: '0', retencion: '0' },
+      { fila: 3, fecha: '2026-03-10', tipo: 'Dividendo', isin: 'FON', producto: 'FON', participaciones: null, precio: null, importe: '5000', comision: '0', retencion: '950' },
+    ];
+    const st = procesarMovimientos(movs, productos);
+    // 5.000 € de dividendos ya están al 19 % (950 €). Una ganancia adicional de 2.000 € pasa 1.000 € al 19 % (190 €) y 1.000 € al 21 % (210 €) → +400 €.
+    const gana = simularVenta(st, productos, 'FON', { precio: 120, fecha: '2026-06-01', comision: 0 });
+    expect(n2(gana.impuestoAdicional)).toBe(400);
+    // Una pérdida de 2.000 € compensa hasta el 25 % de los 5.000 € de dividendos (1.250 €) → ahorra 237,50 €.
+    const pierde = simularVenta(st, productos, 'FON', { precio: 80, fecha: '2026-06-01', comision: 0 });
+    expect(n2(pierde.impuestoAdicional)).toBe(-237.5);
+  });
+
+  it('valorar no produce NaN cuando la cartera queda a 0 €', () => {
+    const movs: Movimiento[] = [
+      { fila: 1, fecha: '2026-01-05', tipo: 'Ingreso', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '1000', comision: '0', retencion: '0' },
+      { fila: 2, fecha: '2026-01-10', tipo: 'Retirada', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '1000', comision: '0', retencion: '0' },
+    ];
+    const v = valorar(procesarMovimientos(movs, productos), productos);
+    expect(v.total.isZero()).toBe(true);
+    expect(v.porClase.liquidez.isNaN()).toBe(false);
+    expect(v.porClase.liquidez.isZero()).toBe(true);
   });
 });
 

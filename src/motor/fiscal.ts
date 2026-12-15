@@ -160,16 +160,17 @@ export function simularVenta(st: Estado, productos: Record<string, Producto>, is
   let aviso: string | null = null;
   if (resultado.lt(0)) {
     const desde = sumarMeses(fecha, -plazoRecompraMeses(prod));
-    const recompradas = lotes.filter((l) => l.fechaAdquisicion >= desde).reduce((s, l) => s.add(l.unidades), CERO);
+    const recompradas = lotes.filter((l) => l.fechaAdquisicion >= desde && l.fechaAdquisicion <= fecha).reduce((s, l) => s.add(l.unidades), CERO);
     const q = Decimal.min(recompradas, unidades);
-    perdidaNoComputable = resultado.mul(q).div(unidades);
+    perdidaNoComputable = unidades.gt(0) ? resultado.mul(q).div(unidades) : CERO;
     aviso = `Si vuelves a comprar ${prod.nombre} antes del ${sumarMeses(fecha, plazoRecompraMeses(prod))}, la pérdida no se podrá compensar este año (${normaRecompra(prod.cotiza)}).`;
   }
   const computable = resultado.sub(perdidaNoComputable).add(consumo.perdidaLiberada);
   const retencion = prod.tipo === 'fondo' && resultado.gt(0) ? resultado.mul(TIPO_RETENCION) : CERO;
   const anio = Number(fecha.slice(0, 4));
   const antes = resumenFiscal(st, anio);
-  const impuestoAdicional = cuotaAhorro(Decimal.max(antes.saldo.add(computable), 0)).sub(antes.cuota);
+  const despues = integrarAhorro(antes.saldo.add(computable), antes.rendimientoNeto);
+  const impuestoAdicional = cuotaAhorro(despues.base).sub(antes.cuota);
 
   return {
     isin, unidades, valorTransmision, valorAdquisicion: consumo.coste, resultado, perdidaNoComputable,
