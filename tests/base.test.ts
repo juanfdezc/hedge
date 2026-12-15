@@ -652,6 +652,19 @@ describe.skipIf(!hay)('la base de datos de la plataforma', () => {
       expect(await cuenta(admin, 'silver.movimientos', `espacio_id = '${A}'`)).toBeGreaterThanOrEqual(77);
       await admin`delete from plataforma.espacios where id = ${V1}`;
     });
+
+    it('endurecimiento: diario_cola no filtra respuestas ajenas, un cliente no aprueba plantillas y cumplimiento no escribe hilos', async () => {
+      // Un cliente apunta en cumplimiento pero diario_cola solo le devuelve { huella }, nunca texto ni quien de otra persona.
+      const [cola] = await como(A, 'pablo-r', (t) => t<{ ultima: Record<string, unknown> | null }[]>`select ultima from plataforma.diario_cola('agent', 'cumplimiento')`);
+      expect(Object.keys(cola?.ultima ?? {})).toEqual(['huella']);
+      // Un cliente no puede insertar una frase ya aprobada ni una de la gestora.
+      expect(await codigo(como(A, 'lucia-m', (t) => t`insert into agent.frases (espacio_id, clave, doc) values (${A}, 'cliente|auto', ${t.json({ para: 'cliente', estado: 'aprobada', frase: 'auto' })})`))).toBe(DENEGADO);
+      expect(await codigo(como(A, 'lucia-m', (t) => t`insert into agent.frases (espacio_id, clave, doc) values (${A}, 'gestora|ajena', ${t.json({ para: 'gestora', estado: 'propuesta', frase: 'ajena' })})`))).toBe(DENEGADO);
+      // Cumplimiento solo lee hilos: no puede escribir ni borrar.
+      expect(await codigo(como(A, 'ines-c', (t) => t`insert into agent.hilos (espacio_id, clave, doc) values (${A}, 'hilo-cum', ${t.json({ cliente: 'lucia-m', estado: 'nuevo' })})`))).toBe(DENEGADO);
+      // Un cliente no puede borrar un hilo MiFID II.
+      expect((await como(A, 'lucia-m', (t) => t`delete from agent.hilos where espacio_id = ${A}`)).count).toBe(0);
+    });
   });
 });
 
@@ -702,7 +715,7 @@ describe.skipIf(!hay)('las migraciones nuevas, sobre datos que ya estaban cargad
   });
 
   it('las ya aplicadas con otra marca de tiempo se reconocen por su nombre: solo se aplican las nuevas', async () => {
-    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres', 'turno_y_cola', 'espacios_de_visitante', 'accesos_por_persona', 'espacio_vacio']);
+    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres', 'turno_y_cola', 'espacios_de_visitante', 'accesos_por_persona', 'espacio_vacio', 'endurecer_plataforma']);
     expect(await migracionesPendientes(admin, leerMigraciones(join(raiz, 'supabase/migrations')))).toEqual([]);
   });
 
