@@ -15,6 +15,7 @@ const MOTIVO: Record<string, string> = { no_permitida: 'la paró el guardián', 
 export function ApunteCumplimiento({ n, conRecibo }: { n: number; conRecibo: boolean }) {
   const [d, setD] = useState<Detalle | null>(null);
   const [c, setC] = useState<Comprobacion | null>(null);
+  const [errorRepetir, setErrorRepetir] = useState(false);
   const [estado, setEstado] = useState<'cerrado' | 'cargando' | 'abierto' | 'error'>('cerrado');
   const [repitiendo, setRepitiendo] = useState(false);
 
@@ -29,9 +30,11 @@ export function ApunteCumplimiento({ n, conRecibo }: { n: number; conRecibo: boo
   }
   async function repetir() {
     setRepitiendo(true);
+    setErrorRepetir(false);
     const r = await fetch(`/api/cumplimiento?n=${n}`, { method: 'POST' }).catch(() => null);
     setRepitiendo(false);
     if (r?.ok) setC(((await r.json()) as { comprobacion: Comprobacion }).comprobacion);
+    else setErrorRepetir(true);
   }
 
   return (
@@ -45,6 +48,7 @@ export function ApunteCumplimiento({ n, conRecibo }: { n: number; conRecibo: boo
             {repitiendo ? 'Repitiendo…' : 'Repetir la cuenta'}
           </button>
         )}
+        {errorRepetir && <span className="cum-comprobada" data-ok={false} role="status">No se ha podido repetir la cuenta.</span>}
         {c && (
           <span className="cum-comprobada" data-ok={c.ok} role="status">
             <i aria-hidden="true" />

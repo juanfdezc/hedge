@@ -8,7 +8,7 @@ const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES
 function Copiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
   const [hecho, setHecho] = useState(false);
   return (
-    <button type="button" className="boton-cabeza" onClick={() => void navigator.clipboard.writeText(texto).then(() => setHecho(true))}>
+    <button type="button" className="boton-cabeza" onClick={() => void navigator.clipboard?.writeText(texto).then(() => setHecho(true)).catch(() => {})}>
       {hecho ? 'Copiado' : etiqueta}
     </button>
   );

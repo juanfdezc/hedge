@@ -80,6 +80,8 @@ export function SubirTusDatos({ hayDatos }: { hayDatos: boolean }) {
       setFichero(null);
       setAbierto(false);
       await mirar();
+    } catch {
+      setError('No se ha podido conectar con Hedge. Prueba otra vez.');
     } finally {
       setEnviando(false);
     }
