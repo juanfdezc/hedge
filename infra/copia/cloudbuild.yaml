@@ -1,0 +1,11 @@
+# La imagen de la copia de la base (infra/copia). Desde la raíz del repo:
+#   gcloud builds submit infra/copia --region=europe-west3 --config=infra/copia/cloudbuild.yaml --substitutions=_ETIQUETA=<x> \
+#     --service-account=projects/hedge-517803/serviceAccounts/hedge-construir@hedge-517803.iam.gserviceaccount.com \
+#     --gcs-source-staging-dir=gs://hedge-517803-construir/fuente
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', 'europe-west3-docker.pkg.dev/$PROJECT_ID/hedge/copia:$_ETIQUETA', '.']
+images:
+  - 'europe-west3-docker.pkg.dev/$PROJECT_ID/hedge/copia:$_ETIQUETA'
+options:
+  logging: CLOUD_LOGGING_ONLY
