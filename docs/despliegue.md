@@ -51,6 +51,16 @@ Una contraseña con símbolos (`@`, `#`, `/`, `%`…) se escribe codificada dent
 
 ## 3. Supabase (con tu sí en cada paso)
 
+**Hecho el 15/12**, con su sí a las cuatro: las dos migraciones, vaciar lo del 12/12, la contraseña de `faro_app` (la puso él) y sembrar. Se siembra y se comprueba con el trabajo de Cloud Run `hedge-base` (la imagen con el arranque `base`, como `hedge-trabajo`, con sus claves de Secret Manager):
+
+```bash
+gcloud run jobs execute hedge-base --region=europe-west3 --args=base,sembrar,--en-esa-base --wait
+gcloud run jobs execute hedge-base --region=europe-west3 --args=base,comprobar --wait
+```
+
+`base comprobar` solo lee: entra como `faro_app`, mira las barreras y que la cartera de Lucía valga 28.910,04 € y lee un original de Storage.
+
+
 1. Aplicar las dos migraciones nuevas, `espacios_de_visitante` y `accesos_por_persona`. No borran nada.
 2. Vaciar lo cargado el 12/12. **Es un borrado.**
 3. Darle contraseña a `faro_app` (la pones tú, en el editor SQL de Supabase): `alter role faro_app login password '…';`
