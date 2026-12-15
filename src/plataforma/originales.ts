@@ -110,7 +110,9 @@ export function originalesEnStorage(op: OpcionesStorage): Originales {
   const cubo = op.cubo ?? 'originales';
   if (!/^[a-z0-9][a-z0-9-]{1,61}$/.test(cubo)) throw new Error('El nombre del cubo no vale.');
   const base = `${op.url.replace(/\/+$/, '')}/storage/v1/object/${cubo}`;
-  const cabeceras = { authorization: `Bearer ${op.clave}`, apikey: op.clave };
+  // La clave antigua (service_role) es un JWT y va también como portador; la nueva (sb_secret_…) no lo es: va solo en
+  // apikey, y la pasarela de Supabase la cambia por el papel del servicio.
+  const cabeceras: Record<string, string> = op.clave.startsWith('eyJ') ? { authorization: `Bearer ${op.clave}`, apikey: op.clave } : { apikey: op.clave };
   const fallo = async (que: string, r: Response) => new Error(`Storage no ha dejado ${que} (${r.status}): ${(await r.text().catch(() => '')).slice(0, 200)}`);
   return {
     async poner(bytes) {

@@ -109,12 +109,13 @@ async function sembrar(): Promise<void> {
     return;
   }
   const { sembrarPlantilla } = await import('../src/plataforma/siembra');
-  const { originalesEnCarpeta } = await import('../src/plataforma/originales');
-  // El contenido de cada fichero, por su huella, en una carpeta de este ordenador (en la web desplegada, en Storage).
-  const donde = process.env.FARO_ORIGINALES ?? `${raiz}datos/originales`;
+  const { originalesDeEntorno } = await import('../src/plataforma/originales');
+  // El contenido de cada fichero, por su huella: en una carpeta de este ordenador o, con FARO_ORIGINALES=storage, en
+  // Supabase Storage (SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY), como la web desplegada.
+  const donde = process.env.FARO_ORIGINALES === 'storage' ? `Storage (${process.env.FARO_ORIGINALES_CUBO ?? 'originales'})` : (process.env.FARO_ORIGINALES ?? `${raiz}datos/originales`);
   const sql = conectar(direccion, { max: 1 });
   try {
-    for (const linea of await sembrarPlantilla(sql, raiz, { originales: originalesEnCarpeta(donde) })) console.log(`  ${linea}`);
+    for (const linea of await sembrarPlantilla(sql, raiz, { originales: originalesDeEntorno(raiz) })) console.log(`  ${linea}`);
     console.log(`Plantilla sembrada. Los originales, en ${donde}.`);
   } finally {
     await sql.end({ timeout: 2 });

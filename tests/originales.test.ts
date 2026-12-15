@@ -32,7 +32,10 @@ function storageDeMentira(clave: string) {
     const cabeceras = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]));
     const metodo = init?.method ?? 'GET';
     pedidos.push({ metodo, url: u.pathname, cabeceras });
-    if (cabeceras.authorization !== `Bearer ${clave}`) return new Response('{"message":"Unauthorized"}', { status: 401 });
+    // Como la pasarela de Supabase: la clave va en apikey; si además va como portador, tiene que ser la misma.
+    if (cabeceras.apikey !== clave || (cabeceras.authorization !== undefined && cabeceras.authorization !== `Bearer ${clave}`)) {
+      return new Response('{"message":"Unauthorized"}', { status: 401 });
+    }
     const m = u.pathname.match(/^\/storage\/v1\/object\/originales\/(.+)$/);
     if (!m) return new Response('{"error":"Bucket not found"}', { status: 404 });
     if (metodo === 'POST') {
@@ -61,12 +64,23 @@ describe('los originales, en Supabase Storage (de mentira)', () => {
     const o = originalesEnStorage({ url: 'https://proyecto.supabase.co', clave: 'clave-de-prueba', fetch: s.pedir });
     const { sha256, ruta } = await o.poner(new TextEncoder().encode('hola'));
     expect(s.pedidos.at(-1)).toMatchObject({ metodo: 'POST', url: `/storage/v1/object/originales/${ruta}` });
-    expect(s.pedidos.at(-1)!.cabeceras).toMatchObject({ authorization: 'Bearer clave-de-prueba', apikey: 'clave-de-prueba', 'x-upsert': 'true' });
+    // Una clave nueva (sb_secret_…, aquí «clave-de-prueba») no es un JWT: solo en apikey.
+    expect(s.pedidos.at(-1)!.cabeceras).toMatchObject({ apikey: 'clave-de-prueba', 'x-upsert': 'true' });
+    expect(s.pedidos.at(-1)!.cabeceras.authorization).toBeUndefined();
     const sinClave = originalesEnStorage({ url: 'https://proyecto.supabase.co', clave: 'otra', fetch: s.pedir });
     await expect(sinClave.leer(sha256)).rejects.toThrow(/Storage no ha dejado leer un original \(401\)/);
     await expect(sinClave.poner(new Uint8Array([1]))).rejects.toThrow(/401/);
     // El mensaje de error no lleva la clave.
     await expect(sinClave.leer(sha256)).rejects.not.toThrow(/otra\b.*Bearer|Bearer otra/);
     expect(() => originalesEnStorage({ url: 'https://x', clave: 'c', cubo: '../otro' })).toThrow(/cubo/);
+  });
+
+  it('la clave antigua (service_role, un JWT) va también como portador', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.e30.firma';
+    const t = storageDeMentira(jwt);
+    const o = originalesEnStorage({ url: 'https://proyecto.supabase.co', clave: jwt, fetch: t.pedir });
+    const { sha256 } = await o.poner(new TextEncoder().encode('hola'));
+    expect(t.pedidos.at(-1)!.cabeceras).toMatchObject({ authorization: `Bearer ${jwt}`, apikey: jwt });
+    expect(new TextDecoder().decode((await o.leer(sha256))!)).toBe('hola');
   });
 });

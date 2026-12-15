@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cómo arranca la imagen de Hedge (Dockerfile): `web`, `trabajo` o `ingesta`. Cada uno, en el puerto PORT.
+# Cómo arranca la imagen de Hedge (Dockerfile): `web`, `trabajo` o `ingesta` (cada uno, en el puerto PORT), o `base <orden>`.
 set -eu
 cd /app
 case "${1:-web}" in
@@ -14,8 +14,13 @@ case "${1:-web}" in
   ingesta)
     exec node --import tsx scripts/ingesta.ts
     ;;
+  base)
+    # pnpm base dentro de la imagen (sembrar, aplicar, estado), como un trabajo de Cloud Run con sus secretos.
+    shift
+    exec node --import tsx scripts/base.ts "$@"
+    ;;
   *)
-    echo "Arranques: web, trabajo o ingesta (no «$1»)." >&2
+    echo "Arranques: web, trabajo, ingesta o base (no «$1»)." >&2
     exit 64
     ;;
 esac
