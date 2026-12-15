@@ -163,7 +163,10 @@ export async function POST(req: Request) {
         const m = err instanceof Error ? err.message : String(err);
         enviar('error', {
           mensaje: /api.?key|auth|credential|401/i.test(m)
-            ? 'Faltan credenciales de Claude: pon ANTHROPIC_API_KEY en el .env de la raíz, o arranca la web con FARO_CLAUDE=simulado para probarla sin API.'
+            // Desplegada sin clave de Claude, quien lo lee es un visitante: se le dice qué sí funciona, no cómo configurarlo.
+            ? process.env.NODE_ENV === 'production'
+              ? 'Hedge aún no tiene conectado el modelo que contesta las preguntas libres. De momento responde a los botones y a las preguntas que reconoce: prueba con una de las sugerencias.'
+              : 'Faltan credenciales de Claude: pon ANTHROPIC_API_KEY en el .env de la raíz, o arranca la web con FARO_CLAUDE=simulado para probarla sin API.'
             : `No he podido responder: ${m}`,
         });
       } finally {
