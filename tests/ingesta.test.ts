@@ -131,4 +131,13 @@ describe('Ficheros nuevos', () => {
     const ex = await leerExcel(await excel([['a', 'b']], ['Nombre', 'Apellidos']));
     expect(ex.errores[0]!.mensaje).toMatch(/No encuentro una tabla de movimientos/);
   });
+
+  it('no importa en silencio un precio en USD como si fuera EUR cuando solo viene Importe EUR sin tipo de cambio', async () => {
+    const ex = await leerExcel(await excel(
+      [[new Date(Date.UTC(2026, 0, 5)), 'Compra', MSCI, 'MSCI', 10, 108, 'USD', 1000]],
+      ['Fecha', 'Tipo', 'ISIN', 'Producto', 'Participaciones', 'Precio', 'Divisa', 'Importe EUR'],
+    ));
+    expect(ex.errores).toHaveLength(1);
+    expect(ex.errores[0]!.mensaje).toMatch(/USD/);
+  });
 });

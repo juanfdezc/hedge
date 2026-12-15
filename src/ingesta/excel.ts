@@ -312,6 +312,7 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
       if (cargo && !cargo.isZero()) importeLeido = cargo.abs().neg();
       else if (abono) importeLeido = abono.abs();
     }
+    const importeEnDivisa = importeLeido;
     const eurLeido = num('importe_eur', celda('importe_eur').valor);
     if (importeLeido === null && eurLeido) importeLeido = eurLeido;
 
@@ -374,22 +375,26 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
     // Divisa: Faro calcula en euros. Con el contravalor en euros o el tipo de cambio, se convierte; sin ellos, no se puede.
     const divisa = normalizar(texto(celda('divisa').valor));
     if (!EUROS.has(divisa)) {
+      const soloEur = importeEnDivisa === null && eurLeido !== null;
       let factor: Decimal | null = null;
-      if (eurLeido && importe && !importe.isZero() && importeLeido && !importeLeido.isZero()) factor = eurLeido.abs().div(importeLeido.abs());
+      if (eurLeido && importeEnDivisa && !importeEnDivisa.isZero()) factor = eurLeido.abs().div(importeEnDivisa.abs());
       else {
         const tc = num('tipo_cambio', celda('tipo_cambio').valor);
         // Convenio del BCE: unidades de divisa por euro (1 EUR = 1,08 USD).
         if (tc && tc.gt(0)) factor = D(1).div(tc);
       }
-      if (!factor) {
+      const necesitaConvertir = !soloEur || !!precio || comision.gt(0) || retencion.gt(0);
+      if (necesitaConvertir && !factor) {
         err(`importe en ${divisa.toUpperCase()} sin contravalor en euros ni tipo de cambio: Hedge necesita uno de los dos`);
         continue;
       }
-      if (importe) importe = r2(importe.mul(factor));
-      if (precio) precio = precio.mul(factor).toDecimalPlaces(6);
-      comision = r2(comision.mul(factor));
-      retencion = r2(retencion.mul(factor));
-      convertidos++;
+      if (factor) {
+        if (importe && !soloEur) importe = r2(importe.mul(factor));
+        if (precio) precio = precio.mul(factor).toDecimalPlaces(6);
+        comision = r2(comision.mul(factor));
+        retencion = r2(retencion.mul(factor));
+        convertidos++;
+      }
     }
 
     const conUnidades = CON_UNIDADES.has(tipo);
