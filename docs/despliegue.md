@@ -45,6 +45,10 @@ printf '%s' "$(openssl rand -base64 48)" | gcloud secrets create faro-sesion-sec
 
 Para pegar un valor que ya tienes: `gcloud secrets create <nombre> --data-file=- --replication-policy=user-managed --locations=europe-west3` y pégalo; termina con Ctrl-D.
 
+**Hecho el 15/12:** `faro-sesion-secreto`, `faro-base-url`, `faro-base-url-app` y `supabase-service-role-key`, en `europe-west3`. La web lee los suyos (sesión, `faro-base-url-app` y Storage); el trabajador, los suyos (`faro-base-url`, `faro-base-url-app` y Storage); la ingesta, ninguno. Falta `anthropic-api-key`: se pone cuando haya crédito en la API (sin ella, la web avisa de que el asistente no está conectado y el enrutador va apagado), y entonces se da acceso a la web y al trabajador.
+
+Una contraseña con símbolos (`@`, `#`, `/`, `%`…) se escribe codificada dentro de la dirección (`@` → `%40`): si no, la dirección no se lee.
+
 ## 3. Supabase (con tu sí en cada paso)
 
 1. Aplicar las dos migraciones nuevas, `espacios_de_visitante` y `accesos_por_persona`. No borran nada.
