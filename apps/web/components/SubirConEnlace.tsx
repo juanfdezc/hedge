@@ -40,6 +40,8 @@ export function SubirConEnlace({ codigo, inicial }: { codigo: string; inicial: D
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) return setError(j.error ?? 'No se ha podido subir. Prueba otra vez.');
       await mirar();
+    } catch {
+      setError('No se ha podido conectar con Hedge. Prueba otra vez.');
     } finally {
       setEnviando(false);
     }

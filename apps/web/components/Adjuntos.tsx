@@ -103,6 +103,7 @@ function aWav(trozos: Float32Array[], hzOrigen: number): Blob {
 
 interface Grabacion {
   parar: () => void;
+  cancelar: () => void;
 }
 
 /**
@@ -132,15 +133,18 @@ export function Dictar({ desactivado, alDictar }: { desactivado: boolean; alDict
     }).catch(() => {});
     return () => {
       vivo = false;
-      grab.current?.parar();
+      grab.current?.cancelar();
+      rec.current?.stop();
     };
   }, []);
 
   async function grabar() {
-    if (!localStorage.getItem('hedge-voz-aviso')) {
-      setAviso(`Tu voz se pasa a texto con ${servidor} y no se guarda. El texto vuelve a la caja y no se envía hasta que tú lo mandes.`);
-      localStorage.setItem('hedge-voz-aviso', '1');
-    }
+    try {
+      if (!localStorage.getItem('hedge-voz-aviso')) {
+        setAviso(`Tu voz se pasa a texto con ${servidor} y no se guarda. El texto vuelve a la caja y no se envía hasta que tú lo mandes.`);
+        localStorage.setItem('hedge-voz-aviso', '1');
+      }
+    } catch { /* almacenamiento restringido */ }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
@@ -163,20 +167,28 @@ export function Dictar({ desactivado, alDictar }: { desactivado: boolean; alDict
       if (s >= MAX_SEGUNDOS) grab.current?.parar();
     }, 250);
     let parado = false;
+    const soltar = () => {
+      if (parado) return false;
+      parado = true;
+      window.clearInterval(reloj);
+      proc.disconnect();
+      fuente.disconnect();
+      stream.getTracks().forEach((t) => t.stop());
+      const hz = ctx.sampleRate;
+      void ctx.close();
+      grab.current = null;
+      return hz;
+    };
     grab.current = {
       parar: () => {
-        if (parado) return;
-        parado = true;
-        window.clearInterval(reloj);
-        proc.disconnect();
-        fuente.disconnect();
-        stream.getTracks().forEach((t) => t.stop());
-        const hz = ctx.sampleRate;
-        void ctx.close();
+        const hz = soltar();
+        if (hz === false) return;
         setEscuchando(false);
-        grab.current = null;
         if (Date.now() - inicio < 500) return;
         void enviar(aWav(trozos, hz));
+      },
+      cancelar: () => {
+        soltar();
       },
     };
     setSegundos(0);
@@ -214,10 +226,12 @@ export function Dictar({ desactivado, alDictar }: { desactivado: boolean; alDict
         local = true;
       }
     } catch { /* no lo admite */ }
-    if (!local && !localStorage.getItem('hedge-dictado-aviso')) {
-      setAviso('Tu navegador convierte la voz en texto con su propio servicio (Chrome usa Google; Safari, Apple). Hedge solo recibe el texto, y no se envía hasta que tú lo mandes.');
-      localStorage.setItem('hedge-dictado-aviso', '1');
-    }
+    try {
+      if (!local && !localStorage.getItem('hedge-dictado-aviso')) {
+        setAviso('Tu navegador convierte la voz en texto con su propio servicio (Chrome usa Google; Safari, Apple). Hedge solo recibe el texto, y no se envía hasta que tú lo mandes.');
+        localStorage.setItem('hedge-dictado-aviso', '1');
+      }
+    } catch { /* almacenamiento restringido */ }
     r.onresult = (e) => {
       const partes = Array.from(e.results);
       alDictar(partes.map((x) => x[0]?.transcript ?? '').join(' ').trim(), partes.every((x) => x.isFinal));

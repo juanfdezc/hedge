@@ -506,18 +506,28 @@ async function* leerSse(r: Response): AsyncGenerator<{ evento: string; datos: an
   const lector = r.body!.getReader();
   const dec = new TextDecoder();
   let buf = '';
+  const sacar = () => {
+    const out: { evento: string; datos: any }[] = [];
+    let m: RegExpExecArray | null;
+    while ((m = /\r?\n\r?\n/.exec(buf))) {
+      const bloque = buf.slice(0, m.index);
+      buf = buf.slice(m.index + m[0].length);
+      const evento = /^event: (.+)$/m.exec(bloque)?.[1]?.trim();
+      const datos = /^data: (.+)$/m.exec(bloque)?.[1]?.trim();
+      if (evento && datos) out.push({ evento, datos: JSON.parse(datos) });
+    }
+    return out;
+  };
   while (true) {
     const { done, value } = await lector.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i: number;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const bloque = buf.slice(0, i);
-      buf = buf.slice(i + 2);
-      const evento = /^event: (.+)$/m.exec(bloque)?.[1];
-      const datos = /^data: (.+)$/m.exec(bloque)?.[1];
-      if (evento && datos) yield { evento, datos: JSON.parse(datos) };
+    if (done) {
+      buf += dec.decode();
+      if (buf.trim()) buf += '\n\n';
+      for (const x of sacar()) yield x;
+      break;
     }
+    buf += dec.decode(value, { stream: true });
+    for (const x of sacar()) yield x;
   }
 }
 
@@ -550,8 +560,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     const mirar = async () => {
       if (ocupadoRef.current || document.hidden) return;
       const r = await fetch('/api/avisos').catch(() => null);
-      if (!vivo || !r?.ok) return;
+      if (!vivo || !r?.ok || ocupadoRef.current) return;
       const { avisos } = (await r.json()) as { avisos: AvisoGestor[] };
+      if (!vivo || ocupadoRef.current) return;
       const nuevos = avisos.filter((a) => !vistos.current.has(a.id));
       if (!nuevos.length) return;
       for (const a of nuevos) vistos.current.add(a.id);
@@ -591,7 +602,11 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
   }, []);
 
   useEffect(() => {
-    const cerrar = (e: KeyboardEvent) => e.key === 'Escape' && setFuente(null);
+    const cerrar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setFuente(null);
+      setVerLista(false);
+    };
     window.addEventListener('keydown', cerrar);
     return () => window.removeEventListener('keydown', cerrar);
   }, []);
@@ -728,8 +743,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     ? (actual?.apertura ? 'Mirando qué ha cambiado…' : actual?.pasos.length ? (gestor ? 'Mirando las carteras…' : 'Mirando tu cartera…') : 'Pensando…')
     : gestor ? 'Te ayuda con las carteras de tus clientes, con la fuente de cada cifra' : 'Te responde con cifras de tu cartera, cada una con su fuente';
 
+  const Marco = gestor ? 'section' : 'main';
   return (
-    <main className={`tarjeta ${gestor ? '' : 'chat-cliente'}`} style={{ flex: '1 1 auto', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%', minHeight: 0 }}>
+    <Marco className={`tarjeta ${gestor ? '' : 'chat-cliente'}`} style={{ flex: '1 1 auto', minWidth: 0, borderRadius: 32, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%', minHeight: 0 }}>
       <div className="cabeza-chat">
         <Mascota estado={ocupado ? 'piensa' : 'quieto'} tam={42} />
         <div className="quien-chat">
@@ -835,8 +851,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           </div>
         )}
 
-        {turnos.map((t, i) => t.aviso ? <Aviso key={i} a={t.aviso} /> : (
-          <Fragment key={i}>
+        {turnos.map((t, i) => t.aviso ? <Aviso key={`aviso-${t.aviso.id}`} a={t.aviso} /> : (
+          <Fragment key={`${actualId ?? 'nueva'}-${t.recibo ?? i}`}>
             {t.apertura ? (
               <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--acento-osc)', background: 'var(--acento-claro)', padding: '6px 12px', borderRadius: 12 }}>
                 <span className="punto" style={{ background: 'var(--acento)' }} />MIENTRAS NO MIRABAS · HEDGE TE AVISA
@@ -911,13 +927,13 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               </div>
             )}
 
-            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta id={t.recibo} gestor={gestor} compartirCon={t.compartirCon ?? null} />}
+            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta key={t.recibo} id={t.recibo} gestor={gestor} compartirCon={t.compartirCon ?? null} />}
 
             {gestor && t.hecho && t.cifras.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>
                 <span style={{ fontSize: 12, color: 'var(--gris)', marginRight: 4 }}>Fuentes:</span>
-                {t.cifras.map((c) => (
-                  <button key={c.id} className="cita" onClick={() => setFuente(c)}><i />{conNombres(c.etiqueta, nombres)}</button>
+                {t.cifras.map((c, j) => (
+                  <button key={`${c.id}-${c.valor}-${j}`} className="cita" onClick={() => setFuente(c)}><i />{conNombres(c.etiqueta, nombres)}</button>
                 ))}
               </div>
             )}
@@ -950,6 +966,6 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
           </button>
         </form>
       </div>
-    </main>
+    </Marco>
   );
 }
