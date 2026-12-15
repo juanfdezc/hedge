@@ -9,9 +9,9 @@ import { plataforma, sistema } from './servidor';
  * papel, del espacio (faro/plataforma): es lo que en producción haría la autenticación del banco.
  *
  * Tres cookies, las tres firmadas:
- * - la **visita** (`faro_visita`): el espacio de quien prueba Hedge con sus datos (decisión 93), vacío al abrirse; sobrevive
- *   a salir y a cambiar de persona, y caduca con su espacio;
- * - la de los **ejemplos** (`faro_ejemplo`): el espacio de «ver un ejemplo», una copia de la plantilla con Lucía y los demás;
+ * - la de **tus datos** (`faro_tus_datos`): el espacio de quien prueba Hedge con sus datos (decisión 93), vacío al abrirse;
+ *   sobrevive a salir y a cambiar de persona, y caduca con su espacio;
+ * - la de los **ejemplos** (`faro_visita`): el espacio de «ver un ejemplo», una copia de la plantilla con Lucía y los demás;
  * - la **sesión** (`faro_sesion`): quién es dentro de uno de esos espacios.
  */
 export type { Rol } from 'faro/plataforma';
@@ -40,7 +40,8 @@ export interface Sesion {
 const COOKIE = 'faro_sesion';
 /** Las dos visitas: tus datos (un espacio vacío) y los ejemplos (una copia de la plantilla). */
 export type ClaseVisita = 'tuyo' | 'ejemplo';
-const VISITAS: Record<ClaseVisita, string> = { tuyo: 'faro_visita', ejemplo: 'faro_ejemplo' };
+// La de los ejemplos conserva el nombre de antes: una visita anterior a la decisión 93 era una copia de la plantilla.
+const VISITAS: Record<ClaseVisita, string> = { tuyo: 'faro_tus_datos', ejemplo: 'faro_visita' };
 // Sin FARO_SESION_SECRETO (solo en local), cada arranque del servidor invalida las sesiones anteriores. En producción es
 // obligatorio: con varias instancias, todas tienen que firmar con el mismo.
 const g = globalThis as typeof globalThis & { __faroSecreto?: Buffer };
