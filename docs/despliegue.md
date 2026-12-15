@@ -80,6 +80,14 @@ Las variables de la web: `FARO_DATOS=postgres`, `FARO_ORIGINALES=storage`, `SUPA
 
 Para cambiar de imagen: construirla (arriba) y `gcloud run services update <servicio> --region=europe-west3 --image=europe-west3-docker.pkg.dev/hedge-517803/hedge/hedge:<etiqueta>` en los tres.
 
+**La prueba de humo** (`pnpm humo --url <web>`, `evals/humo.ts`): la salud de la web y la conformidad entera de su MCP con tokens que nadie ve. Abre un espacio de visitante de una hora, crea un token de un día para Lucía, el Cliente B, Diego y Pablo (a este lo pausa su gestora, para probar la pausa), y al acabar los retira. Desplegada, es el trabajo `hedge-humo` (cuenta `hedge-trabajo`, solo con `faro-base-url-app`):
+
+```bash
+gcloud run jobs execute hedge-humo --region=europe-west3 --wait
+```
+
+El 15/12 contra la web pública: 42 pasan, 0 fallan y el aviso de siempre (más de 20 herramientas para ChatGPT). Al cambiar de imagen, también `gcloud run jobs update hedge-humo --image=…`.
+
 Antes de abrirla: `/api/listo` en verde, `pnpm conformidad --url <web>/api/mcp` con un token de `/conectar`, y una vuelta por la web.
 
 ## 5. La entrega continua (después, con tu sí para subir la rama)
