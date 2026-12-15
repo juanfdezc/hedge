@@ -626,6 +626,8 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
   const [lista, setLista] = useState<EnLista[]>([]);
   const [verLista, setVerLista] = useState(false);
   const [actualId, setActualId] = useState<string | null>(null);
+  // Sube al cambiar o empezar otra conversación, nunca a mitad de turno: así las claves de los turnos no remontan al llegar el recibo.
+  const [generacion, setGeneracion] = useState(0);
   async function cargar(): Promise<boolean> {
     const r = await fetch('/api/chat', { cache: 'no-store' }).catch(() => null);
     if (!r?.ok) return false;
@@ -653,6 +655,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     if (r.ok) {
       setFuente(null);
       setVerLista(false);
+      setGeneracion((g) => g + 1);
       await cargar();
     }
   }
@@ -662,7 +665,10 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
     if (ocupado || !window.confirm(`¿Borrar «${c.titulo}»? No se puede deshacer.`)) return;
     const r = await fetch(`/api/chat?id=${encodeURIComponent(c.id)}`, { method: 'DELETE' });
     if (!r.ok) return;
-    if (c.id === actualId) setTurnos([]);
+    if (c.id === actualId) {
+      setTurnos([]);
+      setGeneracion((g) => g + 1);
+    }
     await cargar();
   }
 
@@ -728,6 +734,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
   async function nueva() {
     await fetch('/api/chat', { method: 'DELETE' });
     setTurnos([]);
+    setGeneracion((g) => g + 1);
     setFuente(null);
     setVerLista(false);
     await cargar();
@@ -852,7 +859,7 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
         )}
 
         {turnos.map((t, i) => t.aviso ? <Aviso key={`aviso-${t.aviso.id}`} a={t.aviso} /> : (
-          <Fragment key={`${actualId ?? 'nueva'}-${t.recibo ?? i}`}>
+          <Fragment key={`${generacion}-${i}`}>
             {t.apertura ? (
               <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--acento-osc)', background: 'var(--acento-claro)', padding: '6px 12px', borderRadius: 12 }}>
                 <span className="punto" style={{ background: 'var(--acento)' }} />MIENTRAS NO MIRABAS · HEDGE TE AVISA
