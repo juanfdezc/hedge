@@ -1,7 +1,7 @@
 import { type Ejemplo, fichaDeEjemplo, mensajeTope } from 'faro/plataforma';
 import { MAX_SUBIDA } from 'faro/ingesta';
 import { espacioParaEntrar, hedgeDe, plataforma } from '@/lib/servidor';
-import { leerSesion, leerVisita } from '@/lib/sesion';
+import { leerVisita } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +17,9 @@ const paraVer = (e: Ejemplo) => ({
   contenido: e.contenido ?? null, filas: e.filas ?? null, errores: e.errores, avisos: e.avisos.slice(0, 5),
 });
 
+/** Lo que sube cada uno va a su espacio de tus datos (decisión 93), nunca al de los ejemplos. */
 async function suEspacio(): Promise<string | null> {
-  return (await leerSesion())?.espacio ?? (await leerVisita())?.espacio ?? null;
+  return (await leerVisita('tuyo'))?.espacio ?? null;
 }
 
 export async function GET() {
@@ -42,8 +43,8 @@ export async function POST(req: Request) {
   if (f.size > MAX_SUBIDA) return Response.json({ error: 'El fichero ocupa demasiado: como mucho 8 MB.' }, { status: 413 });
   const ficha = fichaDeEjemplo({ nombre: form?.get('nombre'), perfil: form?.get('perfil'), tipo: form?.get('tipo') });
   if (typeof ficha === 'string') return Response.json({ error: ficha }, { status: 400 });
-  // Su espacio: el de su visita, o uno nuevo si aún no tiene.
-  const sitio = await espacioParaEntrar();
+  // Su espacio con sus datos, o uno nuevo y vacío si aún no tiene.
+  const sitio = await espacioParaEntrar('tuyo');
   if ('error' in sitio) return Response.json({ error: sitio.error }, { status: 503 });
   // Leer un fichero cuesta CPU: las subidas tienen su tope por visita (su espacio) y por día.
   const tope = await p.topes.pedir('subida', sitio.espacio);

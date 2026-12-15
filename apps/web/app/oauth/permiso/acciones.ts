@@ -6,7 +6,7 @@ import { configOauth, idAutorizacion, leerPermiso, olvidarPermiso, secreto } fro
 import { hedge } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
-const aviso = (m: string) => `/entrar?aviso=${encodeURIComponent(m)}`;
+const aviso = (m: string) => `/empezar?aviso=${encodeURIComponent(m)}`;
 /** Solo se vuelve a una dirección http(s): la que dio Supabase, con el código o con el error. */
 const segura = (u: string) => (/^https?:\/\//i.test(u) ? u : aviso('El asistente dio una dirección de vuelta que no es válida.'));
 

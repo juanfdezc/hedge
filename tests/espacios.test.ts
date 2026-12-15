@@ -284,7 +284,7 @@ describe.skipIf(!hay)('un cliente de ejemplo que sube un visitante', () => {
       const s = await subir('datos/ejemplos/Movimientos Diego S.csv', { nombre: 'Otro', perfil: 'moderado', tipo: 'no_asesorada' });
       expect(s.ok).toBe(true);
     }
-    expect(await subir('datos/ejemplos/Movimientos Diego S.csv', { nombre: 'Uno más', perfil: 'moderado', tipo: 'no_asesorada' })).toEqual({ ok: false, motivo: expect.stringMatching(/empieza de cero/) });
+    expect(await subir('datos/ejemplos/Movimientos Diego S.csv', { nombre: 'Uno más', perfil: 'moderado', tipo: 'no_asesorada' })).toEqual({ ok: false, motivo: expect.stringMatching(/empieza otra vez/) });
     // Un trabajo repetido (tras una caída) no da de alta dos veces.
     const hechos = await trabajar();
     expect(hechos.every((h) => h === 'ingerir_ejemplo:hecho')).toBe(true);
@@ -294,5 +294,78 @@ describe.skipIf(!hay)('un cliente de ejemplo que sube un visitante', () => {
     const uno = plataformaEnPostgres({ app: b.app, originales, espacio: b.plantilla });
     expect(await uno.para({ espacio: b.plantilla, persona: null }).subirEjemplo('a.csv', new Uint8Array([65]), { nombre: 'Ana', perfil: 'moderado', tipo: 'asesorada' }))
       .toEqual({ ok: false, motivo: expect.stringMatching(/visitante/) });
+  });
+});
+
+describe.skipIf(!hay)('tus datos: un espacio vacío (decisión 93)', () => {
+  let b: BaseDePruebas;
+  let p: Plataforma;
+  let T: string;
+  const originales = originalesEnMemoria();
+  const como = (espacio: string, persona: string | null): Hedge => p.para({ espacio, persona });
+  const trabajar = async () => {
+    const cola = colaDeServicio(b.admin);
+    const hacer = trabajosDeHedge({ app: b.app, servicio: b.admin, originales, gestora: 'marta-r' });
+    while (await cola.unaVez(hacer));
+  };
+
+  beforeAll(async () => {
+    b = await prepararBase('faro_pruebas_tus_datos', { sembrar: true, originales });
+    p = plataformaEnPostgres({ app: b.app, originales, visitas: { horas: 2, maximo: 50 } });
+    T = (await p.abrirEspacio({ vacio: true })).espacio;
+  }, 300_000);
+  afterAll(async () => {
+    await b?.cerrar();
+  });
+
+  it('empieza sin ningún cliente: solo la gestora y cumplimiento, con lo de la entidad', async () => {
+    const dir = await como(T, null).personas.directorio();
+    expect(dir.todas().map(([a, u]) => `${a}:${u.rol}`).sort()).toEqual(['ines-c:cumplimiento', 'marta-r:gestor']);
+    expect(await como(T, null).datos.cliente('lucia-m')).toBeNull();
+    const n = async (tabla: string) => (await b.admin.unsafe<{ n: number }[]>(`select count(*)::int as n from ${tabla} where espacio_id = $1`, [T]))[0]!.n;
+    expect(await n('sec.clientes')).toBe(0);
+    expect(await n('silver.movimientos')).toBe(0);
+    expect(await n('agent.hilos')).toBe(0);
+    expect(await n('ref.documentos')).toBeGreaterThan(0);
+    const mis = await ejecutarHerramientaGestor('mis_clientes', {}, { datos: como(T, 'marta-r').datos, gestor: 'marta-r', clientes: [], hoy: HOY });
+    expect(mis.ok).toBe(true);
+  });
+
+  it('con un extracto de un banco inventado (no del reto): cartera, impuestos, informe del año y una propuesta, cada cifra con su fuente', async () => {
+    const bytes = new Uint8Array(readFileSync(join(RAIZ, 'datos/corpus/northbridge-securities.xlsx')));
+    const s = await como(T, null).subirEjemplo('northbridge-securities.xlsx', bytes, { nombre: 'Tú', perfil: 'moderado', tipo: 'asesorada' });
+    if (!s.ok) throw new Error(s.motivo);
+    await trabajar();
+    const ej = (await como(T, null).ejemplos.uno(s.ejemplo.id))!;
+    expect(ej, ej.errores.join(' · ')).toMatchObject({ estado: 'listo', alias: 'tu' });
+    const ctx = { datos: como(T, 'tu').datos, cliente: 'tu', controles: {}, hoy: HOY };
+    const r = await ejecutarHerramienta('resumen_cartera', {}, ctx);
+    if (!r.ok) throw new Error(r.mensaje);
+    // El corpus es la cartera de Lucía escrita por otro banco: el motor tiene que dar lo mismo.
+    expect(r.cifras.find((c) => c.id.endsWith('.valor'))?.valor).toBe('28910.04');
+    expect(r.cifras.every((c) => c.evidencias.length > 0)).toBe(true);
+    for (const [nombre, entrada] of [['fiscalidad', {}], ['borrador_renta', {}], ['periodo', {}], ['comparar_con_modelo', {}], ['eventos', {}], ['vision_comite', {}]] as const) {
+      const x = await ejecutarHerramienta(nombre, entrada, ctx);
+      expect(x.ok, `${nombre}: ${x.ok ? '' : x.mensaje}`).toBe(true);
+    }
+    const cartera = (await ctx.datos.cliente('tu'))!.carteras[0]!.id;
+    const isin = r.ok ? (r.datos as { carteras: { posiciones?: { isin: string }[] }[] }).carteras[0]?.posiciones?.[0]?.isin : undefined;
+    const prop = await ejecutarHerramienta('simular_operacion', { cartera, operaciones: [{ tipo: 'venta', isin: isin ?? 'IE0032620787', todo: true }] }, ctx);
+    expect(prop.ok, prop.ok ? '' : prop.mensaje).toBe(true);
+    // La gestora de ejemplo la ve como suya; en la plantilla no existe.
+    expect((await como(T, null).personas.directorio()).clientesDe('marta-r')).toEqual(['tu']);
+    expect(await como(b.plantilla, null).datos.cliente('tu')).toBeNull();
+  });
+
+  it('«Borrar mis datos ahora»: deja de valer al momento y se borra con lo que subió; la plantilla no se cierra así', async () => {
+    expect(await p.cerrarEspacio(b.plantilla)).toBe(false);
+    expect(await p.cerrarEspacio('no-es-un-espacio')).toBe(false);
+    expect(await p.cerrarEspacio(T)).toBe(true);
+    expect(await p.espacioVivo(T)).toBeNull();
+    expect(await p.cerrarEspacio(T)).toBe(false);
+    const c = await caducarEspacios(b.admin, { originales });
+    expect(c.espacios).toBe(1);
+    expect((await b.admin<{ n: number }[]>`select count(*)::int as n from sec.clientes where espacio_id = ${T}`)[0]!.n).toBe(0);
+    expect(await p.espacioVivo(b.plantilla)).toBe('siempre');
   });
 });

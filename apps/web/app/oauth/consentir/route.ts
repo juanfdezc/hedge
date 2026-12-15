@@ -14,13 +14,13 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const id = idAutorizacion(url.searchParams.get('authorization_id'));
   const aqui = (ruta: string) => NextResponse.redirect(new URL(ruta, publica(url)), 303);
-  if (!id) return aqui('/entrar?aviso=' + encodeURIComponent('La petición del asistente no es válida: vuelve a conectarlo desde él.'));
+  if (!id) return aqui('/empezar?aviso=' + encodeURIComponent('La petición del asistente no es válida: vuelve a conectarlo desde él.'));
   const c = configOauth();
-  if (!c) return aqui('/entrar?aviso=' + encodeURIComponent('Este Hedge aún no deja conectar asistentes con OAuth: usa un token de «Tu asistente».'));
+  if (!c) return aqui('/empezar?aviso=' + encodeURIComponent('Este Hedge aún no deja conectar asistentes con OAuth: usa un token de «Tu asistente».'));
   const s = await leerSesion();
   if (!s) {
     await guardarVolver(id);
-    return aqui('/entrar');
+    return aqui('/empezar');
   }
   if (s.rol !== 'cliente' && s.rol !== 'gestor') return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
   try {
@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     await guardarPermiso({ id, usuario: anonimo.usuario, jwt: anonimo.jwt, espacio: s.espacio, persona: s.usuario });
   } catch (e) {
     console.error('OAuth:', e instanceof Error ? e.message : e);
-    return aqui('/entrar?aviso=' + encodeURIComponent('No he podido preparar el permiso. Vuelve a intentarlo desde el asistente.'));
+    return aqui('/empezar?aviso=' + encodeURIComponent('No he podido preparar el permiso. Vuelve a intentarlo desde el asistente.'));
   }
   return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
 }

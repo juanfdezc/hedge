@@ -27,7 +27,7 @@ export default async function Permiso({ searchParams }: { searchParams: Promise<
   const id = idAutorizacion((await searchParams).authorization_id);
   const c = configOauth();
   const s = await leerSesion();
-  if (!id || !c) redirect('/entrar');
+  if (!id || !c) redirect('/empezar');
   if (!s) redirect(rutaConsentir(id));
   const u = (await directorio()).usuario(s.usuario);
   if (s.rol !== 'cliente' && s.rol !== 'gestor') {
@@ -74,7 +74,7 @@ export default async function Permiso({ searchParams }: { searchParams: Promise<
         <button name="decision" value="no" className="boton-cabeza">No permitir</button>
         <button name="decision" value="permitir" className="boton primario">Permitir</button>
       </form>
-      <p className="gris permiso-pie">¿No eres {nombre}? <Link href="/entrar">Entra como otra persona</Link> y vuelve a conectar el asistente.</p>
+      <p className="gris permiso-pie">¿No eres {nombre}? <Link href="/empezar">Entra como otra persona</Link> y vuelve a conectar el asistente.</p>
     </Marco>
   );
 }

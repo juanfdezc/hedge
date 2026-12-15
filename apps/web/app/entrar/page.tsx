@@ -3,11 +3,11 @@ import Decimal from 'decimal.js';
 import { Mascota } from '@/components/Mascota';
 import { datosEntidad, datosPanel } from '@/lib/faro';
 import { eurPartes, perfil, SERVICIO } from '@/lib/formato';
-import { datos, plataforma } from '@/lib/servidor';
+import { datos, enLaSalaDeEjemplos, plataforma } from '@/lib/servidor';
 import { directorio, leerVisita, type Usuario } from '@/lib/sesion';
 import { empezarDeCero, entrar } from '../acciones';
 import { FlechaEntrar } from '@/components/FlechaEntrar';
-import { SubirEjemplo } from '@/components/SubirEjemplo';
+import Link from 'next/link';
 
 // Los clientes que la entidad deja en su carpeta de entrada aparecen aquí sin reiniciar.
 export const dynamic = 'force-dynamic';
@@ -113,14 +113,14 @@ const HORA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric',
 function TuEspacio({ hasta, aviso }: { hasta: string | null; aviso?: string | undefined }) {
   return (
     <section className="tu-espacio" aria-label="Tu espacio de prueba" data-tiene={hasta ? 'si' : 'no'}>
-      <span className="mono">TU ESPACIO DE PRUEBA</span>
+      <span className="mono">TU COPIA DE LOS EJEMPLOS</span>
       {hasta ? (
         <p>
-          Lo que hagas aquí (preguntas, mensajes, clientes que subas) solo lo ves tú, y se borra solo el <b>{HORA.format(new Date(hasta))}</b>.
-          Puedes entrar como cada persona: todas comparten tu espacio.
+          Lo que hagas aquí (preguntas, mensajes) solo lo ves tú, y se borra solo el <b>{HORA.format(new Date(hasta))}</b>.
+          Puedes entrar como cada persona: todas comparten esta copia.
         </p>
       ) : (
-        <p>Al entrar recibes tu propio espacio, una copia de la demo: lo que hagas solo lo ves tú, y se borra solo pasados dos días.</p>
+        <p>Al entrar recibes tu propia copia de los ejemplos: lo que hagas solo lo ves tú, y se borra sola pasados dos días.</p>
       )}
       {hasta && (
         <form action={empezarDeCero}>
@@ -133,9 +133,11 @@ function TuEspacio({ hasta, aviso }: { hasta: string | null; aviso?: string | un
 }
 
 export default async function Entrar({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  // Esta sala mira el espacio de los ejemplos, aunque haya una sesión abierta en el de tus datos (decisión 93).
+  enLaSalaDeEjemplos();
   const { aviso } = await searchParams;
   const porVisitante = (await plataforma()).espacios === 'por_visitante';
-  const visita = porVisitante ? await leerVisita() : null;
+  const visita = porVisitante ? await leerVisita('ejemplo') : null;
   const dir = await directorio();
   const d = await datos(); // sincroniza las fuentes de la entidad antes de listar
   const todos = dir.todas();
@@ -158,15 +160,23 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
         <div className="titulo-entrar">
           <Mascota />
           <div>
-            <div className="mono sobre">HEDGE · SALA DE DEMO</div>
+            <div className="mono sobre">HEDGE · UN EJEMPLO</div>
             <h1>Elige <em className="gr">quién eres</em></h1>
           </div>
         </div>
         <p>
-          Esta página solo existe en la demo, para entrar como cada persona. En un banco de verdad nadie la ve:
+          Clientes inventados para ver Hedge sin subir nada. Esta página solo existe en la demo: en un banco de verdad
           cada uno abre Hedge desde su app, ya identificado, y solo ve lo suyo.
         </p>
       </header>
+
+      {porVisitante && (
+        <Link href="/empezar" className="a-tus-datos">
+          <b>¿Prefieres probarlo con tus datos?</b>
+          <span>Sube el extracto de tu banco o el informe de tu cartera y míralo en tu propio espacio, vacío.</span>
+          <span className="flecha" aria-hidden="true">→</span>
+        </Link>
+      )}
 
       {(await hayVolver()) && <p className="aviso-espacio" role="status">Un asistente te pide permiso para entrar en Hedge: elige con quién entras y después decides.</p>}
       {porVisitante && <TuEspacio hasta={visita?.hasta ?? null} aviso={aviso?.slice(0, 200)} />}
@@ -199,8 +209,14 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
               <TarjetaCliente {...c} />
             </form>
           ))}
-          {/* Quien prueba Hedge con sus propios ejemplos: con espacios por visitante, los sube aquí; si no, en la carpeta. */}
-          {porVisitante ? <SubirEjemplo /> : <div className="tarjeta-nueva">
+          {/* Quien prueba Hedge con sus datos lo hace en su espacio (/empezar); sin espacios por visitante, por la carpeta. */}
+          {porVisitante ? (
+            <Link href="/empezar" className="tarjeta-nueva">
+              <span className="mas" aria-hidden="true">+</span>
+              <b>¿Un cliente tuyo?</b>
+              <span>Sube su extracto (Excel o CSV de cualquier banco) o el informe de su banco en PDF, en tu propio espacio.</span>
+            </Link>
+          ) : <div className="tarjeta-nueva">
             <span className="mas" aria-hidden="true">+</span>
             <b>¿Un cliente nuevo?</b>
             <span>Deja su extracto (Excel, CSV o PDF de cualquier banco) y su ficha en <code className="mono">datos/entrada/</code> y aparece aquí solo, sin reiniciar.</span>

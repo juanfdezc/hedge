@@ -31,7 +31,7 @@ function Estado({ r }: { r: RespuestaApuntada }) {
 export default async function Cumplimiento({ searchParams }: { searchParams: Promise<{ solo?: string; quien?: string }> }) {
   const dir = await directorio();
   const s = await leerSesion();
-  if (!s || s.rol !== 'cumplimiento') redirect('/entrar');
+  if (!s || s.rol !== 'cumplimiento') redirect('/empezar');
   const u = dir.usuario(s.usuario)!;
   await sembrarCumplimiento(s.espacio);
   const reg = await registroCumplimiento();

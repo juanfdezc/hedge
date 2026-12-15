@@ -8,10 +8,11 @@ import { plataforma, sistema } from './servidor';
  * Quién entra. El cliente de cada conversación sale de la sesión (cookie firmada), nunca del cuerpo de la petición, y su
  * papel, del espacio (faro/plataforma): es lo que en producción haría la autenticación del banco.
  *
- * Dos cookies, las dos firmadas:
- * - la **visita** (`faro_visita`): en qué espacio está quien llega a la demo. Con espacios por visitante, el suyo; sobrevive
+ * Tres cookies, las tres firmadas:
+ * - la **visita** (`faro_visita`): el espacio de quien prueba Hedge con sus datos (decisión 93), vacío al abrirse; sobrevive
  *   a salir y a cambiar de persona, y caduca con su espacio;
- * - la **sesión** (`faro_sesion`): quién es dentro de ese espacio.
+ * - la de los **ejemplos** (`faro_ejemplo`): el espacio de «ver un ejemplo», una copia de la plantilla con Lucía y los demás;
+ * - la **sesión** (`faro_sesion`): quién es dentro de uno de esos espacios.
  */
 export type { Rol } from 'faro/plataforma';
 export type Usuario = Persona;
@@ -37,7 +38,9 @@ export interface Sesion {
 }
 
 const COOKIE = 'faro_sesion';
-const VISITA = 'faro_visita';
+/** Las dos visitas: tus datos (un espacio vacío) y los ejemplos (una copia de la plantilla). */
+export type ClaseVisita = 'tuyo' | 'ejemplo';
+const VISITAS: Record<ClaseVisita, string> = { tuyo: 'faro_visita', ejemplo: 'faro_ejemplo' };
 // Sin FARO_SESION_SECRETO (solo en local), cada arranque del servidor invalida las sesiones anteriores. En producción es
 // obligatorio: con varias instancias, todas tienen que firmar con el mismo.
 const g = globalThis as typeof globalThis & { __faroSecreto?: Buffer };
@@ -62,9 +65,9 @@ export async function decodificar(valor: string | undefined): Promise<Sesion | n
 
 export const leerSesion = cache(async (): Promise<Sesion | null> => decodificar((await cookies()).get(COOKIE)?.value));
 
-/** El espacio de la visita, si sigue vivo (aunque aún no haya elegido quién es). */
-export const leerVisita = cache(async (): Promise<{ espacio: string; hasta: string } | null> => {
-  const v = leerVisitaFirmada(secreto(), (await cookies()).get(VISITA)?.value);
+/** El espacio de una visita (tus datos, si no se dice), si sigue vivo (aunque aún no haya elegido quién es). */
+export const leerVisita = cache(async (clase: ClaseVisita = 'tuyo'): Promise<{ espacio: string; hasta: string } | null> => {
+  const v = leerVisitaFirmada(secreto(), (await cookies()).get(VISITAS[clase])?.value);
   return v && (await espacioValido(v.espacio)) ? v : null;
 });
 
@@ -72,16 +75,21 @@ const opciones = (segundos: number) => ({ httpOnly: true, sameSite: 'lax' as con
 const segundosHasta = (hasta: string | null | undefined) =>
   Math.min(DIAS_SESION * 86_400, hasta && hasta !== 'siempre' ? (Date.parse(hasta) - Date.now()) / 1000 : Infinity);
 
-/** Apunta en qué espacio está la visita: hasta que caduque su espacio. */
-export async function guardarVisita(espacio: string, hasta: string | null) {
-  (await cookies()).set(VISITA, firmarVisita(secreto(), { espacio, hasta: hasta === 'siempre' ? null : hasta }), opciones(segundosHasta(hasta)));
+/** Apunta en qué espacio está una visita: hasta que caduque su espacio. */
+export async function guardarVisita(clase: ClaseVisita, espacio: string, hasta: string | null) {
+  (await cookies()).set(VISITAS[clase], firmarVisita(secreto(), { espacio, hasta: hasta === 'siempre' ? null : hasta }), opciones(segundosHasta(hasta)));
 }
 
-/** Empezar de cero: la próxima vez que entre, recibe un espacio nuevo. El de ahora caduca solo. */
-export async function olvidarVisita() {
+/**
+ * Olvida una visita: la próxima vez recibe un espacio nuevo. Si la sesión era de ese espacio, también se cierra. El
+ * espacio de antes caduca solo (o se cierra ya, con «Borrar mis datos ahora»).
+ */
+export async function olvidarVisita(clase: ClaseVisita) {
   const c = await cookies();
-  c.delete(VISITA);
-  c.delete(COOKIE);
+  const v = leerVisitaFirmada(secreto(), c.get(VISITAS[clase])?.value);
+  const s = leerSesionFirmada(secreto(), c.get(COOKIE)?.value);
+  c.delete(VISITAS[clase]);
+  if (!v || !s || s.espacio === v.espacio) c.delete(COOKIE);
 }
 
 export async function abrirSesion(usuario: Alias, espacio: string, hasta: string | null) {
@@ -90,4 +98,12 @@ export async function abrirSesion(usuario: Alias, espacio: string, hasta: string
 
 export async function cerrarSesion() {
   (await cookies()).delete(COOKIE);
+}
+
+/**
+ * El nombre de la entidad en la cabecera: la de la demo en los ejemplos; con tus datos, ninguna (tu extracto puede ser de
+ * cualquier banco, decisión 93).
+ */
+export async function titularDe(espacio: string): Promise<string> {
+  return (await leerVisita('tuyo'))?.espacio === espacio ? 'Tus datos' : 'Orvenza Banca Privada';
 }

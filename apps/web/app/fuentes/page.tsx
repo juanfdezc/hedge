@@ -234,7 +234,7 @@ function Conformidad() {
 export default async function Fuentes() {
   const dir = await directorio();
   const s = await leerSesion();
-  if (!s || s.rol !== 'gestor') redirect('/entrar');
+  if (!s || s.rol !== 'gestor') redirect('/empezar');
   const u = dir.usuario(s.usuario)!;
   await datos();
   // Lo que se sabe de la carpeta: en ficheros, lo que la web ha leído; en Postgres, lo que guardó el trabajador.

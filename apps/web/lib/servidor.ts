@@ -7,7 +7,7 @@ import { proponerConClaude } from 'faro/ingesta';
 import { type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
 import { contarGasto, DemasiadosEspacios, type EspacioAbierto, type Hedge, limitesDeEntorno, mensajeTope, type Plataforma, plataformaEnFicheros } from 'faro/plataforma';
 import { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
-import { guardarVisita, leerSesion, leerVisita } from './sesion';
+import { type ClaseVisita, guardarVisita, leerSesion, leerVisita } from './sesion';
 
 /**
  * Lo que la web tiene a mano: una **plataforma** (faro/plataforma) que da, para cada petición, lo de un espacio como una
@@ -75,11 +75,26 @@ export const plataforma = () => proceso.plataforma;
 export async function hedgeDe(persona: string | null, espacio: string): Promise<Hedge> {
   return (await plataforma()).para({ espacio, persona });
 }
-/** El espacio de quien pide: el de su sesión, el de su visita o, si aún no tiene, el de la demo (solo para mirar). */
-export const espacioActual = cache(async (): Promise<string> =>
-  (await leerSesion())?.espacio ?? (await leerVisita())?.espacio ?? (await (await plataforma()).espacioDemo()));
+/**
+ * La sala de los ejemplos (/entrar) mira su propio espacio aunque haya una sesión en el tuyo: la página lo pide al empezar
+ * (`enLaSalaDeEjemplos`) y vale para esa petición. Una caja por petición: `cache` de React solo vive dentro de una página.
+ */
+const sala = cache(() => ({ ejemplos: false }));
+export function enLaSalaDeEjemplos() {
+  sala().ejemplos = true;
+}
+/**
+ * El espacio de quien pide: en la sala de los ejemplos, el de los ejemplos; si no, el de su sesión, el de sus datos, el de
+ * los ejemplos o, si aún no tiene ninguno, el de la demo (solo para mirar).
+ */
+export const espacioActual = cache(async (): Promise<string> => {
+  const demo = async () => (await plataforma()).espacioDemo();
+  if (sala().ejemplos) return (await leerVisita('ejemplo'))?.espacio ?? demo();
+  return (await leerSesion())?.espacio ?? (await leerVisita('tuyo'))?.espacio ?? (await leerVisita('ejemplo'))?.espacio ?? demo();
+});
 /** Lo de quien ha entrado (por su sesión); sin sesión, el sistema de su espacio. Dentro de una página, una vez por petición. */
 export const hedge = cache(async (): Promise<Hedge> => {
+  if (sala().ejemplos) return hedgeDe(null, await espacioActual());
   const s = await leerSesion();
   return hedgeDe(s?.usuario ?? null, s?.espacio ?? (await espacioActual()));
 });
@@ -87,24 +102,24 @@ export const hedge = cache(async (): Promise<Hedge> => {
 export const sistema = cache(async () => hedgeDe(null, await espacioActual()));
 
 /**
- * El espacio en el que entra quien elige quién ser en /entrar: el de su visita si sigue vivo y, si no, uno nuevo (con
- * espacios por visitante: una copia de la plantilla, con su tope). Lo apunta en la cookie de la visita.
+ * El espacio de una visita: el que ya tiene si sigue vivo y, si no, uno nuevo (con espacios por visitante; cuenta para su
+ * tope). Tus datos (`tuyo`) abre uno vacío, sin clientes (decisión 93); los ejemplos, una copia de la plantilla. Lo apunta
+ * en la cookie de esa visita.
  */
-export async function espacioParaEntrar(): Promise<EspacioAbierto | { error: string }> {
+export async function espacioParaEntrar(clase: ClaseVisita): Promise<EspacioAbierto | { error: string }> {
   const p = await plataforma();
   if (p.espacios === 'uno') return { espacio: await p.espacioDemo(), hasta: null };
-  const ya = (await leerSesion())?.espacio ?? (await leerVisita())?.espacio;
+  const ya = (await leerVisita(clase))?.espacio;
   if (ya) {
     const hasta = await p.espacioVivo(ya);
     if (hasta) return { espacio: ya, hasta: hasta === 'siempre' ? null : hasta };
   }
-  // Abrir un espacio es copiar la plantilla en la base: cuenta para su tope, entre todos.
   const sitio = await p.topes.pedir('espacio', 'visitas');
   if (!sitio.ok) return { error: mensajeTope(sitio) };
   try {
-    const nuevo = await p.abrirEspacio();
-    await guardarVisita(nuevo.espacio, nuevo.hasta);
-    await sembrarSemana(nuevo.espacio).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e));
+    const nuevo = await p.abrirEspacio({ vacio: clase === 'tuyo' });
+    await guardarVisita(clase, nuevo.espacio, nuevo.hasta);
+    if (clase === 'ejemplo') await sembrarSemana(nuevo.espacio).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e));
     return nuevo;
   } catch (e) {
     if (e instanceof DemasiadosEspacios) return { error: e.message };

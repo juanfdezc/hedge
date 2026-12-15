@@ -45,7 +45,7 @@ const HILOS_RECIENTES = 80;
 export default async function Gestor() {
   const dir = await directorio();
   const s = await leerSesion();
-  if (!s || s.rol !== 'gestor') redirect('/entrar');
+  if (!s || s.rol !== 'gestor') redirect('/empezar');
   const general = await pausaGeneral();
   const u = dir.usuario(s.usuario)!;
   const d = await datos();

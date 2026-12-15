@@ -92,7 +92,12 @@ export interface Plataforma {
   /** El espacio de la demo. En Postgres, la plantilla o el de `FARO_ESPACIO`: con espacios por visitante, nadie entra en él. */
   espacioDemo(): Promise<string>;
   /** Un espacio para un visitante. Con `uno`, el de la demo. Lanza `DemasiadosEspacios` si ya hay demasiados abiertos. */
-  abrirEspacio(op?: { horas?: number; maximo?: number }): Promise<EspacioAbierto>;
+  abrirEspacio(op?: { horas?: number; maximo?: number; vacio?: boolean }): Promise<EspacioAbierto>;
+  /**
+   * «Borrar mis datos ahora»: un espacio de visitante deja de valer ya y el trabajador lo borra en su siguiente pasada.
+   * False si no era uno de visitante vivo (la plantilla y el de una entidad no se cierran así).
+   */
+  cerrarEspacio(espacio: string): Promise<boolean>;
   /** Hasta cuándo vale un espacio (ISO; 'siempre' si no caduca), o null si no existe o ha caducado. */
   espacioVivo(espacio: string): Promise<string | null>;
   para(quien: Quien): Hedge;
@@ -161,6 +166,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
     // En ficheros todo está en este proceso: no hay espacios aparte que abrir. Todos entran en el de la demo.
     abrirEspacio: async () => ({ espacio: 'demo', hasta: null }),
     espacioVivo: async (espacio) => (espacio === 'demo' ? 'siempre' : null),
+    cerrarEspacio: async () => false,
     accesoMcp: async () => null,
     topes: web.topes,
     para: (quien) => ({

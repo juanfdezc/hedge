@@ -7,7 +7,7 @@ import { Pestanas } from '@/components/Pestanas';
 import { datosPanel } from '@/lib/faro';
 import type { Resumen } from '@/lib/tipos';
 import { datos, inicioVisita } from '@/lib/servidor';
-import { directorio, leerSesion } from '@/lib/sesion';
+import { directorio, leerSesion, titularDe } from '@/lib/sesion';
 import { eur, SERVICIO } from '@/lib/formato';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +15,10 @@ export const dynamic = 'force-dynamic';
 export default async function Cliente() {
   const dir = await directorio();
   const s = await leerSesion();
-  if (!s || s.rol !== 'cliente') redirect('/entrar');
+  if (!s || s.rol !== 'cliente') redirect('/empezar');
   const u = dir.usuario(s.usuario)!;
   const ficha = await (await datos()).cliente(s.usuario);
-  if (!ficha) redirect('/entrar');
+  if (!ficha) redirect('/empezar');
   const servicios = new Set(ficha.carteras.map((k) => k.servicio));
   // Fija la visita anterior de esta sesión: Faro abre el chat con lo que ha pasado desde entonces.
   await inicioVisita(s.id, s.usuario);
@@ -28,7 +28,7 @@ export default async function Cliente() {
 
   return (
     <div className="app">
-      <Cabecera titulo="Orvenza Banca Privada" nombre={u.nombre} iniciales={u.iniciales} conectar>
+      <Cabecera titulo={await titularDe(s.espacio)} nombre={u.nombre} iniciales={u.iniciales} conectar>
         {ficha.carteras.map((k) => (
           <span key={k.id} className="pildora mono" title={`${k.nombre}${k.servicioSupuesto ? ' (servicio supuesto: el extracto no lo dice)' : ''}`}>
             <span className="punto" style={{ background: k.servicio === 'asesorada' ? 'var(--acento)' : k.servicio === 'discrecional' ? 'var(--tinta)' : 'var(--cian)' }} />

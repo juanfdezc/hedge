@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Cabecera } from '@/components/Cabecera';
 import { CrearAcceso } from '@/components/CrearAcceso';
 import { hedge } from '@/lib/servidor';
-import { directorio, inicioDe, leerSesion } from '@/lib/sesion';
+import { directorio, inicioDe, leerSesion, titularDe } from '@/lib/sesion';
 import { direccionMcp, retirarAcceso } from './acciones';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES
  */
 export default async function Conectar() {
   const s = await leerSesion();
-  if (!s) redirect('/entrar');
+  if (!s) redirect('/empezar');
   if (s.rol !== 'cliente' && s.rol !== 'gestor') redirect(inicioDe(s.rol));
   const u = (await directorio()).usuario(s.usuario)!;
   const h = await hedge();
@@ -28,7 +28,7 @@ export default async function Conectar() {
 
   return (
     <>
-      <Cabecera titulo="Orvenza Banca Privada" nombre={u.nombre} iniciales={u.iniciales} gestor={s.rol === 'gestor'} />
+      <Cabecera titulo={await titularDe(s.espacio)} nombre={u.nombre} iniciales={u.iniciales} gestor={s.rol === 'gestor'} />
       <main className="pagina-conectar">
         <p><Link href={inicioDe(s.rol)} className="gris">← Volver</Link></p>
         <h1>Conecta Hedge a tu asistente</h1>

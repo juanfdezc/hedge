@@ -30,7 +30,7 @@ export default async function PaginaActa({ params }: { params: Promise<{ id: str
   const dir = await directorio();
   const { id } = await params;
   const s = await leerSesion();
-  if (!s) redirect('/entrar');
+  if (!s) redirect('/empezar');
   const d = await datos();
   const acta = (await d.actas?.una(id)) ?? null;
   const esCliente = s.rol === 'cliente' && acta?.cliente === s.usuario;

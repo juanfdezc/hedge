@@ -69,7 +69,7 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
         const c = comprobarSubida(bytes);
         if (!c.ok) return { ok: false, motivo: c.motivo };
         if ((await a.ejemplos().todos()).length >= MAX_EJEMPLOS) {
-          return { ok: false, motivo: `Ya has subido ${MAX_EJEMPLOS} clientes de ejemplo. Si quieres probar otros, empieza de cero.` };
+          return { ok: false, motivo: `Ya has subido ${MAX_EJEMPLOS} ficheros. Si quieres probar otros, borra tus datos y empieza otra vez.` };
         }
         const { sha256 } = await op.originales.poner(bytes);
         // El ejemplo y su trabajo, de una vez: o quedan los dos o ninguno.
@@ -132,12 +132,20 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       const horas = pide.horas ?? op.visitas?.horas ?? 48;
       const maximo = pide.maximo ?? op.visitas?.maximo ?? 300;
       try {
-        const [f] = await op.app<{ espacio: string; hasta: Date }[]>`select espacio, hasta from plataforma.abrir_espacio_de_visitante(${horas}::int, ${maximo}::int)`;
+        // Vacío: para quien prueba con sus datos (decisión 93); si no, una copia de la plantilla con los ejemplos.
+        const [f] = pide.vacio
+          ? await op.app<{ espacio: string; hasta: Date }[]>`select espacio, hasta from plataforma.abrir_espacio_vacio(${horas}::int, ${maximo}::int)`
+          : await op.app<{ espacio: string; hasta: Date }[]>`select espacio, hasta from plataforma.abrir_espacio_de_visitante(${horas}::int, ${maximo}::int)`;
         return { espacio: f!.espacio, hasta: new Date(f!.hasta).toISOString() };
       } catch (e) {
         if ((e as { code?: string }).code === '54000') throw new DemasiadosEspacios();
         throw e;
       }
+    },
+    async cerrarEspacio(espacio) {
+      if (!porVisitante || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(espacio)) return false;
+      const [f] = await op.app<{ ok: boolean }[]>`select plataforma.cerrar_espacio_de_visitante(${espacio}::uuid) as ok`;
+      return !!f?.ok;
     },
     async espacioVivo(espacio) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(espacio)) return null;
