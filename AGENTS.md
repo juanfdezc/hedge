@@ -90,6 +90,8 @@ apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien 
                   lib/servidor.ts (una puerta por petición, de faro/plataforma: en ficheros, o en Postgres con FARO_DATOS=postgres),
                   lib/sesion.ts (cookie firmada con espacio y persona, y la de la visita con su espacio; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
                   components/Mascota.tsx (marca Hedge), components/landing/ (portada generada: no se edita a mano)
+infra/copia/      la copia de la base de cada noche, con su prueba de restaurar (trabajo de Cloud Run hedge-copia)
+.github/workflows/ pruebas.yml (cada cambio), desplegar.yml (a mano, desde main), vigia.yml (producción, cada hora y cada día) y ataque-nocturno.yml
 scripts/          base.ts (pnpm base: la base local), portada-desde-lienzo.py (genera la portada de la web desde docs/diseno/portada.dc.html), importar.ts (CLI), ejemplo.ts (genera un Excel de prueba), probar-herramientas.ts, chat.ts, mcp.ts y mcp-http.ts
 evals/            evals: ingesta (clientes y bancos inventados, ficheros rotos), barreras (modelo de guion), preguntas al agente y enrutador;
                   ataques/ (atacante simulado y con modelo, oráculo independiente y los huecos hallados, que se repiten en las barreras);

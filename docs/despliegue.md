@@ -107,6 +107,21 @@ gcloud run services update hedge-web --region=europe-west3 --update-env-vars=FAR
 
 **Comprobar:** `/.well-known/oauth-protected-resource/api/mcp` da el emisor; `/api/mcp` sin token da 401 con `resource_metadata`. En Claude (Ajustes → Conectores → añadir uno personalizado) o en ChatGPT (modo desarrollador), la dirección `https://hedge-web-967414239596.europe-west3.run.app/api/mcp`: te lleva a elegir quién eres, «Permitir», y vuelve al asistente. El permiso aparece en «Tu asistente» de esa persona y se retira allí.
 
-## 5. La entrega continua (después, con tu sí para subir la rama)
+## 5. GitHub: pruebas, desplegar, vigía y copias (15/12, decisión 96)
 
-GitHub entra en Google Cloud sin claves guardadas (Workload Identity Federation). Cada cambio en `main`: tests, tipos y evals sin modelo → imagen → migraciones → revisión nueva sin tráfico → pruebas de humo → tráfico, con tu aprobación.
+GitHub entra en Google Cloud sin claves guardadas (Workload Identity Federation): el grupo `github` y su proveedor `faro` solo aceptan tokens de `juanfdezc/faro`, y la cuenta `hedge-desplegar` solo los de la rama `main`. Puede construir, actualizar los servicios, lanzar la prueba de humo y leer las copias; nada más.
+
+- **Pruebas** (`.github/workflows/pruebas.yml`), en cada cambio y en cada PR: tipos (raíz y web), lint y todos los tests, también los de la base, con el mismo Postgres de Supabase al lado (`FARO_BASE_OBLIGATORIA=si`: sin base, fallan en lugar de saltarse). Las barreras y los ataques, en un paso aparte.
+- **Desplegar** (`desplegar.yml`), solo a mano (Actions → Desplegar → Run workflow) y solo desde `main`: comprueba que las pruebas de ese commit pasaron, construye la imagen, actualiza los tres servicios y `hedge-humo`, y pasa la prueba de humo. Si falla, vuelve a la imagen de antes.
+- **Vigía** (`vigia.yml`): cada hora, que la web, la base (`/api/listo`), la portada y el MCP (401 sin token) contestan; cada día a las 5:40 UTC, la prueba de humo entera y que la copia de anoche existe (de menos de 30 horas) y se restauró igual. Si falla, GitHub te avisa por correo. Cada hora y no cada pocos minutos: en un repo privado gratuito, cada ejecución gasta al menos uno de los unos 2.000 minutos del mes.
+- **Copias** (`infra/copia`): el trabajo de Cloud Run `hedge-copia` (cuenta `hedge-copia`, que solo lee `faro-base-url` y escribe en su cubo), lanzado cada noche a las 3:30 (Madrid) por Cloud Scheduler (`hedge-copia-noche`). Hace `pg_dump` de los esquemas de Hedge al cubo privado `gs://hedge-517803-copias` (Fráncfort; borra lo de más de 30 días), la restaura en un Postgres vacío dentro del mismo contenedor y compara tabla por tabla; deja `hedge-<fecha>.dump` y su informe `.json`. Supabase gratuito no guarda copias: esta es la única.
+
+**Restaurar una copia** (en una base nueva o, con tu sí y sabiendo que borra, en la de siempre):
+
+```bash
+gcloud storage cp gs://hedge-517803-copias/hedge-<fecha>.dump .
+pg_restore --no-owner --clean --if-exists -d "<dirección de la base>" hedge-<fecha>.dump
+```
+
+Las funciones `public.faro_*` salen de las migraciones (`pnpm base aplicar`) y los originales de Storage, de la siembra (`base sembrar`); lo que subió un visitante caduca con su espacio.
+
