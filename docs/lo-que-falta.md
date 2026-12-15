@@ -44,7 +44,8 @@ Gasta. Lo lanzas tú.
 
 ## Fase D · Pulir lo que se nota
 
-Código, sin gastar. Se puede hacer a la vez que la B y la C.
+Código, sin gastar. Se puede hacer a la vez que la B y la C. **Hecho en `feat/pulir` (decisión 99), salvo las pantallas
+de la reunión y la cesión.**
 
 - Con Haiku, la gestora por MCP a veces deja una referencia sin poner: reforzar las instrucciones o rechazarlo en
   `comprobar_cifras`.

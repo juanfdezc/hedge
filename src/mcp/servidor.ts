@@ -224,6 +224,9 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       datos: r.datos,
       cifras: r.cifras.map((c, i) => ({ ref: `{${nombres[i]}}`, etiqueta: c.etiqueta, valor: c.valor, unidad: c.unidad, fuente: fuente(c) })),
       avisos: r.avisos,
+      // Junto a las cifras, no solo en las instrucciones del principio: un modelo pequeño lee lo último que ha recibido.
+      // Hedge no ve lo que el asistente envía al final: esto es lo más cerca que puede decírselo (decisión 99).
+      ...(r.cifras.length ? { antes_de_responder: ANTES_DE_RESPONDER } : {}),
     });
   });
 
@@ -345,6 +348,11 @@ const QUE_HACER: Record<string, string> = {
   listo: 'Ya está: pide resumen_cartera y lo demás como siempre.',
   no_entra: 'No se ha usado: dile al cliente por qué (errores) y que suba otro.',
 };
+
+/** Lo que acompaña a cada resultado con cifras. */
+export const ANTES_DE_RESPONDER =
+  'Antes de responder: escribe cada cifra por su ref (también los días), pasa el borrador por comprobar_cifras y envía el "texto" que te devuelve. ' +
+  'Nunca envíes un texto con «{…}» ni números copiados de "valor".';
 
 function resultado(salida: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(salida) }], structuredContent: salida };

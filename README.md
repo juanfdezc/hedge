@@ -85,6 +85,9 @@ Marta R. ve a sus cinco clientes. «Tu semana» solo trae a quien la espera: un 
 le pasó. Su Hedge, a la derecha, le prepara borradores y la reunión, pero nunca envía nada. Lo que el cliente tiene en
 otro banco, sus objetivos y sus conversaciones no le llegan.
 
+Las capturas de la web las rehace `pnpm tsx scripts/capturas-readme.ts --url <la web>`: entra como cada persona y hace la
+misma pregunta, con Chrome sin ventana.
+
 ### 💬 El cliente, desde su propio Claude (MCP)
 
 <img src="docs/imagenes/mcp-pantallas.png" alt="Las pantallas de Hedge dentro de Claude">
@@ -552,7 +555,7 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
 - [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
   con `scripts/diagramas-readme.py`.
-- [`docs/decisiones.md`](docs/decisiones.md): las 98 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 99 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.

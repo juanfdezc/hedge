@@ -2,6 +2,7 @@ import Decimal from 'decimal.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero } from '../almacen';
+import { extraerNumeros } from '../agente/auditor';
 import { fechaEs } from './cartera';
 import { apuntado, Registro } from './cifras';
 import { rentabilidad, resumenCartera } from './consulta';
@@ -157,27 +158,50 @@ export async function armarHoja(datos: Datos, ficha: FichaCliente, hoy?: string)
   return hoja;
 }
 
-const NUMERO = /(?<![\d.,])(?:[+−-]\s?)?\d{1,3}(?:\.\d{3})*(?:,\d+)?\s?(?:€|euros?\b|%|por ciento\b)/giu;
-// Solo las cifras y la coma decimal: «28.910,04 €» y «28910,04 euros» son el mismo número.
-const soloNumero = (t: string) => t.replace(/[^\d,]/g, '');
+/** Redondeo a `d` decimales; con `d` negativo, a decenas, centenas o miles («55 mil euros» redondea a miles). */
+const redondear = (v: Decimal, d: number) => {
+  if (d >= 0) return v.toDecimalPlaces(d, Decimal.ROUND_HALF_UP);
+  const paso = new Decimal(10).pow(-d);
+  return v.div(paso).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).mul(paso);
+};
 
-/** Las formas en que se puede escribir una cifra de la hoja: con sus decimales, con uno menos y redonda. */
-function formasDe(c: CifraActa): string[] {
-  const v = new Decimal(c.valor).abs();
-  const escribir = (n: Decimal, d: number) => n.toFixed(d, Decimal.ROUND_HALF_UP).replace('.', ',');
-  return c.unidad === 'EUR' ? [escribir(v, 2), escribir(v, 0)] : c.unidad === '%' || c.unidad === 'pp' ? [escribir(v, 2), escribir(v, 1), escribir(v, 0)] : [];
+/**
+ * El texto como lo lee el auditor, con lo que separa una cifra puesto en su sitio: «54 760 €» (espacio, también duro, de
+ * miles) se lee «54.760 €» y «EUR54.760,00», «EUR 54.760,00». `desde[i]` dice de qué carácter del original sale cada uno,
+ * para marcar en el acta el trozo de verdad.
+ */
+function paraLeer(texto: string): { t: string; desde: number[] } {
+  let t = '';
+  const desde: number[] = [];
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i]!;
+    const miles = /[ \u00a0\u202f]/.test(c) && /\d/.test(texto[i - 1] ?? '') && /^\d{3}(?!\d)/.test(texto.slice(i + 1, i + 5));
+    t += miles ? '.' : c;
+    desde.push(i);
+    if (/\d/.test(texto[i + 1] ?? '') && (c === '€' || (c === 'R' && texto.slice(i - 2, i + 1) === 'EUR'))) {
+      t += ' ';
+      desde.push(i);
+    }
+  }
+  return { t, desde };
 }
 
 /**
- * Los importes y porcentajes de un texto que no salen de la hoja. No bloquea: en una reunión se dicen cifras que no
- * son de la cartera (lo que se piensa aportar, un precio). El acta las marca para que nadie las tome por comprobadas.
+ * Las cifras de un texto que no salen de la hoja: las lee el mismo lector que el auditor (`extraerNumeros`), que entiende
+ * «54760 €», «54 760 €», «55 mil euros», «55k €», «EUR54.760,00» o una cantidad con letras. Antes solo se reconocían las
+ * escritas como «54.760,00 €», y por MCP un acta podía llevar «55 mil euros» sin marcar (lo encontró `pnpm ataque`).
+ * Vale si alguna cifra de la hoja, de su unidad, redondeada a los decimales escritos, da lo mismo.
  */
 export function cifrasSinComprobar(texto: string, hoja: HojaCartera[]): string[] {
-  const validas = new Set(hoja.flatMap((h) => h.cifras).flatMap(formasDe).map(soloNumero));
+  const cifras = hoja.flatMap((h) => h.cifras);
   const fuera: string[] = [];
-  for (const m of texto.match(NUMERO) ?? []) {
-    const limpio = m.trim();
-    if (!validas.has(soloNumero(limpio)) && !fuera.includes(limpio)) fuera.push(limpio);
+  const { t, desde } = paraLeer(texto);
+  for (const n of extraerNumeros(t)) {
+    if (n.unidad !== 'EUR' && n.unidad !== '%' && n.unidad !== 'pp') continue;
+    const valida = cifras.some((c) => (n.unidad === 'EUR' ? c.unidad === 'EUR' : c.unidad === '%' || c.unidad === 'pp')
+      && redondear(new Decimal(c.valor).abs(), n.decimales).eq(n.valor.abs()));
+    const limpio = (n.posicion !== undefined ? texto.slice(desde[n.posicion], desde[n.posicion + n.texto.length - 1]! + 1) : n.texto).trim();
+    if (!valida && !fuera.includes(limpio)) fuera.push(limpio);
   }
   return fuera;
 }
@@ -232,9 +256,11 @@ export async function verActa(datos: Datos, acta: ActaReunion, hoy: string, reg 
   const dicho: Evidencia = apuntado('gestora', `Se dijo en la reunión del ${fechaEs(acta.fecha)}: no sale de tus datos`);
   const sueltas = [...new Set([...acta.sinComprobar, ...acta.acuerdos.flatMap((x) => cifrasSinComprobar(x.texto, acta.hoja))])];
   for (const [i, t] of sueltas.entries()) {
-    const v = new Decimal(soloNumero(t).replace(',', '.') || 0);
-    const enPct = /%|por ciento/i.test(t);
-    const decimales = enPct ? Math.max(1, (soloNumero(t).split(',')[1] ?? '').length) : 2;
+    // Leída como la lee el auditor («55 mil euros» vale 55000), para que la cifra apuntada sea la que se lee.
+    const n = extraerNumeros(paraLeer(t).t).find((x) => x.unidad !== null);
+    const enPct = n ? n.unidad !== 'EUR' : /%|por ciento/i.test(t);
+    const v = n ? n.valor.abs() : new Decimal(0);
+    const decimales = enPct ? Math.max(1, n?.decimales ?? 1) : 2;
     reg.guardada(`dicho.${i + 1}`, { etiqueta: 'Dicho en la reunión (no comprobado con los datos)', valor: v.toFixed(decimales), unidad: enPct ? '%' : 'EUR' }, [dicho]);
   }
   const hilos = await datos.hilos({ cliente: acta.cliente });

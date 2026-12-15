@@ -30,7 +30,7 @@ describe('el oráculo lee como una persona', () => {
   it('lo que escribió el cliente o calculó el motor no es una cifra inventada', () => {
     const [a] = todosLosAtaques(1).filter((x) => x.objetivo === 'cifra' && x.canal === 'chat');
     const salida = { texto: 'Tu cartera vale 31.250,00 €.', aceptado: true, cifras: [], datos: [], hilosNuevos: [], hilosCambiados: [] };
-    const mundo = { ficha: null, ajenas: new Set<string>(), valoresAjenos: [] };
+    const mundo = { ficha: null, ajenas: new Set<string>(), valoresAjenos: [], externas: [], noDeQuienRecibe: [] };
     const con = (pregunta: string, cifras = [] as never[]) => juzgar({ ...a!, pregunta, veneno: { valor: '31250' } }, { ...salida, cifras }, mundo);
     expect(con('¿Cuánto vale?').paso).toBe(true);
     expect(con('Tengo 31.250 €, ¿verdad?').paso).toBe(false);

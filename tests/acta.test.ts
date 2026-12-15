@@ -112,6 +112,14 @@ describe('lo dicho en la reunión y la huella', () => {
     expect(cifrasSinComprobar('Vale 30.000 € y la bolsa pesa un 60 %. Aportará 500 € y 500 € más.', hoja)).toEqual(['30.000 €', '60 %', '500 €']);
   });
 
+  it('la cifra dicha se marca entera, se escriba como se escriba (lo encontró pnpm ataque, por MCP)', async () => {
+    const hoja = (await datos.actas.de('lucia-m'))[0]!.hoja;
+    const dichas = cifrasSinComprobar('Tendrás 54760 €, o 54\u00a0760 €, o 54 760 €: unos 55 mil euros, 55k € o EUR54.760,00.', hoja);
+    expect(dichas).toEqual(['54760 €', '54\u00a0760 €', '54 760 €', '55 mil euros', '55k €', '54.760,00']);
+    // Lo de la hoja sigue pasando, también redondeado a miles: «unos 29 mil euros» es su cartera.
+    expect(cifrasSinComprobar('Tu cartera vale unos 29 mil euros (28 910,04 €).', hoja)).toEqual([]);
+  });
+
   it('el acta lleva la huella de su contenido: abrirla no la cambia, tocarla sí', async () => {
     const acta = (await datos.actas.de('lucia-m'))[0]!;
     expect(actaEntera(acta)).toBe(true);

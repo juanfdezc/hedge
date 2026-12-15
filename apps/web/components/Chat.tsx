@@ -338,17 +338,29 @@ function Texto({ texto, cifras, alCitar, palabras = [], abierta = null, alPalabr
       {texto}
     </button>
   );
+  // Una cifra lleva pegados los signos que van con ella («(−0,99 €)», «161,61 €.»): si no, la línea se parte justo después del
+  // botón y el «)» se queda solo al principio de la siguiente.
+  const conSignos = (antes: string, nodo: React.ReactNode, despues: string, k: string): React.ReactNode[] => {
+    const abre = /[(«“¿¡\[]+$/.exec(antes)?.[0] ?? '';
+    const cierra = /^[)»”.,;:!?\]]+/.exec(despues)?.[0] ?? '';
+    return [
+      ...cifrar(antes.slice(0, antes.length - abre.length), `${k}a`),
+      abre || cierra ? <span key={`${k}-p`} className="sin-partir">{abre}{nodo}{cierra}</span> : nodo,
+      ...cifrar(despues.slice(cierra.length), `${k}b`),
+    ];
+  };
   const cifrar = (t: string, k: string): React.ReactNode[] => {
     // Las cifras que puso el código llegan marcadas: se subrayan tal cual, sin buscarlas.
     const marca = MARCA.exec(t);
     if (marca) {
       const c = cifras.find((x) => x.nombre === marca[1]);
       if (c) marcadas.add(c.nombre!);
-      return [
-        ...cifrar(t.slice(0, marca.index), `${k}m`),
+      return conSignos(
+        t.slice(0, marca.index),
         c ? boton(c, marca[2]!, `${k}-m`) : <Fragment key={`${k}-m`}>{marca[2]}</Fragment>,
-        ...cifrar(t.slice(marca.index + marca[0].length), `${k}n`),
-      ];
+        t.slice(marca.index + marca[0].length),
+        `${k}m`,
+      );
     }
     // Las demás (las respuestas fijas, que escribe el código sin marcas), por su forma.
     // Primero la forma exacta de cada cifra (con decimales) y después la redondeada: así «20/10» no se toma por 20,84 €.
@@ -364,11 +376,7 @@ function Texto({ texto, cifras, alCitar, palabras = [], abierta = null, alPalabr
         const m = re.exec(t);
         if (!m) continue;
         marcadas.add(c.id);
-        return [
-          ...cifrar(t.slice(0, m.index), `${k}a`),
-          boton(c, m[0], k),
-          ...cifrar(t.slice(m.index + m[0].length), `${k}b`),
-        ];
+        return conSignos(t.slice(0, m.index), boton(c, m[0], k), t.slice(m.index + m[0].length), k);
       }
     }
     return subrayar(t, k);

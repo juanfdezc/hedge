@@ -56,6 +56,9 @@ describe('servidor MCP', () => {
     expect(g.cifras.find((c) => c.ref.endsWith('resumen.lucia.valor}'))!.fuente).toMatch(/Movimientos de la cartera\.xlsx · filas/);
     expect(s.avisos.join(' ')).toMatch(/supuesto/);
     expect(JSON.parse(texto(r))).toEqual(s);
+    // Junto a las cifras, lo que tiene que hacer antes de responder (un modelo pequeño se salta las instrucciones del principio).
+    expect((s as { antes_de_responder?: string }).antes_de_responder).toMatch(/comprobar_cifras/);
+    expect((g as { antes_de_responder?: string }).antes_de_responder).toMatch(/«\{…\}»/);
   });
 
   it('el guardián manda: una no asesorada no puede crear propuestas aunque el harness la llame', async () => {
