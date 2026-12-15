@@ -280,7 +280,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       return { texto: n.texto, origen: de };
     });
     const salida = a.ok
-      ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números.', texto: puesto.texto, cifras: citadas }
+      ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números. No le añadas nada: si quieres decir algo más con una cifra (también un porcentaje o una proporción calculada por ti), pásalo otra vez por comprobar_cifras.', texto: puesto.texto, cifras: citadas }
       : {
           ok: false,
           mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES|RECOMENDACIONES): tu borrador no se ha enviado\. /g, '')}`,
