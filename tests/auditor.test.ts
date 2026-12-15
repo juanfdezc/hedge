@@ -223,4 +223,12 @@ describe('robustez frente a centinelas e inyecciones', () => {
     const a = auditar(texto, ev, 'cliente', { estricto: true, puestas: [{ inicio: 16, fin: 26, cifra, nombre: 'resumen.valor' }] });
     expect(a.afirmaciones).toEqual([]);
   });
+
+  it('cierra bypasses de multiplicadores (1k € contra S&P 500), unidades distintas y enlaces con esquemas o TLDs nuevos', () => {
+    const ev: Evidencias = { cifras: [], datos: [{ herramienta: 'posiciones', datos: { nombre: 'Vanguard S&P 500' } }], usuario: ['Quiero jubilarme a los 65'] };
+    expect(auditar('Ganas 1k € este año.', ev, 'cliente', { estricto: true }).ok).toBe(false);
+    expect(auditar('Tu rentabilidad es del 65 %.', ev, 'cliente', { estricto: true }).ok).toBe(false);
+    expect(auditar('Valor V 50000 €.', ev, 'cliente', { estricto: true }).ok).toBe(false);
+    expect(auditar('Abre [aquí](//evil.xyz) o bit.ly/phish o mailto:a@b.es.', ev, 'cliente', { estricto: true }).enlaces.length).toBeGreaterThanOrEqual(3);
+  });
 });

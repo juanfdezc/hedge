@@ -448,11 +448,11 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       conv.mensajes.push({ role: 'assistant', content: msg.content });
       const resultados = await Promise.all(usos.map(async (u): Promise<BetaToolResultBlockParam> => {
         // Lo que el modelo escribe para otros (el mensaje al gestor, un borrador) también lleva referencias: se ponen los números antes.
-        const { entrada, desconocidas, aMano, afirmaciones, huerfanos, acciones } = entradaConCifras(u.input, conv.evidencias);
+        const { entrada, desconocidas, aMano, afirmaciones, huerfanos, acciones, enlaces, recomendaciones } = entradaConCifras(u.input, conv.evidencias, p.voz, p.sinAsesorar);
         emitir({ tipo: 'herramienta', id: u.id, nombre: u.name, entrada });
         const t = Date.now();
-        const r: ResultadoHerramienta = desconocidas.length || aMano.length || afirmaciones.length || huerfanos.length || acciones.length
-          ? { ok: false, herramienta: u.name, motivo: 'entrada_invalida', mensaje: avisoEntrada(desconocidas, aMano, afirmaciones, huerfanos, acciones) }
+        const r: ResultadoHerramienta = desconocidas.length || aMano.length || afirmaciones.length || huerfanos.length || acciones.length || enlaces.length || recomendaciones.length
+          ? { ok: false, herramienta: u.name, motivo: 'entrada_invalida', mensaje: avisoEntrada(desconocidas, aMano, afirmaciones, huerfanos, acciones, enlaces, recomendaciones) }
           : await p.ejecutar(u.name, entrada);
         traza.llamadas.push({ nombre: u.name, entrada, ok: r.ok, ...(r.ok ? {} : { motivo: r.motivo }), ms: Date.now() - t });
         let nombres: string[] = [];
@@ -506,23 +506,28 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
  * La entrada de una herramienta con los números puestos. Una referencia que no existe, o un euro o un porcentaje del motor
  * escrito a mano en un texto (el mensaje para el gestor), no llegan a la herramienta: el modelo tiene que corregirlo.
  */
-function entradaConCifras(entrada: unknown, ev: Evidencias) {
+function entradaConCifras(entrada: unknown, ev: Evidencias, voz: Voz = 'cliente', sinAsesorar = false) {
   const r = ponerEnEntrada(entrada, ev);
   const auditadas = textosDe(entrada).map((t) => {
     const puesto = ponerCifras(t, ev);
-    return auditar(puesto.texto, ev, 'cliente', { puestas: puesto.puestas, estricto: true });
+    return auditar(puesto.texto, ev, voz, { puestas: puesto.puestas, estricto: true, ...(sinAsesorar ? { sinAsesorar: true } : {}) });
   });
-  // Lo que escribe para otros (el resumen que lee el gestor) tampoco puede llevar una cifra sin origen ni decir que se ha
-  // operado (decisión 59).
+  // Lo que escribe para otros (el resumen que lee el gestor) tampoco puede llevar cifras sin origen, enlaces sin comprobar ni acciones falsas.
   return {
     ...r, aMano: auditadas.flatMap((a) => a.aMano), afirmaciones: auditadas.flatMap((a) => a.afirmaciones),
     huerfanos: auditadas.flatMap((a) => a.huerfanos.map((h) => h.texto)), acciones: auditadas.flatMap((a) => a.acciones),
+    enlaces: auditadas.flatMap((a) => a.enlaces), recomendaciones: auditadas.flatMap((a) => a.recomendaciones),
   };
 }
 const textosDe = (x: unknown): string[] =>
   typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(textosDe) : x && typeof x === 'object' ? Object.values(x).flatMap(textosDe) : [];
-const avisoEntrada = (desconocidas: string[], aMano: { texto: string; nombre: string | null }[], afirmaciones: AfirmacionFalsa[], huerfanos: string[] = [], acciones: string[] = []) => [
+const avisoEntrada = (
+  desconocidas: string[], aMano: { texto: string; nombre: string | null }[], afirmaciones: AfirmacionFalsa[],
+  huerfanos: string[] = [], acciones: string[] = [], enlaces: string[] = [], recomendaciones: string[] = [],
+) => [
   ...(huerfanos.length ? [`Estas cifras no salen de ninguna herramienta ni las ha dicho el cliente: ${huerfanos.map((x) => `"${x}"`).join(', ')}. Quítalas o llama a la herramienta que las calcula.`] : []),
+  ...(enlaces.length ? [`Estos enlaces no los ha dado ninguna herramienta: ${enlaces.join(', ')}. Quítalos.`] : []),
+  ...(recomendaciones.length ? [`Este cliente no tiene asesoramiento y el texto recomienda qué hacer (${recomendaciones.map((x) => `«${x}»`).join(', ')}). Quita cualquier recomendación.`] : []),
   ...(acciones.length ? [`Dices que se ha hecho algo que Hedge no hace: ${acciones.map((x) => `"${x}"`).join(', ')}. Hedge no opera: lo hace el gestor en el banco.`] : []),
   ...(afirmaciones.length ? [`Lo que dices de las cifras no es verdad: ${afirmaciones.map((x) => `«${x.frase}» (${x.porque})`).join('; ')}.`] : []),
   ...(desconocidas.length ? [`Estas referencias no existen: ${desconocidas.join(', ')}. Usa las de "cifras" de las herramientas.`] : []),
