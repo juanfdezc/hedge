@@ -4,7 +4,7 @@
 
 <div align="center">
 
-# 🌿 Hedge · habla con tu cartera
+# 📈 Hedge · habla con tu cartera
 
 **Un agente para que un cliente de banca privada, y su gestora, hablen con su cartera de inversión.**<br>
 **Claude conversa; el código calcula. Cada cifra lleva su fuente, y un auditor para la que no la tenga.**
