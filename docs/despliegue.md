@@ -76,6 +76,10 @@ gcloud run jobs execute hedge-base --region=europe-west3 --args=base,comprobar -
 
 Las variables de la web: `FARO_DATOS=postgres`, `FARO_ORIGINALES=storage`, `SUPABASE_URL`, `FARO_URL_PUBLICA` (su dirección) y los secretos de arriba. Las del trabajador, además, `FARO_INGESTA_URL` (la de `hedge-ingesta`). La ingesta, ninguna.
 
+**Hecho el 15/12**, con la imagen `9d416c8`. La web: https://hedge-web-967414239596.europe-west3.run.app (una instancia siempre viva, de 1 a 4, 2 GiB, `--cpu-boost`). El trabajador, con `--no-cpu-throttling` y `FARO_INGESTA_URL=https://hedge-ingesta-967414239596.europe-west3.run.app`. La ingesta, con `roles/run.invoker` solo para `hedge-trabajo`. Sin clave de Anthropic, la web va con `FARO_ENRUTADOR=no`: cuando haya clave, se crea `anthropic-api-key`, se da acceso a las dos cuentas, se añade como `ANTHROPIC_API_KEY` y se quita `FARO_ENRUTADOR`.
+
+Para cambiar de imagen: construirla (arriba) y `gcloud run services update <servicio> --region=europe-west3 --image=europe-west3-docker.pkg.dev/hedge-517803/hedge/hedge:<etiqueta>` en los tres.
+
 Antes de abrirla: `/api/listo` en verde, `pnpm conformidad --url <web>/api/mcp` con un token de `/conectar`, y una vuelta por la web.
 
 ## 5. La entrega continua (después, con tu sí para subir la rama)
