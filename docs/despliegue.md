@@ -90,6 +90,23 @@ El 15/12 contra la web pública: 42 pasan, 0 fallan y el aviso de siempre (más 
 
 Antes de abrirla: `/api/listo` en verde, `pnpm conformidad --url <web>/api/mcp` con un token de `/conectar`, y una vuelta por la web.
 
+## 4b. Conectar un asistente con OAuth (D4, decisión 92)
+
+Para que ChatGPT, Claude o cualquier asistente entre en Hedge pegando la dirección del MCP, sin copiar un token. El código está desplegado desde la imagen `c5295d0`; mientras no hagas esto, `/oauth/consentir` dice que use un token de «Tu asistente».
+
+**En Supabase (tú), en el proyecto `faro`, Authentication:**
+1. **OAuth Server:** enciéndelo. *Authorization path:* `https://hedge-web-967414239596.europe-west3.run.app/oauth/consentir`. Enciende *Dynamic client registration* (los asistentes se registran solos).
+2. **Sign In / Providers → Allow anonymous sign-ins:** encendido. Hedge crea un usuario anónimo por permiso; no puede entrar en nada más (la web nunca habla con Supabase desde el navegador).
+3. Si hace falta, **Rate Limits → anonymous sign-ins:** súbelo (30 a la hora por IP; todas las altas salen de Cloud Run).
+
+**Después, en la web (lo hago yo con tu sí, o tú):**
+
+```bash
+gcloud run services update hedge-web --region=europe-west3 --update-env-vars=FARO_OAUTH_EMISOR=https://pswydxouhvhwcqmhcegt.supabase.co/auth/v1
+```
+
+**Comprobar:** `/.well-known/oauth-protected-resource/api/mcp` da el emisor; `/api/mcp` sin token da 401 con `resource_metadata`. En Claude (Ajustes → Conectores → añadir uno personalizado) o en ChatGPT (modo desarrollador), la dirección `https://hedge-web-967414239596.europe-west3.run.app/api/mcp`: te lleva a elegir quién eres, «Permitir», y vuelve al asistente. El permiso aparece en «Tu asistente» de esa persona y se retira allí.
+
 ## 5. La entrega continua (después, con tu sí para subir la rama)
 
 GitHub entra en Google Cloud sin claves guardadas (Workload Identity Federation). Cada cambio en `main`: tests, tipos y evals sin modelo → imagen → migraciones → revisión nueva sin tráfico → pruebas de humo → tráfico, con tu aprobación.
