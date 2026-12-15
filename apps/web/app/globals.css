@@ -1329,4 +1329,20 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .token-acceso { display: block; padding: 10px 12px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--linea); font-size: 12.5px; overflow-wrap: anywhere; user-select: all; }
 .enlace-conectar { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); text-decoration: none; }
 .enlace-conectar:hover { color: var(--tinta); }
-@media (max-width: 640px) { .enlace-conectar span { display: none; } }
+/* La cabecera, siempre en una línea: lo de la derecha (tu asistente, el color y quién ha entrado) no se mueve de su sitio;
+   lo que no cabe se acorta (el título) o se queda en su icono. Sin esto, entre el móvil y el ordenador ancho el color y el
+   avatar bajaban a una segunda línea. */
+.cabecera { flex-wrap: nowrap; }
+.cabecera > * { flex: none; }
+.cabecera > .titulo-cabecera { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cabecera > .pildora { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+@media (max-width: 1100px) {
+  /* «Tu asistente» se queda en su icono (el nombre sigue en el título del enlace). */
+  .enlace-conectar span { display: none; }
+  .enlace-conectar { padding: 4px; }
+  /* Con varias carteras, el punto de color de cada servicio (el texto sigue para el lector de pantalla). */
+  .cabecera .pildora:has(+ .pildora), .cabecera .pildora + .pildora { flex: none; font-size: 0; gap: 0; padding: 0 10px; }
+}
+@media (max-width: 900px) { .pildora-supuesto { display: none; } }
+/* En un móvil, con varias carteras, no caben la palabra «hedge», los servicios, el color y el avatar: queda el seto. */
+@media (max-width: 480px) { .cabecera:has(.pildora + .pildora) .palabra-marca { display: none; } }
