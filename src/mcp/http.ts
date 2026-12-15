@@ -133,8 +133,8 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
         estado: sesiones.estado(sesion), sesion, sinInicio: true, pantallas,
         ...(acceso.subir ? { subir: acceso.subir } : {}),
       });
-    } catch (err) {
-      return json(500, `No se puede abrir la sesión: ${err instanceof Error ? err.message : String(err)}`);
+    } catch {
+      return json(500, 'No se puede abrir la sesión en este momento.');
     }
     // Sin estado: el transporte no recuerda nada; la sesión la comprueba este manejador antes de llegar aquí.
     const transporte = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

@@ -25,7 +25,10 @@ export function fuentesInforme(raiz = process.cwd()): Promise<FuentesInforme | u
       if (!rutas.every((r) => existsSync(r))) return undefined;
       const [texto, fuerte, mono] = await Promise.all(rutas.map(async (r) => new Uint8Array(await readFile(r))));
       return { texto: texto!, fuerte: fuerte!, mono: mono! };
-    })();
+    })().catch((err) => {
+      leidas.delete(raiz);
+      throw err;
+    });
     leidas.set(raiz, p);
   }
   return p;

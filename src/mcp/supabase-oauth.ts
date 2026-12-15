@@ -50,7 +50,7 @@ export function verificarTokenSupabase(c: ConfigSupabaseAuth): (token: string) =
     const carga = cargaJwt(token);
     if (!carga || carga.iss !== emisor || typeof carga.client_id !== 'string' || typeof carga.sub !== 'string') return null;
     try {
-      const r = await f(`${emisor}/user`, { headers: { apikey: c.apikey, authorization: `Bearer ${token}` } });
+      const r = await f(`${emisor}/user`, { headers: { apikey: c.apikey, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) });
       if (!r.ok) return null;
       const u = (await r.json()) as { id?: unknown };
       return u.id === carga.sub ? { usuario: carga.sub, asistente: carga.client_id } : null;
@@ -75,6 +75,7 @@ async function llamar<T>(c: ConfigSupabaseAuth, metodo: 'GET' | 'POST', ruta: st
     method: metodo,
     headers: { apikey: c.apikey, ...(jwt ? { authorization: `Bearer ${jwt}` } : {}), ...(cuerpo ? { 'content-type': 'application/json' } : {}) },
     ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}),
+    signal: AbortSignal.timeout(5_000),
   });
   const texto = await r.text();
   if (!r.ok) {
