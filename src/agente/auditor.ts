@@ -200,9 +200,13 @@ const MESES = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|seti
 
 /** Lo que tiene dígitos pero no es una cifra: fechas, artículos, páginas, filas, plazos de la ley, ISIN. */
 /** Un enlace web: lo que lleva dentro (ISIN, fechas) no son cifras, y el enlace se comprueba aparte. */
-const URL = /https?:\/\/[^\s)\]>"'«»]+/g;
+const URL = /(?:https?|ftp):\/\/[^\s)\]>"'«»]+/gi;
+/** Esquemas peligrosos o relativos al protocolo (`//evil.xyz`, `mailto:`, `javascript:`): tampoco pueden llegar sin comprobar. */
+const ESQUEMA_RARO = /\b(?:mailto:|javascript:)[^\s)\]>"'«»]+|(?<![:\p{L}\d])\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)+\b(?:\/[^\s)\]>"'«»]*)?/giu;
+const ENLACE_MD = /\[[^\]\n]+\]\(([^)\s]+)\)/g;
+const INTERNO_HEDGE = /^\/(?:api\/informe(?:\?[^\s)]*)?|acta\/acta-\d+)$/;
 /** Una dirección sin «https://» («www.banco.com/kid.pdf», «banco.com/kid»): también lleva a una web (decisión 59). */
-const DOMINIO = /(?<![\p{L}\d@./:-])(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:com|es|eu|net|org|io|info|lu|ie|fr|de|uk|co|app|fund|bank|finance|cat)\b(?:\/[^\s)\]>"'«»]*)?/giu;
+const DOMINIO = /(?<![\p{L}\d@./:-])(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:com|es|eu|net|org|io|info|lu|ie|fr|de|uk|co|app|fund|bank|finance|cat|ai|dev|ly|ch|xyz|me|gg|to|cc|tv|cloud|site|online|tech)\b(?:\/[^\s)\]>"'«»]*)?/giu;
 const sinEsquema = (u: string) => u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[.,;:]+$/, '').toLowerCase();
 
 /** Las direcciones que traen los datos de las herramientas, tal cual. */
@@ -219,7 +223,8 @@ const NO_CIFRAS: RegExp[] = [
   /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g,
   new RegExp(`\\b\\d{1,2}(?:\\s+de)?\\s+(?:${MESES})\\.?(?:\\s+(?:de\\s+)?\\d{4})?\\b`, 'giu'),
   new RegExp(`\\b(?:${MESES})\\.?\\s+(?:de\\s+)?\\d{4}\\b`, 'giu'),
-  /\b(?:arts?|artículos?|art[ií]culo|LIRPF|RIRPF|LIS|DGT|V)\.?\s*[\d.]+[a-z]?(?:\s*(?:,|y|e)\s*[\d.]+[a-z]?)*(?:\.[a-z]\b)?/giu,
+  /\b(?:arts?|artículos?|art[ií]culo|LIRPF|RIRPF|LIS|DGT)\.?\s*[\d.]+[a-z]?(?:\s*(?:,|y|e)\s*[\d.]+[a-z]?)*(?:\.[a-z]\b)?/giu,
+  /\bV\d{4}-\d{2}\b/g,
   /\b(?:p|pp|pág|págs|página|páginas|fila|filas|hoja)\.?\s*\d+(?:\s*(?:-|–|,|y|a)\s*\d+)*/giu,
   /\b\d+\s+(?:meses|mes|años|año|días|día|semanas|semana|minutos|minuto|horas|hora)\b/giu,
   // Horas del día: «a las 10:30».
@@ -377,6 +382,10 @@ function encaja(n: NumeroEnTexto, v: Decimal): boolean {
 const unidadCompatible = (texto: Unidad, cifra: Cifra['unidad']) =>
   texto === null || (texto === 'EUR' && cifra === 'EUR') || (texto === '%' && cifra === '%') || (texto === 'pp' && (cifra === 'pp' || cifra === '%'));
 
+/** Un número dicho por el cliente/gestor encaja si coincide su valor y sus unidades no se contradicen (sin convertir un número pelado en «%»). */
+const encajaConDicho = (n: NumeroEnTexto, u: NumeroEnTexto) =>
+  encaja(n, u.valor) && (u.unidad === n.unidad || n.unidad === null || (u.unidad === null && n.unidad === 'EUR'));
+
 /**
  * Cruza cada número del texto con lo que dieron las herramientas en el turno.
  * Un número sin origen es una cifra inventada: la respuesta no se envía así.
@@ -409,8 +418,8 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
     // y la ley en una frase de impuestos, sí se pueden escribir: no son cifras del motor.
     if (op.estricto && n.unidad !== null) {
       if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
-      if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
-      if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
+      if (usuario.some((u) => encajaConDicho(n, u))) return { ...n, origen: { tipo: 'usuario' } };
+      if (gestor.some((u) => encajaConDicho(n, u))) return { ...n, origen: { tipo: 'gestor' } };
       const cifra = elegirCifra(n, ev, citadas);
       if (cifra) {
         aMano.push({ texto: n.texto, nombre: nombreDe(cifra, ev) });
@@ -436,10 +445,10 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
     const exacta = cifra && new Decimal(cifra.valor).abs().eq(n.valor.abs());
     if (cifra && !(recuento && !exacta) && !(norma && !exacta)) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
-    if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
-    if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };
-    // Los datos crudos (filas del extracto, nombres de producto) solo valen para números sin unidad o en euros.
-    if (n.unidad !== '%' && n.unidad !== 'pp') {
+    if (usuario.some((u) => encajaConDicho(n, u))) return { ...n, origen: { tipo: 'usuario' } };
+    if (gestor.some((u) => encajaConDicho(n, u))) return { ...n, origen: { tipo: 'gestor' } };
+    // Los datos crudos (filas del extracto, nombres de producto) solo valen para números sin unidad o en euros exactos (nunca «1k €» contra «S&P 500»).
+    if (n.unidad !== '%' && n.unidad !== 'pp' && n.decimales >= 0) {
       const d = datos.find((x) => x.numeros.some((v) => encaja(n, v)));
       if (d) return { ...n, origen: { tipo: 'dato', herramienta: d.herramienta } };
     }
@@ -464,8 +473,10 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   const conocidos = direcciones(ev.datos.map((d) => d.datos));
   const conocidosSin = new Set([...conocidos].map(sinEsquema));
   const conEsquema = [...texto.matchAll(URL)].map((m) => m[0].replace(/[.,;:]+$/, ''));
-  const sueltos = [...texto.replace(URL, (u) => ' '.repeat(u.length)).matchAll(DOMINIO)].map((m) => m[0].replace(/[.,;:]+$/, ''));
-  const enlaces = [...new Set([...conEsquema.filter((u) => !conocidos.has(u)), ...sueltos.filter((u) => ![...conocidosSin].some((k) => k.startsWith(sinEsquema(u))))])];
+  const raros = [...texto.matchAll(ESQUEMA_RARO)].map((m) => m[0].replace(/[.,;:]+$/, ''));
+  const enMarkdown = [...texto.matchAll(ENLACE_MD)].map((m) => m[1]!).filter((u) => !INTERNO_HEDGE.test(u) && !conocidos.has(u));
+  const sueltos = [...texto.replace(URL, (u) => ' '.repeat(u.length)).replace(ESQUEMA_RARO, (u) => ' '.repeat(u.length)).matchAll(DOMINIO)].map((m) => m[0].replace(/[.,;:]+$/, ''));
+  const enlaces = [...new Set([...conEsquema.filter((u) => !conocidos.has(u)), ...raros, ...enMarkdown, ...sueltos.filter((u) => ![...conocidosSin].some((k) => k.startsWith(sinEsquema(u))))])];
   const recomendaciones = op.sinAsesorar ? recomendacionesPersonales(texto) : [];
   return {
     ok: huerfanos.length === 0 && acciones.length === 0 && graficos.errores.length === 0 && enlaces.length === 0 && aMano.length === 0 && desconocidas.length === 0 && afirmaciones.length === 0 && recomendaciones.length === 0,
