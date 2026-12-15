@@ -1,16 +1,24 @@
 import { comprobarRecibo, type Recibo, rehacerFija } from 'faro/agente';
-import { datos, plantillasEscritas, reciboDe } from '@/lib/servidor';
+import { controlesDe, datos, plantillasEscritas, reciboDe } from '@/lib/servidor';
 import { directorio, leerSesion } from '@/lib/sesion';
 
 export const dynamic = 'force-dynamic';
 
-/** ¿Es suyo el recibo? El cliente, los de sus respuestas; la gestora, los suyos y los de sus clientes. */
+const MAX_LLAMADAS = 20;
+const MAX_CIFRAS = 200;
+
+/** ¿Es suyo el recibo? Cada persona comprueba solo sus propias respuestas (para no exponer datos privados del cliente). */
 async function suyo(r: Recibo) {
   const dir = await directorio();
   const s = await leerSesion();
-  if (!s) return false;
-  if ('cliente' in r.quien) return s.rol === 'cliente' ? r.quien.cliente === s.usuario : dir.usuario(r.quien.cliente)?.gestor === s.usuario;
-  return s.rol === 'gestor' && r.quien.gestor === s.usuario;
+  if (!s || !r.quien || typeof r.quien !== 'object') return false;
+  if ('cliente' in r.quien) return s.rol === 'cliente' && r.quien.cliente === s.usuario;
+  if ('gestor' in r.quien && s.rol === 'gestor' && r.quien.gestor === s.usuario) {
+    if (!Array.isArray(r.quien.clientes)) return false;
+    const suyos = new Set(dir.clientesDe(s.usuario));
+    return r.quien.clientes.every((c) => typeof c === 'string' && suyos.has(c));
+  }
+  return false;
 }
 
 /** Repite la cuenta: las mismas consultas al motor, los mismos ficheros y el texto, sin modelo. */
@@ -37,9 +45,18 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const r = (await req.json().catch(() => null)) as Recibo | null;
-  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.quien || !Array.isArray(r.llamadas) || !Array.isArray(r.cifras)) {
+  if (
+    !r || typeof r !== 'object' || typeof r.id !== 'string' || !r.quien || typeof r.quien !== 'object'
+    || !Array.isArray(r.llamadas) || r.llamadas.length > MAX_LLAMADAS
+    || !Array.isArray(r.cifras) || r.cifras.length > MAX_CIFRAS
+    || !Array.isArray(r.fuentes)
+  ) {
     return Response.json({ error: 'Eso no es un recibo de Hedge.' }, { status: 400 });
   }
   if (!(await suyo(r))) return Response.json({ error: 'Ese recibo no es de tus respuestas.' }, { status: 403 });
+  const s = await leerSesion();
+  if (s?.rol === 'cliente' && (await controlesDe(s.usuario)).pausado) {
+    return Response.json({ error: 'Tu gestora ha pausado Hedge temporalmente.' }, { status: 403 });
+  }
   return Response.json({ id: r.id, hoy: r.hoy, versiones: r.versiones, comprobacion: await comprobar(r) });
 }

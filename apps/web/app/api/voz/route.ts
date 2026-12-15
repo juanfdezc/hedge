@@ -40,6 +40,7 @@ export async function POST(req: Request) {
     const t = await transcribir(bytes, c, { vocabulario: vocab });
     return Response.json({ texto: t.texto, segundos: t.segundos });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 422 });
+    if (process.env.NODE_ENV === 'production') console.error('[voz] error al transcribir:', e);
+    return Response.json({ error: process.env.NODE_ENV === 'production' ? 'No se ha podido transcribir el audio.' : (e as Error).message }, { status: 422 });
   }
 }

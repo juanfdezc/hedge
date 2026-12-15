@@ -3,7 +3,7 @@
  * con las políticas de la base delante. La web no guarda nada; puede haber las instancias que hagan falta.
  */
 import type { CarpetaEntidad, EstadoCarpeta, Novedad } from '../herramientas/fuentes';
-import { almacenesEn, topesEn } from './almacenes-postgres';
+import { abrirCompartida, almacenesEn, topesEn } from './almacenes-postgres';
 import type { Sql } from './base';
 import { DatosPostgres, escrituraEn } from './datos-postgres';
 import { encolarEn } from './cola-postgres';
@@ -163,6 +163,14 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       if (!/^[0-9a-f]{64}$/.test(huella)) return null;
       const [f] = await op.app<{ espacio_id: string | null; persona: string | null }[]>`select espacio_id, persona from plataforma.resolver_acceso(${huella})`;
       return f?.espacio_id && f.persona ? { espacio: f.espacio_id, persona: f.persona } : null;
+    },
+    async abrirSello(id) {
+      const hallado = await abrirCompartida(op.app, id);
+      if (!hallado) return { espacio: '', estado: { estado: 'no_existe' } };
+      const { espacio, sello } = hallado;
+      if (sello.retirado) return { espacio, estado: { estado: 'retirado' } };
+      if (sello.caduca <= (op.ahora ? op.ahora() : new Date()).toISOString()) return { espacio, estado: { estado: 'caducado' } };
+      return { espacio, estado: { estado: 'vigente', sello } };
     },
     topes: topesEn(op.app, op.limites, op.ahora),
     ...(op.carpeta ? {

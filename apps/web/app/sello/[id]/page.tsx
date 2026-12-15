@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { Marca, Mascota } from '@/components/Mascota';
 import { GuardarEnPdf, RespuestaCompartida } from '@/components/RespuestaCompartida';
 import { formaCifra } from '@/lib/forma-cifra';
-import { datos, plantillasEscritas, sellos } from '@/lib/servidor';
+import { hedgeDe, plataforma } from '@/lib/servidor';
 
 export const dynamic = 'force-dynamic';
 // Un enlace compartido no se indexa ni deja rastro en el destino al salir de él.
@@ -31,15 +31,16 @@ function Fuera({ titulo, texto }: { titulo: string; texto: string }) {
  */
 export default async function PaginaSello({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const e = await (await sellos()).ver(id);
+  const { espacio, estado: e } = await (await plataforma()).abrirSello(id);
   if (e.estado !== 'vigente') {
     if (e.estado === 'retirado') return <Fuera titulo="Esta respuesta ya no está compartida" texto="Quien la compartió la ha retirado. Si la necesitas, pídele que la comparta otra vez." />;
     if (e.estado === 'caducado') return <Fuera titulo="Este enlace ha caducado" texto="Los enlaces duran 30 días. Pídele a quien te lo mandó que comparta la respuesta otra vez." />;
     return <Fuera titulo="Este enlace no existe" texto="Comprueba que lo has copiado entero. Si te lo ha mandado alguien, pídele que lo comparta otra vez." />;
   }
   const s = e.sello;
-  const d = await datos();
-  const c = await comprobarRecibo(s.recibo, d, rehacerFija(d, await plantillasEscritas()));
+  const h = await hedgeDe(s.cliente, espacio);
+  const d = h.datos;
+  const c = await comprobarRecibo(s.recibo, d, rehacerFija(d, h.escritas));
   const cambiado = c.fuentes.some((f) => f.estado === 'cambiado' || f.estado === 'no_esta');
   const hoy = fecha(new Date().toISOString().slice(0, 10));
   const cifras = s.cifras.map((x) => ({ id: `${x.id}-${x.valor}`, etiqueta: x.etiqueta, forma: formaCifra(x), fuentes: x.fuentes, ...(x.calculo ? { calculo: x.calculo } : {}) }));

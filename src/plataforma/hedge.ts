@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
 import { FrasesAprendidas } from '../agente/aprendidas';
 import { RegistroCumplimiento } from '../agente/cumplimiento';
 import { PlantillasEscritas } from '../agente/escritas';
-import { Sellos } from '../agente/sello';
+import { type EstadoSello, Sellos } from '../agente/sello';
 import { cajonEnMemoria, type Diario } from '../almacen';
 import { CarpetaEntidad, type EstadoCarpeta, type Novedad, type OpcionesFuentes } from '../herramientas/fuentes';
 import { DatosLocales } from '../herramientas/datos-locales';
@@ -112,6 +112,8 @@ export interface Plataforma {
   para(quien: Quien): Hedge;
   /** De quién es un token del MCP, por su huella: su espacio y su persona, o null si no existe, se retiró o caducó. */
   accesoMcp(huella: string): Promise<{ espacio: string; persona: string } | null>;
+  /** Abre una respuesta compartida por enlace sin sesión, en su espacio. */
+  abrirSello(id: string): Promise<{ espacio: string; estado: EstadoSello }>;
   /** Los topes de gasto: de toda la plataforma, no de un espacio. */
   readonly topes: Topes;
   /**
@@ -177,6 +179,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
     espacioVivo: async (espacio) => (espacio === 'demo' ? 'siempre' : null),
     cerrarEspacio: async () => false,
     accesoMcp: async () => null,
+    abrirSello: async (id) => ({ espacio: 'demo', estado: await sellos.ver(id) }),
     topes: web.topes,
     para: (quien) => ({
       quien, ...comun,

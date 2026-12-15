@@ -43,7 +43,11 @@ export async function cambiarPausaGeneral() {
 /** El gestor ha leído el hilo (nuevo → visto). */
 export async function marcarVisto(formData: FormData) {
   const s = await gestor();
-  await (await datos()).verHilo(String(formData.get('id')), s.usuario);
+  const d = await datos();
+  const id = String(formData.get('id'));
+  const hilo = (await d.hilos()).find((x) => x.id === id);
+  if (!hilo || !(await esSuyo(hilo.cliente, s.usuario))) return;
+  await d.verHilo(id, s.usuario);
   revalidatePath('/gestor');
 }
 
@@ -57,6 +61,8 @@ export async function responder(formData: FormData) {
   if (!texto) return;
   const d = await datos();
   const id = String(formData.get('id'));
+  const hilo = (await d.hilos()).find((x) => x.id === id);
+  if (!hilo || !(await esSuyo(hilo.cliente, s.usuario))) return;
   const h = await d.responderHilo(id, { quien: s.usuario, texto });
   // «Me comprometo a… antes del…» (decisión 60): queda apuntado, lo ve el cliente y Hedge lo vigila. Si el hilo lleva una
   // propuesta, lo da por hecho el extracto que la trae.
