@@ -232,6 +232,9 @@ button.avatar:hover svg, button.avatar:focus-visible svg { opacity: 1; transform
 }
 @media (max-width: 640px) {
   .pagina-entrar { padding-top: 28px; gap: 20px; }
+  /* En el móvil, primero a quién eliges: los tres pasos de cómo llega Hedge al cliente, al final. */
+  .pasos-entrar { order: 10; }
+  .pagina-entrar .cabeza-entrar > p { font-size: 15px; }
   .bloque-entrar { padding: 18px 14px; border-radius: 28px; }
   .cabeza-bloque h2 { font-size: 22px; }
   .que-cambia { grid-template-columns: minmax(0, 1fr); padding: 20px; }

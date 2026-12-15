@@ -113,14 +113,18 @@ const HORA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric',
 function TuEspacio({ hasta, aviso }: { hasta: string | null; aviso?: string | undefined }) {
   return (
     <section className="tu-espacio" aria-label="Tu espacio de prueba" data-tiene={hasta ? 'si' : 'no'}>
-      <span className="mono">TU COPIA DE LOS EJEMPLOS</span>
+      <span className="mono">SOLO PARA TI</span>
       {hasta ? (
         <p>
-          Lo que hagas aquí (preguntas, mensajes) solo lo ves tú, y se borra solo el <b>{HORA.format(new Date(hasta))}</b>.
-          Puedes entrar como cada persona: todas comparten esta copia.
+          Estos clientes son una copia solo tuya: lo que hagas (preguntas, mensajes a la gestora, citas) no lo ve ningún otro
+          visitante. Puedes entrar como el cliente y después como su gestora para ver los dos lados. Se borra sola el{' '}
+          <b>{HORA.format(new Date(hasta))}</b>.
         </p>
       ) : (
-        <p>Al entrar recibes tu propia copia de los ejemplos: lo que hagas solo lo ves tú, y se borra sola pasados dos días.</p>
+        <p>
+          Al entrar como uno de ellos, Hedge te prepara una copia de estos clientes solo para ti: puedes preguntar, escribir a la
+          gestora o pedir cita sin que lo vea ningún otro visitante. Se borra sola a los dos días.
+        </p>
       )}
       {hasta && (
         <form action={empezarDeCero}>
