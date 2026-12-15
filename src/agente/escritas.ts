@@ -214,7 +214,8 @@ export async function rellenarEscrita(f: FormatoEscrito, ejecutar: Ejecutar, car
   }
   const p = ponerCifras(texto, ev);
   if (p.desconocidas.length) return { ok: false, motivo: `no tiene ${p.desconocidas.slice(0, 2).join(', ')}` };
-  const a = auditar(p.texto, ev, voz, { puestas: p.puestas, estricto: true });
+  const sinAsesorar = voz === 'cliente' && carteras.length > 0 && carteras.every((c) => c.servicio !== 'asesorada');
+  const a = auditar(p.texto, ev, voz, { puestas: p.puestas, estricto: true, ...(sinAsesorar ? { sinAsesorar: true } : {}) });
   if (a.afirmaciones.length) return { ok: false, motivo: `para este cliente sería falso: ${a.afirmaciones[0]!.porque}` };
   if (!a.ok) return { ok: false, motivo: 'el auditor no la da por buena' };
   return { ok: true, texto: p.texto, llamadas };

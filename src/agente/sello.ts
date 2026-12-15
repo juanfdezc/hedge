@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { type Cajon, cajonEnFichero, cajonEnMemoria, type FormaFichero, cortar } from '../almacen';
 import type { Cifra, Datos } from '../herramientas';
 import { ejecutarHerramienta, FuentesCliente } from '../herramientas';
+import { ejecutarGrafico, NOMBRE_HERRAMIENTA_GRAFICO } from './grafico';
 import { CON_EFECTOS, type Recibo } from './recibo';
 
 /**
@@ -59,9 +60,13 @@ export async function cifrasSelladas(r: Recibo, datos: Datos): Promise<CifraSell
   const ficha = await datos.cliente(q.cliente);
   if (!ficha) return null;
   const fuentes = await FuentesCliente.crear(datos, ficha);
+  const ejecutar = (nombre: string, entrada: unknown) =>
+    ejecutarHerramienta(nombre, entrada, { datos, cliente: q.cliente, ...(r.hoy ? { hoy: r.hoy } : {}), ...(q.controles ? { controles: q.controles } : {}) });
   const rehechas: (Cifra[] | null)[] = [];
   for (const l of r.llamadas) {
-    const res = await ejecutarHerramienta(l.nombre, l.entrada, { datos, cliente: q.cliente, ...(r.hoy ? { hoy: r.hoy } : {}), ...(q.controles ? { controles: q.controles } : {}) }).catch(() => null);
+    const res = l.nombre === NOMBRE_HERRAMIENTA_GRAFICO
+      ? await ejecutarGrafico({ ...(l.entrada as object), repetir: true }, { bloque: null, vistos: [] }, ejecutar).catch(() => null)
+      : await ejecutar(l.nombre, l.entrada).catch(() => null);
     rehechas.push(res?.ok ? res.cifras : null);
   }
   const salida: CifraSellada[] = [];

@@ -487,7 +487,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
       traza.bloqueada = true;
       const seguro = p.textos.bloqueo;
       conv.mensajes.push({ role: 'assistant', content: seguro });
-      return cerrar(seguro, auditoria);
+      return cerrar(seguro, auditar(seguro, conv.evidencias));
     }
     traza.reescrituras++;
     emitir({ tipo: 'reescribiendo', huerfanos: [...auditoria.huerfanos.map((h) => h.texto), ...auditoria.aMano.map((x) => x.texto), ...auditoria.desconocidas, ...auditoria.afirmaciones.map((x) => x.frase), ...auditoria.acciones] });

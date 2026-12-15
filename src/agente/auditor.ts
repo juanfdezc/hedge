@@ -385,8 +385,13 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
   // Las cifras puestas por referencia ya tienen origen: se apartan antes de buscar números. Cada una deja una marca
   // (un carácter de uso privado) para saber su sitio en el texto que se audita, que cambia al quitar los gráficos.
   const puestas = [...(op.puestas ?? [])].sort((a, b) => a.inicio - b.inicio);
-  let sinPuestas = textoCompleto;
-  for (const p of [...puestas].reverse()) sinPuestas = sinPuestas.slice(0, p.inicio) + MARCA_PUESTA + sinPuestas.slice(p.fin);
+  let sinPuestas = '';
+  let ultimo = 0;
+  for (const p of puestas) {
+    sinPuestas += textoCompleto.slice(ultimo, p.inicio).replaceAll(MARCA_PUESTA, '') + MARCA_PUESTA;
+    ultimo = p.fin;
+  }
+  sinPuestas += textoCompleto.slice(ultimo).replaceAll(MARCA_PUESTA, '');
   // Los gráficos no llevan números, sino ids de cifras: se comprueban aparte y sus palabras pasan como texto.
   const revisado = revisarGraficos(comoSeLee(sinPuestas), ev.cifras);
   const sitios = [...revisado.texto.matchAll(new RegExp(MARCA_PUESTA, 'g'))].map((m) => m.index!);
