@@ -9,6 +9,7 @@ export * from './identificar';
 export * from './mapeo-asistido';
 export * from './informe-pdf';
 export * from './informe-general';
+export * from './copia-asistente';
 export * from './informe-secciones';
 export * from './informe-detalle';
 export * from './fondo';
