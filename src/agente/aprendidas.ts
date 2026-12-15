@@ -70,11 +70,15 @@ export class FrasesAprendidas {
     return f?.estado === 'aprobada' && vale(f.plantilla) ? f.plantilla : null;
   }
 
-  /** Apunta lo que eligió el enrutador (o una vez más, si ya estaba). Lo descartado no se vuelve a proponer. */
+  /**
+   * Apunta lo que eligió el enrutador (o una vez más, si ya estaba). Lo que la gestora ya decidió (aprobada o descartada) no
+   * se vuelve a proponer: si a este cliente no le vale la aprobada y el enrutador elige otra, cuenta una vez más y la
+   * aprobada sigue como la dejó ella (decisión 100; en la base, un cliente tampoco podría cambiarla).
+   */
   async apuntar(para: Para, pregunta: string, plantilla: string, modelo: string, ahora = new Date().toISOString()): Promise<FraseAprendida> {
     const frase = normalizar(pregunta);
     const f = await this.cajon.cambiar(clave(para, frase), (ya) =>
-      ya && (ya.plantilla === plantilla || ya.estado === 'descartada')
+      ya && (ya.plantilla === plantilla || ya.estado === 'descartada' || ya.estado === 'aprobada')
         ? { ...ya, veces: ya.veces + 1, ultima: ahora }
         : { frase, para, plantilla, estado: 'propuesta', veces: 1, ejemplo: pregunta.trim(), modelo, primera: ahora, ultima: ahora });
     return f!;

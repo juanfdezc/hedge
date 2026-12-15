@@ -291,6 +291,38 @@ describe.skipIf(!hay)('la puerta de Postgres: los demás almacenes, entrando com
     expect((await de('lucia-m').empresasAprendidas().usable('banco bilbao vizcaya'))?.clave).toBe(apuntada.clave);
   });
 
+  it('lo aprendido se cuenta, no se decide (decisión 100): un cliente usa lo aprobado sin error y no lo puede cambiar', async () => {
+    const pregunta = '¿Cómo van mis cosas este mes?';
+    const f = await de('lucia-m').frases().apuntar('cliente', pregunta, 'como_voy', 'claude-haiku-5-5');
+    await de('marta-r').frases().decidir('cliente', f.frase, 'aprobada');
+    // Usarla: Hedge suma una vez como el cliente que pregunta. Antes daba SinPermiso y el cliente veía un error.
+    const ya = (await de('pablo-r').frases().buscar('cliente', pregunta))!;
+    await de('pablo-r').frases().contar(ya);
+    // A un cliente al que la aprobada no le vale, el enrutador le elige otra: cuenta, y la aprobada sigue como la dejó ella.
+    await de('diego-s').frases().apuntar('cliente', pregunta, 'resumen', 'claude-haiku-5-5');
+    const ahora = (await de('marta-r').frases().buscar('cliente', pregunta))!;
+    expect([ahora.estado, ahora.plantilla, ahora.veces]).toEqual(['aprobada', 'como_voy', 3]);
+    // Por el cajón, a mano: un cliente no la descarta, no le cambia la respuesta, no aprueba otra ni separa lo que se lee.
+    const cajon = (persona: string) => cajonEnPostgres<Record<string, unknown>>(entradaA(b.app, { espacio, persona }), 'agent.frases');
+    const k = `cliente|${ahora.frase}`;
+    await expect(cajon('lucia-m').cambiar(k, (d) => ({ ...d!, estado: 'descartada' }))).rejects.toBeInstanceOf(SinPermiso);
+    await expect(cajon('lucia-m').cambiar(k, (d) => ({ ...d!, plantilla: 'renta' }))).rejects.toBeInstanceOf(SinPermiso);
+    const otra = await de('lucia-m').frases().apuntar('cliente', '¿Y lo mío qué tal?', 'como_voy', 'claude-haiku-5-5');
+    await expect(cajon('lucia-m').cambiar(`cliente|${otra.frase}`, (d) => ({ ...d!, estado: 'aprobada' }))).rejects.toBeInstanceOf(SinPermiso);
+    await expect(b.app.begin(async (t) => {
+      await t`select plataforma.entrar(${espacio}::uuid, 'lucia-m')`;
+      const r = await t`update agent.frases set escrito = ${JSON.stringify({ ...ahora, plantilla: 'renta' })}::json where clave = ${k}`;
+      return r.count;
+    })).rejects.toThrow(/no coinciden/);
+    // Las plantillas escritas, igual: un cliente cuenta una aprobada y no la toca.
+    const ce = (persona: string) => cajonEnPostgres<Record<string, unknown>>(entradaA(b.app, { espacio, persona }), 'agent.escritas');
+    await ce('lucia-m').cambiar('cliente|cuanto llevo', () => ({ id: 'e-prueba', para: 'cliente', frase: 'cuanto llevo', estado: 'propuesta', veces: 2, ultima: 'x' }));
+    await ce('marta-r').cambiar('cliente|cuanto llevo', (d) => ({ ...d!, estado: 'aprobada' }));
+    await ce('pablo-r').cambiar('cliente|cuanto llevo', (d) => ({ ...d!, veces: Number(d!.veces) + 1, ultima: 'y' }));
+    await expect(ce('pablo-r').cambiar('cliente|cuanto llevo', (d) => ({ ...d!, estado: 'descartada' }))).rejects.toBeInstanceOf(SinPermiso);
+    expect(await ce('marta-r').leer('cliente|cuanto llevo')).toMatchObject({ estado: 'aprobada', veces: 3 });
+  });
+
   it('una respuesta compartida por enlace: la crea y la retira su cliente; el enlace la abre sin sesión', async () => {
     const r = await fija('lucia-m', 'renta');
     const cifras = (await cifrasSelladas(r.recibo!, datos))!;

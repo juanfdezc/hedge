@@ -715,7 +715,7 @@ describe.skipIf(!hay)('las migraciones nuevas, sobre datos que ya estaban cargad
   });
 
   it('las ya aplicadas con otra marca de tiempo se reconocen por su nombre: solo se aplican las nuevas', async () => {
-    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres', 'turno_y_cola', 'espacios_de_visitante', 'accesos_por_persona', 'espacio_vacio', 'endurecer_plataforma']);
+    expect(pendientes).toEqual(['plataforma', 'datos_por_espacio', 'estado_de_hedge', 'puerta_de_postgres', 'turno_y_cola', 'espacios_de_visitante', 'accesos_por_persona', 'espacio_vacio', 'endurecer_plataforma', 'contar_lo_aprendido']);
     expect(await migracionesPendientes(admin, leerMigraciones(join(raiz, 'supabase/migrations')))).toEqual([]);
   });
 

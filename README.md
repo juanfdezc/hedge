@@ -555,7 +555,7 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
 - [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
   con `scripts/diagramas-readme.py`.
-- [`docs/decisiones.md`](docs/decisiones.md): las 99 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 100 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.
