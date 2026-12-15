@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { escribirConClaude, type Escribir } from '../src/agente';
 import { CarpetaEntidad } from '../src/herramientas';
 import { proponerConClaude } from '../src/ingesta';
-import { contarGasto, limitesDeEntorno, mensajeTope } from '../src/plataforma';
+import { COSTE_ESTIMADO, contarGasto, limitesDeEntorno, mensajeTope } from '../src/plataforma';
 import { GESTORA_DEMO } from '../src/plataforma/personas-demo';
 import { createServer } from 'node:http';
 import { leerEnServicio, tokenDeGoogle } from '../src/ingesta/servicio-lectura';
@@ -49,10 +49,12 @@ const leer = urlIngesta ? leerEnServicio(urlIngesta, process.env.FARO_INGESTA_TO
 const limites = limitesDeEntorno();
 const conModelo = args.includes('--con-modelo');
 let escribir: Escribir | undefined;
+let proponer: ((muestra: string, correccion?: string) => ReturnType<ReturnType<typeof proponerConClaude>>) | undefined;
 if (conModelo) {
   const topes = topesEn(app, limites);
   const escribe = contarGasto(topes).escribir(escribirConClaude());
-  // El tope del escritor es de toda la plataforma: el trabajador no tiene visita, pide como «trabajos».
+  const propone = proponerConClaude();
+  // El tope del escritor y del mapeo es de toda la plataforma: el trabajador no tiene visita, pide como «trabajos».
   escribir = async (m, motivo) => {
     const p = await topes.pedir('escritor', 'trabajos');
     if (!p.ok) {
@@ -60,6 +62,15 @@ if (conModelo) {
       return null;
     }
     return escribe(m, motivo);
+  };
+  proponer = async (muestra, correccion) => {
+    const p = await topes.pedir('mapeo', 'trabajos');
+    if (!p.ok) {
+      console.error(`Mapeo: ${mensajeTope(p)}`);
+      throw new Error(mensajeTope(p));
+    }
+    await topes.gastar(COSTE_ESTIMADO.mapeo ?? 0).catch((e) => console.error('Topes: no se pudo apuntar el gasto.', e));
+    return propone(muestra, correccion);
   };
 }
 
@@ -72,7 +83,7 @@ const plataforma = plataformaEnPostgres({
       carpeta: new CarpetaEntidad(resolve(raiz, process.env.FARO_ENTRADA ?? 'datos/entrada'), {
         // Los formatos que ya entendió, en la base; uno nuevo lo propone un modelo solo con --con-modelo.
         formatos: almacenesEn(entradaA(app, { espacio: await plataformaEspacio(), persona: null })).formatos(),
-        ...(conModelo ? { proponer: (muestra: string, correccion?: string) => proponerConClaude()(muestra, correccion) } : {}),
+        ...(proponer ? { proponer } : {}),
       }),
     },
   }),
