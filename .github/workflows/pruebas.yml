@@ -1,0 +1,71 @@
+# Las pruebas de Hedge en cada cambio: tipos, lint y todos los tests, también los de la base (el mismo Postgres de
+# Supabase que `pnpm base`). No gasta: ningún test llama a un modelo de verdad. El ataque entero va de noche
+# (ataque-nocturno.yml).
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tipos:
+    name: Tipos y lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm --filter @faro/web typecheck
+      - run: pnpm lint
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      base:
+        image: public.ecr.aws/supabase/postgres:17.11.0.011
+        env:
+          POSTGRES_PASSWORD: faro-local
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      # Sin la base, los tests de Postgres se saltarían en silencio: aquí, fallan.
+      FARO_BASE_OBLIGATORIA: si
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests
+        run: pnpm vitest run --exclude tests/evals.test.ts --exclude tests/ataques.test.ts
+      # Los dos que recorren todas las barreras y todos los ataques van solos: con los demás a la vez pasan de su tiempo.
+      - name: Barreras y ataques
+        run: pnpm vitest run tests/evals.test.ts tests/ataques.test.ts
