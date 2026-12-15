@@ -17,7 +17,15 @@ trap 'su postgres -c "pg_ctl -D $TMP/datos -m fast stop" >/dev/null 2>&1 || true
 
 echo "1/3 · Copia de la base → $COPIA"
 args=(); for e in "${ESQUEMAS[@]}"; do args+=(--schema="$e"); done
-pg_dump "$FARO_BASE_URL" --format=custom --no-owner "${args[@]}" --file="$TMP/copia.dump"
+URL_SIN_CLAVE="$FARO_BASE_URL"
+if [[ "$FARO_BASE_URL" =~ ^([^:]+://[^:@/]+):([^@]+)@(.+)$ ]]; then
+  _p="${BASH_REMATCH[2]//\\/\\\\}"
+  printf -v PGPASSWORD '%b' "${_p//%/\\x}"
+  export PGPASSWORD
+  URL_SIN_CLAVE="${BASH_REMATCH[1]}@${BASH_REMATCH[3]}"
+fi
+pg_dump "$URL_SIN_CLAVE" --format=custom --no-owner "${args[@]}" --file="$TMP/copia.dump"
+unset PGPASSWORD
 echo "    $(du -h "$TMP/copia.dump" | cut -f1)"
 
 echo "2/3 · Restaurarla en un Postgres vacío"
