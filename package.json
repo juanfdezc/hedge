@@ -48,7 +48,8 @@
     "lunes": "tsx scripts/lunes.ts",
     "trabajos": "tsx scripts/trabajos.ts",
     "ingesta": "tsx scripts/ingesta.ts",
-    "conformidad": "tsx evals/conformidad.ts"
+    "conformidad": "tsx evals/conformidad.ts",
+    "humo": "tsx scripts/humo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
