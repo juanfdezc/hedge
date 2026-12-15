@@ -1,6 +1,6 @@
 # Lo que falta, por fases
 
-Estado a 15/12/2026 por la noche. Producción va con la imagen `37a7326` y la base con sus 12 migraciones; la entrega es el 17/12 a las 23:59.
+Estado a 15/12/2026 por la noche. Producción va con la imagen `2fc8171` y la base con sus 12 migraciones; la entrega es el 17/12 a las 23:59.
 Cada fase dice qué hace falta para empezarla y cuándo está terminada.
 
 ## Fase A · Cerrar lo de hoy · **hecha**
@@ -46,8 +46,7 @@ Gasta. Lo lanzas tú.
 ## Fase D · Pulir lo que se nota · **hecha**
 
 Código, sin gastar. Las capturas, el recordatorio de las cifras del MCP y los ataques, en producción (decisión 99). Las
-pantallas de la reunión y el acta y la cesión que se renueva, en `feat/pantallas-reunion` (decisión 101): falta tu sí
-para fusionar y desplegar. Si Haiku ya pone todas las referencias solo se sabe con `pnpm evals:claude-code --real` (tu
+pantallas de la reunión y el acta y la cesión que se renueva (decisión 101), también en producción. Si Haiku ya pone todas las referencias solo se sabe con `pnpm evals:claude-code --real` (tu
 suscripción).
 
 - Con Haiku, la gestora por MCP a veces deja una referencia sin poner: reforzar las instrucciones o rechazarlo en
