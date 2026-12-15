@@ -76,12 +76,15 @@ export function trabajosDeHedge(op: OpcionesTrabajos): Record<string, Hacer> {
       const bytes = await op.originales.leer(ej.sha256);
       if (!bytes) return void (await fin({ estado: 'no_entra', errores: ['El fichero ya no está guardado. Súbelo otra vez.'] }));
       const datos = new DatosPostgres({ entrada: sistema, sistema, originales: op.originales, escritura: escrituraEn(op.servicio) });
-      // Su alias, sin chocar con nadie del espacio (otra «Lucía M.» sería «lucia-m-2»).
       const dir = await a.personas().directorio();
+      // Un documento para un cliente que ya está (decisión 95): sus datos pasan a ser los de este documento, con su alias.
+      const previo = ej.para ? await datos.cliente(ej.para) : null;
+      if (ej.para && (!previo || dir.usuario(ej.para)?.rol !== 'cliente')) return void (await fin({ estado: 'no_entra', errores: ['El cliente para el que era este documento ya no está en este espacio.'] }));
+      // Si no, su alias, sin chocar con nadie del espacio (otra «Lucía M.» sería «lucia-m-2»).
       const base = aliasDe(ej.ficha.nombre).slice(0, 40).replace(/-+$/, '') || 'cliente';
-      let alias = base;
-      for (let n = 2; dir.usuario(alias) || (await datos.cliente(alias)); n++) alias = `${base}-${n}`;
-      const porSuCuenta = ej.ficha.tipo === 'por_su_cuenta';
+      let alias = ej.para ?? base;
+      if (!ej.para) for (let n = 2; dir.usuario(alias) || (await datos.cliente(alias)); n++) alias = `${base}-${n}`;
+      const porSuCuenta = previo ? previo.canal === 'por_su_cuenta' : ej.ficha.tipo === 'por_su_cuenta';
       const formatos = await cajonEnPostgres<FormatoGuardado>(sistema, TABLAS.formatos).todos();
       const r = await (op.leer ?? leerAislado)({
         fichero: ej.fichero, contenido: Buffer.from(bytes).toString('base64'), alias, nombre: ej.ficha.nombre, perfil: ej.ficha.perfil,
@@ -97,16 +100,18 @@ export function trabajosDeHedge(op: OpcionesTrabajos): Record<string, Hacer> {
       }
       // Por su cuenta, todo es no asesorado (lo que no lo sea no se da de alta así).
       if (porSuCuenta && r.alta.cliente.carteras.some((k) => k.servicio !== 'no_asesorada')) {
-        return void (await fin({ ...leido, estado: 'no_entra', errores: ['El informe trae carteras con gestor (asesorada o discrecional): súbelo como cliente con gestora.'] }));
+        return void (await fin({ ...leido, estado: 'no_entra', errores: [previo ? 'El informe trae carteras con gestor (asesorada o discrecional), y en Hedge inviertes por tu cuenta: para probarlo, empieza con tus datos en la web como cliente con gestor.' : 'El informe trae carteras con gestor (asesorada o discrecional): súbelo como cliente con gestora.'] }));
       }
       await datos.guardarDocumento(r.alta.fichero, bytes);
       await datos.agregarCliente({ ...r.alta.cliente, canal: porSuCuenta ? 'por_su_cuenta' : 'banca_privada' }, r.alta.productos);
-      await a.personas().alta(alias, {
-        rol: 'cliente', nombre: ej.ficha.nombre, iniciales: inicialesDe(ej.ficha.nombre), detalle: `Cliente de ejemplo · ${ej.fichero}`,
-        ...(porSuCuenta ? {} : { gestor: op.gestora ?? 'marta-r' }),
-      });
+      if (!previo) {
+        await a.personas().alta(alias, {
+          rol: 'cliente', nombre: ej.ficha.nombre, iniciales: inicialesDe(ej.ficha.nombre), detalle: `Cliente de ejemplo · ${ej.fichero}`,
+          ...(porSuCuenta ? {} : { gestor: op.gestora ?? 'marta-r' }),
+        });
+      }
       await a.novedades().anadir(() => ({
-        alias, nombre: ej.ficha.nombre, fichero: r.alta!.fichero, nuevo: true, movimientos: [], confirmados: [], carteras: r.alta!.cliente.carteras.map((k) => k.id), cuando: ahora(),
+        alias, nombre: ej.ficha.nombre, fichero: r.alta!.fichero, nuevo: !previo, movimientos: [], confirmados: [], carteras: r.alta!.cliente.carteras.map((k) => k.id), cuando: ahora(),
       }));
       await fin({ ...leido, estado: 'listo', alias, errores: [] });
     },

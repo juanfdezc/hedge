@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { cortar } from '../almacen/texto';
 import { huellaDeToken } from '../mcp/http';
 
 /**
@@ -47,3 +48,16 @@ export const sinAccesos: AccesosMcp = {
   mios: async () => [],
   retirar: async () => false,
 };
+
+/**
+ * Antes de apuntar un permiso de OAuth: retira los de esa persona con la misma nota (el mismo asistente), vivos o
+ * caducados. Un asistente que se vuelve a conectar registra otro cliente y trae otro permiso; el de antes ya no sirve.
+ * Devuelve cuántos ha retirado.
+ */
+export async function sustituirPermisos(accesos: AccesosMcp, nota: string): Promise<number> {
+  let n = 0;
+  // La nota se guarda recortada a 80: se compara igual.
+  const igual = cortar(nota, 80);
+  for (const a of await accesos.mios()) if (a.nota === igual && (await accesos.retirar(a.id))) n++;
+  return n;
+}

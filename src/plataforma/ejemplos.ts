@@ -33,6 +33,13 @@ export interface Ejemplo {
   leido?: string;
   /** Si entró: con qué alias (para entrar como él). */
   alias?: string;
+  /**
+   * Un documento para un cliente que ya está (el MCP con tus datos, decisión 95): sus datos pasan a ser los de este
+   * documento, como con un extracto nuevo de su banco. Sin él, es un cliente nuevo.
+   */
+  para?: string;
+  /** Por dónde llegó, si no fue la web: el enlace de un solo uso o la copia de su asistente. */
+  via_mcp?: 'enlace' | 'copia';
   /** Lo que se leyó: movimientos o posiciones, cuántas filas y cómo se entendió el formato. */
   contenido?: string | null;
   filas?: number;
@@ -74,6 +81,20 @@ export class Ejemplos {
   /** Apunta uno nuevo, esperando a que lo lean. La clave la da el cajón. */
   nuevo(e: Omit<Ejemplo, 'id' | 'estado' | 'errores' | 'avisos'>): Promise<Ejemplo> {
     return this.cajon.crear('ejemplo-', (id) => ({ ...e, id, estado: 'esperando', errores: [], avisos: [] }));
+  }
+
+  /**
+   * Apunta uno con una clave dada, solo si no existe ya (el enlace de un solo uso: su clave es la del enlace). Null si ya
+   * existía: el enlace ya se usó. Comprobar y apuntar van de una vez: dos subidas a la vez con el mismo enlace, una gana.
+   */
+  async nuevoUnaVez(clave: string, e: Omit<Ejemplo, 'id' | 'estado' | 'errores' | 'avisos'>): Promise<Ejemplo | null> {
+    let creado = false;
+    const r = await this.cajon.cambiar(clave, (actual) => {
+      if (actual) return actual;
+      creado = true;
+      return { ...e, id: clave, estado: 'esperando', errores: [], avisos: [] };
+    });
+    return creado ? r : null;
   }
 
   /** Cambia uno de una vez. Null si no está (y no lo crea). */

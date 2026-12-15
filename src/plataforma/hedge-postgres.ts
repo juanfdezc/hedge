@@ -63,23 +63,28 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       frases: a.frases(), escritas: a.escritas().conCola((w) => void pendientes.push(w)), sellos: a.sellos(), lunes: a.lunes(), cumplimiento: a.cumplimiento(),
       carpeta: () => a.carpeta().leer(CLAVE_CARPETA),
       ejemplos: a.ejemplos(),
-      async subirEjemplo(fichero, bytes, ficha) {
+      async subirEjemplo(fichero, bytes, ficha, sub = {}) {
         if (!porVisitante) return { ok: false, motivo: 'Subir clientes de ejemplo es para los espacios de visitante.' };
         if (!op.originales) return { ok: false, motivo: 'Este servidor no tiene dónde guardar ficheros.' };
         const c = comprobarSubida(bytes);
         if (!c.ok) return { ok: false, motivo: c.motivo };
+        if (sub.unaVez && (await a.ejemplos().uno(sub.unaVez))) return { ok: false, motivo: 'Este enlace ya se usó: pide otro a tu asistente.' };
         if ((await a.ejemplos().todos()).length >= MAX_EJEMPLOS) {
           return { ok: false, motivo: `Ya has subido ${MAX_EJEMPLOS} ficheros. Si quieres probar otros, borra tus datos y empieza otra vez.` };
         }
         const { sha256 } = await op.originales.poner(bytes);
         // El ejemplo y su trabajo, de una vez: o quedan los dos o ninguno.
         const ejemplo = await e.tx(async (t) => {
-          const ej = await almacenesEn(entradaEn(t, quien), ahora).ejemplos().nuevo({
+          const nuevo = {
             fichero: cortar(fichero.replace(/[\\/]/g, '_'), 120) || 'fichero', tipoFichero: c.tipo, sha256, bytes: bytes.byteLength, ficha, creado: (op.ahora?.() ?? new Date()).toISOString(),
-          });
-          await encolarEn(t, [{ tipo: TRABAJO_INGERIR, carga: { id: ej.id } }]);
+            ...(sub.para ? { para: sub.para } : {}), ...(sub.via ? { via_mcp: sub.via } : {}),
+          };
+          const ejemplos = almacenesEn(entradaEn(t, quien), ahora).ejemplos();
+          const ej = sub.unaVez ? await ejemplos.nuevoUnaVez(sub.unaVez, nuevo) : await ejemplos.nuevo(nuevo);
+          if (ej) await encolarEn(t, [{ tipo: TRABAJO_INGERIR, carga: { id: ej.id } }]);
           return ej;
         });
+        if (!ejemplo) return { ok: false, motivo: 'Este enlace ya se usó: pide otro a tu asistente.' };
         return { ok: true, ejemplo };
       },
       cerrarTurno: (turno, c) => cerrarTurnoEnPostgres(op.app, quien, turno, { ...c, trabajos: [...(c.trabajos ?? []), ...pendientes.splice(0)] }, ahora),

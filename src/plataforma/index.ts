@@ -13,6 +13,7 @@ export { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
 export { type CerrarTurno, type CierreTurno, cerrarTurnoEn, type DondeCerrar } from './turno';
 export { ColaEnMemoria, type FinTrabajo, type Hacer, type Trabajo, type TrabajoTomado } from './trabajos';
 export { apuntarLlegados, DemasiadosEspacios, type EspacioAbierto, type Hedge, type OpcionesFicheros, type Plataforma, plataformaEnFicheros } from './hedge';
+export { abrirEnlace, type EnlaceSubida, estadoDelEnlace, firmarEnlace, leerEnlace, MINUTOS_ENLACE, type OpcionesSubidaMcp, subidaMcpDe, subirConEnlace } from './subida-mcp';
 export { type Ejemplo, Ejemplos, type EstadoEjemplo, type FichaEjemplo, fichaDeEjemplo, MAX_EJEMPLOS, TIPOS_EJEMPLO, TRABAJO_INGERIR } from './ejemplos';
-export { type AccesoCreado, type AccesosMcp, type AccesoVisto, huellaDeToken, sinAccesos, tokenNuevo } from './accesos';
+export { type AccesoCreado, type AccesosMcp, type AccesoVisto, huellaDeToken, sinAccesos, sustituirPermisos, tokenNuevo } from './accesos';
 export { accesoMcpDe } from './mcp';

@@ -34,6 +34,15 @@ import type { Turnos } from './turnos';
 import type { Visitas } from './visitas';
 
 /** Lo de un espacio, como una persona (o como el sistema, con `persona: null`). Uno por petición. */
+/** Un documento para un cliente que ya está (el MCP con tus datos, decisión 95). */
+export interface OpcionesSubida {
+  /** El cliente cuyos datos pasan a ser los de este documento. */
+  para?: string;
+  /** La clave del enlace de un solo uso: si ya se usó, no se sube. */
+  unaVez?: string;
+  via?: 'enlace' | 'copia';
+}
+
 export interface Hedge {
   readonly quien: Quien;
   readonly datos: Datos;
@@ -57,7 +66,7 @@ export interface Hedge {
    * Sube un cliente de ejemplo: mira qué es el fichero por sus bytes, guarda el original por su huella y deja un trabajo
    * que lo lee aparte. Solo con espacios por visitante (en Postgres); lo pide el sistema del espacio.
    */
-  subirEjemplo(fichero: string, bytes: Uint8Array, ficha: FichaEjemplo): Promise<{ ok: true; ejemplo: Ejemplo } | { ok: false; motivo: string }>;
+  subirEjemplo(fichero: string, bytes: Uint8Array, ficha: FichaEjemplo, op?: OpcionesSubida): Promise<{ ok: true; ejemplo: Ejemplo } | { ok: false; motivo: string }>;
   /**
    * Cierra un turno: la conversación, el recibo, el apunte de cumplimiento y lo que haya quedado para la cola, de una vez.
    * False si la cesión ya no era de ese turno (entonces no se guarda nada).
