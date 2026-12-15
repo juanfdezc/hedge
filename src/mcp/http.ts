@@ -4,6 +4,7 @@ import type { Controles, Datos, ResultadoHerramienta } from '../herramientas';
 import type { Apuntar } from './acta';
 import { admitePantallas } from './pantallas';
 import { crearServidorMcp } from './servidor';
+import { pareceJwt } from './supabase-oauth';
 import { type SesionesMcp, sesionesEnMemoria } from './sesiones';
 
 /** A quién da acceso un token: un cliente, o una gestora con sus clientes (decisión 90). */
@@ -32,6 +33,11 @@ export interface OpcionesHttp {
    * acceso nuevo vale al momento y uno retirado deja de valer, sin reiniciar nada.
    */
   accesos?: (huella: string) => Promise<Acceso | null>;
+  /**
+   * Un token que no es de Hedge (un JWT de OAuth, decisión D4): quién es y una huella estable, la misma aunque el token se
+   * renueve, para que su sesión siga. Solo se le pregunta por lo que parece un JWT.
+   */
+  identificar?: (token: string) => Promise<{ huella: string; acceso: Acceso } | null>;
   /** Dónde viven las sesiones. Por defecto, en la memoria del proceso (`pnpm mcp:http`, los tests). */
   sesiones?: SesionesMcp;
   hoy?: string;
@@ -50,6 +56,8 @@ export interface OpcionesHttp {
    */
   metadatosRecurso?: string;
 }
+
+export { pareceJwt };
 
 export const huellaDeToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -139,8 +147,13 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     if (origen !== null && !origenes.has(origen)) return json(403, `Origen no permitido: ${origen.slice(0, 100)}.`);
     const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]?.trim();
     if (!token) return sinToken();
-    const h = huellaDeToken(token);
-    const acceso = fijos.get(h) ?? (op.accesos ? await op.accesos(h) : null);
+    let h = huellaDeToken(token);
+    let acceso = fijos.get(h) ?? null;
+    if (!acceso && op.identificar && pareceJwt(token)) {
+      // Un token de OAuth: lo comprueba quien lo emitió, y la sesión va con la persona, no con el token de esta hora.
+      const quien = await op.identificar(token);
+      if (quien) ({ huella: h, acceso } = quien);
+    } else if (!acceso && op.accesos) acceso = await op.accesos(h);
     if (!acceso || !personaDe(acceso)) return sinToken();
     const sesiones = acceso.sesiones ?? sesionesPorDefecto;
     const persona = personaDe(acceso);

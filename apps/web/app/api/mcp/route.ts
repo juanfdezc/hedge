@@ -1,6 +1,8 @@
 import { crearManejadorMcp, leerOrigenes, leerTokens } from 'faro/mcp/http';
 import { direccionMetadatos } from 'faro/mcp/oauth';
+import { huellaOauth, verificarTokenSupabase } from 'faro/mcp/supabase-oauth';
 import { accesoMcpDe } from 'faro/plataforma';
+import { configOauth, secreto } from '@/lib/oauth';
 import { datos, enPostgres, hedgeDe, plataforma } from '@/lib/servidor';
 
 export const runtime = 'nodejs';
@@ -17,6 +19,8 @@ const g = globalThis as typeof globalThis & { __faroMcp?: Promise<(req: Request)
 function manejador() {
   return (g.__faroMcp ??= (async () => {
     const tokens = leerTokens(process.env.FARO_MCP_TOKENS);
+    const c = configOauth();
+    const oauth = c ? verificarTokenSupabase(c) : null;
     const demo = () => plataforma().then((p) => p.espacioDemo());
     for (const acceso of Object.values(tokens)) {
       acceso.controles = async () => (await hedgeDe(acceso.cliente!, await demo())).controles.de(acceso.cliente!);
@@ -30,6 +34,16 @@ function manejador() {
       ...(enPostgres() ? {} : { datos: await datos() }),
       tokens,
       ...(enPostgres() ? { accesos: async (huella: string) => accesoMcpDe(await plataforma(), huella) } : {}),
+      // Con OAuth (decisión D4), un token de Supabase Auth: Supabase dice si vale y el permiso dado en /oauth/permiso, quién es.
+      ...(enPostgres() && oauth ? {
+        identificar: async (token: string) => {
+          const v = await oauth(token);
+          if (!v) return null;
+          const huella = huellaOauth(secreto(), v.usuario);
+          const acceso = await accesoMcpDe(await plataforma(), huella);
+          return acceso ? { huella, acceso } : null;
+        },
+      } : {}),
       origenes: leerOrigenes(process.env.FARO_MCP_ORIGENES),
       // Con OAuth configurado (FARO_OAUTH_EMISOR y FARO_URL_PUBLICA), cada 401 dice dónde están los metadatos (RFC 9728).
       ...(direccionMetadatos(process.env) ? { metadatosRecurso: direccionMetadatos(process.env)! } : {}),

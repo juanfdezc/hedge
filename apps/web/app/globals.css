@@ -1323,6 +1323,15 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .pagina-conectar h1 { font-size: 28px; margin: 0; }
 .pagina-conectar h2 { font-size: 17px; margin: 0 0 8px; }
 .tarjeta-conectar { padding: 18px 20px; }
+/* OAuth: un asistente pide permiso (decisión D4) */
+.pagina-permiso { max-width: 560px; padding-top: 48px; }
+.cabeza-permiso { display: flex; align-items: center; gap: 10px; }
+.cabeza-permiso .sobre { font-size: 12px; color: var(--gris); letter-spacing: 0.04em; }
+.pagina-permiso h1 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+.permiso-detalles { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; font-size: 14.5px; }
+.permiso-detalles li { padding: 10px 12px; border-radius: 12px; background: var(--suave); overflow-wrap: anywhere; }
+.permiso-botones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 18px 0 6px; flex-wrap: wrap; }
+.permiso-pie { font-size: 13px; margin: 8px 0 0; }
 .aviso-conectar { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--acento) 8%, transparent); font-size: 14px; }
 .acceso-nuevo { display: grid; gap: 8px; }
 .acceso-nuevo p { margin: 0; font-size: 14px; }

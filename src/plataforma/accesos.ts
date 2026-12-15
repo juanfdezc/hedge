@@ -25,6 +25,11 @@ export interface AccesosMcp {
   /** Si se pueden crear aquí (en Postgres; en ficheros, el MCP de la web va con los tokens de FARO_MCP_TOKENS). */
   readonly disponible: boolean;
   crear(op?: { nota?: string; dias?: number }): Promise<{ ok: true; acceso: AccesoCreado } | { ok: false; motivo: string }>;
+  /**
+   * Apunta como acceso suyo un permiso que no es un token de Hedge (OAuth, decisión D4): la huella la da quien lo
+   * comprueba (`huellaOauth`). Vale lo mismo que un token: caduca con su espacio y se retira desde /conectar.
+   */
+  vincular(huella: string, op?: { nota?: string; dias?: number }): Promise<{ ok: true; id: string; caduca: string | null } | { ok: false; motivo: string }>;
   /** Los suyos que siguen vivos o caducados, sin retirar (nunca el token). */
   mios(): Promise<AccesoVisto[]>;
   retirar(id: string): Promise<boolean>;
@@ -38,6 +43,7 @@ export { huellaDeToken };
 export const sinAccesos: AccesosMcp = {
   disponible: false,
   crear: async () => ({ ok: false, motivo: 'Los accesos por persona necesitan la base de datos (FARO_DATOS=postgres). Mientras, el MCP de la web usa los tokens de FARO_MCP_TOKENS.' }),
+  vincular: async () => ({ ok: false, motivo: 'Los accesos por persona necesitan la base de datos (FARO_DATOS=postgres).' }),
   mios: async () => [],
   retirar: async () => false,
 };

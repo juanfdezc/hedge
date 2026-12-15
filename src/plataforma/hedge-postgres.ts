@@ -91,20 +91,25 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
   /** Los accesos de quien ha entrado, por las funciones de la base: `faro_app` no ve la tabla. */
   function accesosEn(e: ReturnType<typeof entradaA>): AccesosMcp {
     const iso = (x: Date | string | null) => (x === null ? null : new Date(x).toISOString());
+    const vincular: AccesosMcp['vincular'] = async (huella, pide = {}) => {
+      try {
+        const [f] = await e.tx((t) => t<{ id: string; caduca_en: Date | null }[]>`
+          select id, caduca_en from plataforma.crear_mi_acceso(${huella}, ${pide.nota ? cortar(pide.nota, 80) : null}, ${pide.dias ?? 30}::int)`);
+        return { ok: true, id: f!.id, caduca: iso(f!.caduca_en) };
+      } catch (err) {
+        const c = (err as { code?: string }).code;
+        if (c === '54000' || c === '42501') return { ok: false, motivo: (err as Error).message };
+        throw err;
+      }
+    };
     return {
       disponible: true,
       async crear(pide = {}) {
         const token = tokenNuevo();
-        try {
-          const [f] = await e.tx((t) => t<{ id: string; caduca_en: Date | null }[]>`
-            select id, caduca_en from plataforma.crear_mi_acceso(${huellaDeToken(token)}, ${pide.nota ? cortar(pide.nota, 80) : null}, ${pide.dias ?? 30}::int)`);
-          return { ok: true, acceso: { id: f!.id, token, caduca: iso(f!.caduca_en) } };
-        } catch (err) {
-          const c = (err as { code?: string }).code;
-          if (c === '54000' || c === '42501') return { ok: false, motivo: (err as Error).message };
-          throw err;
-        }
+        const r = await vincular(huellaDeToken(token), pide);
+        return r.ok ? { ok: true, acceso: { id: r.id, token, caduca: r.caduca } } : r;
       },
+      vincular,
       async mios() {
         const filas = await e.tx((t) => t<{ id: string; nota: string | null; creado_en: Date; caduca_en: Date | null; usado_en: Date | null }[]>`
           select id, nota, creado_en, caduca_en, usado_en from plataforma.mis_accesos()`);

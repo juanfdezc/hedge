@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { espacioParaEntrar, hedgeDe } from '@/lib/servidor';
+import { tomarVolver } from '@/lib/oauth';
 import { abrirSesion, cerrarSesion, inicioDe, olvidarVisita } from '@/lib/sesion';
 
 export async function entrar(formData: FormData) {
@@ -12,7 +13,8 @@ export async function entrar(formData: FormData) {
   const us = await (await hedgeDe(null, sitio.espacio)).personas.persona(u);
   if (!us) redirect('/entrar');
   await abrirSesion(u, sitio.espacio, sitio.hasta);
-  redirect(inicioDe(us.rol));
+  // Si un asistente esperaba a que eligiera quién es (OAuth), vuelve a su permiso.
+  redirect((await tomarVolver()) ?? inicioDe(us.rol));
 }
 
 /** Empezar de cero: deja el espacio de ahora (caduca solo) y la próxima vez entra en uno nuevo. */

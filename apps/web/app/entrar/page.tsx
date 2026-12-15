@@ -1,3 +1,4 @@
+import { hayVolver } from '@/lib/oauth';
 import Decimal from 'decimal.js';
 import { Mascota } from '@/components/Mascota';
 import { datosEntidad, datosPanel } from '@/lib/faro';
@@ -167,6 +168,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
         </p>
       </header>
 
+      {(await hayVolver()) && <p className="aviso-espacio" role="status">Un asistente te pide permiso para entrar en Hedge: elige con quién entras y después decides.</p>}
       {porVisitante && <TuEspacio hasta={visita?.hasta ?? null} aviso={aviso?.slice(0, 200)} />}
 
       <section aria-label="Cómo llega Hedge al cliente" className="pasos-entrar">
