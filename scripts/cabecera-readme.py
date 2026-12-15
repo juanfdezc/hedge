@@ -4,21 +4,17 @@ en su cohete hacia la luna), en un SVG animado que GitHub pinta como una imagen.
 
 Lee el HTML de la portada (apps/web/components/landing/contenido.ts, generado desde el lienzo) y sus estilos
 (landing.css y lo de la mascota en globals.css), los pasa a XHTML dentro de un <foreignObject> e incrusta las tipografías
-de la web (datos/fuentes). Solo CSS: en una imagen no corre JavaScript, y el inicio no lo necesita.
+de la web (datos/fuentes), recortadas a las letras que se usan si hay fontTools (scripts/svg_comun.py). Solo CSS: en una
+imagen no corre JavaScript, y el inicio no lo necesita.
 
     python3 scripts/cabecera-readme.py            # escribe docs/imagenes/cabecera.svg
 """
-import base64
-import html
 import json
 import re
-from html.parser import HTMLParser
-from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+from svg_comun import RAIZ, fuentes_css, svg_con_html, texto_de, xhtml
+
 ANCHO, ALTO = 1440, 820
-VACIOS = {'br', 'img', 'input', 'hr', 'meta', 'link', 'source', 'wbr', 'col', 'area', 'base', 'embed', 'param', 'track'}
-SVG_HOJAS = {'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon', 'stop', 'use', 'feGaussianBlur', 'animate'}
 
 
 def html_portada() -> str:
@@ -31,61 +27,6 @@ def html_portada() -> str:
     # Sin la barra de navegación (enlaces, botones de color): en una imagen no se pueden pulsar.
     inicio = re.sub(r'<nav\b.*?</nav>', '<div style="height:82px"></div>', inicio, flags=re.S)
     return inicio
-
-
-class AXhtml(HTMLParser):
-    """HTML suelto → XHTML bien formado, con las mayúsculas de los atributos de SVG (viewBox…) como venían."""
-
-    def __init__(self, mayusculas: dict[str, str]):
-        super().__init__(convert_charrefs=True)
-        self.salida: list[str] = []
-        self.pila: list[str] = []
-        self.mayus = mayusculas
-
-    def _attrs(self, attrs):
-        partes = []
-        for k, v in attrs:
-            k = self.mayus.get(k, k)
-            v = '' if v is None else v
-            partes.append(f' {k}="{html.escape(v, quote=True)}"')
-        return ''.join(partes)
-
-    def handle_starttag(self, tag, attrs):
-        tag = self.mayus.get(tag, tag)
-        extra = ' xmlns="http://www.w3.org/2000/svg"' if tag == 'svg' else ''
-        if tag in VACIOS:
-            self.salida.append(f'<{tag}{self._attrs(attrs)}/>')
-        else:
-            self.salida.append(f'<{tag}{extra}{self._attrs(attrs)}>')
-            self.pila.append(tag)
-
-    def handle_startendtag(self, tag, attrs):
-        tag = self.mayus.get(tag, tag)
-        self.salida.append(f'<{tag}{self._attrs(attrs)}/>')
-
-    def handle_endtag(self, tag):
-        tag = self.mayus.get(tag, tag)
-        if tag in VACIOS:
-            return
-        if tag in self.pila:
-            while self.pila:
-                t = self.pila.pop()
-                self.salida.append(f'</{t}>')
-                if t == tag:
-                    break
-
-    def handle_data(self, data):
-        self.salida.append(html.escape(data, quote=False))
-
-
-def xhtml(fuente: str) -> str:
-    mayus = {n.lower(): n for n in re.findall(r'\b([a-zA-Z]*[A-Z][a-zA-Z]*)(?==|\s|>|/)', fuente) if not n.isupper()}
-    p = AXhtml(mayus)
-    p.feed(fuente)
-    p.close()
-    while p.pila:
-        p.salida.append(f'</{p.pila.pop()}>')
-    return ''.join(p.salida)
 
 
 def sin_media(css: str) -> str:
@@ -106,24 +47,15 @@ def sin_media(css: str) -> str:
         i = x
 
 
-def estilos() -> str:
+def estilos(texto: str) -> str:
     landing = (RAIZ / 'apps/web/components/landing/landing.css').read_text(encoding='utf-8')
     globales = (RAIZ / 'apps/web/app/globals.css').read_text(encoding='utf-8')
     mascota = '\n'.join(l for l in globales.splitlines() if re.match(r'\s*(\.hz\b|@keyframes hz|\.mono\b)', l))
-    fuente = lambda f, peso: (
-        f"@font-face{{font-family:'{f[0]}';font-weight:{peso};src:url(data:font/ttf;base64,"
-        f"{base64.b64encode((RAIZ / 'datos/fuentes' / f[1]).read_bytes()).decode()}) format('truetype')}}"
-    )
-    fuentes = '\n'.join([
-        fuente(('Hind Madurai', 'HindMadurai-Regular.ttf'), 400),
-        fuente(('Hind Madurai', 'HindMadurai-SemiBold.ttf'), '600 800'),
-        fuente(('Geist Mono', 'GeistMono-Regular.ttf'), 400),
-    ])
     raiz = (
         ".landing{--fuente-texto:'Hind Madurai';--fuente-mono:'Geist Mono';--hz-relleno:url(#hz-verde);--hz-color:#19a974;"
         "width:%dpx;height:%dpx;overflow:hidden;margin:0}" % (ANCHO, ALTO)
     )
-    return f'{fuentes}\n{raiz}\n{sin_media(landing)}\n{mascota}'
+    return f'{fuentes_css(texto)}\n{raiz}\n{sin_media(landing)}\n{mascota}'
 
 
 DEGRADADOS = ''.join(
@@ -134,16 +66,11 @@ DEGRADADOS = ''.join(
 
 
 def main() -> None:
-    cuerpo = xhtml(html_portada())
-    css = estilos().replace(']]>', ']]]]><![CDATA[>')
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="{ALTO}" viewBox="0 0 {ANCHO} {ALTO}" role="img" '
-        f'aria-label="Hedge: ¿qué quieres saber de tu dinero?">\n'
-        f'<defs>{DEGRADADOS}</defs>\n'
-        f'<foreignObject x="0" y="0" width="{ANCHO}" height="{ALTO}">\n'
-        f'<div xmlns="http://www.w3.org/1999/xhtml" class="landing"><style><![CDATA[\n{css}\n]]></style>'
-        f'<div class="landing-raiz">{cuerpo}</div></div>\n'
-        f'</foreignObject>\n</svg>\n'
+    inicio = html_portada()
+    svg = svg_con_html(
+        ANCHO, ALTO, estilos(texto_de(inicio)),
+        f'<div class="landing"><div class="landing-raiz">{xhtml(inicio)}</div></div>',
+        'Hedge: ¿qué quieres saber de tu dinero?', DEGRADADOS,
     )
     destino = RAIZ / 'docs/imagenes/cabecera.svg'
     destino.parent.mkdir(parents=True, exist_ok=True)

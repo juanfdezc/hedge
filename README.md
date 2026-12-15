@@ -12,15 +12,16 @@
 <p>
   <a href="https://hedge-web-967414239596.europe-west3.run.app"><img src="https://img.shields.io/badge/Probar_la_web-0B8457?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Probar la web"></a>
   <a href="#conectar-hedge-a-tu-asistente-mcp"><img src="https://img.shields.io/badge/Conectarlo_a_Claude-D97757?style=for-the-badge&logo=claude&logoColor=FFFFFF" alt="Conectarlo a Claude"></a>
-  <a href="#cómo-funciona"><img src="https://img.shields.io/badge/C%C3%B3mo_funciona-0A8FBE?style=for-the-badge&logo=mermaid&logoColor=FFFFFF" alt="Cómo funciona"></a>
+  <a href="#cómo-funciona"><img src="https://img.shields.io/badge/C%C3%B3mo_funciona-0A8FBE?style=for-the-badge" alt="Cómo funciona"></a>
 </p>
 <p>
   <img src="https://img.shields.io/badge/tests_%C2%B7_m%C3%A1s_de_1.030-06140E?style=for-the-badge&logo=vitest&logoColor=3FD39A" alt="tests · más de 1.030">
   <img src="https://img.shields.io/badge/ataques_%C2%B7_0_de_338_pasan-06140E?style=for-the-badge&logo=owasp&logoColor=3FD39A" alt="ataques · 0 de 338 pasan">
   <img src="https://img.shields.io/badge/MCP_%C2%B7_conforme-06140E?style=for-the-badge&logo=modelcontextprotocol&logoColor=3FD39A" alt="MCP · conforme">
-  <img src="https://img.shields.io/badge/Cloud_Run_%C2%B7_Fr%C3%A1ncfort-06140E?style=for-the-badge&logo=googlecloud&logoColor=3FD39A" alt="Cloud Run · Fráncfort">
+  <img src="https://img.shields.io/badge/Cloud_Run-06140E?style=for-the-badge&logo=googlecloud&logoColor=3FD39A" alt="Cloud Run">
 </p>
 
+[🌐 La web](https://hedge-web-967414239596.europe-west3.run.app) ·
 [Cómo se ve](#cómo-se-ve) ·
 [Pruébalo](#pruébalo) ·
 [Arquitectura](#cómo-funciona) ·
@@ -31,8 +32,10 @@
 </div>
 
 > Reto de incorporación de **GPTadvisor**: «Haz el mejor agente que puedas para que un cliente hable con su cartera de
-> inversión». De cara al usuario se llama **Hedge** (un seto con ojos). En el código, los comandos y el paquete se llama
-> **Faro**.
+> inversión».
+>
+> **Hedge** viene de las finanzas: *to hedge* es cubrirse del riesgo. Eso quiere ser para quien invierte: saber qué tiene,
+> qué paga y qué le puede pasar, con cada cifra comprobada.
 
 ---
 
@@ -53,40 +56,42 @@ euros. Hedge separa las dos cosas:
 
 ## Cómo se ve
 
+### 👤 El cliente, en la web
+
+<img src="docs/imagenes/cliente.png" alt="Lucía pregunta cuánto le cuestan sus fondos">
+
+Lucía pregunta «¿Cuánto me cuestan mis fondos?». La tabla y las barras las pone el código; cada cifra subrayada se toca y
+dice de dónde sale (aquí, la ficha oficial de cada fondo). «Repetir la cuenta» la rehace sin modelo.
+
+### 📱 El cliente, en el móvil
+
 <table>
-<tr>
-<td colspan="3"><img src="docs/imagenes/cliente.png" alt="Lucía pregunta cuánto le cuestan sus fondos"></td>
-</tr>
-<tr>
-<td colspan="3"><b>El cliente.</b> Lucía pregunta «¿Cuánto me cuestan mis fondos?». La tabla y las barras las pone el
-código; cada cifra subrayada se toca y dice de dónde sale (aquí, la ficha oficial de cada fondo). «Repetir la cuenta» la
-rehace sin modelo.</td>
-</tr>
 <tr>
 <td width="30%" valign="top"><img src="docs/imagenes/movil-cartera.png" alt="Tu cartera en el móvil"></td>
 <td width="30%" valign="top"><img src="docs/imagenes/movil-chat.png" alt="Sus impuestos del año en el móvil"></td>
-<td width="40%" valign="middle"><b>En el móvil</b>, la cartera y Hedge en dos pestañas.<br><br>
+<td width="40%" valign="middle">La cartera y Hedge, en dos pestañas.<br><br>
 A la izquierda, lo que vale, lo ganado y las dos rentabilidades: la de <b>su dinero</b> (TIR) y la de <b>sus
 productos</b> (TWR).<br><br>
 A la derecha, sus impuestos del año: la base, la cuota, el traspaso que no tributa y la pérdida que la regla de
 recompra deja para más adelante, cada regla con su artículo de la ley.</td>
 </tr>
-<tr>
-<td colspan="3"><img src="docs/imagenes/gestora.png" alt="La consola de la gestora"></td>
-</tr>
-<tr>
-<td colspan="3"><b>La gestora.</b> «Tu semana» solo trae a quien la espera (un mensaje, una cita, algo que prometió y se le
-pasó). Su Hedge, a la derecha, le prepara borradores y la reunión, pero nunca envía nada.</td>
-</tr>
-<tr>
-<td colspan="3"><img src="docs/imagenes/mcp-pantallas.png" alt="Las pantallas de Hedge dentro de Claude"></td>
-</tr>
-<tr>
-<td colspan="3"><b>Dentro de Claude (MCP Apps).</b> Conectado por MCP, Hedge pinta sus pantallas en la conversación con el
-resultado de la herramienta, no con lo que escribe el modelo: la cartera, cómo ha ido mes a mes y lo que cuesta cada
-producto.</td>
-</tr>
 </table>
+
+### 🧑‍💼 La gestora, en su consola
+
+<img src="docs/imagenes/gestora.png" alt="La consola de la gestora">
+
+Marta R. ve a sus cinco clientes. «Tu semana» solo trae a quien la espera: un mensaje, una cita o algo que prometió y se
+le pasó. Su Hedge, a la derecha, le prepara borradores y la reunión, pero nunca envía nada. Lo que el cliente tiene en
+otro banco, sus objetivos y sus conversaciones no le llegan.
+
+### 💬 El cliente, desde su propio Claude (MCP)
+
+<img src="docs/imagenes/mcp-pantallas.png" alt="Las pantallas de Hedge dentro de Claude">
+
+Lucía conecta Hedge a su Claude y pregunta allí. Hedge pinta sus pantallas dentro de la conversación con el resultado de
+la herramienta, no con lo que escribe el modelo: su cartera, cómo ha ido mes a mes y lo que le cuesta cada producto.
+Debajo de cada una, de dónde sale, dicho para ella.
 
 ---
 
@@ -179,22 +184,7 @@ pnpm --silent mcp --cliente lucia-m        # el servidor MCP por stdio
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-  P["Pregunta<br/>(web o MCP)"] --> C{"Carriles"}
-  C -- "botón o pregunta<br/>reconocida" --> F["Respuesta fija<br/>sin modelo"]
-  C -- "con otras palabras" --> E["Enrutador<br/>(modelo pequeño)"] --> F
-  C -- "lo demás" --> M["Claude<br/>(bucle con herramientas)"]
-  M --> G["Guardián<br/>(única puerta)"]
-  F --> G
-  G --> H["Herramientas"] --> MO["Motor determinista<br/>decimal.js"]
-  MO --> D[("Datos<br/>Postgres + Storage")]
-  H -- "cifras con su fuente" --> R["Referencias<br/>{resumen.lucia.valor}"]
-  M --> A["Auditor"]
-  R --> A
-  A -- "pasa" --> S["Respuesta + recibo"]
-  A -- "no pasa" --> M
-```
+<p align="center"><img src="docs/imagenes/arquitectura-mapa.svg" alt="La arquitectura de Hedge, de quién pregunta a dónde vive cada dato" width="100%"></p>
 
 1. **Carriles.** Lo que el código entiende (un botón, una pregunta reconocida con todas sus palabras, una frase aprendida
    y aprobada por la gestora) se contesta **sin modelo**, al momento y gratis. Un modelo pequeño (Haiku) elige la
@@ -212,52 +202,9 @@ flowchart LR
 6. **Cada respuesta tiene su recibo**: la huella de los ficheros, las consultas al motor y las cifras. «Repetir la
    cuenta» la vuelve a hacer sin modelo y dice si sale igual.
 
-### La arquitectura, por capas
-
-<table>
-<tr><th align="left" width="22%">Capa</th><th align="left">Qué hace</th><th align="left" width="28%">Dónde está</th></tr>
-<tr><td>🗣️ <b>Quién pregunta</b></td><td>El cliente, su gestora o cumplimiento, en la web; o cualquier asistente (Claude, Claude Code, ChatGPT) por MCP.</td><td><code>apps/web</code> · <code>src/mcp</code></td></tr>
-<tr><td>🛤️ <b>Carriles</b></td><td>Botón → pregunta reconocida → frase aprendida → enrutador (Haiku) → Claude. Lo que el código entiende sale sin modelo.</td><td><code>src/agente/carriles.ts</code></td></tr>
-<tr><td>🧠 <b>Claude</b></td><td>Entiende y explica. Elige herramientas y cita cifras por referencia. Nunca escribe un número.</td><td><code>src/agente/bucle.ts</code></td></tr>
-<tr><td>🚪 <b>Guardián</b></td><td>La única puerta, la misma para el chat y el MCP: servicio de la cartera, interruptores de la gestora y quién pregunta.</td><td><code>src/herramientas/guardian.ts</code></td></tr>
-<tr><td>🧰 <b>Herramientas</b></td><td>47 del cliente, 15 más de la gestora y 3 solo por MCP. Cada cifra se apunta al calcularla, con su evidencia.</td><td><code>src/herramientas</code></td></tr>
-<tr><td>🧮 <b>Motor</b></td><td>Puro y determinista: FIFO, traspasos, recompra, IRPF, TIR, TWR, inflación. Todo con <code>decimal.js</code>.</td><td><code>src/motor</code></td></tr>
-<tr><td>🔎 <b>Auditor</b></td><td>Revisa el borrador entero: cifras sin origen, afirmaciones falsas, acciones que Hedge no hace, enlaces y recomendaciones.</td><td><code>src/agente/auditor.ts</code> · <code>afirmaciones.ts</code></td></tr>
-<tr><td>🧾 <b>Recibo y registro</b></td><td>Cada respuesta se puede repetir sin modelo; cumplimiento ve un registro encadenado.</td><td><code>src/agente/recibo.ts</code> · <code>cumplimiento.ts</code></td></tr>
-<tr><td>📥 <b>Ingesta</b></td><td>Excel, CSV y PDF de cualquier banco, leídos por el código y cuadrados al céntimo, en otro proceso.</td><td><code>src/ingesta</code></td></tr>
-<tr><td>🗄️ <b>Datos</b></td><td>Postgres con RLS por espacio y persona, los originales en Storage, una cola de trabajos.</td><td><code>src/plataforma</code> · <code>supabase/</code></td></tr>
-<tr><td>☁️ <b>Nube</b></td><td>Tres servicios y tres trabajos en Cloud Run, desplegados desde GitHub sin claves guardadas.</td><td><code>Dockerfile</code> · <code>.github/workflows</code></td></tr>
-</table>
-
 ### Una pregunta, de principio a fin
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor L as Lucía
-  participant K as Carriles
-  participant M as Claude
-  participant G as Guardián
-  participant H as costes_cartera
-  participant MO as Motor
-  participant A as Auditor
-  L->>K: «¿Mis fondos me cuestan mucho para lo que tengo?»
-  K->>M: el código no la reconoce entera: al modelo
-  M->>G: costes_cartera {}
-  G->>G: ¿asesorada? ¿interruptores? ¿es su cartera?
-  G->>H: adelante
-  H->>MO: valor de cada fondo × coste de su KID
-  MO-->>H: 44,84 € al año · 0,16 %
-  H-->>M: datos y cifras con nombre: costes.lucia.total…
-  Note over M: «Te cuestan {costes.lucia.total} al año…»
-  M->>A: el borrador
-  A->>A: ¿cada cifra tiene origen? ¿lo que afirma es cierto? ¿recomienda?
-  A-->>L: «Te cuestan 44,84 € al año», con su fuente y su recibo
-```
-
-Si el auditor encuentra algo, el borrador no sale: se le dice al modelo qué falla y lo reescribe, como mucho dos veces.
-Por MCP no hay bucle propio: el asistente pasa su texto por `comprobar_cifras`, que hace lo mismo y le devuelve el texto
-con los números puestos.
+<p align="center"><img src="docs/imagenes/arquitectura-pregunta.svg" alt="Una pregunta de principio a fin: el modelo cita las cifras y el código las pone" width="100%"></p>
 
 ### Las reglas que no se rompen
 
@@ -270,6 +217,11 @@ con los números puestos.
 | 5 | **Hedge nunca ejecuta operaciones.** Lleva lo que el cliente quiere a su gestora en un hilo; el siguiente extracto lo confirma. | `src/herramientas/gestion.ts` |
 | 6 | **Fiscalidad española**: FIFO (LIRPF 37.2), traspasos sin tributar (94.1.a), regla de recompra (33.5.f y g), escala del ahorro (66 y 76), pérdidas de cuatro años (49). | `src/motor/fiscal.ts` |
 | 7 | **Lo del cliente es del cliente.** Sus objetivos, vigías, conversaciones y lo que tiene en otra entidad no los ve su gestora. | herramientas y políticas de la base (RLS) |
+
+
+### Quién ve qué
+
+<p align="center"><img src="docs/imagenes/arquitectura-seguridad.svg" alt="Cuatro capas antes de una cifra, y quién ve qué" width="100%"></p>
 
 ---
 
@@ -418,33 +370,7 @@ demo, cualquiera puede subir los suyos.
 
 ## La plataforma
 
-```mermaid
-flowchart TB
-  subgraph GH["GitHub Actions"]
-    PR["Pruebas<br/>tipos · lint · tests en 2 máquinas · imagen"] --> DEP["Desplegar<br/>(a mano, solo main)"]
-    VIG["Vigía<br/>cada hora y cada día"]
-    ATQ["Ataque nocturno"]
-  end
-  subgraph GCP["Google Cloud · Fráncfort"]
-    WEB["hedge-web<br/>Next.js 16 · 1-4 instancias"]
-    TRA["hedge-trabajo<br/>la cola"]
-    ING["hedge-ingesta<br/>lee ficheros aislado"]
-    SM["Secret Manager"]
-    CP["hedge-copia<br/>cada noche, con prueba de restaurar"]
-  end
-  subgraph SB["Supabase · Fráncfort"]
-    PG[("Postgres<br/>RLS por espacio y persona")]
-    ST[("Storage<br/>originales por su huella")]
-    AU["Auth<br/>OAuth del MCP"]
-  end
-  DEP -- "Workload Identity<br/>sin claves guardadas" --> WEB
-  WEB --> PG
-  TRA --> PG
-  TRA --> ING
-  WEB --> ST
-  WEB --> AU
-  CP --> PG
-```
+<p align="center"><img src="docs/imagenes/arquitectura-plataforma.svg" alt="De un commit a producción: GitHub, Google Cloud y Supabase" width="100%"></p>
 
 - **La web no guarda estado.** Todo va a Postgres; los originales, a Storage, por su huella. Cada petición abre su
   puerta (`Plataforma.para({ espacio, persona })`) y un turno se guarda de una vez, antes de decir «fin».
@@ -531,7 +457,6 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
   <img src="https://img.shields.io/badge/Vitest-06140E?style=for-the-badge&logo=vitest&logoColor=6E9F18" alt="Vitest">
   <img src="https://img.shields.io/badge/oxlint-06140E?style=for-the-badge&logo=oxc&logoColor=00F7F1" alt="oxlint">
   <img src="https://img.shields.io/badge/Playwright-06140E?style=for-the-badge" alt="Playwright">
-  <img src="https://img.shields.io/badge/Mermaid-06140E?style=for-the-badge&logo=mermaid&logoColor=FF3670" alt="Mermaid">
 </p>
 <p><b>📊 Datos públicos</b><br>
   <img src="https://img.shields.io/badge/INE_%C2%B7_IPC-06140E?style=for-the-badge" alt="INE · IPC">
@@ -555,7 +480,7 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
 | Web | **Next.js 16** y **React 19**, con streaming por SSE |
 | Protocolo | **Model Context Protocol** (SDK 1.32): stdio y Streamable HTTP sin estado, OAuth (parte del recurso) y MCP Apps |
 | Base de datos | **Supabase**: Postgres 17 con RLS, Storage y Auth (servidor OAuth). **postgres.js** desde el código |
-| Nube | **Google Cloud Run** (tres servicios y tres trabajos), **Artifact Registry**, **Cloud Build**, **Secret Manager**, **Cloud Scheduler** y **Cloud Storage**, en Fráncfort |
+| Nube | **Google Cloud Run** (tres servicios y tres trabajos), **Artifact Registry**, **Cloud Build**, **Secret Manager**, **Cloud Scheduler** y **Cloud Storage** |
 | CI/CD | **GitHub Actions** con **Workload Identity Federation** (sin claves guardadas) |
 | Calidad | **Vitest 5**, **oxlint** con tipos (para las promesas sin esperar), **Docker** para la base local |
 | Voz | **Gemini Transcribe** (AI Studio o Vertex en la UE), o el dictado del navegador |
@@ -615,6 +540,8 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 ## Para leer más
 
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
+- [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
+  con `scripts/diagramas-readme.py`.
 - [`docs/decisiones.md`](docs/decisiones.md): las 97 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.

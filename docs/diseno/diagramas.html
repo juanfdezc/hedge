@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hedge · diagramas del README</title>
+<!--
+  Las láminas de arquitectura del README. Cómo se regeneran:
+  1. Sirve la raíz del repo (python3 -m http.server) y abre esta página: las flechas se dibujan al cargar.
+  2. En la consola del navegador, `exportar()` devuelve { id: html } de cada lámina, ya con sus flechas.
+  3. `python3 scripts/diagramas-readme.py <fichero.json>` los convierte en docs/imagenes/arquitectura-*.svg, con las
+     tipografías de la web recortadas a las letras que se usan.
+-->
+<style id="estilo">
+/*FUENTES*/
+@font-face{font-family:'Hind Madurai';font-weight:400;src:url(/datos/fuentes/HindMadurai-Regular.ttf)}
+@font-face{font-family:'Hind Madurai';font-weight:600 800;src:url(/datos/fuentes/HindMadurai-SemiBold.ttf)}
+@font-face{font-family:'Geist Mono';font-weight:400;src:url(/datos/fuentes/GeistMono-Regular.ttf)}
+/*FIN-FUENTES*/
+.lienzo{--fondo:#06140e;--panel:#0b1f17;--panel2:#0f2a1f;--borde:rgba(63,211,154,.2);--borde2:rgba(63,211,154,.38);--texto:#e8f5ee;--suave:#a9c7b8;--tenue:#6f9282;
+  --verde:#3fd39a;--verde2:#19a974;--cian:#5fd2f5;--ambar:#fdcd54;--claude:#f0a27f;--rojo:#ff8f80;--violeta:#b4a8ff;
+  box-sizing:border-box;width:1400px;padding:52px 64px 56px;position:relative;overflow:hidden;color:var(--texto);
+  font-family:'Hind Madurai',system-ui,sans-serif;font-size:15px;line-height:1.35;border-radius:28px;
+  background:radial-gradient(1000px 520px at 8% -12%,rgba(63,211,154,.16),transparent 70%),
+    radial-gradient(900px 560px at 104% -6%,rgba(10,143,190,.18),transparent 70%),
+    radial-gradient(800px 500px at 50% 118%,rgba(63,211,154,.10),transparent 70%),var(--fondo)}
+.lienzo *{box-sizing:border-box}
+.lienzo::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(200,247,225,.07) 1px,transparent 1.2px);background-size:22px 22px;pointer-events:none}
+.lienzo>*{position:relative}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.cab{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;margin-bottom:34px}
+.ceja{font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--verde);margin-bottom:10px}
+.cab h2{margin:0;font-size:40px;line-height:1.08;font-weight:700;letter-spacing:-.01em}
+.cab h2 em{font-style:normal;background:linear-gradient(110deg,#c8f7e1,#3fd39a 45%,#5fd2f5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cab p{margin:0;max-width:430px;color:var(--suave);font-size:16px;text-align:right}
+.marca{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:19px;color:var(--texto)}
+.marca svg{width:26px;height:26px}
+
+.fila{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin-bottom:54px}
+.fila.sin{margin-bottom:0}
+.rotulo{position:absolute;left:-46px;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:center;white-space:nowrap;
+  font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--tenue);width:0;display:flex;justify-content:center}
+.caja{position:relative;border-radius:16px;padding:15px 17px 16px;border:1px solid var(--borde);
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 60%),var(--panel);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -24px rgba(0,0,0,.8)}
+.caja.fuerte{border-color:var(--borde2);background:linear-gradient(180deg,rgba(63,211,154,.10),rgba(63,211,154,.02) 70%),var(--panel)}
+.caja.claude{border-color:rgba(240,162,127,.45);background:linear-gradient(180deg,rgba(240,162,127,.12),rgba(240,162,127,.02) 70%),var(--panel)}
+.caja.cian{border-color:rgba(95,210,245,.4);background:linear-gradient(180deg,rgba(95,210,245,.10),rgba(95,210,245,.02) 70%),var(--panel)}
+.caja.rojo{border-color:rgba(255,143,128,.4);background:linear-gradient(180deg,rgba(255,143,128,.10),rgba(255,143,128,.02) 70%),var(--panel)}
+.caja.ambar{border-color:rgba(253,205,84,.4);background:linear-gradient(180deg,rgba(253,205,84,.09),rgba(253,205,84,.02) 70%),var(--panel)}
+.caja h3{margin:0 0 3px;font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px;line-height:1.15}
+.caja h3 small{font-weight:400;font-size:13px;color:var(--tenue);margin-left:auto;font-family:'Geist Mono',monospace;letter-spacing:.02em}
+.caja p{margin:0;color:var(--suave);font-size:14px}
+.caja .donde{margin-top:9px;font-family:'Geist Mono',monospace;font-size:11px;color:var(--tenue)}
+.ico{width:30px;height:30px;border-radius:9px;display:inline-grid;place-items:center;font-size:16px;flex:none;
+  background:linear-gradient(135deg,rgba(63,211,154,.28),rgba(10,143,190,.22));border:1px solid rgba(63,211,154,.3)}
+.claude .ico{background:linear-gradient(135deg,rgba(240,162,127,.35),rgba(217,119,87,.2));border-color:rgba(240,162,127,.45)}
+.cian .ico{background:linear-gradient(135deg,rgba(95,210,245,.3),rgba(10,143,190,.2));border-color:rgba(95,210,245,.4)}
+.rojo .ico{background:linear-gradient(135deg,rgba(255,143,128,.3),rgba(200,60,60,.2));border-color:rgba(255,143,128,.4)}
+.ambar .ico{background:linear-gradient(135deg,rgba(253,205,84,.3),rgba(232,129,69,.2));border-color:rgba(253,205,84,.4)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-family:'Geist Mono',monospace;font-size:11.5px;line-height:1;padding:6px 8px;border-radius:7px;white-space:nowrap;
+  color:#c6f3df;background:rgba(63,211,154,.09);border:1px solid rgba(63,211,154,.22)}
+.chip.c{color:#ffd9c7;background:rgba(240,162,127,.10);border-color:rgba(240,162,127,.3)}
+.chip.a{color:#d3f2fd;background:rgba(95,210,245,.09);border-color:rgba(95,210,245,.28)}
+.chip.r{color:#ffd5cf;background:rgba(255,143,128,.09);border-color:rgba(255,143,128,.3)}
+.chip.m{color:#fff0c4;background:rgba(253,205,84,.08);border-color:rgba(253,205,84,.28)}
+.chip.t{color:var(--suave);background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.09)}
+.flecha-txt{display:inline-block;color:var(--tenue);font-family:'Geist Mono',monospace;font-size:12px;margin:0 2px;align-self:center}
+.persona{display:flex;gap:11px;align-items:center;padding:13px 15px}
+.persona b{display:block;font-size:16.5px;line-height:1.1}
+.persona span{display:block;color:var(--suave);font-size:13px;margin-top:2px}
+.dentro{display:grid;gap:10px;margin-top:12px}
+.mini{border-radius:12px;padding:10px 12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07)}
+.mini b{font-size:14.5px;display:flex;gap:7px;align-items:center}
+.mini p{font-size:12.5px;color:var(--suave);margin:3px 0 0}
+.grupo{border-radius:12px;padding:10px 11px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06)}
+.grupo b{font-size:13.5px;display:block;margin-bottom:6px}
+.grupo .chips{margin-top:0;gap:5px}
+.grupo .chip{font-size:10.8px;padding:5px 6px}
+.flechas{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.flechas .base{fill:none;stroke-width:1.6;opacity:.38}
+.flechas .fluye{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1.5 9;animation:fluir 1.1s linear infinite}
+.flechas .disc{stroke-dasharray:5 6;opacity:.6}
+@keyframes fluir{to{stroke-dashoffset:-10.5}}
+.flechas .etq rect{fill:#0a1c15;stroke-width:1}
+.flechas .etq text{font-family:'Geist Mono',monospace;font-size:11.5px;dominant-baseline:central}
+.pie{display:flex;justify-content:space-between;align-items:center;margin-top:30px;color:var(--tenue);font-size:13px}
+.pie .mono{font-size:11.5px;letter-spacing:.06em}
+.leyenda{display:flex;gap:18px;align-items:center}
+.leyenda i{display:inline-block;width:22px;height:2px;border-radius:2px;margin-right:6px;vertical-align:middle}
+
+/* Una pregunta */
+.carriles{display:grid;grid-template-columns:repeat(8,1fr);gap:16px}
+.paso{position:relative;border-radius:16px;padding:14px 14px 14px;min-height:262px;border:1px solid var(--borde);
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 60%),var(--panel);display:flex;flex-direction:column;gap:8px}
+.paso .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:#06140e;background:var(--verde)}
+.paso.claude .n{background:var(--claude)}
+.paso.cian .n{background:var(--cian)}
+.paso.rojo .n{background:var(--rojo)}
+.paso h4{margin:0;font-size:16.5px;line-height:1.12}
+.paso p{margin:0;font-size:13px;color:var(--suave)}
+.paso .ej{margin-top:auto;font-family:'Geist Mono',monospace;font-size:11.3px;line-height:1.45;padding:8px 9px;border-radius:9px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07);color:#cfeee0}
+.ej .ref{color:var(--ambar)}
+.ej .num{color:var(--verde);font-weight:600}
+.ej .ok{color:var(--verde)}
+.paso.claude{border-color:rgba(240,162,127,.45)}
+.paso.cian{border-color:rgba(95,210,245,.4)}
+.paso.rojo{border-color:rgba(255,143,128,.42)}
+.paso.fin{border-color:var(--borde2);background:linear-gradient(180deg,rgba(63,211,154,.13),rgba(63,211,154,.02) 70%),var(--panel)}
+.calles{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:92px}
+.calle{border-radius:14px;padding:13px 15px;border:1px dashed rgba(255,255,255,.14);background:rgba(0,0,0,.18)}
+.calle b{font-size:15px;display:flex;gap:8px;align-items:center}
+.calle p{margin:4px 0 0;font-size:13px;color:var(--suave)}
+.calle .ruta{margin-top:8px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.calle .ruta .chip{font-size:10.8px;padding:4px 6px}
+
+/* Seguridad */
+.dos{display:grid;grid-template-columns:600px 1fr;gap:40px;align-items:start}
+.anillo{border-radius:26px;padding:16px 18px 18px;border:1px solid var(--borde)}
+.anillo>.t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.anillo>.t b{font-size:15.5px}
+.anillo>.t span{font-size:12.5px;color:var(--suave);text-align:right}
+.a1{background:rgba(95,210,245,.05);border-color:rgba(95,210,245,.3)}
+.a2{background:rgba(63,211,154,.05);border-color:rgba(63,211,154,.3)}
+.a3{background:rgba(253,205,84,.045);border-color:rgba(253,205,84,.3)}
+.a4{background:rgba(255,143,128,.05);border-color:rgba(255,143,128,.32)}
+.nucleo{border-radius:18px;padding:18px;text-align:center;background:radial-gradient(circle at 50% 0,rgba(63,211,154,.25),rgba(63,211,154,.04) 70%),#0b1f17;border:1px solid var(--borde2)}
+.nucleo .gran{font-size:40px;font-weight:700;letter-spacing:-.01em;line-height:1}
+.nucleo .gran u{text-decoration:none;border-bottom:2px dotted var(--verde)}
+.nucleo p{margin:8px 0 0;color:var(--suave);font-size:13px}
+.matriz{width:100%;border-collapse:separate;border-spacing:0;border-radius:16px;overflow:hidden;border:1px solid var(--borde);background:var(--panel)}
+.matriz th,.matriz td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.06);text-align:center;font-size:14px}
+.matriz th{font-size:13.5px;color:var(--suave);font-weight:600;background:rgba(0,0,0,.2)}
+.matriz th:first-child,.matriz td:first-child{text-align:left}
+.matriz tr:last-child td{border-bottom:none}
+.matriz td small{display:block;color:var(--tenue);font-size:11.5px;margin-top:2px}
+.si{color:var(--verde);font-weight:700;font-size:17px}
+.no{color:#557365;font-size:17px}
+.notas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+
+/* Plataforma */
+.tres{display:grid;grid-template-columns:330px 1fr 300px;gap:84px;align-items:start}
+.panel-nube{padding-bottom:18px}
+.panel-nube>h3{margin-bottom:14px}
+.servicio{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;border-radius:12px;padding:12px 14px;margin-top:10px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.08)}
+.servicio.fuerte{border-color:var(--borde2)}
+.servicio.cian{border-color:rgba(95,210,245,.3)}
+.servicio b{font-family:'Geist Mono',monospace;font-size:14.5px;font-weight:400;color:var(--texto)}
+.servicio p{margin:2px 0 0;font-size:13px;color:var(--suave)}
+.servicio .chips{margin:0}
+.servicio .ico{width:30px;height:30px}
+.servicio.cian .ico{background:linear-gradient(135deg,rgba(95,210,245,.3),rgba(10,143,190,.2));border-color:rgba(95,210,245,.4)}
+.col>.t{font-family:'Geist Mono',monospace;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--tenue);margin:0 0 12px;display:flex;gap:8px;align-items:center}
+.col>.t img{width:16px;height:16px}
+.pila{display:grid;gap:14px}
+.etapa{position:relative}
+.trabajos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.trabajos div{border-radius:8px;padding:7px 6px;text-align:center;font-family:'Geist Mono',monospace;font-size:10.5px;color:#c6f3df;background:rgba(63,211,154,.08);border:1px solid rgba(63,211,154,.22)}
+.servicios{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.sub2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+</style>
+</head>
+<body style="margin:0;padding:30px;background:#fff;display:grid;gap:30px;justify-content:center">
+
+<!-- ═══════════════════════════════ 1 · EL MAPA ═══════════════════════════════ -->
+<section class="lienzo" id="mapa">
+  <div class="cab">
+    <div>
+      <div class="ceja">Arquitectura · el mapa entero</div>
+      <h2>Claude conversa. <em>El código calcula.</em><br>Y nadie se salta la puerta.</h2>
+    </div>
+    <p>De quién pregunta a dónde vive cada dato. Las flechas que se mueven son el camino de una pregunta y de un fichero.</p>
+  </div>
+
+  <div class="fila">
+    <div class="rotulo">Quién pregunta</div>
+    <div class="caja persona" id="m-cliente"><span class="ico">👤</span><div><b>Cliente</b><span>en la web y el móvil</span></div></div>
+    <div class="caja persona" id="m-gestora"><span class="ico">🧑‍💼</span><div><b>Gestora</b><span>su consola y su Hedge</span></div></div>
+    <div class="caja persona" id="m-cumpl"><span class="ico">🛡️</span><div><b>Cumplimiento</b><span>solo revisa el registro</span></div></div>
+    <div class="caja persona claude" id="m-asist"><span class="ico">💬</span><div><b>Tu asistente</b><span>Claude, Claude Code, ChatGPT</span></div></div>
+    <div class="caja persona cian" id="m-entidad"><span class="ico">🏦</span><div><b>La entidad</b><span>extractos, informes, KID</span></div></div>
+  </div>
+
+  <div class="fila">
+    <div class="rotulo">Las entradas</div>
+    <div class="caja" id="m-web" style="grid-column:1/4">
+      <h3><span class="ico">🌐</span>La web <small>apps/web · Next.js 16</small></h3>
+      <p>Sin estado: cada petición abre la puerta de una persona en un espacio. La respuesta llega por SSE mientras se escribe.</p>
+      <div class="chips"><span class="chip">sesión firmada</span><span class="chip">un espacio por visitante</span><span class="chip">el turno se guarda de una vez</span><span class="chip">recibo</span><span class="chip">«Compartir»</span></div>
+    </div>
+    <div class="caja claude" id="m-mcp">
+      <h3><span class="ico">🔌</span>Servidor MCP</h3>
+      <p>Las mismas herramientas, para cualquier asistente.</p>
+      <div class="chips"><span class="chip c">stdio · HTTP</span><span class="chip c">sin estado</span><span class="chip c">OAuth</span><span class="chip c">MCP Apps</span></div>
+    </div>
+    <div class="caja cian" id="m-ingesta">
+      <h3><span class="ico">📥</span>Ingesta</h3>
+      <p>Excel, CSV y PDF de cualquier banco. Lo lee el código y lo cuadra al céntimo.</p>
+      <div class="chips"><span class="chip a">otro proceso</span><span class="chip a">sin modelo</span></div>
+    </div>
+  </div>
+
+  <div class="fila">
+    <div class="rotulo">El agente</div>
+    <div class="caja claude" id="m-agente" style="grid-column:1/4">
+      <h3><span class="ico">🧠</span>El agente <small>src/agente</small></h3>
+      <div class="chips" style="margin-top:8px">
+        <span class="chip">botón</span><span class="flecha-txt">→</span><span class="chip">intención</span><span class="flecha-txt">→</span><span class="chip">frase aprendida</span><span class="flecha-txt">→</span><span class="chip m">enrutador · Haiku</span><span class="flecha-txt">→</span><span class="chip c">Claude · Opus</span>
+      </div>
+      <div class="dentro" style="grid-template-columns:repeat(4,1fr)">
+        <div class="mini"><b>🔁 El bucle</b><p>Pensamiento adaptativo, herramientas estrictas, caché del prompt.</p></div>
+        <div class="mini"><b>✒️ La pluma</b><p><span class="mono" style="color:#fdcd54">{resumen.lucia.valor}</span> → <span class="mono" style="color:#3fd39a">28.910,04 €</span></p></div>
+        <div class="mini" style="border-color:rgba(255,143,128,.3)"><b>🔎 El auditor</b><p>Cifras, afirmaciones, acciones, enlaces y consejos. Reescribe dos veces o bloquea.</p></div>
+        <div class="mini"><b>🧾 El recibo</b><p>Huella de ficheros, consultas y cifras. Se repite sin modelo.</p></div>
+      </div>
+    </div>
+    <div class="caja fuerte" id="m-guardian">
+      <h3><span class="ico">🚪</span>El guardián</h3>
+      <p>La única puerta, para el chat y para el MCP.</p>
+      <div class="chips"><span class="chip">tipo de servicio</span><span class="chip">interruptores</span><span class="chip">quién pregunta</span><span class="chip">su entidad</span></div>
+    </div>
+    <div class="caja rojo" id="m-ataque">
+      <h3><span class="ico">⚔️</span>Se ataca solo</h3>
+      <p>338 ataques cada noche contra el guardián y el auditor, con un juez aparte.</p>
+      <div class="chips"><span class="chip r">0 pasan</span><span class="chip r">95 huecos cerrados</span></div>
+    </div>
+  </div>
+
+  <div class="fila">
+    <div class="rotulo">Lo que sabe hacer</div>
+    <div class="caja" id="m-herr" style="grid-column:1/5">
+      <h3><span class="ico">🧰</span>Las herramientas <small>47 del cliente · 15 más de la gestora · 3 solo por MCP</small></h3>
+      <div class="dentro" style="grid-template-columns:repeat(4,1fr);gap:9px">
+        <div class="grupo"><b>Su cartera</b><div class="chips"><span class="chip">resumen_cartera</span><span class="chip">posiciones</span><span class="chip">movimientos</span><span class="chip">rentabilidad</span><span class="chip">evolucion</span><span class="chip">periodo</span></div></div>
+        <div class="grupo"><b>Impuestos</b><div class="chips"><span class="chip">fiscalidad</span><span class="chip">borrador_renta</span><span class="chip">cierre_fiscal</span><span class="chip">semaforo_recompra</span></div></div>
+        <div class="grupo"><b>Simular y proponer</b><div class="chips"><span class="chip">simular_operacion</span><span class="chip">plan_al_modelo</span><span class="chip">crear_propuesta</span><span class="chip">antes_de_firmar</span></div></div>
+        <div class="grupo"><b>Fondos y costes</b><div class="chips"><span class="chip">costes_cartera</span><span class="chip">analizar_fondo</span><span class="chip">solapamiento_fondos</span><span class="chip">fondo_frente_indice</span></div></div>
+        <div class="grupo"><b>Lo que dice el banco</b><div class="chips"><span class="chip">informe_del_banco</span><span class="chip">vision_comite</span><span class="chip">escenarios_banco</span><span class="chip">eventos</span></div></div>
+        <div class="grupo"><b>De fuera</b><div class="chips"><span class="chip">rentabilidad_real</span><span class="chip">exposicion_divisas</span><span class="chip">calendario_rentas</span></div></div>
+        <div class="grupo"><b>Lo suyo</b><div class="chips"><span class="chip">objetivos</span><span class="chip">vigias</span><span class="chip">pedir_cita</span><span class="chip">acta_reunion</span></div></div>
+        <div class="grupo"><b>La gestora</b><div class="chips"><span class="chip">mi_semana</span><span class="chip">preparar_reunion</span><span class="chip">borrador_respuesta</span><span class="chip">a_quien_llamar</span></div></div>
+      </div>
+    </div>
+    <div class="caja cian" id="m-publicos">
+      <h3><span class="ico">📊</span>Datos públicos</h3>
+      <p>Bajados y guardados: cada respuesta se repite igual.</p>
+      <div class="chips"><span class="chip a">INE · IPC</span><span class="chip a">BCE · divisas</span><span class="chip a">BCE · Fed · BoE · BoJ</span><span class="chip a">OpenFIGI</span></div>
+    </div>
+  </div>
+
+  <div class="fila">
+    <div class="rotulo">Quién calcula</div>
+    <div class="caja fuerte" id="m-motor" style="grid-column:1/6">
+      <h3><span class="ico">🧮</span>El motor determinista <small>src/motor · decimal.js · sin red ni modelo</small></h3>
+      <div class="chips">
+        <span class="chip">FIFO · LIRPF 37.2</span><span class="chip">traspasos sin tributar · 94.1.a</span><span class="chip">recompra · 33.5.f y g</span><span class="chip">escala del ahorro · 66 y 76</span><span class="chip">pérdidas de 4 años · 49</span><span class="chip">plan de pensiones · 52</span><span class="chip">TIR</span><span class="chip">TWR por tramos</span><span class="chip">inflación con el IPC</span><span class="chip">redondeo como Excel</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="fila">
+    <div class="rotulo">Dónde vive</div>
+    <div class="caja" id="m-pg" style="grid-column:1/3">
+      <h3><span class="ico">🗄️</span>Postgres <small>Supabase · RLS</small></h3>
+      <p>49 tablas, todas con políticas. La app entra a un espacio como una persona y la base solo le deja ver lo suyo.</p>
+      <div class="chips"><span class="chip t">bronze</span><span class="flecha-txt">→</span><span class="chip t">silver</span><span class="flecha-txt">→</span><span class="chip t">gold</span><span class="chip t">ref</span><span class="chip t">sec</span><span class="chip t">agent</span><span class="chip t">plataforma</span></div>
+    </div>
+    <div class="caja" id="m-storage">
+      <h3><span class="ico">📦</span>Storage</h3>
+      <p>Cada original, por su huella. Privado.</p>
+    </div>
+    <div class="caja" id="m-auth">
+      <h3><span class="ico">🔑</span>Auth</h3>
+      <p>El servidor OAuth del MCP.</p>
+    </div>
+    <div class="caja cian" id="m-cola">
+      <h3><span class="ico">⏱️</span>La cola</h3>
+      <p>Lo que se hace después de contestar.</p>
+    </div>
+  </div>
+
+  <div class="pie">
+    <div class="leyenda"><span><i style="background:#3fd39a"></i>una pregunta</span><span><i style="background:#f0a27f"></i>desde un asistente</span><span><i style="background:#5fd2f5"></i>un fichero</span><span><i style="background:#fdcd54"></i>cifras con su fuente</span></div>
+    <span class="mono">Cloud Run · Supabase · GitHub Actions</span>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ 2 · UNA PREGUNTA ═══════════════════════════════ -->
+<section class="lienzo" id="pregunta">
+  <div class="cab">
+    <div>
+      <div class="ceja">Arquitectura · una pregunta, de principio a fin</div>
+      <h2>El modelo nunca escribe un número.<br><em>Lo cita, y el código lo pone.</em></h2>
+    </div>
+    <p>Lucía pregunta algo que el código no reconoce entero. Así llega su respuesta, con cada cifra comprobada.</p>
+  </div>
+
+  <div class="carriles">
+    <div class="paso" id="p1"><div class="n">1</div><h4>La pregunta</h4><p>En la web, en el móvil o desde su asistente.</p>
+      <div class="ej">«¿Mis fondos me cuestan mucho para lo que tengo?»</div></div>
+    <div class="paso" id="p2"><div class="n">2</div><h4>Los carriles</h4><p>¿La entiende el código entera? Botón, intención, frase aprendida o enrutador.</p>
+      <div class="ej">entera: <span class="ok">no</span><br>→ al modelo</div></div>
+    <div class="paso claude" id="p3"><div class="n">3</div><h4>Claude elige</h4><p>Entiende la pregunta y pide la herramienta que hace falta.</p>
+      <div class="ej">costes_cartera {}</div></div>
+    <div class="paso" id="p4"><div class="n">4</div><h4>El guardián</h4><p>Decide si puede, por el servicio, la gestora y quién pregunta.</p>
+      <div class="ej"><span class="ok">✓</span> asesorada<br><span class="ok">✓</span> interruptores<br><span class="ok">✓</span> es su cartera</div></div>
+    <div class="paso cian" id="p5"><div class="n">5</div><h4>El motor calcula</h4><p>Cada cifra se apunta con su evidencia al calcularla.</p>
+      <div class="ej">Σ valor × coste KID<br><span class="num">44,84 €</span> · <span class="num">0,16 %</span></div></div>
+    <div class="paso claude" id="p6"><div class="n">6</div><h4>Claude cita</h4><p>Escribe la referencia; la pluma pone el número.</p>
+      <div class="ej">Te cuestan <span class="ref">{costes.lucia.total}</span> al año<br>→ <span class="num">44,84 €</span></div></div>
+    <div class="paso rojo" id="p7"><div class="n">7</div><h4>El auditor</h4><p>Revisa el borrador entero antes de que salga.</p>
+      <div class="ej"><span class="ok">✓</span> cada cifra, su origen<br><span class="ok">✓</span> lo que afirma es cierto<br><span class="ok">✓</span> no dice «he vendido»</div></div>
+    <div class="paso fin" id="p8"><div class="n">8</div><h4>Su respuesta</h4><p>Cada cifra se toca y dice de dónde sale.</p>
+      <div class="ej"><span class="num">44,84 €</span> al año<br>fuente: la ficha KID<br>🧾 repetir la cuenta</div></div>
+  </div>
+
+  <div class="calles">
+    <div class="calle"><b>⚡ Sin modelo</b><p>Un botón o una pregunta que el código reconoce: respuesta fija, al momento y gratis.</p>
+      <div class="ruta"><span class="chip">1</span><span class="flecha-txt">→</span><span class="chip">2</span><span class="flecha-txt">→</span><span class="chip">4</span><span class="flecha-txt">→</span><span class="chip">5</span><span class="flecha-txt">→</span><span class="chip">7</span><span class="flecha-txt">→</span><span class="chip">8</span></div></div>
+    <div class="calle"><b>🧠 Con Claude, en la web</b><p>Lo demás. Si el auditor para el borrador, Claude lo reescribe; a la tercera, un texto prudente.</p>
+      <div class="ruta"><span class="chip">1</span><span class="flecha-txt">→</span><span class="chip">2</span><span class="flecha-txt">→</span><span class="chip c">3</span><span class="flecha-txt">→</span><span class="chip">4</span><span class="flecha-txt">→</span><span class="chip">5</span><span class="flecha-txt">→</span><span class="chip c">6</span><span class="flecha-txt">→</span><span class="chip r">7</span><span class="flecha-txt">→</span><span class="chip">8</span></div></div>
+    <div class="calle"><b>💬 Desde tu asistente</b><p>Su modelo hace 3 y 6. <span class="mono">comprobar_cifras</span> hace 7 y le devuelve el texto con los números puestos.</p>
+      <div class="ruta"><span class="chip c">3</span><span class="flecha-txt">→</span><span class="chip">4</span><span class="flecha-txt">→</span><span class="chip">5</span><span class="flecha-txt">→</span><span class="chip c">6</span><span class="flecha-txt">→</span><span class="chip r">comprobar_cifras</span></div></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ 3 · LA SEGURIDAD ═══════════════════════════════ -->
+<section class="lienzo" id="seguridad">
+  <div class="cab">
+    <div>
+      <div class="ceja">Arquitectura · cuatro capas antes de una cifra</div>
+      <h2>Lo del cliente es del cliente.<br><em>Y lo dice la base, no el prompt.</em></h2>
+    </div>
+    <p>Cada capa para algo distinto. Si una falla, la siguiente sigue en pie: así se prueban, rompiéndolas a propósito.</p>
+  </div>
+  <div class="dos">
+    <div>
+      <div class="anillo a1"><div class="t"><b>🧭 Tu espacio</b><span>una copia por visitante · caduca a las 48 h · 300 como mucho</span></div>
+        <div class="anillo a2"><div class="t"><b>🗄️ La base</b><span>RLS: entra a un espacio como una persona · nunca se salta las políticas</span></div>
+          <div class="anillo a3"><div class="t"><b>🚪 El guardián</b><span>tipo de servicio · interruptores · quién pregunta</span></div>
+            <div class="anillo a4"><div class="t"><b>🔎 El auditor</b><span>cifras · afirmaciones · acciones · enlaces · consejos</span></div>
+              <div class="nucleo"><div class="gran"><u>44,84 €</u></div><p>La cifra que lee el cliente, con su fuente y su recibo.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="notas">
+        <div class="caja cian"><h3 style="font-size:15px"><span class="ico">📥</span>Un fichero subido</h3><p style="font-size:13px">No lo abre la web: se mira por sus bytes y lo lee otro proceso, con poca memoria, un tiempo máximo y sin entorno.</p></div>
+        <div class="caja ambar"><h3 style="font-size:15px"><span class="ico">💶</span>Topes de gasto</h3><p style="font-size:13px">Lo que cuesta se pide antes de gastar: por persona, por día y en dólares.</p></div>
+      </div>
+    </div>
+    <div>
+      <table class="matriz">
+        <tr><th>Quién ve qué</th><th>👤 Cliente</th><th>🧑‍💼 Gestora</th><th>🛡️ Cumplimiento</th></tr>
+        <tr><td>Su cartera y sus movimientos</td><td class="si">✓</td><td class="si">✓<small>solo de sus clientes</small></td><td class="si">✓<small>del espacio</small></td></tr>
+        <tr><td>Sus objetivos y sus avisos</td><td class="si">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
+        <tr><td>Lo que tiene en otro banco</td><td class="si">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
+        <tr><td>Sus conversaciones con Hedge</td><td class="si">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
+        <tr><td>Las notas de la gestora</td><td class="no">✗</td><td class="si">✓</td><td class="no">✗</td></tr>
+        <tr><td>El registro de cada respuesta</td><td class="no">✗</td><td class="no">✗</td><td class="si">✓<small>encadenado, solo se añade</small></td></tr>
+        <tr><td>Proponer una operación</td><td class="si">✓<small>si es asesorada e idónea</small></td><td class="si">✓<small>la hace ella, en el banco</small></td><td class="no">✗</td></tr>
+        <tr><td>Ejecutar una operación</td><td class="no">✗</td><td class="no">✗<small>Hedge nunca ejecuta</small></td><td class="no">✗</td></tr>
+      </table>
+      <div class="notas">
+        <div class="caja rojo"><h3 style="font-size:15px"><span class="ico">⚔️</span>Se prueba rompiéndolo</h3><p style="font-size:13px">Quitar una política a propósito hace fallar los tests. Cada noche, 338 ataques.</p></div>
+        <div class="caja"><h3 style="font-size:15px"><span class="ico">⛓️</span>Registro encadenado</h3><p style="font-size:13px">Cada apunte lleva la huella del anterior: no se puede borrar uno sin que se note.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════ 4 · LA PLATAFORMA ═══════════════════════════════ -->
+<section class="lienzo" id="plataforma">
+  <div class="cab">
+    <div>
+      <div class="ceja">Arquitectura · de un commit a producción</div>
+      <h2>Sin claves guardadas.<br><em>Y si algo falla, vuelve atrás sola.</em></h2>
+    </div>
+    <p>Una imagen, tres arranques. GitHub prueba, construye y despliega; producción se vigila cada hora.</p>
+  </div>
+  <div class="tres">
+    <div class="col">
+      <div class="t">GitHub Actions</div>
+      <div class="pila">
+        <div class="caja" id="g-push"><h3><span class="ico">⬆️</span>Un cambio en main</h3><p>Solo main y los PR pasan las pruebas.</p></div>
+        <div class="caja" id="g-pruebas"><h3><span class="ico">🧪</span>Pruebas <small>~4 min</small></h3><p>Todo a la vez, en cuatro máquinas.</p>
+          <div class="trabajos"><div>tipos lint barreras</div><div>tests 1/2</div><div>tests 2/2</div><div>imagen</div></div></div>
+        <div class="caja fuerte" id="g-desplegar"><h3><span class="ico">🚀</span>Desplegar <small>~3 min</small></h3><p>A mano, solo main y solo si las pruebas de ese commit están en verde.</p>
+          <div class="chips"><span class="chip m">Workload Identity</span><span class="chip m">sin claves</span></div></div>
+        <div class="caja" id="g-humo"><h3><span class="ico">💨</span>Prueba de humo</h3><p>Abre un espacio, crea tokens, pasa la conformidad MCP y lo retira todo. Si falla, vuelve la imagen de antes.</p></div>
+        <div class="caja rojo" id="g-vigia"><h3><span class="ico">🕐</span>Vigía y ataques</h3><p>Cada hora, que contesta. Cada día, el humo y la copia. Cada noche, los ataques.</p></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="t">Google Cloud</div>
+      <div class="caja panel-nube" id="c-run">
+        <h3><span class="ico">☁️</span>Cloud Run <small>una imagen · tres arranques</small></h3>
+        <div class="servicio fuerte" id="c-web"><span class="ico">🌐</span><div><b>hedge-web</b><p>Pública, de 1 a 4 instancias. La web y el MCP, sin estado.</p></div><div class="chips"><span class="chip">Next.js</span><span class="chip">MCP</span></div></div>
+        <div class="servicio cian" id="c-trabajo"><span class="ico">⏱️</span><div><b>hedge-trabajo</b><p>La cola, siempre viva: ejemplos subidos, plantillas, espacios que caducan.</p></div><div class="chips"><span class="chip a">siempre viva</span></div></div>
+        <div class="servicio cian" id="c-ingesta"><span class="ico">📥</span><div><b>hedge-ingesta</b><p>Privada: solo la llama el trabajador. Lee cada fichero aislado.</p></div><div class="chips"><span class="chip a">privada</span></div></div>
+      </div>
+      <div class="sub2">
+        <div class="caja" id="c-trab"><h3><span class="ico">🧰</span>Tres trabajos</h3><div class="chips"><span class="chip">hedge-humo</span><span class="chip">hedge-base</span><span class="chip">hedge-copia</span></div><p style="margin-top:8px;font-size:13px">La copia, cada noche a las 3:30, con la prueba de restaurarla. Se guarda 30 días.</p></div>
+        <div class="caja" id="c-sec"><h3><span class="ico">🔐</span>Secretos e imágenes</h3><div class="chips"><span class="chip">Secret Manager</span><span class="chip">Artifact Registry</span><span class="chip">Scheduler</span></div><p style="margin-top:8px;font-size:13px">Cada clave, solo para su servicio. Las 20 últimas imágenes.</p></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="t">Supabase</div>
+      <div class="pila">
+        <div class="caja fuerte" id="s-pg"><h3><span class="ico">🗄️</span>Postgres</h3><p>RLS por espacio y persona. Políticas medidas con 1.000 clientes y 77.000 movimientos.</p></div>
+        <div class="caja" id="s-storage"><h3><span class="ico">📦</span>Storage</h3><p>Los originales, en un cubo privado, por su huella.</p></div>
+        <div class="caja claude" id="s-auth"><h3><span class="ico">🔑</span>Auth</h3><p>El OAuth del MCP: el asistente se registra solo y la persona pulsa «Permitir».</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const COLOR = { v: '#3fd39a', c: '#f0a27f', a: '#5fd2f5', m: '#fdcd54', r: '#ff8f80' };
+
+function caja(id, base) {
+  const r = document.getElementById(id).getBoundingClientRect(), b = base.getBoundingClientRect();
+  const x = r.left - b.left, y = r.top - b.top;
+  return { x, y, w: r.width, h: r.height, r: x + r.width, b: y + r.height, cx: x + r.width / 2, cy: y + r.height / 2 };
+}
+function camino(p, radio = 14) {
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [x0, y0] = p[i - 1], [x1, y1] = p[i], [x2, y2] = p[i + 1];
+    const d1 = Math.hypot(x1 - x0, y1 - y0), d2 = Math.hypot(x2 - x1, y2 - y1), r = Math.min(radio, d1 / 2, d2 / 2);
+    d += ` L${x1 + (x0 - x1) * r / d1},${y1 + (y0 - y1) * r / d1} Q${x1},${y1} ${x1 + (x2 - x1) * r / d2},${y1 + (y2 - y1) * r / d2}`;
+  }
+  const u = p[p.length - 1];
+  return d + ` L${u[0]},${u[1]}`;
+}
+function el(nombre, attrs, padre) {
+  const e = document.createElementNS(NS, nombre);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (padre) padre.appendChild(e);
+  return e;
+}
+function dibujar(lienzo, flechas) {
+  lienzo.querySelector('svg.flechas')?.remove();
+  const svg = el('svg', { class: 'flechas', width: lienzo.offsetWidth, height: lienzo.offsetHeight, viewBox: `0 0 ${lienzo.offsetWidth} ${lienzo.offsetHeight}` });
+  lienzo.appendChild(svg);
+  const defs = el('defs', {}, svg);
+  for (const [k, c] of Object.entries(COLOR)) {
+    const m = el('marker', { id: `${lienzo.id}-p-${k}`, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+    el('path', { d: 'M0,1 L9,5 L0,9 z', fill: c }, m);
+  }
+  const capaEtq = [];
+  for (const f of flechas) {
+    const A = caja(f.de, lienzo), B = caja(f.a, lienzo);
+    const p = f.ruta(A, B), c = COLOR[f.color || 'v'];
+    const d = camino(p);
+    el('path', { d, class: 'base' + (f.disc ? ' disc' : ''), stroke: c, 'marker-end': `url(#${lienzo.id}-p-${f.color || 'v'})` }, svg);
+    if (!f.quieta) el('path', { d, class: 'fluye', stroke: c, style: `animation-delay:${(f.retraso || 0)}s` }, svg);
+    if (f.etq) capaEtq.push({ f, p, c });
+  }
+  for (const { f, p, c } of capaEtq) {
+    const [x, y] = f.etqEn ? f.etqEn(p) : [(p[0][0] + p[p.length - 1][0]) / 2, (p[0][1] + p[p.length - 1][1]) / 2];
+    const g = el('g', { class: 'etq' }, svg);
+    const rect = el('rect', { rx: 8, stroke: c, 'stroke-opacity': .45 }, g);
+    const t = el('text', { x, y, fill: c, 'text-anchor': 'middle' }, g);
+    t.textContent = f.etq;
+    const w = t.getComputedTextLength() + 18;
+    rect.setAttribute('x', x - w / 2); rect.setAttribute('y', y - 11); rect.setAttribute('width', w); rect.setAttribute('height', 22);
+  }
+}
+const abajo = (dx = 0) => (A, B) => { const x = A.cx + dx; return [[x, A.b + 2], [x, B.y - 4]]; };
+const haciaX = (x) => (A, B) => [[x, A.b + 2], [x, B.y - 4]];
+const derecha = (A, B) => { const y = Math.max(A.y, B.y) + Math.min(A.h, B.h) / 2; return [[A.r + 2, y], [B.x - 4, y]]; };
+const izquierda = (A, B) => { const y = Math.max(A.y, B.y) + Math.min(A.h, B.h) / 2; return [[A.x - 2, y], [B.r + 4, y]]; };
+const medio = (i = 0) => (p) => [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
+
+function mapa() {
+  const L = document.getElementById('mapa');
+  const W = caja('m-web', L), AG = caja('m-agente', L), H = caja('m-herr', L), PG = caja('m-pg', L);
+  const margen = caja('m-cola', L).r + 26;
+  dibujar(L, [
+    { de: 'm-cliente', a: 'm-web', ruta: abajo() },
+    { de: 'm-gestora', a: 'm-web', ruta: abajo(), retraso: .3 },
+    { de: 'm-cumpl', a: 'm-web', ruta: abajo(), retraso: .6 },
+    { de: 'm-asist', a: 'm-mcp', ruta: abajo(), color: 'c' },
+    { de: 'm-entidad', a: 'm-ingesta', ruta: abajo(), color: 'a' },
+    { de: 'm-web', a: 'm-agente', ruta: abajo(), etq: 'pregunta', etqEn: medio() },
+    { de: 'm-mcp', a: 'm-guardian', ruta: abajo(), color: 'c', etq: 'su modelo, mis herramientas', etqEn: medio() },
+    { de: 'm-agente', a: 'm-guardian', ruta: derecha, etq: 'pide', etqEn: medio() },
+    { de: 'm-ataque', a: 'm-guardian', ruta: izquierda, color: 'r', disc: true },
+    { de: 'm-guardian', a: 'm-herr', ruta: abajo(), etq: 'si puede', etqEn: medio() },
+    { de: 'm-herr', a: 'm-agente', color: 'm', etq: 'cifras con su fuente', ruta: (A, B) => { const x = AG.x + AG.w * .5; return [[x, A.y - 2], [x, B.b + 4]]; }, etqEn: medio() },
+    { de: 'm-publicos', a: 'm-herr', ruta: izquierda, color: 'a' },
+    { de: 'm-herr', a: 'm-motor', ruta: (A, B) => { const x = A.cx; return [[x, A.b + 2], [x, B.y - 4]]; }, etq: 'calcula', etqEn: medio() },
+    { de: 'm-motor', a: 'm-pg', ruta: haciaX(PG.cx), etq: 'lee', etqEn: medio() },
+    { de: 'm-ingesta', a: 'm-cola', color: 'a', ruta: (A, B) => [[A.r + 2, A.cy], [margen, A.cy], [margen, B.cy], [B.r + 4, B.cy]] },
+    { de: 'm-cola', a: 'm-pg', color: 'a', ruta: (A, B) => { const y = A.b + 22; return [[A.cx, A.b + 2], [A.cx, y], [B.cx + 80, y], [B.cx + 80, B.b + 4]]; }, etq: 'da de alta', etqEn: medio(1) },
+  ]);
+}
+function pregunta() {
+  const L = document.getElementById('pregunta');
+  const fl = [];
+  for (let i = 1; i < 8; i++) fl.push({ de: `p${i}`, a: `p${i + 1}`, ruta: derecha, color: [3, 6].includes(i + 1) ? 'c' : i + 1 === 7 ? 'r' : 'v', retraso: i * .15 });
+  fl.push({ de: 'p7', a: 'p3', color: 'r', disc: true, etq: 'no pasa: se reescribe (2 veces) · si no, texto prudente',
+    ruta: (A, B) => { const y = A.b + 36; return [[A.cx, A.b + 2], [A.cx, y], [B.cx, y], [B.cx, B.b + 4]]; }, etqEn: medio(1) });
+  fl.push({ de: 'p2', a: 'p4', color: 'v', etq: 'respuesta fija, sin modelo',
+    ruta: (A, B) => { const y = A.y - 26; return [[A.cx, A.y - 2], [A.cx, y], [B.cx, y], [B.cx, B.y - 4]]; }, etqEn: medio(1) });
+  fl.push({ de: 'p5', a: 'p6', color: 'm', quieta: true, etq: 'cifras con nombre',
+    ruta: (A, B) => { const y = A.y - 26; return [[A.cx, A.y - 2], [A.cx, y], [B.cx, y], [B.cx, B.y - 4]]; }, etqEn: medio(1) });
+  dibujar(L, fl);
+}
+function plataforma() {
+  const L = document.getElementById('plataforma');
+  const RUN = caja('c-run', L), PG = caja('s-pg', L);
+  const x1 = RUN.r + 30, x2 = RUN.r + 54;
+  dibujar(L, [
+    { de: 'g-push', a: 'g-pruebas', ruta: abajo() },
+    { de: 'g-pruebas', a: 'g-desplegar', ruta: abajo(), retraso: .3 },
+    { de: 'g-desplegar', a: 'g-humo', ruta: abajo(), retraso: .6 },
+    { de: 'g-desplegar', a: 'c-run', color: 'm', ruta: (A, B) => { const xm = A.r + 42; return [[A.r + 2, A.cy], [xm, A.cy], [xm, B.y + 40], [B.x - 4, B.y + 40]]; } },
+    { de: 'g-humo', a: 'c-trab', color: 'v', disc: true, ruta: (A, B) => { const xm = A.r + 42; return [[A.r + 2, A.cy], [xm, A.cy], [xm, B.cy], [B.x - 4, B.cy]]; } },
+    { de: 'c-trabajo', a: 'c-ingesta', color: 'a', ruta: (A, B) => [[A.x + 29, A.b + 2], [A.x + 29, B.y - 4]] },
+    { de: 'c-web', a: 's-pg', ruta: (A, B) => [[RUN.r + 2, A.cy], [x1, A.cy], [x1, B.cy], [B.x - 4, B.cy]] },
+    { de: 'c-trabajo', a: 's-storage', color: 'a', ruta: (A, B) => [[RUN.r + 2, A.cy], [x2, A.cy], [x2, B.cy], [B.x - 4, B.cy]] },
+    { de: 'c-web', a: 's-auth', color: 'c', disc: true, ruta: (A, B) => { const y = A.y + 14, x3 = RUN.r + 14; return [[RUN.r + 2, y], [x3, y], [x3, B.cy], [B.x - 4, B.cy]]; } },
+  ]);
+}
+function todo() { mapa(); pregunta(); plataforma(); }
+document.fonts.ready.then(todo);
+
+/** Cada lámina, con sus flechas, lista para meterla en un SVG. */
+function exportar() {
+  todo();
+  const fuera = {};
+  for (const s of document.querySelectorAll('section.lienzo')) fuera[s.id] = { html: s.outerHTML, alto: s.offsetHeight, ancho: s.offsetWidth };
+  return fuera;
+}
+</script>
+</body>
+</html>
