@@ -1347,6 +1347,8 @@ a.tarjeta-nueva:hover { border-color: var(--acento); background: color-mix(in sr
 @keyframes punto-vivo { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
 .ya-en-tu-espacio { padding: 18px 22px; }
 .ya-en-tu-espacio ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.nota-demo { margin-top: 14px; padding: 12px 16px; border-radius: 14px; border: 1px dashed var(--acento); background: color-mix(in srgb, var(--acento) 6%, transparent); font-size: 15px; line-height: 1.55; color: var(--gris); max-width: 72ch; }
+.nota-demo .mono { display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: .08em; color: var(--acento); }
 .tus-datos-privacidad { padding: 18px 22px; border-radius: 20px; background: var(--suave); }
 .tus-datos-privacidad ul { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--gris); }
 .tus-datos-privacidad b { color: var(--tinta); font-weight: 600; }

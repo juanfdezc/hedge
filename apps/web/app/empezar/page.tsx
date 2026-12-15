@@ -37,6 +37,11 @@ export default async function Empezar({ searchParams }: { searchParams: Promise<
           Sube el extracto de tu banco o el informe de tu cartera. Hedge lo lee con las mismas reglas que a cualquier
           cliente y te enseña tu cartera, tus impuestos y tu informe: cada cifra la calcula el código y lleva su fuente.
         </p>
+        <p className="nota-demo">
+          <span className="mono">SOLO PARA LA DEMO</span>
+          Subir tu fichero aquí es para probar Hedge hoy. En el día a día no subes nada: te das de alta a través de tu banco,
+          que le pasa a Hedge tus datos, o conectas Hedge a tu asistente (Claude, ChatGPT…) por MCP.
+        </p>
       </header>
 
       {(await hayVolver()) && <p className="aviso-espacio" role="status">Un asistente te pide permiso para entrar en Hedge: sube tu fichero o entra como uno de tus clientes y después decides.</p>}
