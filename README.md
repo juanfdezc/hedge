@@ -91,7 +91,8 @@ otro banco, sus objetivos y sus conversaciones no le llegan.
 
 Lucía conecta Hedge a su Claude y pregunta allí. Hedge pinta sus pantallas dentro de la conversación con el resultado de
 la herramienta, no con lo que escribe el modelo: su cartera, cómo ha ido mes a mes y lo que le cuesta cada producto.
-Debajo de cada una, de dónde sale, dicho para ella.
+A ella le basta la fecha de sus datos; la fuente de cada cifra (el fichero, sus filas, la página) solo la ve su gestora,
+en la misma pantalla. La captura la rehace `pnpm tsx scripts/pantallas-readme.ts`, con los resultados de verdad.
 
 ---
 
@@ -383,6 +384,15 @@ demo, cualquiera puede subir los suyos.
 - **La cola.** Lo que se hace después de contestar va a `pnpm trabajos`, nunca «en segundo plano».
 - **Copias de la base.** Cada noche, con la prueba de restaurarla y contar las filas tabla a tabla; se guardan 30 días.
 
+### La base de datos
+
+<p align="center"><img src="docs/imagenes/arquitectura-base.svg" alt="Las 49 tablas de la base, en siete capas, y quién puede leer cada una" width="100%"></p>
+
+Lo que llega de la entidad entra por `bronze` tal cual, se lee y se cuadra en `silver`, y el motor guarda en `gold` lo que
+calcula. `sec` dice quién es quién; `ref` es lo común (catálogo, comité, ley); `plataforma`, los espacios, los accesos y
+la cola; y `agent`, todo lo que pasa al hablar con Hedge, en cajones (se cambian de una vez) y diarios (solo se añade).
+Cada etiqueta dice quién puede leer esa tabla: lo decide la política de la base, no el código.
+
 ---
 
 ## Cómo sabemos que funciona
@@ -542,7 +552,7 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
 - [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
   con `scripts/diagramas-readme.py`.
-- [`docs/decisiones.md`](docs/decisiones.md): las 97 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 98 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.
@@ -550,6 +560,9 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`AGENTS.md`](AGENTS.md) y [`CONTEXTO.md`](CONTEXTO.md): para quien siga el trabajo, persona o agente.
 
 ## Lo que falta
+
+Por fases, con qué hace falta para empezar cada una y cuándo está terminada:
+[`docs/lo-que-falta.md`](docs/lo-que-falta.md). En corto:
 
 - **Claude de verdad en la web publicada.** Espera a que haya crédito en la API. Hoy la web contesta sin modelo todo lo
   que reconoce, y por MCP el modelo lo pone el asistente de cada uno.

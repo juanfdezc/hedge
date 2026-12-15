@@ -2,7 +2,11 @@
  * Las pantallas de Hedge dentro de la conversación (MCP Apps, extensión `io.modelcontextprotocol/ui`, especificación
  * 2026-01-26; decisión 90 y `docs/plataforma.md` §10b). Una herramienta lleva en `_meta.ui.resourceUri` una pantalla
  * `ui://hedge/…`; el asistente la pinta en un iframe aislado y le pasa el **resultado de la herramienta**
- * (`ui/notifications/tool-result`): lo que se ve son las cifras del motor con su fuente, nunca el texto del modelo.
+ * (`ui/notifications/tool-result`): lo que se ve son las cifras del motor, nunca el texto del modelo.
+ *
+ * Cada pantalla tiene dos versiones (decisión 98). La del cliente no enseña la fuente de cada cifra ni las notas de método:
+ * solo la fecha de sus datos, como en la web, donde la fuente sale al tocar la cifra. La de la gestora, sí: con su fuente
+ * y sus avisos debajo. El servidor sirve una u otra según quién abre la sesión, no según lo que pida el asistente.
  *
  * De momento son pantallas para ver: no llaman a herramientas, no piden red (`connect-src 'none'`, la política por
  * defecto) y no escriben en la conversación. Si el asistente no las admite, la herramienta contesta igual, en texto.
@@ -12,7 +16,7 @@
 export const EXTENSION_UI = 'io.modelcontextprotocol/ui';
 export const MIME_PANTALLA = 'text/html;profile=mcp-app';
 const VERSION_PROTOCOLO_UI = '2026-01-26';
-export const VERSION_PANTALLAS = '2026-12-15.p2';
+export const VERSION_PANTALLAS = '2026-12-15.p3';
 
 export interface Pantalla {
   uri: string;
@@ -20,8 +24,11 @@ export interface Pantalla {
   descripcion: string;
   /** La herramienta cuyo resultado pinta. */
   herramienta: string;
-  html: string;
+  /** El documento, para el cliente (sin fuentes) y para la gestora (con la fuente de cada cifra). */
+  html: Record<VozPantalla, string>;
 }
+
+export type VozPantalla = 'cliente' | 'gestor';
 
 /** ¿El asistente admite pantallas? Lo dice al saludar, en `capabilities.extensions`. */
 export function admitePantallas(capacidades: unknown): boolean {
@@ -30,7 +37,7 @@ export function admitePantallas(capacidades: unknown): boolean {
 }
 
 /** Lo común: estilos con las variables del asistente (y las de Hedge si no las da) y el diálogo con el asistente. */
-function documento(titulo: string, pintar: string): string {
+function documento(titulo: string, pintar: string, voz: VozPantalla): string {
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -69,15 +76,14 @@ main { padding: 14px 16px 16px; display: grid; gap: 12px; }
 .etiqueta { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 6px; border-radius: 6px; color: #fff; background: var(--c); white-space: nowrap; }
 .avisos { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--gris); }
 .vacio { color: var(--gris); }
-.barras { display: grid; gap: 7px; }
-.fila-b { display: grid; grid-template-columns: minmax(90px, 34%) 1fr; gap: 10px; align-items: center; font-size: 12.5px; }
-.fila-b .cat { color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pista { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.barras { display: grid; grid-template-columns: minmax(80px, 38%) minmax(40px, 1fr) auto; gap: 8px 10px; align-items: center; font-size: 12.5px; }
+.barras .cat { color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pista { min-width: 0; }
 .pista i { display: block; height: 12px; border-radius: 4px; background: var(--c, var(--acento)); min-width: 3px; }
-.pista b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barras b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 svg.linea { width: 100%; height: auto; display: block; overflow: visible; }
-svg.linea .eje { font-size: 11px; fill: var(--gris); font-family: var(--letra); }
-svg.linea .ultimo { font-size: 12px; font-weight: 650; font-family: var(--letra); }
+svg.linea .eje { font-size: 15px; fill: var(--gris); font-family: var(--letra); }
+svg.linea .ultimo { font-size: 16px; font-weight: 650; font-family: var(--letra); }
 .total { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--linea); padding-top: 8px; font-size: 13px; }
 .mono { font-family: var(--mono); font-size: 12px; }
 </style>
@@ -88,6 +94,8 @@ svg.linea .ultimo { font-size: 12px; font-weight: 650; font-family: var(--letra)
 (function () {
   "use strict";
   var raiz = document.getElementById("hedge");
+  // La gestora ve de dónde sale cada cifra; el cliente, no (la tiene en la web, al tocarla).
+  var GESTORA = ${voz === 'gestor'};
   var siguiente = 1, pendientes = {};
   function enviar(m) { window.parent.postMessage(m, "*"); }
   function pedir(metodo, params) {
@@ -125,16 +133,19 @@ svg.linea .ultimo { font-size: 12px; font-weight: 650; font-family: var(--letra)
   // La gestora ve las cifras de un cliente con su alias delante ({lucia-m.resumen.lucia.valor}): vale también así.
   function fuenteDe(cifras, id) { for (var i = 0; i < (cifras || []).length; i++) { var r = String(cifras[i].ref); if (r === "{" + id + "}" || r.slice(-(id.length + 2)) === "." + id + "}") return cifras[i].fuente; } return ""; }
   var entrada = {};
-  function avisos(lista) { return lista && lista.length ? el("ul", "avisos", null, lista.map(function (a) { return el("li", null, a); })) : null; }
-  // Barras horizontales, como las de la web: [[etiqueta, cifra decimal, color?]], escala por la mayor.
+  function avisos(lista) { return GESTORA && lista && lista.length ? el("ul", "avisos", null, lista.map(function (a) { return el("li", null, a); })) : null; }
+  // El pie de una tarjeta: la fecha de los datos para todos y, para la gestora, la fuente.
+  function pie(texto, fuente) { return el("div", "fuente", texto + (GESTORA && fuente ? " \\u00b7 " + fuente : "")); }
+  // Barras horizontales, como las de la web: [[etiqueta, cifra decimal, color?]], escala por la mayor. Tres columnas
+  // (nombre, barra, importe): los importes quedan alineados a la derecha, en su columna.
   function barras(filas, formato) {
     var max = 0; filas.forEach(function (f) { var n = Math.abs(Number(f[1])); if (n > max) max = n; });
     var b = el("div", "barras");
     filas.forEach(function (f) {
-      var i = el("i"); i.style.width = "max(" + (max ? (Math.abs(Number(f[1])) / max) * 100 : 0) + "%, 3px)"; i.style.flex = "0 1 auto";
+      var i = el("i"); i.style.width = "max(" + (max ? (Math.abs(Number(f[1])) / max) * 100 : 0) + "%, 3px)";
       if (f[2]) i.style.setProperty("--c", f[2]);
-      var pista = el("div", "pista", null, [i, el("b", null, formato(f[1]))]);
-      b.appendChild(el("div", "fila-b", null, [el("span", "cat", f[0]), pista]));
+      var cat = el("span", "cat", f[0]); cat.setAttribute("title", f[0]);
+      b.appendChild(cat); b.appendChild(el("div", "pista", null, [i])); b.appendChild(el("b", null, formato(f[1])));
     });
     return b;
   }
@@ -186,13 +197,13 @@ svg.linea .ultimo { font-size: 12px; font-weight: 650; font-family: var(--letra)
 `;
 }
 
-/** Tu cartera: lo que vale, lo puesto, el resultado y el reparto, con la fuente de cada cifra. */
+/** Tu cartera: lo que vale, lo puesto, el resultado y el reparto (con la fuente de cada cifra, solo para la gestora). */
 const PINTAR_CARTERA = `
   var CLASES = { renta_variable: ["Renta variable", "#2f7d4f"], renta_fija: ["Renta fija", "#7fb38f"], liquidez: ["Liquidez", "#c9b27c"], alternativos: ["Alternativos", "#8f86c9"], oro: ["Oro", "#d29b3c"] };
   var SERVICIO = { asesorada: "Asesorada", no_asesorada: "No asesorada", discrecional: "Discrecional" };
   function pintar(s) {
     var carteras = (s.datos && s.datos.carteras) || [];
-    raiz.appendChild(cabeza((typeof entrada.cliente === "string" ? "la cartera de " + entrada.cliente : "tu cartera") + ", con la fuente de cada cifra"));
+    raiz.appendChild(cabeza(typeof entrada.cliente === "string" ? "la cartera de " + entrada.cliente + ", con la fuente de cada cifra" : GESTORA ? "la cartera, con la fuente de cada cifra" : "tu cartera"));
     if (!carteras.length) { raiz.appendChild(el("p", "vacio", "No hay carteras que enseñar.")); return; }
     carteras.forEach(function (c) {
       var t = el("section", "tarjeta");
@@ -220,7 +231,7 @@ const PINTAR_CARTERA = `
       Object.keys(CLASES).forEach(function (k) { var v = importes[k]; if (v != null && !/^-?0(\\.0*)?$/.test(String(v))) filas.push([CLASES[k][0], v, CLASES[k][1]]); });
       if (filas.length > 1) t.appendChild(barras(filas, function (v) { return euros(v); }));
       var f = fuenteDe(s.cifras, "resumen." + c.id + ".valor") || c.fuente;
-      t.appendChild(el("div", "fuente", "Datos a " + fecha(c.fechaDatos) + (f ? " \\u00b7 " + f : "")));
+      t.appendChild(pie("Datos a " + fecha(c.fechaDatos), f));
       raiz.appendChild(t);
     });
     var a = avisos(s.avisos); if (a) raiz.appendChild(a);
@@ -269,7 +280,7 @@ const PINTAR_EVOLUCION = `
     if (puntos.length < 2) { t.appendChild(el("p", "vacio", "Aún no hay meses suficientes para dibujar la línea.")); raiz.appendChild(t); return; }
     var ultimo = puntos[puntos.length - 1];
     t.appendChild(el("div", "titulo", null, [el("b", null, "El valor frente a lo que has puesto"), el("span", "pildora", "del " + fecha(d.desde) + " al " + fecha(d.hasta))]));
-    var W = 640, H = 220, IZ = 64, DE = 16, AR = 14, AB = 30;
+    var W = 640, H = 230, IZ = 80, DE = 16, AR = 18, AB = 34;
     var series = [["Valor", "valor", "var(--acento)"], ["Aportado", "aportado", "var(--gris)"]];
     var todos = []; puntos.forEach(function (p) { todos.push(Number(p.valor), Number(p.aportado)); });
     var rango = Math.max.apply(null, todos) - Math.min.apply(null, todos) || 1;
@@ -282,11 +293,11 @@ const PINTAR_EVOLUCION = `
     var g = svg("svg", { viewBox: "0 0 " + W + " " + H, "class": "linea", role: "img", "aria-label": "Valor y aportado, mes a mes" });
     [min, (min + max) / 2, max].forEach(function (m) {
       g.appendChild(svg("line", { x1: IZ, x2: W - DE, y1: y(m), y2: y(m), stroke: "var(--linea)" }));
-      g.appendChild(svg("text", { x: IZ - 8, y: y(m) + 4, "text-anchor": "end", "class": "eje" }, corto(m)));
+      g.appendChild(svg("text", { x: IZ - 10, y: y(m) + 5, "text-anchor": "end", "class": "eje" }, corto(m)));
     });
     var cada = Math.ceil(n / 6);
     puntos.forEach(function (p, j) {
-      if ((j % cada === 0 && n - 1 - j >= cada) || j === n - 1) g.appendChild(svg("text", { x: x(j), y: H - 8, "text-anchor": j === 0 ? "start" : j === n - 1 ? "end" : "middle", "class": "eje" }, mes(p.fecha)));
+      if ((j % cada === 0 && n - 1 - j >= cada) || j === n - 1) g.appendChild(svg("text", { x: x(j), y: H - 6, "text-anchor": j === 0 ? "start" : j === n - 1 ? "end" : "middle", "class": "eje" }, mes(p.fecha)));
     });
     series.forEach(function (se, i) {
       var dd = puntos.map(function (p, j) { return (j ? "L" : "M") + x(j).toFixed(1) + "," + y(Number(p[se[1]])).toFixed(1); }).join(" ");
@@ -301,13 +312,13 @@ const PINTAR_EVOLUCION = `
       });
     });
     var fin = y(Number(ultimo.valor));
-    g.appendChild(svg("text", { x: x(n - 1) - 8, y: Math.min(H - AB - 4, Math.max(14, fin - 10)), "text-anchor": "end", "class": "ultimo", fill: "var(--tinta)" }, euros(ultimo.valor)));
+    g.appendChild(svg("text", { x: x(n - 1) - 8, y: Math.min(H - AB - 4, Math.max(16, fin - 12)), "text-anchor": "end", "class": "ultimo", fill: "var(--tinta)" }, euros(ultimo.valor)));
     t.appendChild(g);
     var l1 = el("span", null, "Valor"); l1.style.setProperty("--c", "var(--acento)");
     var l2 = el("span", null, "Lo que has puesto (aportado neto)"); l2.style.setProperty("--c", "var(--gris)");
     t.appendChild(el("div", "leyenda", null, [l1, l2]));
     var f = fuenteDe(s.cifras, "evolucion." + ultimo.fecha + ".valor");
-    t.appendChild(el("div", "fuente", "Cada punto, a fin de mes" + (f ? " \\u00b7 " + f : "")));
+    t.appendChild(pie("Cada punto, a fin de mes", f));
     raiz.appendChild(t);
     var a = avisos(s.avisos); if (a) raiz.appendChild(a);
   }
@@ -327,41 +338,46 @@ const PINTAR_COSTES = `
       if (c.total != null) t.appendChild(el("div", "total", null, [el("span", null, "En total, al año" + (c.sobreLoInvertido != null ? " (" + decimal(c.sobreLoInvertido) + " % de lo invertido)" : "")), el("b", null, euros(c.total))]));
       if ((c.sinFicha || []).length) t.appendChild(el("div", "fuente", "Sin ficha: " + c.sinFicha.map(function (x) { return x.nombre || x; }).join(", ") + "."));
       var f = fuenteDe(s.cifras, "costes." + c.id + ".total");
-      t.appendChild(el("div", "fuente", "Datos a " + fecha(c.fechaDatos) + (f ? " \\u00b7 " + f : "")));
+      t.appendChild(pie("Datos a " + fecha(c.fechaDatos), f));
       raiz.appendChild(t);
     });
     var a = avisos(s.avisos); if (a) raiz.appendChild(a);
   }
 `;
 
+const versiones = (titulo: string, pintar: string): Record<VozPantalla, string> => ({
+  cliente: documento(titulo, pintar, 'cliente'),
+  gestor: documento(titulo, pintar, 'gestor'),
+});
+
 export const PANTALLAS: readonly Pantalla[] = [
   {
     uri: 'ui://hedge/cartera',
     nombre: 'Tu cartera',
-    descripcion: 'Lo que vale tu cartera, lo que has puesto, el resultado y su reparto, con la fuente de cada cifra.',
+    descripcion: 'Lo que vale tu cartera, lo que has puesto, el resultado y su reparto.',
     herramienta: 'resumen_cartera',
-    html: documento('Hedge · Tu cartera', PINTAR_CARTERA),
+    html: versiones('Hedge · Tu cartera', PINTAR_CARTERA),
   },
   {
     uri: 'ui://hedge/semana',
     nombre: 'Tu semana',
     descripcion: 'Los clientes que te esperan esta semana y por qué, lo más urgente primero.',
     herramienta: 'mi_semana',
-    html: documento('Hedge · Tu semana', PINTAR_SEMANA),
+    html: versiones('Hedge · Tu semana', PINTAR_SEMANA),
   },
   {
     uri: 'ui://hedge/evolucion',
     nombre: 'Cómo ha ido',
     descripcion: 'El valor de tu cartera frente a lo que has puesto, mes a mes, en una línea.',
     herramienta: 'evolucion',
-    html: documento('Hedge · Cómo ha ido', PINTAR_EVOLUCION),
+    html: versiones('Hedge · Cómo ha ido', PINTAR_EVOLUCION),
   },
   {
     uri: 'ui://hedge/costes',
     nombre: 'Lo que te cuestan tus productos',
     descripcion: 'Cuánto te cuesta al año cada producto, en euros, según su ficha (KID), y el total.',
     herramienta: 'costes_cartera',
-    html: documento('Hedge · Lo que te cuestan tus productos', PINTAR_COSTES),
+    html: versiones('Hedge · Lo que te cuestan tus productos', PINTAR_COSTES),
   },
 ];
 

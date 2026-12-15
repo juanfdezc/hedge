@@ -77,11 +77,11 @@ describe('pantallas (MCP Apps)', () => {
   });
 
   it('cada pantalla es un documento con un guion que compila, sin red ni nada de fuera', () => {
-    for (const p of PANTALLAS) {
-      const guion = /<script>([\s\S]*)<\/script>/.exec(p.html)![1]!;
+    for (const [p, html] of PANTALLAS.flatMap((x) => [[x, x.html.cliente], [x, x.html.gestor]] as const)) {
+      const guion = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
       expect(() => new Function(guion)).not.toThrow();
-      expect(p.html).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
-      expect(p.html).not.toMatch(/innerHTML|fetch\(|XMLHttpRequest|eval\(/);
+      expect(html).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+      expect(html).not.toMatch(/innerHTML|fetch\(|XMLHttpRequest|eval\(/);
       expect(p.uri.startsWith('ui://hedge/')).toBe(true);
     }
   });
@@ -103,20 +103,36 @@ describe('pantallas (MCP Apps)', () => {
     const pintada = async (uri: string, herramienta: string) => {
       const p = PANTALLAS.find((x) => x.uri === uri)!;
       const r = await lucia.callTool({ name: herramienta, arguments: {} });
-      return pintar(p.html, r);
+      return pintar(p.html.cliente, r);
     };
     const cartera = await pintada('ui://hedge/cartera', 'resumen_cartera');
     expect(cartera).toContain('28.910,04 €');
     expect(cartera).toContain('22.825,26 €'); // el reparto en euros: renta variable
-    expect(cartera).toContain('Tu extracto del banco'); // la fuente, en palabras para el cliente
-    expect(cartera).not.toMatch(/\.xlsx|filas? \d/);
+    expect(cartera).toContain('Datos a 30/10/2026');
+    // Al cliente, ni la fuente ni las notas de método (decisión 98): las tiene en la web, al tocar la cifra.
+    expect(cartera).not.toMatch(/extracto|movimientos|fuente de cada cifra|Valorado al precio/);
     const evolucion = await pintada('ui://hedge/evolucion', 'evolucion');
     expect(evolucion).toContain('El valor frente a lo que has puesto');
     expect(evolucion).toContain('28.910,04 €');
     expect(evolucion).toMatch(/nov 25/);
+    expect(evolucion).not.toMatch(/extracto|movimientos/);
     const costes = await pintada('ui://hedge/costes', 'costes_cartera');
     expect(costes).toContain('44,84 €');
     expect(costes).toContain('13,27 € al año');
+    expect(costes).not.toMatch(/extracto|ficha oficial|descontados/);
+  });
+
+  it('el servidor da a cada uno su versión: el cliente sin fuentes, la gestora con ellas', async () => {
+    const leer = async (c: Client) => ((await c.readResource({ uri: 'ui://hedge/cartera' })).contents[0] as { text: string }).text;
+    const lucia = await conectar({ cliente: 'lucia-m' }, true);
+    const marta = await conectar({ gestora: { alias: 'marta-r', clientes: ['lucia-m'] } }, true);
+    expect(await leer(lucia)).toContain('var GESTORA = false;');
+    expect(await leer(marta)).toContain('var GESTORA = true;');
+    const r = await marta.callTool({ name: 'resumen_cartera', arguments: { cliente: 'lucia-m' } });
+    const vista = await pintar(PANTALLAS.find((x) => x.uri === 'ui://hedge/cartera')!.html.gestor, r);
+    expect(vista).toContain('28.910,04 €');
+    expect(vista).toMatch(/Datos a 30\/10\/2026 · .*\.xlsx/); // la gestora, con su fichero
+    expect(vista).toContain('Valorado al precio');
   });
 });
 

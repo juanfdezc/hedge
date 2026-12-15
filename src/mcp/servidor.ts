@@ -314,7 +314,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     const p = (await pantallasMias()).find((x) => x.uri === req.params.uri);
     // -32002: recurso que no existe (especificación de MCP, «Resources»).
     if (!p) throw new McpError(-32002, `No existe el recurso ${req.params.uri.slice(0, 80)}.`);
-    return { contents: [{ uri: p.uri, mimeType: MIME_PANTALLA, text: p.html, _meta: { ui: { prefersBorder: true } } }] };
+    return { contents: [{ uri: p.uri, mimeType: MIME_PANTALLA, text: p.html[puerta.voz], _meta: { ui: { prefersBorder: true } } }] };
   });
 
   servidor.setRequestHandler(ListPromptsRequestSchema, async () => ({
