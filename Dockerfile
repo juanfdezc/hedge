@@ -14,13 +14,13 @@ RUN pnpm install --frozen-lockfile
 
 FROM dependencias AS compilar
 COPY . .
-RUN pnpm --filter @faro/web build
+RUN pnpm --filter @faro/web build && rm -rf apps/web/.next/cache
 
 FROM base AS final
 ENV NODE_ENV=production FARO_RAIZ=/app PORT=8080
-COPY --from=compilar --chown=node:node /app /app
+COPY --from=compilar /app /app
 RUN chmod +x /app/scripts/arrancar.sh
-# Sin privilegios: lo que lee lo puede leer y lo que escribe va a la base o a Storage.
+# Sin privilegios y con /app solo lectura: lo que escribe va a la base o a Storage.
 USER node
 EXPOSE 8080
 ENTRYPOINT ["/app/scripts/arrancar.sh"]
