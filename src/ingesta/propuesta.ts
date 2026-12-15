@@ -2,7 +2,7 @@ import { cortar } from '../almacen';
 import { createHash } from 'node:crypto';
 import { D, r2 } from '../motor/util';
 import { isinValido } from './comun';
-import { leerPdf } from './pdf';
+import { type DocumentoPdf, leerPdf } from './pdf';
 
 /**
  * La propuesta que un banco le da a firmar a su cliente (decisión 72): un PDF con las operaciones que propone («Reembolso de…
@@ -70,10 +70,10 @@ function fechaDe(texto: string): string | null {
 /** ¿Parece una propuesta de inversión? (Para decidir, al subir un PDF, si se lee como propuesta o como ficha de un fondo.) */
 export const pareceUnaPropuesta = (texto: string) => ES_PROPUESTA.test(texto);
 
-export async function leerPropuesta(fichero: string, bytes: Uint8Array): Promise<LecturaPropuesta> {
+export async function leerPropuesta(fichero: string, bytes: Uint8Array, pdfYaLeido?: DocumentoPdf): Promise<LecturaPropuesta> {
   if (bytes.length > MAX_BYTES_PROPUESTA) return { ok: false, errores: ['Ocupa demasiado: como mucho 15 MB.'] };
   if (bytes.length < 5 || String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') return { ok: false, errores: ['No es un PDF. Sube la propuesta de tu banco en PDF.'] };
-  const pdf = await leerPdf(bytes);
+  const pdf = pdfYaLeido ?? await leerPdf(bytes, { maxPaginas: MAX_PAGINAS, conTrozos: false });
   if (pdf.errores.length) return { ok: false, errores: pdf.errores.map((e) => e.mensaje) };
   const paginas = pdf.paginas.slice(0, MAX_PAGINAS);
   const todo = paginas.map((p) => p.texto).join('\n');

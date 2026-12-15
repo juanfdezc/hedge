@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import Decimal from 'decimal.js';
 import { isinValido } from './comun';
 import { type DetalleFondo, leerDetalle } from './fondo-detalle';
-import { leerPdf, type PaginaPdf } from './pdf';
+import { type DocumentoPdf, leerPdf, type PaginaPdf } from './pdf';
 
 /**
  * Lee el documento de un fondo que sube alguien (decisión 65): el documento de datos fundamentales (KID de PRIIPs), el
@@ -334,10 +334,10 @@ function tipoDe(t: string): TipoDocumentoFondo {
   return 'desconocido';
 }
 
-export async function leerDocumentoFondo(fichero: string, bytes: Uint8Array): Promise<LecturaFondo> {
+export async function leerDocumentoFondo(fichero: string, bytes: Uint8Array, pdfYaLeido?: DocumentoPdf): Promise<LecturaFondo> {
   if (bytes.length > MAX_BYTES_FONDO) return { ok: false, errores: ['Ocupa demasiado: como mucho 15 MB.'] };
   if (bytes.length < 5 || String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') return { ok: false, errores: ['No es un PDF. Sube la ficha del fondo en PDF (el KID o la ficha de la gestora).'] };
-  const pdf = await leerPdf(bytes);
+  const pdf = pdfYaLeido ?? await leerPdf(bytes, { maxPaginas: MAX_PAGINAS, conTrozos: false });
   if (pdf.errores.length) return { ok: false, errores: pdf.errores.map((e) => e.mensaje) };
   const paginas = pdf.paginas.slice(0, MAX_PAGINAS);
   const todo = paginas.map((p) => p.texto).join('\n');
