@@ -1,4 +1,4 @@
-import { type DocumentoFondo, leerDocumentoFondo, leerPropuesta, MAX_BYTES_FONDO, nombresParaReconocer, type ProponerEmpresas, proponerEmpresasConClaude, reconocerConAyuda } from 'faro/ingesta';
+import { type DocumentoFondo, leerDocumentoFondo, leerPdf, leerPropuesta, MAX_BYTES_FONDO, nombresParaReconocer, type ProponerEmpresas, proponerEmpresasConClaude, reconocerConAyuda } from 'faro/ingesta';
 import { type Datos, openFigi, ReconocedorEmpresas } from 'faro/herramientas';
 import { COSTE_ESTIMADO, mensajeTope } from 'faro/plataforma';
 import { datos, topes } from '@/lib/servidor';
@@ -31,13 +31,16 @@ export async function POST(req: Request) {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const nombre = f.name.replace(/[^\p{L}\p{N} ._()-]+/gu, '').slice(0, 120) || 'ficha.pdf';
   const d = await datos();
+  // Se lee el PDF una sola vez (sin coordenadas, hasta 60 páginas) y se reutiliza para propuesta y ficha de fondo.
+  const esPdf = bytes.length >= 5 && String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-';
+  const pdf = esPdf ? await leerPdf(bytes, { maxPaginas: 60, conTrozos: false }) : undefined;
   // ¿Es la propuesta que le da su banco a firmar? (Decisión 72.) Solo para el cliente: se guarda y se contesta «Antes de firmar».
-  const prop = s.rol === 'cliente' ? await leerPropuesta(nombre, bytes) : null;
+  const prop = s.rol === 'cliente' ? await leerPropuesta(nombre, bytes, pdf) : null;
   if (prop?.ok && prop.propuesta && d.propuestasSubidas) {
     const sub = await d.propuestasSubidas.guardar(s.usuario, nombre, prop.propuesta, bytes);
     return Response.json({ id: sub.id, fichero: nombre, nombre: null, tipo: 'propuesta', plantilla: `firmar:${sub.id}` });
   }
-  const r = await leerDocumentoFondo(nombre, bytes);
+  const r = await leerDocumentoFondo(nombre, bytes, pdf);
   if (!r.ok || !r.doc) {
     // Parecía una propuesta, pero sin operaciones que se entiendan: se dice eso, que es más útil que «no es un fondo».
     const dePropuesta = prop?.errores.find((e) => /^Parece una propuesta/.test(e));

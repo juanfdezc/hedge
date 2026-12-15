@@ -9,6 +9,7 @@
  * cuenta de servicio (lo da el servidor de metadatos) y solo esa cuenta puede llamarlo.
  */
 import { esFallo, type FalloLectura, type Lectura, leerAislado, type OpcionesAislado, type PeticionLectura } from './aislado';
+import { comprobarSubida } from './seguridad';
 
 export type Leer = (p: PeticionLectura, op?: OpcionesAislado) => Promise<Lectura | FalloLectura>;
 
@@ -25,14 +26,17 @@ function esPeticion(x: unknown): x is PeticionLectura {
 }
 
 /** El manejador del servicio: `GET /vivo` y `POST /leer`. Request → Response, como el del MCP. */
-export function manejadorLectura(op: { leer?: Leer; lector?: OpcionesAislado; max?: number } = {}): (req: Request) => Promise<Response> {
+export function manejadorLectura(op: { leer?: Leer; lector?: OpcionesAislado; max?: number; concurrencia?: number } = {}): (req: Request) => Promise<Response> {
   const leer = op.leer ?? leerAislado;
   const max = op.max ?? MAX_PETICION;
+  const maxConcurrentes = op.concurrencia ?? 4;
+  let enCurso = 0;
   return async (req) => {
     const ruta = new URL(req.url).pathname;
     if (ruta === '/vivo' && req.method === 'GET') return json(200, { ok: true });
     if (ruta !== '/leer') return json(404, { error: 'No existe.' });
     if (req.method !== 'POST') return json(405, { error: 'Solo POST.' });
+    if (enCurso >= maxConcurrentes) return json(503, { error: 'El servicio de lectura está ocupado: vuelve a intentarlo en unos segundos.' });
     const largo = Number(req.headers.get('content-length') ?? 0);
     if (largo > max) return json(413, { error: 'La petición es demasiado grande.' });
     // Se lee con tope aunque no diga su tamaño.
@@ -57,7 +61,16 @@ export function manejadorLectura(op: { leer?: Leer; lector?: OpcionesAislado; ma
       return json(400, { error: 'El cuerpo no es JSON.' });
     }
     if (!esPeticion(p)) return json(400, { error: 'No es una petición de lectura.' });
-    return json(200, await leer(p, op.lector));
+    // Defensa en profundidad: el servicio también comprueba los bytes antes de abrir otro proceso.
+    const bytes = new Uint8Array(Buffer.from(p.contenido, 'base64'));
+    const okBytes = comprobarSubida(bytes);
+    if (!okBytes.ok) return json(200, { fallo: 'proceso', mensaje: okBytes.motivo } satisfies FalloLectura);
+    enCurso++;
+    try {
+      return json(200, await leer(p, op.lector));
+    } finally {
+      enCurso--;
+    }
   };
 }
 
