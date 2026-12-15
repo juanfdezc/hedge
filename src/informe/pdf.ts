@@ -43,7 +43,10 @@ export async function informePdf(inf: Informe, op: { fuentes?: FuentesInforme } 
   } as PDFKit.PDFDocumentOptions);
   const trozos: Buffer[] = [];
   doc.on('data', (b: Buffer) => trozos.push(b));
-  const fin = new Promise<void>((ok) => doc.on('end', () => ok()));
+  const fin = new Promise<void>((ok, fail) => {
+    doc.on('end', () => ok());
+    doc.on('error', fail);
+  });
 
   if (op.fuentes) {
     const { texto, fuerte, mono } = op.fuentes;
@@ -370,8 +373,11 @@ class Pintor {
     const tMin = ts[0]!;
     const tMax = ts.at(-1)!;
     const vals = b.puntos.flatMap((p) => [p.valor, p.aportado]);
-    const vMin = Math.min(...vals) * 0.93;
-    const vMax = Math.max(...vals) * 1.04;
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const margen = Math.max((max - min) * 0.08, Math.abs(max) * 0.04, 1);
+    const vMin = min - margen;
+    const vMax = max + margen * 0.5;
     const X = (t: number) => x0 + ((t - tMin) / (tMax - tMin || 1)) * (x1 - x0);
     const Y = (v: number) => y1 - ((v - vMin) / (vMax - vMin || 1)) * (y1 - y0);
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Cajon } from '../almacen';
@@ -371,14 +371,25 @@ export class AlmacenLunes {
   }
   async leer(gestor: string, desde: string): Promise<Lunes | null> {
     const r = this.ruta(gestor, desde);
-    const l = typeof this.donde === 'string' ? (existsSync(r) ? (JSON.parse(readFileSync(r, 'utf8')) as Lunes) : null) : await this.donde.leer(r);
-    return l?.version?.startsWith('2026') ? l : null;
+    let l: Lunes | null = null;
+    if (typeof this.donde === 'string') {
+      if (existsSync(r)) {
+        try {
+          l = JSON.parse(readFileSync(r, 'utf8')) as Lunes;
+        } catch {
+          return null;
+        }
+      }
+    } else l = await this.donde.leer(r);
+    return l?.version && /^\d{4}-/.test(l.version) ? l : null;
   }
   async guardar(l: Lunes): Promise<string> {
     const r = this.ruta(l.gestor, l.semana.desde);
     if (typeof this.donde === 'string') {
       mkdirSync(dirname(r), { recursive: true });
-      writeFileSync(r, `${JSON.stringify(l, null, 2)}\n`);
+      const tmp = `${r}.${process.pid}.${Date.now()}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify(l, null, 2)}\n`);
+      renameSync(tmp, r);
     } else await this.donde.cambiar(r, () => l);
     return r;
   }

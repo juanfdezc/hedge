@@ -135,7 +135,7 @@ async function puertaDe(op: OpcionesMcp, datos: () => Promise<Datos>, hoy: strin
     sinAsesorar: !ficha.carteras.some((c) => c.servicio === 'asesorada'),
     existe: (n) => HERRAMIENTAS.some((h) => h.nombre === n),
     lista: (controles) => catalogo(ficha, controles),
-    ejecutar: async (nombre, entrada, controles) => ejecutarHerramienta(nombre, entrada, { datos: await datos(), cliente, controles }),
+    ejecutar: async (nombre, entrada, controles) => ejecutarHerramienta(nombre, entrada, { datos: await datos(), cliente, controles, hoy }),
     instrucciones: (controles) => instruccionesFaro(ficha, hoy, controles),
     prompt: (controles) => promptFaro(ficha, hoy, controles),
     descripcionPrompt: `Convierte la conversación en Hedge, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
@@ -286,7 +286,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números. No le añadas nada: si quieres decir algo más con una cifra (también un porcentaje o una proporción calculada por ti), pásalo otra vez por comprobar_cifras.', texto: puesto.texto, cifras: citadas }
       : {
           ok: false,
-          mensaje: `No envíes este borrador. ${avisoAuditor(a).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES|RECOMENDACIONES): tu borrador no se ha enviado\. /g, '')}`,
+          mensaje: `No envíes este borrador. ${avisoAuditor(a, puerta.voz).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES|RECOMENDACIONES): tu borrador no se ha enviado\. /g, '')}`,
           sin_origen: a.huerfanos.map((h) => h.texto),
           a_mano: a.aMano.map((x) => ({ texto: x.texto, escribe: x.nombre ? `{${x.nombre}}` : null })),
           referencias_que_no_existen: a.desconocidas,

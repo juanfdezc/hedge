@@ -164,7 +164,7 @@ svg.linea .ultimo { font-size: 16px; font-weight: 650; font-family: var(--letra)
   function tema(ctx) {
     if (!ctx) return;
     var v = ctx.styles && ctx.styles.variables;
-    if (v) Object.keys(v).forEach(function (k) { if (/^--[a-z0-9-]+$/.test(k) && v[k]) document.documentElement.style.setProperty(k, String(v[k])); });
+    if (v) Object.keys(v).forEach(function (k) { var val = v[k] ? String(v[k]) : ""; if (/^--[a-z0-9-]+$/.test(k) && val && !/url\\s*\\(|expression\\s*\\(/i.test(val)) document.documentElement.style.setProperty(k, val); });
     if (ctx.theme === "dark" || ctx.theme === "light") document.documentElement.style.colorScheme = ctx.theme;
   }
   var ultimo = 0;
@@ -282,7 +282,8 @@ const PINTAR_EVOLUCION = `
     t.appendChild(el("div", "titulo", null, [el("b", null, "El valor frente a lo que has puesto"), el("span", "pildora", "del " + fecha(d.desde) + " al " + fecha(d.hasta))]));
     var W = 640, H = 230, IZ = 80, DE = 16, AR = 18, AB = 34;
     var series = [["Valor", "valor", "var(--acento)"], ["Aportado", "aportado", "var(--gris)"]];
-    var todos = []; puntos.forEach(function (p) { todos.push(Number(p.valor), Number(p.aportado)); });
+    var todos = []; puntos.forEach(function (p) { var vv = Number(p.valor), aa = Number(p.aportado); if (Number.isFinite(vv)) todos.push(vv); if (Number.isFinite(aa)) todos.push(aa); });
+    if (!todos.length) { t.appendChild(el("p", "vacio", "Aún no hay datos suficientes para dibujar la línea.")); raiz.appendChild(t); return; }
     var rango = Math.max.apply(null, todos) - Math.min.apply(null, todos) || 1;
     var paso = Math.pow(10, Math.floor(Math.log10(rango)));
     if (rango / paso < 2) paso /= 5; else if (rango / paso < 4) paso /= 2;
