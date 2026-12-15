@@ -171,16 +171,16 @@ export function diarioEnPostgres<T>(entrada: Entrada, tabla: string, op: Opcione
   const APUNTE = 'coalesce(escrito, apunte::json) as apunte';
   return {
     anadir: (f) => entrada.tx(async (t) => {
-      const [cola] = await t.unsafe<{ ultima: T | null; cuantas: string }[]>('select ultima, cuantas from plataforma.diario_cola($1, $2)', [t0.esquema, t0.nombre]);
-      const cuantas = Number(cola!.cuantas);
-      const json = jsonDe(tabla, f(cola!.ultima ?? null, op.max === undefined ? cuantas : Math.min(cuantas, op.max)));
       try {
+        const [cola] = await t.unsafe<{ ultima: T | null; cuantas: string }[]>('select ultima, cuantas from plataforma.diario_cola($1, $2)', [t0.esquema, t0.nombre]);
+        const cuantas = Number(cola!.cuantas);
+        const json = jsonDe(tabla, f(cola!.ultima ?? null, op.max === undefined ? cuantas : Math.min(cuantas, op.max)));
         await t.unsafe(`insert into ${t0.sql} (espacio_id, apunte, escrito) values ((select plataforma.espacio_actual()), ($1::text)::jsonb, ($1::text)::json)`, [json]);
+        return JSON.parse(json) as T;
       } catch (e) {
         if (denegado(e)) throw new SinPermiso(tabla, 'añadir esa línea');
         traducir(tabla, e);
       }
-      return JSON.parse(json) as T;
     }),
 
     todas: () => entrada.tx(async (t) => {

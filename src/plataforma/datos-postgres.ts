@@ -196,7 +196,7 @@ export class DatosPostgres implements PuertaIngesta {
         `select fila, to_char(fecha, 'YYYY-MM-DD') as fecha, tipo, isin, producto, participaciones::text as participaciones, precio::text as precio,
                 importe::text as importe, comision::text as comision, retencion::text as retencion
            from silver.movimientos where extracto_id = $1 order by fila`, [x.id]);
-      const lista = movimientos.map((m) => ({ ...m }));
+      const lista = Object.freeze(movimientos.map((m) => Object.freeze({ ...m }))) as Movimiento[];
       guardarMovimientos(x.id, lista);
       return { fichero: x.fichero, movimientos: lista };
     }));

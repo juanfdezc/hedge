@@ -73,19 +73,26 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
           return { ok: false, motivo: `Ya has subido ${MAX_EJEMPLOS} ficheros. Si quieres probar otros, borra tus datos y empieza otra vez.` };
         }
         const { sha256 } = await op.originales.poner(bytes);
-        // El ejemplo y su trabajo, de una vez: o quedan los dos o ninguno.
-        const ejemplo = await e.tx(async (t) => {
+        // El ejemplo, el límite MAX_EJEMPLOS y su trabajo, de una vez bajo cerrojo de espacio: evita TOCTOU en subidas simultáneas.
+        const resultado = await e.tx(async (t) => {
+          await t`select pg_advisory_xact_lock(hashtextextended(${quien.espacio} || '|agent.ejemplos', 0))`;
+          const ejemplos = almacenesEn(entradaEn(t, quien), ahora).ejemplos();
+          if ((await ejemplos.todos()).length >= MAX_EJEMPLOS) {
+            return { limite: true as const };
+          }
           const nuevo = {
             fichero: cortar(fichero.replace(/[\\/]/g, '_'), 120) || 'fichero', tipoFichero: c.tipo, sha256, bytes: bytes.byteLength, ficha, creado: (op.ahora?.() ?? new Date()).toISOString(),
             ...(sub.para ? { para: sub.para } : {}), ...(sub.via ? { via_mcp: sub.via } : {}),
           };
-          const ejemplos = almacenesEn(entradaEn(t, quien), ahora).ejemplos();
           const ej = sub.unaVez ? await ejemplos.nuevoUnaVez(sub.unaVez, nuevo) : await ejemplos.nuevo(nuevo);
           if (ej) await encolarEn(t, [{ tipo: TRABAJO_INGERIR, carga: { id: ej.id } }]);
-          return ej;
+          return { ejemplo: ej };
         });
-        if (!ejemplo) return { ok: false, motivo: 'Este enlace ya se usó: pide otro a tu asistente.' };
-        return { ok: true, ejemplo };
+        if ('limite' in resultado) {
+          return { ok: false, motivo: `Ya has subido ${MAX_EJEMPLOS} ficheros. Si quieres probar otros, borra tus datos y empieza otra vez.` };
+        }
+        if (!resultado.ejemplo) return { ok: false, motivo: 'Este enlace ya se usó: pide otro a tu asistente.' };
+        return { ok: true, ejemplo: resultado.ejemplo };
       },
       cerrarTurno: (turno, c) => cerrarTurnoEnPostgres(op.app, quien, turno, { ...c, trabajos: [...(c.trabajos ?? []), ...pendientes.splice(0)] }, ahora),
       accesos: accesosEn(e),
@@ -149,8 +156,15 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
     },
     async cerrarEspacio(espacio) {
       if (!porVisitante || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(espacio)) return false;
-      const [f] = await op.app<{ ok: boolean }[]>`select plataforma.cerrar_espacio_de_visitante(${espacio}::uuid) as ok`;
-      return !!f?.ok;
+      try {
+        return await entradaA(op.app, { espacio, persona: null }).tx(async (t) => {
+          const [f] = await t<{ ok: boolean }[]>`select plataforma.cerrar_espacio_de_visitante(${espacio}::uuid) as ok`;
+          return !!f?.ok;
+        });
+      } catch (e) {
+        if ((e as { code?: string })?.code === '42501') return false;
+        throw e;
+      }
     },
     async espacioVivo(espacio) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(espacio)) return null;
