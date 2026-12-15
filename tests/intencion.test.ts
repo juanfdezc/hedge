@@ -89,9 +89,11 @@ describe('la respuesta, con tabla y sin modelo', () => {
     expect(r.auditoria.huerfanos).toEqual([]);
     expect(r.texto).toMatch(/agrupa por tipo de producto, no por clase de activo/);
     expect(r.texto).toMatch(/\| Productos de Previsión \| 404\.337,05 € \|/);
-    // En la no asesorada, el grupo se llama «Renta Variable»: eso sí lo dice el banco.
+    // En la no asesorada, el grupo se llama «Renta Variable»: eso sí lo dice el banco, y la clase sale de ahí (decisión 94).
     const rv = await responderCliente(nuevaConversacion(), '¿Cuánto tengo en renta variable?', op('cliente-b'));
-    expect(rv.texto).toMatch(/Cartera No Asesorada, el informe del banco pone \*\*43\.225,26 €\*\* en Renta Variable/);
+    expect(rv.auditoria.huerfanos).toEqual([]);
+    expect(rv.texto).toMatch(/En la Cartera No Asesorada tienes \*\*43\.225,26 €\*\* en renta variable, el 100,0 %/);
+    expect(rv.texto).toMatch(/\| Acc Entidad Financiera \| Renta Variable \| 25\.083,50 € \|/);
   }, 30_000);
 
   it('Diego: cada producto en una tabla, sin opinar', async () => {

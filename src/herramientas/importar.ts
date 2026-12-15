@@ -1,6 +1,7 @@
 import { aliasDe, perfilDe, type Perfil } from '../ingesta/comun';
 import { tipoDeFichero } from '../ingesta/tabla';
-import { leerInformeCartera } from '../ingesta/informe-pdf';
+import { leerInformeDeCartera } from '../ingesta/informe-pdf';
+import type { CabeceraAprendida, CabeceraCandidata } from '../ingesta/informe-general';
 import { type AlmacenFormatos, leerConAyuda, type ProponerMapeo } from '../ingesta/mapeo-asistido';
 import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto, type Servicio } from '../ingesta/preparar';
@@ -31,6 +32,8 @@ export interface InformeImportacion {
   previos?: Movimiento[];
   errores: string[];
   avisos: string[];
+  /** Un informe en PDF cuyas tablas no se han entendido: sus cabeceras, para pedir ayuda (src/ingesta/informe-asistido.ts). */
+  candidatas?: CabeceraCandidata[];
 }
 
 export interface OpcionesImportar {
@@ -41,6 +44,8 @@ export interface OpcionesImportar {
   servicio?: Servicio;
   formatos?: AlmacenFormatos;
   proponer?: ProponerMapeo;
+  /** Cabeceras de informes de otros bancos que ya se han aprendido (con un modelo, comprobado por el código). */
+  cabeceras?: CabeceraAprendida[];
 }
 
 /** Si el cliente ya estaba: ids de sus carteras y, en el informe, sus movimientos de antes. */
@@ -72,7 +77,8 @@ export async function importarCliente(datos: PuertaIngesta, contenido: Uint8Arra
     inf.errores.push(...doc.errores.map(donde));
     inf.avisos.push(...doc.avisos.map(donde));
     if (doc.errores.length) return inf;
-    const informe = leerInformeCartera(doc);
+    const informe = leerInformeDeCartera(doc, { aprendidas: op.cabeceras ?? [] });
+    if (informe.candidatas?.length) inf.candidatas = informe.candidatas;
     inf.errores.push(...informe.errores.map(donde));
     inf.avisos.push(...informe.avisos.map(donde));
     const perfil = perfilDe(op.perfil);
@@ -86,9 +92,9 @@ export async function importarCliente(datos: PuertaIngesta, contenido: Uint8Arra
       id: antes?.length === informe.subcarteras.length ? antes[i]! : multiples ? `${alias}-${i + 1}` : alias, nombre: s.nombre, servicio: s.servicio ?? op.servicio ?? 'asesorada', servicioSupuesto: !s.servicio && !op.servicio,
     }));
     if (inf.carteras.some((k) => k.servicioSupuesto)) inf.avisos.push('El informe no dice el tipo de servicio de alguna subcartera: se trata como asesorada (supuesto).');
-    // El resto del informe (idoneidad, evolución, repartos…): lo que no cuadra no se usa, pero no impide la carga.
-    const secciones = seccionesDe(doc, informe);
-    inf.avisos.push(...secciones.errores.map((e) => `${donde(e)} No se usa.`), ...secciones.avisos.map(donde));
+    // El resto del informe (idoneidad, evolución, repartos…), si es el de Orvenza: lo que no cuadra no se usa, pero no impide la carga.
+    const secciones = informe.lector === 'orvenza' ? seccionesDe(doc, informe) : undefined;
+    if (secciones) inf.avisos.push(...secciones.errores.map((e) => `${donde(e)} No se usa.`), ...secciones.avisos.map(donde));
     const alta: AltaCliente = {
       alias, perfil: perfil!,
       carteras: informe.subcarteras.map((s, i) => ({ ...inf.carteras[i]!, valoraciones: [valoracionDeInforme(informe, s, fichero, secciones)] })),

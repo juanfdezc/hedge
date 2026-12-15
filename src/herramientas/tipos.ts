@@ -119,6 +119,10 @@ export interface PosicionDeInforme {
   pesoPct: string;
   rentAnioPct: string | null;
   pagina: number;
+  /** Lo que trae el informe de otro banco, si lo trae (src/ingesta/informe-general.ts). */
+  isin?: string;
+  titulos?: string;
+  precio?: string;
 }
 
 /** Una cita del calendario del banco (informe de estrategia), sin cifras: el texto es del comité. */

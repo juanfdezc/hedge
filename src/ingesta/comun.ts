@@ -57,4 +57,4 @@ export function servicioDe(texto: string | undefined): 'asesorada' | 'no_asesora
  * La versión de los lectores de ficheros (extractos, informes en PDF, fichas). Lo que un lector saca de un fichero se
  * guarda con ella (silver.derivados): si cambia lo que un lector entiende, súbela y lo guardado se vuelve a leer.
  */
-export const VERSION_LECTORES = '2026-12-14.1';
+export const VERSION_LECTORES = '2026-12-15.1';

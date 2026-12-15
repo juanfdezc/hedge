@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type Perfil } from '../ingesta/comun';
 import { leerExcel } from '../ingesta/excel';
-import { type InformeCartera, leerInformeCartera, type SubcarteraInforme } from '../ingesta/informe-pdf';
+import { type InformeCartera, leerInformeCartera, leerInformeDeCartera, type SubcarteraInforme } from '../ingesta/informe-pdf';
 import { leerSeccionesInforme, type SeccionesInforme } from '../ingesta/informe-secciones';
 import { leerPdf } from '../ingesta/pdf';
 import { prepararExtracto } from '../ingesta/preparar';
@@ -100,6 +100,7 @@ export function valoracionDeInforme(inf: InformeCartera, sub: SubcarteraInforme,
     posiciones: sub.posiciones.map((p) => ({
       producto: p.producto, ...(p.nombreSupuesto ? { nombreSupuesto: true } : {}), grupo: p.grupo, fecha: p.fecha, divisa: p.divisa,
       valor: p.valor, pesoPct: p.pesoPct, rentAnioPct: p.rentabilidades.anio ?? null, pagina: p.pagina,
+      ...(p.isin ? { isin: p.isin } : {}), ...(p.titulos ? { titulos: p.titulos } : {}), ...(p.precio ? { precio: p.precio } : {}),
     })),
   };
 }
@@ -118,7 +119,7 @@ function informe(ruta: string) {
   let p = informes.get(ruta);
   if (!p) {
     p = leerPdf(new Uint8Array(readFileSync(ruta))).then((doc) => {
-      const inf = leerInformeCartera(doc);
+      const inf = leerInformeDeCartera(doc);
       if (!inf.cuadra) throw new Error(`${basename(ruta)}: ${inf.errores.map((e) => e.mensaje).join('; ')}`);
       return { inf, secciones: seccionesDe(doc, inf) };
     });

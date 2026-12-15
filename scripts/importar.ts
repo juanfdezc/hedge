@@ -9,7 +9,7 @@ import { basename, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import catalogoLocal from '../datos/productos.json' with { type: 'json' };
 import {
-  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, clasePdf, leerConAyuda, leerInformeCartera, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
+  type Catalogo, type CategoriaPdf, FormatosLocales, type Incidencia, clasePdf, leerConAyuda, leerInformeDeCartera, leerPdf, proponerConClaude, prepararExtracto, prepararPdf, type Servicio,
 } from '../src/ingesta';
 import { clienteSupabase, importarExtracto, importarPdf, leerCatalogo, subirOriginal } from '../src/ingesta/supabase';
 
@@ -130,7 +130,7 @@ for (const ruta of ficheros) {
       console.log(`  ✓ ${doc.paginas.length} páginas, ${miles(caracteres)} caracteres · ${categoria.replace('_', ' ')}`);
       if (categoria === 'informe_cliente') {
         // Las posiciones del informe se comprueban contra sus totales antes de usar ninguna cifra.
-        const inf = leerInformeCartera(doc);
+        const inf = leerInformeDeCartera(doc);
         for (const sc of inf.subcarteras) {
           console.log(`  · ${sc.nombre} (${sc.servicio?.replace('_', ' ') ?? 'servicio sin indicar'}): ${euros(sc.valor)}, ${sc.posiciones.length} posiciones, p. ${sc.paginas.join(', ')} ${sc.cuadra ? '✓ cuadra' : '✗ no cuadra'}`);
         }

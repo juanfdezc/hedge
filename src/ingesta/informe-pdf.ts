@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import { D } from '../motor';
 import { servicioDe } from './comun';
+import { type CabeceraAprendida, type CabeceraCandidata, leerInformeGeneral } from './informe-general';
 import type { DocumentoPdf } from './pdf';
 
 /**
@@ -22,6 +23,10 @@ export interface PosicionInforme {
   pesoPct: string;
   rentabilidades: Partial<Record<Rentabilidad, string>>;
   pagina: number;
+  /** Lo que trae un informe de otro banco (src/ingesta/informe-general.ts), si lo trae. */
+  isin?: string;
+  titulos?: string;
+  precio?: string;
 }
 
 export type Rentabilidad = 'revalorizacionDivisa' | 'doceMeses' | 'anio' | 'anualizada';
@@ -45,6 +50,10 @@ interface Abierta {
 }
 
 export interface InformeCartera {
+  /** Qué lector lo ha leído: el del formato de Orvenza o el de cualquier banco (decisión 94). */
+  lector?: 'orvenza' | 'general';
+  /** Del lector general: las cabeceras que no ha entendido, para pedir ayuda (src/ingesta/informe-asistido.ts). */
+  candidatas?: CabeceraCandidata[];
   fecha: string | null;
   subcarteras: SubcarteraInforme[];
   total: { valor: string; pagina: number } | null;
@@ -217,13 +226,23 @@ export function leerInformeCartera(doc: DocumentoPdf): InformeCartera {
 }
 
 /**
+ * El informe de cartera de cualquier banco: primero el lector del formato de Orvenza, que saca además sus rentabilidades y
+ * el resto del informe; si no encuentra sus tablas, el lector general, que lee las de cualquier banco por sus columnas.
+ */
+export function leerInformeDeCartera(doc: DocumentoPdf, op: { aprendidas?: CabeceraAprendida[] } = {}): InformeCartera {
+  const orvenza = leerInformeCartera(doc);
+  if (orvenza.subcarteras.length) return { ...orvenza, lector: 'orvenza' };
+  return leerInformeGeneral(doc, op);
+}
+
+/**
  * ¿Es el informe de la cartera de un cliente o un informe de estrategia del banco? Por lo que dice, no por el nombre del
  * fichero: un informe de otro banco puede llamarse de cualquier forma. Si el lector encuentra posiciones, es de cartera;
  * si no, se cuentan las señales de cada tipo en el texto. Ante la duda, de cartera: así, si no se puede leer, se dice qué
  * tabla no se ha entendido, en lugar de guardarlo callado como un informe más del banco.
  */
 export function clasePdf(doc: DocumentoPdf): { clase: 'informe_cliente' | 'estrategia'; motivo: string } {
-  const inf = leerInformeCartera(doc);
+  const inf = leerInformeDeCartera(doc);
   if (inf.subcarteras.length || inf.total) return { clase: 'informe_cliente', motivo: 'tiene tablas de posición' };
   const texto = doc.paginas.map((p) => p.texto).join('\n');
   const cuenta = (res: RegExp[]) => res.filter((re) => re.test(texto)).length;

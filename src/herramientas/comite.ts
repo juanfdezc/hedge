@@ -9,9 +9,9 @@ const ORDEN: Record<Vision, number> = { infraponderar: 0, neutral: 1, sobreponde
 /** La clase de una posición del informe del banco, por el nombre de su grupo («Renta variable», «Bonos»…). */
 export function claseDeGrupo(grupo: string | null | undefined): Clase | null {
   const g = (grupo ?? '').toLowerCase();
-  if (/variable|acciones|equity/.test(g)) return 'renta_variable';
-  if (/fija|bonos|bond|deuda/.test(g)) return 'renta_fija';
-  if (/liquidez|monetari|tesorer|efectivo|a la vista|dep[oó]sito|cuentas?\b/.test(g)) return 'liquidez';
+  if (/variable|acciones|equit|^actions\b|aktien/.test(g)) return 'renta_variable';
+  if (/fija|bonos|bond|deuda|fixed income|obligations?\b|renten|anleihen/.test(g)) return 'renta_fija';
+  if (/liquidez|monetari|mon[eé]taire|tesorer|efectivo|a la vista|dep[oó]sito|cuentas?\b|\bcash\b|liquidit|konten|\bkonto/.test(g)) return 'liquidez';
   if (/altern|retorno absoluto|inmobil/.test(g)) return 'alternativos';
   return null;
 }

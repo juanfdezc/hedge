@@ -6,6 +6,7 @@ import {
 } from '../motor';
 import { cargarCartera, fechaEs } from './cartera';
 import { excel, norma, pdf, Registro } from './cifras';
+import { claseDeGrupo } from './comite';
 import { CLASES, type ContextoResuelto, definir, ErrorHerramienta, type Evidencia } from './tipos';
 
 const TODOS = ['asesorada', 'no_asesorada', 'discrecional'] as const;
@@ -63,9 +64,16 @@ export const resumenCartera = definir({
           continue;
         }
         const ev = [pdf(u.fichero, u.pagina)];
+        // Por clase de activo, si cada posición se sabe de qué clase es: por el grupo en que la pone el banco o por su ISIN.
+        const porClase = await clasesDeInforme(u, ctx);
+        if (porClase) avisos.push(`La clase de cada producto de la ${k.nombre} sale del grupo en que lo pone el banco en su informe (o de su ISIN, si Hedge lo conoce).`);
         filas.push({
           id: k.id, nombre: k.nombre, servicio: k.servicio, servicioSupuesto: k.servicioSupuesto, fechaDatos: u.fecha,
           valor: r.eur(`${k.id}.valor`, `Valor de la ${k.nombre}`, u.valor, ev),
+          ...(porClase ? {
+            importePorClase: Object.fromEntries(CLASES.map((cl) => [cl, r.eur(`${k.id}.importe.${cl}`, `Importe en ${cl.replace('_', ' ')}`, porClase.importe[cl], porClase.ev, 'suma de sus posiciones en el informe, por el grupo en que las pone el banco')])),
+            porClase: Object.fromEntries(CLASES.map((cl) => [cl, r.pct(`${k.id}.peso.${cl}`, `Peso en ${cl.replace('_', ' ')}`, porClase.importe[cl].div(D(u.valor)), porClase.ev, 'suma de la clase ÷ total del informe')])),
+          } : {}),
           ...(u.rentAnioPct ? { rentabilidadAnioPct: r.pctDirecto(`${k.id}.rent_anio`, 'Rentabilidad del año según el informe', u.rentAnioPct, ev) } : {}),
           fuente: 'informe de cartera del banco (sin detalle de movimientos)',
         });
@@ -127,6 +135,26 @@ export const posiciones = definir({
   },
 });
 
+/** La clase de cada posición de un informe: por su grupo o por su ISIN. Si alguna no se sabe, null (no se reparte a medias). */
+async function claseDePosicion(p: { grupo: string | null; isin?: string }, ctx: ContextoResuelto) {
+  const porGrupo = claseDeGrupo(p.grupo);
+  if (porGrupo) return porGrupo;
+  return p.isin ? ((await ctx.datos.productos())[p.isin]?.clase ?? null) : null;
+}
+
+async function clasesDeInforme(u: { valor: string; fichero: string; posiciones?: { grupo: string | null; isin?: string; valor: string; pagina: number }[] }, ctx: ContextoResuelto) {
+  if (!u.posiciones?.length) return null;
+  const importe = Object.fromEntries(CLASES.map((c) => [c, CERO])) as Record<(typeof CLASES)[number], Decimal>;
+  const paginas = new Set<number>();
+  for (const p of u.posiciones) {
+    const c = await claseDePosicion(p, ctx);
+    if (!c) return null;
+    importe[c] = importe[c].add(D(p.valor));
+    paginas.add(p.pagina);
+  }
+  return { importe, ev: [...paginas].map((pg) => pdf(u.fichero, pg)) };
+}
+
 /** Cartera sin extracto de movimientos: las posiciones tal como las da el informe del banco (ya cuadradas con su total). */
 async function posicionesDeInforme(e: { isin?: string }, ctx: ContextoResuelto) {
   const k = ctx.cartera!;
@@ -134,21 +162,25 @@ async function posicionesDeInforme(e: { isin?: string }, ctx: ContextoResuelto) 
   if (!u?.posiciones?.length) {
     throw new ErrorHerramienta('no_encontrada', `De la ${k.nombre} solo hay la valoración del informe, sin el detalle de posiciones ni movimientos. Usa resumen_cartera.`);
   }
-  if (e.isin) throw new ErrorHerramienta('no_encontrada', `El informe de la ${k.nombre} no trae ISIN: pide las posiciones sin filtrar.`);
+  if (e.isin && !u.posiciones.some((p) => p.isin)) throw new ErrorHerramienta('no_encontrada', `El informe de la ${k.nombre} no trae ISIN: pide las posiciones sin filtrar.`);
+  if (e.isin && !u.posiciones.some((p) => p.isin === e.isin)) throw new ErrorHerramienta('no_encontrada', `En el informe de la ${k.nombre} no hay ningún producto con el ISIN ${e.isin}.`);
   const r = new Registro('posiciones');
   const avisos = [
     `Posiciones según el informe del banco a ${fechaEs(u.fecha)}: sin coste ni plusvalía latente, porque el informe no trae movimientos.`,
     ...avisoServicio(ctx),
   ];
-  const datos = u.posiciones.map((p, i) => {
+  const clases = await Promise.all(u.posiciones.map((p) => claseDePosicion(p, ctx)));
+  const datos = u.posiciones.flatMap((p, i) => {
+    if (e.isin && p.isin !== e.isin) return [];
     const ev = [pdf(u.fichero, p.pagina)];
     if (p.nombreSupuesto) avisos.push(`El nombre «${p.producto}» no estaba en su línea del PDF (p. ${p.pagina}): se ha tomado del texto de la página (supuesto).`);
-    return {
+    return [{
       producto: p.producto, grupo: p.grupo, fechaValor: p.fecha, divisa: p.divisa,
+      ...(p.isin ? { isin: p.isin } : {}), ...(clases[i] ? { clase: clases[i] } : {}),
       valor: r.eur(`${k.id}.${i}.valor`, `Valor de ${p.producto}`, p.valor, ev),
       peso: r.pctDirecto(`${k.id}.${i}.peso`, `Peso de ${p.producto} en la ${k.nombre}`, p.pesoPct, ev),
       ...(p.rentAnioPct ? { rentabilidadAnioPct: r.pctDirecto(`${k.id}.${i}.rent_anio`, `Rentabilidad del año de ${p.producto} según el informe`, p.rentAnioPct, ev) } : {}),
-    };
+    }];
   });
   const total = r.eur(`${k.id}.valor`, `Valor de la ${k.nombre}`, u.valor, [pdf(u.fichero, u.pagina)], 'total del informe; las posiciones suman lo mismo');
   // El informe agrupa por tipo de producto (cuentas, depósitos, fondos…), no por clase de activo: se suman sus grupos tal cual.
