@@ -12,7 +12,7 @@
 export const EXTENSION_UI = 'io.modelcontextprotocol/ui';
 export const MIME_PANTALLA = 'text/html;profile=mcp-app';
 const VERSION_PROTOCOLO_UI = '2026-01-26';
-export const VERSION_PANTALLAS = '2026-12-14.p1';
+export const VERSION_PANTALLAS = '2026-12-15.p2';
 
 export interface Pantalla {
   uri: string;
@@ -69,6 +69,16 @@ main { padding: 14px 16px 16px; display: grid; gap: 12px; }
 .etiqueta { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 6px; border-radius: 6px; color: #fff; background: var(--c); white-space: nowrap; }
 .avisos { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--gris); }
 .vacio { color: var(--gris); }
+.barras { display: grid; gap: 7px; }
+.fila-b { display: grid; grid-template-columns: minmax(90px, 34%) 1fr; gap: 10px; align-items: center; font-size: 12.5px; }
+.fila-b .cat { color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pista { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pista i { display: block; height: 12px; border-radius: 4px; background: var(--c, var(--acento)); min-width: 3px; }
+.pista b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+svg.linea { width: 100%; height: auto; display: block; overflow: visible; }
+svg.linea .eje { font-size: 11px; fill: var(--gris); font-family: var(--letra); }
+svg.linea .ultimo { font-size: 12px; font-weight: 650; font-family: var(--letra); }
+.total { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--linea); padding-top: 8px; font-size: 13px; }
 .mono { font-family: var(--mono); font-size: 12px; }
 </style>
 </head>
@@ -116,6 +126,18 @@ main { padding: 14px 16px 16px; display: grid; gap: 12px; }
   function fuenteDe(cifras, id) { for (var i = 0; i < (cifras || []).length; i++) { var r = String(cifras[i].ref); if (r === "{" + id + "}" || r.slice(-(id.length + 2)) === "." + id + "}") return cifras[i].fuente; } return ""; }
   var entrada = {};
   function avisos(lista) { return lista && lista.length ? el("ul", "avisos", null, lista.map(function (a) { return el("li", null, a); })) : null; }
+  // Barras horizontales, como las de la web: [[etiqueta, cifra decimal, color?]], escala por la mayor.
+  function barras(filas, formato) {
+    var max = 0; filas.forEach(function (f) { var n = Math.abs(Number(f[1])); if (n > max) max = n; });
+    var b = el("div", "barras");
+    filas.forEach(function (f) {
+      var i = el("i"); i.style.width = "max(" + (max ? (Math.abs(Number(f[1])) / max) * 100 : 0) + "%, 3px)"; i.style.flex = "0 1 auto";
+      if (f[2]) i.style.setProperty("--c", f[2]);
+      var pista = el("div", "pista", null, [i, el("b", null, formato(f[1]))]);
+      b.appendChild(el("div", "fila-b", null, [el("span", "cat", f[0]), pista]));
+    });
+    return b;
+  }
   function cabeza(texto) { var c = el("div", "cabeza", null, [seto()]); c.appendChild(el("b", null, "Hedge")); c.appendChild(document.createTextNode(" \\u00b7 " + texto)); return c; }
   ${pintar}
   function mostrar(r) {
@@ -193,6 +215,10 @@ const PINTAR_CARTERA = `
         partes.push(CLASES[k][0] + " " + decimal(p) + " %");
       });
       if (partes.length) { barra.setAttribute("aria-label", partes.join(", ")); t.appendChild(barra); t.appendChild(leyenda); }
+      // El reparto en euros, clase a clase (el gráfico «reparto» de la web).
+      var importes = c.importePorClase || {}, filas = [];
+      Object.keys(CLASES).forEach(function (k) { var v = importes[k]; if (v != null && !/^-?0(\\.0*)?$/.test(String(v))) filas.push([CLASES[k][0], v, CLASES[k][1]]); });
+      if (filas.length > 1) t.appendChild(barras(filas, function (v) { return euros(v); }));
       var f = fuenteDe(s.cifras, "resumen." + c.id + ".valor") || c.fuente;
       t.appendChild(el("div", "fuente", "Datos a " + fecha(c.fechaDatos) + (f ? " \\u00b7 " + f : "")));
       raiz.appendChild(t);
@@ -224,6 +250,90 @@ const PINTAR_SEMANA = `
   }
 `;
 
+/** Cómo ha ido: el valor frente a lo aportado, mes a mes (el gráfico «evolucion» de la web, en una línea). */
+const PINTAR_EVOLUCION = `
+  var NS = "http://www.w3.org/2000/svg";
+  function svg(etiqueta, atributos, texto) {
+    var e = document.createElementNS(NS, etiqueta);
+    Object.keys(atributos).forEach(function (k) { e.setAttribute(k, String(atributos[k])); });
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+  var MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function mes(iso) { var p = String(iso).split("-"); return MES[Number(p[1]) - 1] + " " + p[0].slice(2); }
+  function corto(n) { var a = Math.abs(n); return (n < 0 ? "\\u2212" : "") + (a >= 1e6 ? (a / 1e6).toFixed(1).replace(".", ",") + " M\\u20ac" : a >= 1e3 ? Math.round(a / 1e3) + " mil \\u20ac" : Math.round(a) + " \\u20ac"); }
+  function pintar(s) {
+    var d = s.datos || {}, puntos = d.puntos || [];
+    raiz.appendChild(cabeza((typeof entrada.cliente === "string" ? "cómo ha ido la cartera de " + entrada.cliente : "cómo ha ido tu cartera") + ", mes a mes"));
+    var t = el("section", "tarjeta");
+    if (puntos.length < 2) { t.appendChild(el("p", "vacio", "Aún no hay meses suficientes para dibujar la línea.")); raiz.appendChild(t); return; }
+    var ultimo = puntos[puntos.length - 1];
+    t.appendChild(el("div", "titulo", null, [el("b", null, "El valor frente a lo que has puesto"), el("span", "pildora", "del " + fecha(d.desde) + " al " + fecha(d.hasta))]));
+    var W = 640, H = 220, IZ = 64, DE = 16, AR = 14, AB = 30;
+    var series = [["Valor", "valor", "var(--acento)"], ["Aportado", "aportado", "var(--gris)"]];
+    var todos = []; puntos.forEach(function (p) { todos.push(Number(p.valor), Number(p.aportado)); });
+    var rango = Math.max.apply(null, todos) - Math.min.apply(null, todos) || 1;
+    var paso = Math.pow(10, Math.floor(Math.log10(rango)));
+    if (rango / paso < 2) paso /= 5; else if (rango / paso < 4) paso /= 2;
+    var min = Math.floor(Math.min.apply(null, todos) / paso) * paso, max = Math.ceil(Math.max.apply(null, todos) / paso) * paso;
+    var n = puntos.length;
+    function x(j) { return IZ + (j * (W - IZ - DE)) / (n - 1); }
+    function y(v) { return AR + (1 - (v - min) / (max - min || 1)) * (H - AR - AB); }
+    var g = svg("svg", { viewBox: "0 0 " + W + " " + H, "class": "linea", role: "img", "aria-label": "Valor y aportado, mes a mes" });
+    [min, (min + max) / 2, max].forEach(function (m) {
+      g.appendChild(svg("line", { x1: IZ, x2: W - DE, y1: y(m), y2: y(m), stroke: "var(--linea)" }));
+      g.appendChild(svg("text", { x: IZ - 8, y: y(m) + 4, "text-anchor": "end", "class": "eje" }, corto(m)));
+    });
+    var cada = Math.ceil(n / 6);
+    puntos.forEach(function (p, j) {
+      if ((j % cada === 0 && n - 1 - j >= cada) || j === n - 1) g.appendChild(svg("text", { x: x(j), y: H - 8, "text-anchor": j === 0 ? "start" : j === n - 1 ? "end" : "middle", "class": "eje" }, mes(p.fecha)));
+    });
+    series.forEach(function (se, i) {
+      var dd = puntos.map(function (p, j) { return (j ? "L" : "M") + x(j).toFixed(1) + "," + y(Number(p[se[1]])).toFixed(1); }).join(" ");
+      if (i === 0) g.appendChild(svg("path", { d: dd + " L" + x(n - 1) + "," + (H - AB) + " L" + x(0) + "," + (H - AB) + " Z", fill: se[2], opacity: "0.10" }));
+      var trazo = svg("path", { d: dd, fill: "none", stroke: se[2], "stroke-width": i === 0 ? 3 : 2 });
+      if (i) trazo.setAttribute("stroke-dasharray", "6 5");
+      g.appendChild(trazo);
+      puntos.forEach(function (p, j) {
+        var c = svg("circle", { cx: x(j), cy: y(Number(p[se[1]])), r: j === n - 1 ? 5 : 3.5, fill: "#fff", stroke: se[2], "stroke-width": 2 });
+        c.appendChild(svg("title", {}, mes(p.fecha) + " \\u00b7 " + se[0] + ": " + euros(p[se[1]])));
+        g.appendChild(c);
+      });
+    });
+    var fin = y(Number(ultimo.valor));
+    g.appendChild(svg("text", { x: x(n - 1) - 8, y: Math.min(H - AB - 4, Math.max(14, fin - 10)), "text-anchor": "end", "class": "ultimo", fill: "var(--tinta)" }, euros(ultimo.valor)));
+    t.appendChild(g);
+    var l1 = el("span", null, "Valor"); l1.style.setProperty("--c", "var(--acento)");
+    var l2 = el("span", null, "Lo que has puesto (aportado neto)"); l2.style.setProperty("--c", "var(--gris)");
+    t.appendChild(el("div", "leyenda", null, [l1, l2]));
+    var f = fuenteDe(s.cifras, "evolucion." + ultimo.fecha + ".valor");
+    t.appendChild(el("div", "fuente", "Cada punto, a fin de mes" + (f ? " \\u00b7 " + f : "")));
+    raiz.appendChild(t);
+    var a = avisos(s.avisos); if (a) raiz.appendChild(a);
+  }
+`;
+
+/** Lo que te cuestan tus fondos: el coste de cada producto al año, en euros, según su ficha (el gráfico «costes»). */
+const PINTAR_COSTES = `
+  function pintar(s) {
+    var carteras = (s.datos && s.datos.carteras) || [];
+    raiz.appendChild(cabeza((typeof entrada.cliente === "string" ? "lo que le cuestan sus productos a " + entrada.cliente : "lo que te cuestan tus productos") + " al año"));
+    if (!carteras.length) { raiz.appendChild(el("p", "vacio", "No hay productos con ficha que enseñar.")); return; }
+    carteras.forEach(function (c) {
+      var t = el("section", "tarjeta");
+      t.appendChild(el("div", "titulo", null, [el("b", null, c.nombre || c.id), el("span", "pildora", "según la ficha (KID) de cada uno")]));
+      var productos = (c.productos || []).filter(function (p) { return p.costeAnual != null; });
+      if (productos.length) t.appendChild(barras(productos.map(function (p) { return [p.nombre, p.costeAnual]; }), function (v) { return euros(v) + " al año"; }));
+      if (c.total != null) t.appendChild(el("div", "total", null, [el("span", null, "En total, al año" + (c.sobreLoInvertido != null ? " (" + decimal(c.sobreLoInvertido) + " % de lo invertido)" : "")), el("b", null, euros(c.total))]));
+      if ((c.sinFicha || []).length) t.appendChild(el("div", "fuente", "Sin ficha: " + c.sinFicha.map(function (x) { return x.nombre || x; }).join(", ") + "."));
+      var f = fuenteDe(s.cifras, "costes." + c.id + ".total");
+      t.appendChild(el("div", "fuente", "Datos a " + fecha(c.fechaDatos) + (f ? " \\u00b7 " + f : "")));
+      raiz.appendChild(t);
+    });
+    var a = avisos(s.avisos); if (a) raiz.appendChild(a);
+  }
+`;
+
 export const PANTALLAS: readonly Pantalla[] = [
   {
     uri: 'ui://hedge/cartera',
@@ -238,6 +348,20 @@ export const PANTALLAS: readonly Pantalla[] = [
     descripcion: 'Los clientes que te esperan esta semana y por qué, lo más urgente primero.',
     herramienta: 'mi_semana',
     html: documento('Hedge · Tu semana', PINTAR_SEMANA),
+  },
+  {
+    uri: 'ui://hedge/evolucion',
+    nombre: 'Cómo ha ido',
+    descripcion: 'El valor de tu cartera frente a lo que has puesto, mes a mes, en una línea.',
+    herramienta: 'evolucion',
+    html: documento('Hedge · Cómo ha ido', PINTAR_EVOLUCION),
+  },
+  {
+    uri: 'ui://hedge/costes',
+    nombre: 'Lo que te cuestan tus productos',
+    descripcion: 'Cuánto te cuesta al año cada producto, en euros, según su ficha (KID), y el total.',
+    herramienta: 'costes_cartera',
+    html: documento('Hedge · Lo que te cuestan tus productos', PINTAR_COSTES),
   },
 ];
 

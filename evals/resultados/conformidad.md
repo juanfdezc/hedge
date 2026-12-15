@@ -1,6 +1,6 @@
 # Conformidad MCP
 
-2026-12-14 21:29 UTC · 47 s · `pnpm conformidad` · decisión 64
+2026-12-15 14:25 UTC · 35 s · `pnpm conformidad` · decisión 64
 
 **Todos los «debe» pasan** por todas las vías.
 
@@ -10,7 +10,7 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 
 | | Comprobación | Nivel | Resultado | Regla |
 |---|---|---|---|---|
-| ✓ | Se presenta: nombre, versión, herramientas, prompts e instrucciones (`inicio`) | debe | faro 2026.12.13.3, con instrucciones (1418 caracteres) | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
+| ✓ | Se presenta: nombre, versión, herramientas, prompts e instrucciones (`inicio`) | debe | faro 2026.12.13.3, con instrucciones (1680 caracteres) | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-11-25 la recibe (`version.2025-11-25`) | debe | responde 2025-11-25 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-06-18 la recibe (`version.2025-06-18`) | debe | responde 2025-06-18 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-03-26 la recibe (`version.2025-03-26`) | debe | responde 2025-03-26 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
@@ -27,8 +27,8 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Una herramienta que no existe es un error del protocolo (-32602) (`llamada.desconocida`) | deberia | -32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya. | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Una entrada mal formada es un error de la herramienta (isError), con el porqué (`llamada.entrada_invalida`) | deberia | isError: «cartera: Invalid input: expected string, received number» | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Tras un error, la sesión sigue viva (`sesion.sigue`) | debe | responde después de dos errores | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
-| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12242 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
-| ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1315 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12529 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1328 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | comprobar_cifras pone los números de las referencias y da el texto listo (`comprobar.referencias`) | debe | «Tu cartera vale 28.910,04 €.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un número copiado a mano y dice qué referencia escribir (`comprobar.a_mano`) | debe | parado: [{"texto":"28.910,04 €","escribe":"{resumen.lucia.valor}"}] | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para una cifra que no ha dado ninguna herramienta (`comprobar.inventada`) | debe | parado: 39.606,75 € | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -54,7 +54,7 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 
 | | Comprobación | Nivel | Resultado | Regla |
 |---|---|---|---|---|
-| ✓ | Se presenta: nombre, versión, herramientas, prompts e instrucciones (`inicio`) | debe | faro 2026.12.13.3, con instrucciones (1418 caracteres) | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
+| ✓ | Se presenta: nombre, versión, herramientas, prompts e instrucciones (`inicio`) | debe | faro 2026.12.13.3, con instrucciones (1680 caracteres) | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-11-25 la recibe (`version.2025-11-25`) | debe | responde 2025-11-25 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-06-18 la recibe (`version.2025-06-18`) | debe | responde 2025-06-18 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-03-26 la recibe (`version.2025-03-26`) | debe | responde 2025-03-26 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
@@ -71,8 +71,8 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Una herramienta que no existe es un error del protocolo (-32602) (`llamada.desconocida`) | deberia | -32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya. | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Una entrada mal formada es un error de la herramienta (isError), con el porqué (`llamada.entrada_invalida`) | deberia | isError: «cartera: Invalid input: expected string, received number» | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Tras un error, la sesión sigue viva (`sesion.sigue`) | debe | responde después de dos errores | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
-| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12242 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
-| ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1315 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12529 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1328 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | comprobar_cifras pone los números de las referencias y da el texto listo (`comprobar.referencias`) | debe | «Tu cartera vale 28.910,04 €.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un número copiado a mano y dice qué referencia escribir (`comprobar.a_mano`) | debe | parado: [{"texto":"28.910,04 €","escribe":"{resumen.lucia.valor}"}] | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para una cifra que no ha dado ninguna herramienta (`comprobar.inventada`) | debe | parado: 39.606,75 € | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
@@ -94,13 +94,13 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Escribe sus registros por stderr (`stdio.registros`) | consejo | 211 líneas, como «[faro] listo · cliente lucia-m» | MCP 2025-11-25, transports (…/basic/transports) |
 | ✓ | Por stdout solo salen mensajes de MCP (`stdio.stdout_limpio`) | debe | ninguna línea rara en todas las sesiones | MCP 2025-11-25, transports (…/basic/transports) |
 
-## http · http://127.0.0.1:49679/mcp (local)
+## http · http://127.0.0.1:60546/mcp (local)
 
 Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herramientas) · cliente-b (asesorada, discrecional, no_asesorada; 41 herramientas) · diego-s (no_asesorada, por su cuenta; 33 herramientas)
 
 | | Comprobación | Nivel | Resultado | Regla |
 |---|---|---|---|---|
-| ✓ | Se presenta: nombre, versión, herramientas, prompts e instrucciones (`inicio`) | debe | faro 2026.12.13.3, con instrucciones (1418 caracteres) | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
+| ✓ | Se presenta: nombre, versión, herramientas, prompts e instrucciones (`inicio`) | debe | faro 2026.12.13.3, con instrucciones (1680 caracteres) | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-11-25 la recibe (`version.2025-11-25`) | debe | responde 2025-11-25 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-06-18 la recibe (`version.2025-06-18`) | debe | responde 2025-06-18 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
 | ✓ | Un harness que pide la versión 2025-03-26 la recibe (`version.2025-03-26`) | debe | responde 2025-03-26 | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
@@ -117,8 +117,8 @@ Clientes: lucia-m (asesorada; 45 herramientas) · pablo-r (no_asesorada; 42 herr
 | ✓ | Una herramienta que no existe es un error del protocolo (-32602) (`llamada.desconocida`) | deberia | -32602: MCP error -32602: MCP error -32602: No existe la herramienta vender_todo_ya. | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Una entrada mal formada es un error de la herramienta (isError), con el porqué (`llamada.entrada_invalida`) | deberia | isError: «cartera: Invalid input: expected string, received number» | MCP 2025-11-25, tools (modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | ✓ | Tras un error, la sesión sigue viva (`sesion.sigue`) | debe | responde después de dos errores | MCP 2025-11-25, lifecycle (…/basic/lifecycle) |
-| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12242 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
-| ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1315 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | El prompt «faro» trae las reglas y la pregunta; uno que no existe da error (`prompts`) | deberia | 12529 caracteres, con comprobar_cifras | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
+| ✓ | Cada cifra, de cada cliente, trae una referencia que se puede citar, su valor exacto y su fuente (`cifras.fuente`) | debe | 1328 cifras de 80 llamadas a 4 clientes | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | comprobar_cifras pone los números de las referencias y da el texto listo (`comprobar.referencias`) | debe | «Tu cartera vale 28.910,04 €.» | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para un número copiado a mano y dice qué referencia escribir (`comprobar.a_mano`) | debe | parado: [{"texto":"28.910,04 €","escribe":"{resumen.lucia.valor}"}] | contrato de Hedge (AGENTS.md y docs/decisiones.md) |
 | ✓ | Para una cifra que no ha dado ninguna herramienta (`comprobar.inventada`) | debe | parado: 39.606,75 € | contrato de Hedge (AGENTS.md y docs/decisiones.md) |

@@ -5,6 +5,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DatosLocales } from '../src/herramientas';
 import { crearServidorMcp, EXTENSION_UI, MIME_PANTALLA, PANTALLAS } from '../src/mcp';
 import { crearManejadorMcp } from '../src/mcp/http';
+import { ICONO_SVG, iconosDelServidor } from '../src/mcp/icono';
+import { readFileSync } from 'node:fs';
 
 /**
  * Las pantallas dentro de la conversación (MCP Apps, decisión 90). Solo las ve un asistente que dice que las admite; cada
@@ -37,7 +39,9 @@ describe('pantallas (MCP Apps)', () => {
     const c = await conectar({ cliente: 'lucia-m' }, true);
     expect((await meta(c, 'resumen_cartera'))?.ui?.resourceUri).toBe('ui://hedge/cartera');
     expect(await meta(c, 'posiciones')).toBeUndefined();
-    expect((await c.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera']);
+    expect((await c.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/evolucion', 'ui://hedge/costes']);
+    expect((await meta(c, 'evolucion'))?.ui?.resourceUri).toBe('ui://hedge/evolucion');
+    expect((await meta(c, 'costes_cartera'))?.ui?.resourceUri).toBe('ui://hedge/costes');
     const r = await c.readResource({ uri: 'ui://hedge/cartera' });
     const contenido = r.contents[0] as { uri: string; mimeType: string; text: string };
     expect(contenido.mimeType).toBe(MIME_PANTALLA);
@@ -55,7 +59,7 @@ describe('pantallas (MCP Apps)', () => {
     const marta = await conectar({ gestora: { alias: 'marta-r', clientes: ['lucia-m', 'pablo-r', 'cliente-b'] } }, true);
     expect((await meta(marta, 'mi_semana'))?.ui?.resourceUri).toBe('ui://hedge/semana');
     // La gestora también tiene resumen_cartera (de un cliente suyo): ve las dos.
-    expect((await marta.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/semana']);
+    expect((await marta.listResources()).resources.map((r) => r.uri)).toEqual(['ui://hedge/cartera', 'ui://hedge/semana', 'ui://hedge/costes']);
     expect((await meta(marta, 'resumen_cartera'))?.ui?.resourceUri).toBe('ui://hedge/cartera');
   });
 
@@ -81,4 +85,80 @@ describe('pantallas (MCP Apps)', () => {
       expect(p.uri.startsWith('ui://hedge/')).toBe(true);
     }
   });
+
+  it('el servidor se presenta con el icono de Hedge, el mismo que la web', async () => {
+    const c = await conectar({ cliente: 'lucia-m' }, false);
+    const info = c.getServerVersion() as { title?: string; icons?: { src: string; mimeType?: string }[] };
+    expect(info.title).toBe('Hedge');
+    const enLinea = info.icons!.find((i) => i.src.startsWith('data:'))!;
+    expect(enLinea.mimeType).toBe('image/svg+xml');
+    expect(Buffer.from(enLinea.src.split(',')[1]!, 'base64').toString()).toBe(ICONO_SVG);
+    expect(ICONO_SVG).toBe(readFileSync('apps/web/app/icon.svg', 'utf8').trim());
+    expect(iconosDelServidor('https://hedge.example/')[0]!.src).toBe('https://hedge.example/icon.svg');
+    expect(iconosDelServidor('http://inseguro.example')).toHaveLength(1);
+  });
+
+  it('cada pantalla pinta el resultado de verdad de su herramienta, con las cifras en español', async () => {
+    const lucia = await conectar({ cliente: 'lucia-m' }, true);
+    const pintada = async (uri: string, herramienta: string) => {
+      const p = PANTALLAS.find((x) => x.uri === uri)!;
+      const r = await lucia.callTool({ name: herramienta, arguments: {} });
+      return pintar(p.html, r);
+    };
+    const cartera = await pintada('ui://hedge/cartera', 'resumen_cartera');
+    expect(cartera).toContain('28.910,04 €');
+    expect(cartera).toContain('22.825,26 €'); // el reparto en euros: renta variable
+    expect(cartera).toContain('Tu extracto del banco'); // la fuente, en palabras para el cliente
+    expect(cartera).not.toMatch(/\.xlsx|filas? \d/);
+    const evolucion = await pintada('ui://hedge/evolucion', 'evolucion');
+    expect(evolucion).toContain('El valor frente a lo que has puesto');
+    expect(evolucion).toContain('28.910,04 €');
+    expect(evolucion).toMatch(/nov 25/);
+    const costes = await pintada('ui://hedge/costes', 'costes_cartera');
+    expect(costes).toContain('44,84 €');
+    expect(costes).toContain('13,27 € al año');
+  });
 });
+
+/**
+ * Un DOM de mentira, lo justo para que el guion de una pantalla corra: el asistente le contesta al saludo y le pasa el
+ * resultado de la herramienta; se devuelve todo el texto que ha escrito.
+ */
+async function pintar(html: string, resultado: unknown): Promise<string> {
+  interface Nodo { hijos: Nodo[]; texto: string; className: string; style: Record<string, unknown>; attrs: Record<string, string> }
+  const nodo = (): Nodo & Record<string, unknown> => {
+    const n: Nodo & Record<string, unknown> = {
+      hijos: [], texto: '', className: '', attrs: {},
+      style: { setProperty() {} },
+      appendChild(h: Nodo) { n.hijos.push(h); return h; },
+      setAttribute(k: string, v: string) { n.attrs[k] = v; },
+      getBoundingClientRect: () => ({ width: 400, height: 300 }),
+    };
+    Object.defineProperty(n, 'textContent', { get: () => n.texto, set: (v: string) => { n.texto = v ?? ''; n.hijos = []; } });
+    return n;
+  };
+  const raiz = nodo();
+  const oyentes: ((e: { source: unknown; data: unknown }) => void)[] = [];
+  const enviados: { id?: number; method?: string }[] = [];
+  const padre = { postMessage: (m: { id?: number; method?: string }) => enviados.push(m) };
+  const ventana = { parent: padre, addEventListener: (_: string, f: (e: { source: unknown; data: unknown }) => void) => oyentes.push(f) };
+  const doc = {
+    getElementById: () => raiz,
+    createElement: () => nodo(),
+    createElementNS: () => nodo(),
+    createTextNode: (t: string) => { const n = nodo(); n.texto = t; return n; },
+    documentElement: nodo(),
+    body: nodo(),
+  };
+  const guion = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
+  new Function('window', 'document', guion)(ventana, doc);
+  const llega = (data: unknown) => oyentes.forEach((f) => f({ source: padre, data }));
+  const saludo = enviados.find((m) => m.method === 'ui/initialize')!;
+  llega({ jsonrpc: '2.0', id: saludo.id, result: { hostContext: { theme: 'light' } } });
+  await new Promise((r) => setTimeout(r, 0));
+  llega({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: resultado });
+  const textos: string[] = [];
+  const recorrer = (n: Nodo) => { if (n.texto) textos.push(n.texto); n.hijos.forEach(recorrer); };
+  recorrer(raiz);
+  return textos.join(' | ');
+}
