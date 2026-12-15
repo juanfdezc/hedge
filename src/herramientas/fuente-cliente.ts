@@ -39,6 +39,10 @@ export class FuentesCliente {
         return `Tu extracto del banco: ${t}${t.endsWith('…') ? '' : '.'}`;
       }
       case 'pdf': if (/^subido-[a-f0-9]{12}\.pdf$/.test(e.fichero)) return `El documento que subiste (la ficha de un fondo o la propuesta de tu banco), página ${e.pagina}.`;
+        // La copia que hizo su asistente (decisión 95): Hedge no vio el original.
+        if (/^Copia de tu asistente - .+\.pdf$/.test(e.fichero)) {
+          return `Lo copió tu asistente de «${e.fichero.replace(/^Copia de tu asistente - /, '').replace(/\.pdf$/, '')}»: Hedge no vio el original, solo comprobó que las posiciones suman el total que dice.`;
+        }
         return this.informesBanco.has(e.fichero) || /^\d{2}_/.test(e.fichero)
         ? `Informe del banco «${nombreInforme(e.fichero)}».`
         : 'El informe de tu cartera que manda el banco.';

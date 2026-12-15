@@ -6,6 +6,7 @@ import { admitePantallas } from './pantallas';
 import { crearServidorMcp } from './servidor';
 import { pareceJwt } from './supabase-oauth';
 import { type SesionesMcp, sesionesEnMemoria } from './sesiones';
+import type { SubidaMcp } from './subida';
 
 /** A quién da acceso un token: un cliente, o una gestora con sus clientes (decisión 90). */
 export interface Acceso {
@@ -18,6 +19,8 @@ export interface Acceso {
   datos?: () => Promise<Datos>;
   /** Dónde viven sus sesiones (con Postgres, el cajón de evidencias, como esa persona). Si no, las de `OpcionesHttp`. */
   sesiones?: SesionesMcp;
+  /** Si es un cliente en un espacio de visitante: cómo trae un documento nuevo (decisión 95). */
+  subir?: SubidaMcp;
 }
 
 /** Quién es un acceso: el alias del cliente o de la gestora. */
@@ -32,12 +35,12 @@ export interface OpcionesHttp {
    * O cómo saber de quién es un token por su huella, en cada petición (con Postgres, `plataforma.resolver_acceso`): un
    * acceso nuevo vale al momento y uno retirado deja de valer, sin reiniciar nada.
    */
-  accesos?: (huella: string) => Promise<Acceso | null>;
+  accesos?: (huella: string, req: Request) => Promise<Acceso | null>;
   /**
    * Un token que no es de Hedge (un JWT de OAuth, decisión D4): quién es y una huella estable, la misma aunque el token se
    * renueve, para que su sesión siga. Solo se le pregunta por lo que parece un JWT.
    */
-  identificar?: (token: string) => Promise<{ huella: string; acceso: Acceso } | null>;
+  identificar?: (token: string, req: Request) => Promise<{ huella: string; acceso: Acceso } | null>;
   /** Dónde viven las sesiones. Por defecto, en la memoria del proceso (`pnpm mcp:http`, los tests). */
   sesiones?: SesionesMcp;
   hoy?: string;
@@ -128,6 +131,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
         ...(op.acta ? { acta: op.acta } : {}),
         ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(persona, n, e, r) } : {}),
         estado: sesiones.estado(sesion), sesion, sinInicio: true, pantallas,
+        ...(acceso.subir ? { subir: acceso.subir } : {}),
       });
     } catch (err) {
       return json(500, `No se puede abrir la sesión: ${err instanceof Error ? err.message : String(err)}`);
@@ -151,9 +155,9 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     let acceso = fijos.get(h) ?? null;
     if (!acceso && op.identificar && pareceJwt(token)) {
       // Un token de OAuth: lo comprueba quien lo emitió, y la sesión va con la persona, no con el token de esta hora.
-      const quien = await op.identificar(token);
+      const quien = await op.identificar(token, req);
       if (quien) ({ huella: h, acceso } = quien);
-    } else if (!acceso && op.accesos) acceso = await op.accesos(h);
+    } else if (!acceso && op.accesos) acceso = await op.accesos(h, req);
     if (!acceso || !personaDe(acceso)) return sinToken();
     const sesiones = acceso.sesiones ?? sesionesPorDefecto;
     const persona = personaDe(acceso);

@@ -18,7 +18,7 @@ import { ponerCifras, VERSION_REFERENCIAS } from './referencias';
 export const VERSION_RECIBO = 1;
 
 /** Consultas con efectos (abren un hilo, piden una cita, dejan un borrador): no se repiten nunca al comprobar. */
-export const CON_EFECTOS = new Set(['crear_propuesta', 'derivar_a_gestor', 'pedir_cita', 'borrador_respuesta', 'apuntar_objetivo', 'olvidar_objetivo', 'apuntar_nota', 'apuntar_vigia', 'quitar_vigia', 'cerrar_reunion']);
+export const CON_EFECTOS = new Set(['crear_propuesta', 'derivar_a_gestor', 'pedir_cita', 'borrador_respuesta', 'apuntar_objetivo', 'olvidar_objetivo', 'apuntar_nota', 'apuntar_vigia', 'quitar_vigia', 'cerrar_reunion', 'subir_documento', 'copiar_posiciones']);
 /** Consultas que leen lo que cambia con el uso (hilos, citas, agenda): se repiten, pero pueden dar otra cosa sin error. */
 export const CON_ESTADO = new Set(['mensajes_gestor', 'mensajes_clientes', 'mis_clientes', 'huecos_gestor', 'mis_citas', 'preparar_reunion', 'objetivos', 'memoria_cliente', 'mis_compromisos', 'vigias', 'acta_reunion']);
 

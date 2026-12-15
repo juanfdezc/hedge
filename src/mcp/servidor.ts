@@ -14,6 +14,7 @@ import type { Apuntar } from './acta';
 import { instruccionesFaro, instruccionesGestora, promptFaro, promptGestora } from './instrucciones';
 import { admitePantallas, MIME_PANTALLA, PANTALLAS, pantallaDeHerramienta } from './pantallas';
 import { type EstadoMcp, estadoEnMemoria } from './sesiones';
+import { COPIAR_POSICIONES, INSTRUCCION_SUBIDA, SUBIR_DOCUMENTO, type SubidaMcp } from './subida';
 
 /**
  * Anotaciones de cada herramienta. Solo escriben las que tienen efectos (las mismas que un recibo no repite): las demás
@@ -68,6 +69,11 @@ export interface OpcionesMcp {
   sinInicio?: boolean;
   /** ¿El asistente admite pantallas (MCP Apps)? Sin estado, lo dice la sesión; si no se da, lo dice su saludo. */
   pantallas?: boolean;
+  /**
+   * Cómo trae el cliente un documento nuevo sin salir del asistente (decisión 95): un enlace de un solo uso, o la copia de
+   * su asistente. Solo para un cliente y en un espacio de visitante; sin ella, `subir_documento` y `copiar_posiciones` no existen.
+   */
+  subir?: SubidaMcp;
 }
 
 /** Lo que cambia entre el Hedge de un cliente y el de una gestora; lo demás (auditar, citar, el acta) es igual. */
@@ -155,9 +161,12 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     } catch { /* el acta nunca para una respuesta */ }
   };
 
+  // Traer un documento nuevo: solo el cliente, y solo si quien arma el servidor sabe dónde dejarlo.
+  const subir = puerta.voz === 'cliente' ? op.subir : undefined;
+  const deSubida = subir ? [SUBIR_DOCUMENTO, COPIAR_POSICIONES] : [];
   const servidor = new Server(
     { name: 'faro', title: 'Hedge', version: VERSION_MOTOR },
-    { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: puerta.instrucciones(controles) },
+    { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: `${puerta.instrucciones(controles)}${subir ? `\n${INSTRUCCION_SUBIDA}` : ''}` },
   );
   // Las pantallas (MCP Apps): solo si el asistente dijo al saludar que las admite. Sin estado, lo apunta la sesión (`pantallas`).
   const conPantallas = () => op.pantallas ?? admitePantallas(servidor.getClientCapabilities());
@@ -172,7 +181,8 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   servidor.setRequestHandler(ListToolsRequestSchema, async () => {
     const controles = await leer();
     const herramientas = puerta.lista(controles);
-    const lista = controles.pausado ? herramientas : [...herramientas, { nombre: COMPROBAR.nombre, descripcion: COMPROBAR.descripcion, esquema: z.toJSONSchema(COMPROBAR.entrada) as Record<string, unknown> }];
+    const extra = [COMPROBAR, ...deSubida].map((h) => ({ nombre: h.nombre, descripcion: h.descripcion, esquema: z.toJSONSchema(h.entrada) as Record<string, unknown> }));
+    const lista = controles.pausado ? herramientas : [...herramientas, ...extra];
     return {
       tools: lista.map(
         (h): Tool => ({
@@ -189,6 +199,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   servidor.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
     const controles = await leer();
     if (req.params.name === COMPROBAR.nombre && !controles.pausado) return comprobar(req.params.arguments);
+    if (subir && !controles.pausado && (req.params.name === SUBIR_DOCUMENTO.nombre || req.params.name === COPIAR_POSICIONES.nombre)) return traer(subir, req.params.name, req.params.arguments);
     // Una herramienta que no existe es un error del protocolo (-32602), como dice la especificación; una que existe
     // pero este cliente no puede usar es un error de la herramienta, con el porqué, para que el modelo lo explique.
     if (req.params.name !== COMPROBAR.nombre && !puerta.existe(req.params.name)) {
@@ -207,6 +218,36 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       avisos: r.avisos,
     });
   });
+
+  /** Un documento nuevo del cliente: el enlace para subirlo, cómo van los suyos o la copia de su asistente. */
+  async function traer(s: SubidaMcp, nombre: string, entrada: unknown): Promise<CallToolResult> {
+    const fallo = async (motivo: string, texto: string) => {
+      await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: nombre, ok: false, motivo });
+      return { isError: true, content: [{ type: 'text' as const, text: texto }] };
+    };
+    const esquema = nombre === SUBIR_DOCUMENTO.nombre ? SUBIR_DOCUMENTO.entrada : COPIAR_POSICIONES.entrada;
+    const e = esquema.safeParse(entrada ?? {});
+    if (!e.success) return fallo('entrada_invalida', e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
+    const tuyos = async () => (await s.estado()).map((x) => ({ ...x, que_hacer: QUE_HACER[x.estado] }));
+    let salida: Record<string, unknown>;
+    if (nombre === COPIAR_POSICIONES.nombre) {
+      const r = await s.copiar(e.data as z.infer<typeof COPIAR_POSICIONES.entrada>);
+      if (!r.ok) return fallo('no_cuadra', `No se ha guardado nada. ${r.motivos.join(' ')}`);
+      salida = { ok: true, mensaje: `Guardado como «${r.fichero}». Hedge lo está leyendo: en unos segundos, llama otra vez con subir_documento y ver_estado, o pide resumen_cartera. Dile al cliente que estas cifras las copiaste tú del documento.`, documentos: await tuyos() };
+    } else if ((e.data as { ver_estado?: boolean }).ver_estado) {
+      salida = { documentos: await tuyos() };
+    } else {
+      const r = await s.enlace();
+      if (!r.ok) return fallo('sin_enlace', r.motivo);
+      salida = {
+        enlace: r.enlace, caduca: r.caduca,
+        mensaje: 'Dale este enlace al cliente: lo abre en su navegador y sube el fichero (Excel, CSV o PDF, hasta 8 MB). Vale una vez y caduca a la hora indicada. Sus datos en Hedge pasarán a ser los de ese documento. Cuando diga que lo ha subido, llama con ver_estado.',
+        documentos: await tuyos(),
+      };
+    }
+    await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: nombre, ok: true });
+    return resultado(salida);
+  }
 
   async function comprobar(entrada: unknown): Promise<CallToolResult> {
     const e = COMPROBAR.entrada.safeParse(entrada ?? {});
@@ -289,6 +330,13 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
 
   return servidor;
 }
+
+const QUE_HACER: Record<string, string> = {
+  esperando: 'En cola: Hedge lo leerá en unos segundos.',
+  leyendo: 'Hedge lo está leyendo.',
+  listo: 'Ya está: pide resumen_cartera y lo demás como siempre.',
+  no_entra: 'No se ha usado: dile al cliente por qué (errores) y que suba otro.',
+};
 
 function resultado(salida: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(salida) }], structuredContent: salida };
