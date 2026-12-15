@@ -18,6 +18,9 @@ export async function POST(req: Request) {
   if (!s) return Response.json({ error: 'Entra primero.' }, { status: 401 });
   // Cumplimiento solo revisa el registro: ni pregunta, ni sube, ni descarga lo de un cliente (decisión 75).
   if (s.rol === 'cumplimiento') return Response.json({ error: 'Cumplimiento solo revisa el registro.' }, { status: 403 });
+  if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES_FONDO + 65_536) {
+    return Response.json({ error: 'Ocupa demasiado: como mucho 15 MB.' }, { status: 413 });
+  }
   const form = await req.formData().catch(() => null);
   const f = form?.get('fichero');
   if (!(f instanceof File)) return Response.json({ error: 'No ha llegado ningún fichero.' }, { status: 400 });

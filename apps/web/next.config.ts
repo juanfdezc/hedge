@@ -15,17 +15,24 @@ const config: NextConfig = {
   // ubicación, para nadie. La web no se mete dentro de otra (el enlace compartido tampoco).
   poweredByHeader: false,
   async headers() {
-    return [{
-      source: '/:ruta*',
-      headers: [
-        { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'X-Frame-Options', value: 'DENY' },
-        { key: 'Permissions-Policy', value: 'microphone=(self), camera=(), geolocation=(), payment=()' },
-        // Solo cuenta por https (en local, el navegador la ignora).
-        { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
-      ],
-    }];
+    const comunes = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'Permissions-Policy', value: 'microphone=(self), camera=(), geolocation=(), payment=()' },
+      // Solo cuenta por https (en local, el navegador la ignora).
+      { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+    ];
+    return [
+      {
+        source: '/:ruta*',
+        headers: [...comunes, { key: 'X-Frame-Options', value: 'DENY' }],
+      },
+      // El visor de originales de la gestora incrusta el PDF en un iframe del mismo origen (VisorFuente.tsx).
+      {
+        source: '/api/documento',
+        headers: [...comunes, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }],
+      },
+    ];
   },
 };
 

@@ -161,13 +161,16 @@ export async function POST(req: Request) {
         }
       } catch (err) {
         const m = err instanceof Error ? err.message : String(err);
+        if (process.env.NODE_ENV === 'production') console.error('[chat] error al responder:', err);
         enviar('error', {
           mensaje: /api.?key|auth|credential|401/i.test(m)
             // Desplegada sin clave de Claude, quien lo lee es un visitante: se le dice qué sí funciona, no cómo configurarlo.
             ? process.env.NODE_ENV === 'production'
               ? 'Hedge aún no tiene conectado el modelo que contesta las preguntas libres. De momento responde a los botones y a las preguntas que reconoce: prueba con una de las sugerencias.'
               : 'Faltan credenciales de Claude: pon ANTHROPIC_API_KEY en el .env de la raíz, o arranca la web con FARO_CLAUDE=simulado para probarla sin API.'
-            : `No he podido responder: ${m}`,
+            : process.env.NODE_ENV === 'production' && !m.startsWith('esta pregunta ha tardado demasiado')
+              ? 'No he podido responder ahora mismo. Vuelve a intentarlo en un momento.'
+              : `No he podido responder: ${m}`,
         });
       } finally {
         // Si no se llegó a guardar (algo falló), la conversación queda como estaba: sin una pregunta a medias en la historia.
@@ -221,7 +224,7 @@ export async function PATCH(req: Request) {
  */
 export async function DELETE(req: Request) {
   const s = await leerSesion();
-  if (!s) return Response.json({ error: 'Sin sesión.' }, { status: 401 });
+  if (!s || s.rol === 'cumplimiento') return Response.json({ error: 'Sin sesión.' }, { status: 401 });
   const cs = (await hedgeDe(s.usuario, s.espacio)).conversaciones;
   const id = new URL(req.url).searchParams.get('id');
   if (id) return (await cs.borrar(s.usuario, id)) ? new Response(null, { status: 204 }) : Response.json({ error: 'Esa conversación no existe.' }, { status: 404 });
