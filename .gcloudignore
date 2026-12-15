@@ -25,3 +25,4 @@ datos/actas
 datos/sellos
 datos/cumplimiento
 datos/reuniones/actas.json
+cloudbuild.yaml

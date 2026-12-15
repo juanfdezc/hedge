@@ -1,0 +1,69 @@
+# Desplegar Hedge en Google Cloud
+
+La fase 7 de [`plataforma.md`](plataforma.md) (§13 y §14), paso a paso. Proyecto `hedge-517803`, región Fráncfort (`europe-west3`), junto a la base de Supabase (`eu-central-1`). Por ahora, local y producción; preproducción, después (D7).
+
+**Quién hace qué.** Las claves las pones tú y el código nunca las lee ni las escribe. Cada paso en tu proyecto de Supabase lleva tu sí. Lo que cuesta dinero al estar en marcha (los servicios de Cloud Run) se crea con tu sí.
+
+## 1. Lo que ya está (15/12)
+
+| Pieza | Qué es |
+|---|---|
+| APIs | Cloud Run, Artifact Registry, Cloud Build, Secret Manager, IAM |
+| `europe-west3-docker.pkg.dev/hedge-517803/hedge` | El registro de imágenes |
+| `gs://hedge-517803-construir` | Lo que sube Cloud Build para construir; se borra a los 7 días |
+| `hedge-web@…` | La cuenta de la web: leerá sus secretos |
+| `hedge-trabajo@…` | La del trabajador: sus secretos y llamar a la ingesta |
+| `hedge-ingesta@…` | La de la ingesta: **ningún permiso**, ni secretos |
+| `hedge-construir@…` | La que construye: escribe en el registro, en su cubo y en los registros de Cloud Logging |
+
+La imagen se construye en Cloud Build, en Fráncfort, para `linux/amd64` (este ordenador es ARM), con [`cloudbuild.yaml`](../cloudbuild.yaml); los registros van a Cloud Logging:
+
+```bash
+gcloud builds submit --region=europe-west3 --config=cloudbuild.yaml --substitutions=_ETIQUETA=$(git rev-parse --short HEAD) \
+  --service-account=projects/hedge-517803/serviceAccounts/hedge-construir@hedge-517803.iam.gserviceaccount.com \
+  --gcs-source-staging-dir=gs://hedge-517803-construir/fuente .
+```
+
+Lo aprendido: la cuenta que construye necesita el cubo entero (`storage.admin`, solo sobre ese cubo; con `objectAdmin` Cloud Build dice «invalid bucket»), y una sustitución que usa `${PROJECT_ID}` necesita `dynamicSubstitutions`.
+
+## 2. Las claves (tú)
+
+Cada una con `gcloud secrets create` y el valor por la entrada estándar, para que no quede en el historial de la terminal. Por ejemplo:
+
+```bash
+printf '%s' "$(openssl rand -base64 48)" | gcloud secrets create faro-sesion-secreto --data-file=- --replication-policy=user-managed --locations=europe-west3
+```
+
+| Secreto | Qué lleva | Quién lo lee |
+|---|---|---|
+| `faro-sesion-secreto` | 48 bytes al azar (la orden de arriba) | web |
+| `anthropic-api-key` | Tu clave de la API de Anthropic | web y trabajador |
+| `faro-base-url-app` | `postgres://faro_app.<ref>:<contraseña>@<repartidor>:6543/postgres` | web y trabajador |
+| `faro-base-url` | La conexión de servicio (`postgres.<ref>`), para el trabajador: escribe lo que llega | trabajador |
+| `supabase-service-role-key` | La clave de servicio, para Storage (los originales) | web y trabajador |
+| `gemini-api-key` (si quieres voz) | La de Gemini; o mejor Vertex con la cuenta de la web | web |
+
+Para pegar un valor que ya tienes: `gcloud secrets create <nombre> --data-file=- --replication-policy=user-managed --locations=europe-west3` y pégalo; termina con Ctrl-D.
+
+## 3. Supabase (con tu sí en cada paso)
+
+1. Aplicar las dos migraciones nuevas, `espacios_de_visitante` y `accesos_por_persona`. No borran nada.
+2. Vaciar lo cargado el 12/12. **Es un borrado.**
+3. Darle contraseña a `faro_app` (la pones tú, en el editor SQL de Supabase): `alter role faro_app login password '…';`
+4. Sembrar la demo, con los originales en Storage (en el cubo privado `originales`).
+
+## 4. Los servicios (con tu sí, porque cuestan)
+
+| Servicio | Arranque | Acceso | Instancias |
+|---|---|---|---|
+| `hedge-web` | `web` | Público (es la web) | De 0 a 4; con 1 siempre viva no hay que esperar al primer arranque |
+| `hedge-ingesta` | `ingesta` | Solo `hedge-trabajo` (sin acceso público) | De 0 a 2 |
+| `hedge-trabajo` | `trabajo` | Nadie: no recibe peticiones | Una, siempre viva y con CPU siempre (la cola y la caducidad) |
+
+Las variables de la web: `FARO_DATOS=postgres`, `FARO_ORIGINALES=storage`, `SUPABASE_URL`, `FARO_URL_PUBLICA` (su dirección) y los secretos de arriba. Las del trabajador, además, `FARO_INGESTA_URL` (la de `hedge-ingesta`). La ingesta, ninguna.
+
+Antes de abrirla: `/api/listo` en verde, `pnpm conformidad --url <web>/api/mcp` con un token de `/conectar`, y una vuelta por la web.
+
+## 5. La entrega continua (después, con tu sí para subir la rama)
+
+GitHub entra en Google Cloud sin claves guardadas (Workload Identity Federation). Cada cambio en `main`: tests, tipos y evals sin modelo → imagen → migraciones → revisión nueva sin tráfico → pruebas de humo → tráfico, con tu aprobación.
