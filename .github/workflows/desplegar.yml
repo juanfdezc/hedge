@@ -1,7 +1,8 @@
 # Desplegar Hedge en Cloud Run (docs/despliegue.md). Solo a mano (Actions → Desplegar → Run workflow), solo desde main
 # y solo si las pruebas de ese commit han pasado. Entra en Google Cloud sin claves guardadas (Workload Identity: el
-# proveedor solo acepta este repo y la cuenta, solo la rama main). Construye la imagen, actualiza los tres servicios y
-# pasa la prueba de humo; si algo de eso falla, vuelve a la imagen de antes.
+# proveedor solo acepta este repo y la cuenta, solo la rama main). Usa la imagen que «Pruebas» construyó a la vez que los
+# tests (o la construye si falta), actualiza los tres servicios y pasa la prueba de humo; si algo de eso falla, vuelve a
+# la imagen de antes.
 name: Desplegar
 
 on:
@@ -42,11 +43,14 @@ jobs:
           service_account: hedge-desplegar@hedge-517803.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Construir la imagen
+      - name: La imagen de este commit
         run: |
-          E=$(git rev-parse --short HEAD)
+          E=$(git rev-parse --short=7 HEAD)
           echo "ETIQUETA=$E" >> "$GITHUB_ENV"
           echo "IMAGEN=$REGION-docker.pkg.dev/$PROYECTO/hedge/hedge:$E" >> "$GITHUB_ENV"
+          # Normalmente ya la ha construido «Pruebas», a la vez que los tests; si no, se construye aquí.
+          if gcloud artifacts docker images describe $REGION-docker.pkg.dev/$PROYECTO/hedge/hedge:$E --quiet >/dev/null 2>&1; then
+            echo "La imagen $E ya está construida."; exit 0; fi
           gcloud builds submit --project=$PROYECTO --region=$REGION --config=cloudbuild.yaml --substitutions=_ETIQUETA=$E \
             --service-account=projects/$PROYECTO/serviceAccounts/hedge-construir@$PROYECTO.iam.gserviceaccount.com \
             --gcs-source-staging-dir=gs://$PROYECTO-construir/fuente .
