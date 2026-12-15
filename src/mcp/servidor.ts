@@ -1,3 +1,4 @@
+import { iconosDelServidor } from './icono';
 import { randomUUID } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
@@ -7,7 +8,7 @@ import { z } from 'zod';
 import { auditar, avisoAuditor, type Evidencias } from '../agente/auditor';
 import { CON_EFECTOS } from '../agente/recibo';
 import { ponerCifras } from '../agente/referencias';
-import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type FichaCliente, HERRAMIENTAS, type ResultadoHerramienta, soloDeLaEntidad, textoEvidencia } from '../herramientas';
+import { catalogo, type Cifra, type Controles, type Datos, ejecutarHerramienta, type FichaCliente, FuentesCliente, HERRAMIENTAS, type ResultadoHerramienta, soloDeLaEntidad, textoEvidencia } from '../herramientas';
 import { catalogoGestor, ejecutarHerramientaGestor, HERRAMIENTAS_GESTOR } from '../herramientas/gestor';
 import { VERSION_MOTOR } from '../motor';
 import type { Apuntar } from './acta';
@@ -88,6 +89,11 @@ interface Puerta {
   prompt(controles: Controles): string;
   descripcionPrompt: string;
   presentarse: string;
+  /**
+   * La fuente de una cifra como la ve quien habla. El cliente, en palabras («Tu extracto del banco: la compra del…»), sin
+   * ficheros ni filas, como en la web (fuente-cliente.ts); la gestora, con su fichero, sus filas o su página.
+   */
+  fuente(c: Cifra): string;
 }
 
 async function puertaDe(op: OpcionesMcp, datos: () => Promise<Datos>, hoy: string): Promise<Puerta> {
@@ -114,12 +120,14 @@ async function puertaDe(op: OpcionesMcp, datos: () => Promise<Datos>, hoy: strin
       prompt: () => promptGestora(g.alias, fichas, hoy),
       descripcionPrompt: `Convierte la conversación en Hedge, el asistente de la gestora ${g.alias} con sus clientes, con todas sus reglas.`,
       presentarse: 'Preséntate en una frase y pregunta a la gestora qué quiere saber de sus clientes.',
+      fuente: (c) => c.evidencias.map(textoEvidencia).join(' · '),
     };
   }
   if (!op.cliente) throw new Error('Falta el cliente o la gestora de la sesión.');
   const cliente = op.cliente;
   const ficha = await (await datos()).cliente(cliente);
   if (!ficha) throw new Error(`No existe el cliente "${cliente}".`);
+  const enPalabras = await FuentesCliente.crear(await datos(), ficha);
   return {
     quien: cliente,
     voz: 'cliente',
@@ -132,10 +140,9 @@ async function puertaDe(op: OpcionesMcp, datos: () => Promise<Datos>, hoy: strin
     prompt: (controles) => promptFaro(ficha, hoy, controles),
     descripcionPrompt: `Convierte la conversación en Hedge, el asistente de la cartera del cliente ${ficha.alias}, con todas sus reglas.`,
     presentarse: 'Preséntate en una frase y pregunta al cliente qué quiere saber de su cartera.',
+    fuente: (c) => enPalabras.explicar(c).join(' · '),
   };
 }
-
-const fuente = (c: Cifra) => c.evidencias.map(textoEvidencia).join(' · ');
 
 /**
  * Servidor MCP de Faro: tools/list sale de `catalogo()` y tools/call va por `ejecutarHerramienta()`,
@@ -147,6 +154,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const hoy = op.hoy ?? new Date().toISOString().slice(0, 10);
   const puerta = await puertaDe(op, datos, hoy);
   const quien = puerta.quien;
+  const fuente = (c: Cifra) => puerta.fuente(c);
   const leer = async (): Promise<Controles> => (typeof op.controles === 'function' ? await op.controles() : op.controles) ?? {};
   const controles = await leer();
   // Lo que las herramientas han devuelto en esta sesión: es contra lo que audita comprobar_cifras.
@@ -165,7 +173,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
   const subir = puerta.voz === 'cliente' ? op.subir : undefined;
   const deSubida = subir ? [SUBIR_DOCUMENTO, COPIAR_POSICIONES] : [];
   const servidor = new Server(
-    { name: 'faro', title: 'Hedge', version: VERSION_MOTOR },
+    { name: 'faro', title: 'Hedge', version: VERSION_MOTOR, icons: iconosDelServidor(), websiteUrl: process.env.FARO_URL_PUBLICA?.trim() || undefined },
     { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: `${puerta.instrucciones(controles)}${subir ? `\n${INSTRUCCION_SUBIDA}` : ''}` },
   );
   // Las pantallas (MCP Apps): solo si el asistente dijo al saludar que las admite. Sin estado, lo apunta la sesión (`pantallas`).

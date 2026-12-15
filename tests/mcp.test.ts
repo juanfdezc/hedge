@@ -42,7 +42,18 @@ describe('servidor MCP', () => {
     // Cada cifra trae la referencia que el harness escribe en su borrador.
     const valor = s.cifras.find((c) => c.ref === '{resumen.lucia.valor}')!;
     expect(valor.valor).toBe('28910.04');
-    expect(valor.fuente).toMatch(/Movimientos de la cartera\.xlsx · filas/);
+    // Al cliente, la fuente en palabras, como en la web: sin ficheros ni filas.
+    expect(valor.fuente).toMatch(/^Tu extracto del banco: 77 movimientos/);
+    expect(s.cifras.map((c) => c.fuente).join(' ')).not.toMatch(/\.xlsx|filas? \d/);
+    // Lo ganado sobre lo aportado lo da el motor: el asistente no tiene que calcularlo.
+    expect(s.cifras.find((c) => c.ref === '{resumen.lucia.sobre_aportado}')?.valor).toBe('19.5');
+    // A la gestora, con su fichero y sus filas.
+    const servidor = await crearServidorMcp({ datos, gestora: { alias: 'marta-r', clientes: ['lucia-m'] } });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const marta = new Client({ name: 'test', version: '0' });
+    await Promise.all([servidor.connect(a), marta.connect(b)]);
+    const g = (await marta.callTool({ name: 'resumen_cartera', arguments: { cliente: 'lucia-m' } })).structuredContent as typeof s;
+    expect(g.cifras.find((c) => c.ref.endsWith('resumen.lucia.valor}'))!.fuente).toMatch(/Movimientos de la cartera\.xlsx · filas/);
     expect(s.avisos.join(' ')).toMatch(/supuesto/);
     expect(JSON.parse(texto(r))).toEqual(s);
   });
@@ -109,7 +120,7 @@ describe('servidor MCP', () => {
     const bien = await comprobar('Tu cartera vale {resumen.lucia.valor} y has ganado {resumen.lucia.resultado}. La retención es del 19 %.');
     expect(bien.ok).toBe(true);
     expect(bien.texto).toBe('Tu cartera vale 28.910,04 € y has ganado 4.710,04 €. La retención es del 19 %.');
-    expect(bien.cifras[0]!.origen).toMatch(/Movimientos de la cartera\.xlsx/);
+    expect(bien.cifras[0]!.origen).toMatch(/Tu extracto del banco/);
     // Copiar el número no vale: dice qué referencia escribir.
     const copiado = await comprobar('Tu cartera vale 28.910,04 €.');
     expect(copiado.ok).toBe(false);

@@ -163,7 +163,7 @@ describe.skipIf(!hay)('el MCP con tus datos, sobre la base', () => {
     const despues = await valorTotal(c);
     const total = despues.find((x) => /\.valor(#\d+)?\}$/.test(x.ref));
     expect(total?.valor).toBe(nuevo.total);
-    expect(total?.fuente).toMatch(/Northgate statement\.pdf/);
+    expect(total?.fuente).toMatch(/El informe de tu cartera/);
     // Sigue siendo el mismo cliente, con su gestora: no se ha dado de alta otro.
     const dir = await p.para({ espacio: T, persona: null }).personas.directorio();
     expect(dir.todas().filter(([, u]) => u.rol === 'cliente').map(([a]) => a)).toEqual(['tu']);
@@ -185,7 +185,7 @@ describe.skipIf(!hay)('el MCP con tus datos, sobre la base', () => {
     expect((bien.structuredContent as { mensaje: string }).mensaje).toMatch(/Copia de tu asistente - Extracto Banco Inventado\.pdf/);
     expect(await trabajar()).toEqual(['ingerir_ejemplo:hecho']);
     const total = (await valorTotal(c)).find((x) => /\.valor(#\d+)?\}$/.test(x.ref));
-    expect(total).toMatchObject({ valor: '45678.90', fuente: expect.stringMatching(/Copia de tu asistente/) });
+    expect(total).toMatchObject({ valor: '45678.90', fuente: expect.stringMatching(/^Lo copió tu asistente de «Extracto Banco Inventado»/) });
     // El reparto por clase sale de los grupos que copió.
     const clases = await valorTotal(c);
     expect(clases.find((x) => x.ref.includes('importe.renta_variable'))?.valor).toBe('35000.40');

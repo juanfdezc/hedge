@@ -22,7 +22,7 @@ export const avisoServicio = (ctx: ContextoResuelto) =>
 export const resumenCartera = definir({
   nombre: 'resumen_cartera',
   descripcion:
-    'Valor, aportado neto, resultado, liquidez, reparto por clase de activo y fecha de los datos. Sin cartera, devuelve todas las carteras del cliente con su tipo de servicio. Úsala primero.',
+    'Valor, aportado neto, resultado (en euros y sobre lo aportado), liquidez, reparto por clase de activo y fecha de los datos. Sin cartera, devuelve todas las carteras del cliente con su tipo de servicio. Úsala primero.',
   entrada: z.object({ cartera: cartera.optional() }),
   servicios: [...TODOS],
   porCartera: 'opcional',
@@ -49,6 +49,8 @@ export const resumenCartera = definir({
           invertido: r.eur(`${k.id}.invertido`, 'Invertido en productos', v.invertido, [c.todas]),
           porClase: Object.fromEntries(CLASES.map((cl) => [cl, r.pct(`${k.id}.peso.${cl}`, `Peso en ${cl.replace('_', ' ')}`, v.porClase[cl], [c.todas])])),
           importePorClase: Object.fromEntries(CLASES.map((cl) => [cl, r.eur(`${k.id}.importe.${cl}`, `Importe en ${cl.replace('_', ' ')}`, v.importePorClase[cl], [c.todas], cl === 'liquidez' ? 'efectivo' : 'suma de sus posiciones al último precio')])),
+          // Lo que un asistente calculaba por su cuenta (resultado ÷ aportado): ahora lo da el motor, con su fuente.
+          ...(v.aportadoNeto.gt(0) ? { sobreAportado: r.pct(`${k.id}.sobre_aportado`, 'Resultado sobre lo aportado neto', v.ganancia.div(v.aportadoNeto), [c.todas], 'resultado ÷ aportado neto (no tiene en cuenta cuándo se aportó)') } : {}),
           posiciones: v.posiciones.length,
           fuente: 'extracto de movimientos',
         };

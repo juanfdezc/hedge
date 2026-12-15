@@ -427,7 +427,9 @@ export function auditar(textoCompleto: string, ev: Evidencias, voz: Voz = 'clien
     // Un recuento («te esperan 3 clientes») no es una cifra que solo redondea igual (un 3,2 % de una respuesta anterior): se
     // citaría una fuente que no es la suya. Si vale exactamente eso, sí es la cifra.
     const recuento = n.unidad === null && n.decimales === 0 && n.valor.abs().lte(12);
-    if (cifra && !(recuento && !new Decimal(cifra.valor).abs().eq(n.valor.abs()))) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
+    // Igual que en modo estricto: en una frase de impuestos, el 19 % de la ley gana a una cifra que solo redondea a 19.
+    const exacta = cifra && new Decimal(cifra.valor).abs().eq(n.valor.abs());
+    if (cifra && !(recuento && !exacta) && !(norma && !exacta)) return { ...n, origen: { tipo: 'cifra', id: cifra.id } };
     if (norma) return { ...n, origen: { tipo: 'norma', texto: norma.texto } };
     if (usuario.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'usuario' } };
     if (gestor.some((u) => encaja(n, u.valor))) return { ...n, origen: { tipo: 'gestor' } };

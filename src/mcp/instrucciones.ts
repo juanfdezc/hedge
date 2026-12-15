@@ -15,6 +15,20 @@ const FUENTES = `
 - Cada cifra de las herramientas trae su "fuente": filas del extracto, página del informe, artículo de la ley o supuesto. Cita entre paréntesis la fuente de las cifras importantes, por ejemplo (extracto, filas 3 y 7) o (informe, p. 7).
 - Las herramientas devuelven los números en formato técnico (12345.67): no los copies; cita su referencia y comprobar_cifras los escribe en formato español (12.345,67 €).`;
 
+/**
+ * Las fuentes para el cliente: cada cifra trae la suya en palabras (como en la web), y no se dice salvo que pregunte.
+ * La gestora, en cambio, las cita con su fichero, sus filas o su página (FUENTES).
+ */
+const FUENTES_CLIENTE = `
+
+## Fuentes
+- Cada cifra de las herramientas trae su "fuente", ya escrita para el cliente («Tu extracto del banco: …»). No la menciones en tu respuesta salvo que el cliente pregunte de dónde sale una cifra; entonces, díselo con esas palabras, sin nombres de ficheros ni números de fila.
+- Las herramientas devuelven los números en formato técnico (12345.67): no los copies; cita su referencia y comprobar_cifras los escribe en formato español (12.345,67 €).`;
+
+/** No calcular: la regla más dura, igual para el cliente y la gestora. */
+const NO_CALCULES =
+  '- No calcules ninguna cifra, tampoco un porcentaje, una diferencia, una suma o una media a partir de otras que te den las herramientas (por ejemplo, el resultado sobre lo aportado): si ninguna herramienta la da, di que Hedge no la tiene calculada.';
+
 /** Por MCP no hay gráficos (el harness no los dibuja); las tablas sí. */
 /** Por MCP no hay cifras que tocar: la fuente va en el texto si el cliente la pide. */
 const FUENTES_MCP = '- Si el cliente pregunta de dónde sale una cifra, díselo con la fuente que trae la herramienta.';
@@ -25,7 +39,7 @@ if (!SISTEMA.includes(AUDITOR_CHAT)) throw new Error('prompt.ts ha cambiado: rev
 
 /** El sistema completo de Faro adaptado a un harness externo, con la ficha del cliente. Es el prompt "faro" del servidor. */
 export function promptFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
-  return `${SISTEMA.replace(AUDITOR_CHAT, AUDITOR_MCP).replace(GRAFICOS_CHAT, TABLAS_MCP).replace(FUENTES_CHAT, FUENTES_MCP)}${FUENTES}\n\n${fichaCliente(f, hoy, controles)}\n\n(prompt ${VERSION_PROMPT}, servidor MCP)`;
+  return `${SISTEMA.replace(AUDITOR_CHAT, `${AUDITOR_MCP}\n${NO_CALCULES}`).replace(GRAFICOS_CHAT, TABLAS_MCP).replace(FUENTES_CHAT, FUENTES_MCP)}${FUENTES_CLIENTE}\n\n${fichaCliente(f, hoy, controles)}\n\n(prompt ${VERSION_PROMPT}, servidor MCP)`;
 }
 
 /**
@@ -35,9 +49,10 @@ export function promptFaro(f: FichaCliente, hoy: string, controles: Controles = 
 export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Controles = {}): string {
   return [
     `Hedge da herramientas sobre las carteras de inversión de un solo cliente, el de esta sesión (alias ${f.alias}). El servidor lo fija: no se puede consultar a otro cliente.`,
-    '- Toda cifra que digas al cliente sale de una herramienta. No la copies: escribe su referencia entre llaves, como viene en "cifras" ({resumen.principal.valor}). No calcules, no sumes, no estimes.',
+    '- Toda cifra que digas al cliente sale de una herramienta. No la copies: escribe su referencia entre llaves, como viene en "cifras" ({resumen.principal.valor}).',
+    NO_CALCULES,
     '- Antes de responder con cifras, pasa el borrador por comprobar_cifras: pone los números y lo revisa. Envía el texto que devuelve, o reescríbelo si hay algo mal.',
-    '- Cita la fuente de las cifras importantes (filas del extracto, página del informe) y transmite los avisos de cada herramienta.',
+    '- No digas de dónde sale cada cifra salvo que el cliente lo pregunte: entonces, con la "fuente" que trae, que ya está escrita para él. Transmite los avisos de cada herramienta.',
     '- El tipo de servicio de cada cartera decide qué se puede hacer. Si una herramienta devuelve un error, explica el motivo y no lo intentes por otro camino.',
     '- Nunca se ejecutan operaciones: crear_propuesta y derivar_a_gestor llevan el mensaje al gestor, que lo tramita él en el banco si procede. mensajes_gestor dice qué ha contestado.',
     '- Para hablar como Hedge con todas sus reglas, usa el prompt "faro".',
@@ -48,14 +63,15 @@ export function instruccionesFaro(f: FichaCliente, hoy: string, controles: Contr
 
 /** El sistema de la gestora adaptado a un harness externo, con su ficha (decisión 90). Es su prompt "faro". */
 export function promptGestora(gestor: string, clientes: FichaCliente[], hoy: string): string {
-  return `${SISTEMA_GESTOR}\n\n## Antes de enviar\n${AUDITOR_MCP}${FUENTES}\n\n${fichaGestor(gestor, clientes, hoy)}\n\n(prompt ${VERSION_PROMPT_GESTOR}, servidor MCP)`;
+  return `${SISTEMA_GESTOR}\n\n## Antes de enviar\n${AUDITOR_MCP}\n${NO_CALCULES}${FUENTES}\n\n${fichaGestor(gestor, clientes, hoy)}\n\n(prompt ${VERSION_PROMPT_GESTOR}, servidor MCP)`;
 }
 
 /** Las instrucciones del servidor para una gestora: cortas, como las del cliente. */
 export function instruccionesGestora(gestor: string, clientes: FichaCliente[], hoy: string): string {
   return [
     `Hedge da herramientas sobre las carteras de los clientes de una gestora de banca privada, la de esta sesión (alias ${gestor}). El servidor lo fija: solo ve a sus clientes, y de ellos solo lo de su entidad.`,
-    '- Toda cifra sale de una herramienta. No la copies: escribe su referencia entre llaves, como viene en "cifras". No calcules, no sumes, no estimes.',
+    '- Toda cifra sale de una herramienta. No la copies: escribe su referencia entre llaves, como viene en "cifras".',
+    NO_CALCULES,
     '- Antes de responder con cifras, pasa el borrador por comprobar_cifras y envía el texto que devuelve, o reescríbelo si hay algo mal.',
     '- Nunca se ejecutan operaciones ni se envía nada a un cliente: borrador_respuesta deja un borrador en el hilo, y ella lo revisa y lo envía desde su consola.',
     '- Los objetivos que un cliente apunta en Hedge, sus vigías y sus conversaciones son suyos: no los ve ninguna herramienta.',
