@@ -14,6 +14,9 @@ export const dynamic = 'force-dynamic';
  *   gestora), y la sesión vive en la base, así que cualquier instancia contesta cualquier petición.
  * - Además, o en ficheros, los tokens de FARO_MCP_TOKENS (alias:token,…), del espacio de la demo.
  */
+/** Lo que necesita un cliente para traer un documento desde su asistente (decisión 95): dónde está la web y con qué se firma el enlace. */
+const subida = (req: Request) => ({ subida: { base: process.env.FARO_URL_PUBLICA?.trim() || new URL(req.url).origin, secreto: secreto() } });
+
 const g = globalThis as typeof globalThis & { __faroMcp?: Promise<(req: Request) => Promise<Response>> };
 
 function manejador() {
@@ -33,14 +36,14 @@ function manejador() {
     return crearManejadorMcp({
       ...(enPostgres() ? {} : { datos: await datos() }),
       tokens,
-      ...(enPostgres() ? { accesos: async (huella: string) => accesoMcpDe(await plataforma(), huella) } : {}),
+      ...(enPostgres() ? { accesos: async (huella: string, req: Request) => accesoMcpDe(await plataforma(), huella, subida(req)) } : {}),
       // Con OAuth (decisión D4), un token de Supabase Auth: Supabase dice si vale y el permiso dado en /oauth/permiso, quién es.
       ...(enPostgres() && oauth ? {
-        identificar: async (token: string) => {
+        identificar: async (token: string, req: Request) => {
           const v = await oauth(token);
           if (!v) return null;
           const huella = huellaOauth(secreto(), v.usuario);
-          const acceso = await accesoMcpDe(await plataforma(), huella);
+          const acceso = await accesoMcpDe(await plataforma(), huella, subida(req));
           return acceso ? { huella, acceso } : null;
         },
       } : {}),

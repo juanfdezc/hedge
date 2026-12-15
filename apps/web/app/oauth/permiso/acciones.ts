@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { decidirAutorizacion, huellaOauth, verAutorizacion } from 'faro/mcp/supabase-oauth';
+import { sustituirPermisos } from 'faro/plataforma';
 import { configOauth, idAutorizacion, leerPermiso, olvidarPermiso, secreto } from '@/lib/oauth';
 import { hedge } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
@@ -29,7 +30,12 @@ export async function decidirPermiso(f: FormData): Promise<void> {
       // El nombre lo dice Supabase (lo registró el asistente), no el formulario.
       const a = await verAutorizacion(c, p.jwt, id);
       const nombre = 'pedir' in a ? a.pedir.asistente.nombre.slice(0, 60) : 'Un asistente';
-      const r = await (await hedge()).accesos.vincular(huellaOauth(secreto(), p.usuario), { nota: `${nombre} (conectado con OAuth)`, dias: 30 });
+      const nota = `${nombre} (conectado con OAuth)`;
+      const accesos = (await hedge()).accesos;
+      // Claude registra un cliente nuevo cada vez que se conecta: el permiso nuevo de ese asistente sustituye al anterior,
+      // en lugar de acumularse hasta el tope de cinco (decisión 95). Los tokens de «Tu asistente» no se tocan.
+      await sustituirPermisos(accesos, nota);
+      const r = await accesos.vincular(huellaOauth(secreto(), p.usuario), { nota, dias: 30 });
       if (!r.ok) motivo = r.motivo;
     }
     destino = motivo ? aviso(motivo) : segura(await decidirAutorizacion(c, p.jwt, id, permitir ? 'approve' : 'deny'));
