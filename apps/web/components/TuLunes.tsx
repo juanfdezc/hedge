@@ -46,7 +46,7 @@ export function TuLunes({ lunes, nombres, hilos }: { lunes: Lunes & { cambiados:
   const via = lunes.lote?.via;
   const nModelo = lunes.clientes.filter((c) => c.nota?.de === 'modelo').length;
   const preparado = new Date(lunes.preparado);
-  const cuando = `${fecha(lunes.preparado.slice(0, 10)).slice(0, 5)} a las ${preparado.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  const cuando = `${fecha(lunes.preparado.slice(0, 10)).slice(0, 5)} a las ${preparado.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}`;
   const nombre = (a: string) => nombres[a] ?? a;
 
   const tarjeta = (c: Lunes['clientes'][number], i: number) => {

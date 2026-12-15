@@ -17,7 +17,7 @@ const VIA: Record<string, string> = {
 const SOLO: { id: NonNullable<FiltroCumplimiento['solo']> | ''; texto: string }[] = [
   { id: '', texto: 'Todas' }, { id: 'bloqueadas', texto: 'Bloqueadas' }, { id: 'reescritas', texto: 'Devueltas por el auditor' }, { id: 'guardian', texto: 'Paradas por el guardián' }, { id: 'modelo', texto: 'Con modelo' },
 ];
-const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const aliasDe = (r: RespuestaApuntada) => ('cliente' in r.quien ? r.quien.cliente : r.quien.gestor);
 
 function Estado({ r }: { r: RespuestaApuntada }) {

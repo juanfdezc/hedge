@@ -9,7 +9,7 @@ import { direccionMcp, retirarAcceso } from './acciones';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hedge · Conéctalo a tu asistente' };
 
-const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
 /**
  * Conectar Hedge a un asistente (Claude, Claude Code…) por MCP (decisión 90): cada persona crea sus tokens, los ve y los

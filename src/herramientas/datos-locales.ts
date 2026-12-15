@@ -165,7 +165,7 @@ export class DatosLocales implements PuertaIngesta {
   ) {}
 
   static async crear(raiz = process.cwd(), op: OpcionesDatosLocales = {}): Promise<DatosLocales> {
-    const leer = (ruta: string) => JSON.parse(readFileSync(join(raiz, ruta), 'utf8'));
+    const leer = (ruta: string) => JSON.parse(readFileSync(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ raiz, ruta), 'utf8'));
     const clientes = (leer('datos/clientes.json') as { clientes: ClienteJson[] }).clientes;
     // Quien invierte por su cuenta no tiene a nadie que le asesore: todas sus carteras son no asesoradas.
     for (const c of clientes) {
@@ -182,7 +182,7 @@ export class DatosLocales implements PuertaIngesta {
     for (const c of clientes) {
       for (const k of c.carteras) {
         if (!k.movimientos) continue;
-        const contenido = new Uint8Array(readFileSync(join(raiz, k.movimientos)));
+        const contenido = new Uint8Array(readFileSync(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ raiz, k.movimientos)));
         const ex = await leerExcel(contenido, { catalogo });
         // Igual que el importador: lo que no está en el catálogo se clasifica por el nombre y queda marcado.
         const prep = prepararExtracto(contenido, ex, catalogo, { nombreFichero: basename(k.movimientos), servicio: k.servicio, nombre: ex.cuenta.titular ?? c.alias, perfil: ex.cuenta.perfil ?? c.perfil });
@@ -203,7 +203,7 @@ export class DatosLocales implements PuertaIngesta {
     for (const k of clientes.flatMap((c) => c.carteras)) {
       for (const r of [k.movimientos, k.informe?.fichero]) {
         if (!r) continue;
-        d.docs.set(basename(r), join(raiz, r));
+        d.docs.set(basename(r), join(/*turbopackIgnore: true*/ raiz, r));
         if (k.externa) d.externos.add(basename(r));
       }
     }

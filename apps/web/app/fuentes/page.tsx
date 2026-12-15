@@ -257,7 +257,7 @@ export default async function Fuentes() {
               cartera se pone al día sola y se confirma lo que hubiera pedido.
             </p>
             <p style={{ marginTop: 8, fontSize: 13, color: 'var(--gris)' }}>
-              Última revisión a las {f.ultimaSincronizacion ? new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { timeStyle: 'short' }) : '—'}. {enPostgres() ? 'La revisa el trabajador de Hedge (pnpm trabajos), no la web.' : 'Se revisa sola cada pocos segundos.'}
+              Última revisión a las {f.ultimaSincronizacion ? new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', timeStyle: 'short' }) : '—'}. {enPostgres() ? 'La revisa el trabajador de Hedge (pnpm trabajos), no la web.' : 'Se revisa sola cada pocos segundos.'}
             </p>
           </div>
         </section>
@@ -343,7 +343,7 @@ export default async function Fuentes() {
                 <summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--gris-claro)' }}>Detalles técnicos</summary>
                 <p className="mono" style={{ marginTop: 6, fontSize: 11, color: 'var(--gris)', lineHeight: 1.6 }}>
                   {i.formato ? `${i.formato.tabla} · hoja ${i.formato.hoja} · cabecera en la fila ${i.formato.filaCabecera} · fechas ${i.formato.fechas} · decimales «${i.formato.decimales}» · ${Object.entries(i.formato.columnas).map(([c, n]) => `${c}=${n}`).join(' · ')} · ` : ''}
-                  leído a las {new Date(x.leido).toLocaleTimeString('es-ES')} · huella {x.huella.slice(0, 12)}
+                  leído a las {new Date(x.leido).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid' })} · huella {x.huella.slice(0, 12)}
                 </p>
               </details>
             </article>
