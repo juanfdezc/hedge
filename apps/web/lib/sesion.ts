@@ -76,6 +76,21 @@ const opciones = (segundos: number) => ({ httpOnly: true, sameSite: 'lax' as con
 const segundosHasta = (hasta: string | null | undefined) =>
   Math.min(DIAS_SESION * 86_400, hasta && hasta !== 'siempre' ? (Date.parse(hasta) - Date.now()) / 1000 : Infinity);
 
+/**
+ * Una marca anónima de este navegador (`faro_navegador`): solo sirve para contar sus espacios de prueba del día. Sin ella, el
+ * límite de «5 al día» se contaba para todos los visitantes juntos y, con cinco aperturas, nadie más podía entrar. No lleva
+ * datos: un número al azar. Se pone al abrir un espacio, que siempre es en una acción o una ruta (donde se pueden escribir
+ * cookies).
+ */
+export async function marcaDelNavegador(): Promise<string> {
+  const c = await cookies();
+  const ya = c.get('faro_navegador')?.value;
+  if (ya && /^[\w-]{16,40}$/.test(ya)) return ya;
+  const nueva = randomBytes(16).toString('base64url');
+  c.set('faro_navegador', nueva, opciones(365 * 86_400));
+  return nueva;
+}
+
 /** Apunta en qué espacio está una visita: hasta que caduque su espacio. */
 export async function guardarVisita(clase: ClaseVisita, espacio: string, hasta: string | null) {
   (await cookies()).set(VISITAS[clase], firmarVisita(secreto(), { espacio, hasta: hasta === 'siempre' ? null : hasta }), opciones(segundosHasta(hasta)));

@@ -7,7 +7,7 @@ import { proponerConClaude } from 'faro/ingesta';
 import { type Lunes, lunesAlDia, lunesDeUnaVez, lotesSimulados, VERSION_LUNES } from 'faro/lunes';
 import { contarGasto, DemasiadosEspacios, type EspacioAbierto, type Hedge, limitesDeEntorno, mensajeTope, type Plataforma, plataformaEnFicheros } from 'faro/plataforma';
 import { GESTORA_DEMO, PERSONAS_DEMO } from './personas-demo';
-import { type ClaseVisita, guardarVisita, leerSesion, leerVisita } from './sesion';
+import { type ClaseVisita, guardarVisita, leerSesion, leerVisita, marcaDelNavegador } from './sesion';
 
 /**
  * Lo que la web tiene a mano: una **plataforma** (faro/plataforma) que da, para cada petición, lo de un espacio como una
@@ -114,7 +114,8 @@ export async function espacioParaEntrar(clase: ClaseVisita): Promise<EspacioAbie
     const hasta = await p.espacioVivo(ya);
     if (hasta) return { espacio: ya, hasta: hasta === 'siempre' ? null : hasta };
   }
-  const sitio = await p.topes.pedir('espacio', 'visitas');
+  // Cinco al día por navegador (su marca anónima), y los topes del día para todos juntos.
+  const sitio = await p.topes.pedir('espacio', `navegador:${await marcaDelNavegador()}`);
   if (!sitio.ok) return { error: mensajeTope(sitio) };
   try {
     const nuevo = await p.abrirEspacio({ vacio: clase === 'tuyo' });
