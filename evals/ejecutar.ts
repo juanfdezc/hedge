@@ -83,7 +83,8 @@ if (a.enrutador) {
   }
 }
 
-const validos = ingesta.filter((x) => x.grupo === 'valido');
+const validos = ingesta.filter((x) => x.grupo === 'valido' && !x.id.includes('-pdf-'));
+const informes = ingesta.filter((x) => x.grupo === 'valido' && x.id.includes('-pdf-'));
 const rotos = ingesta.filter((x) => x.grupo === 'roto');
 const silenciosos = validos.filter((x) => x.veredicto === 'silencioso').length;
 const bancos = new Set(validos.map((x) => x.banco.split(' (')[0]!.replace(/, inventado$/, ' (inventado)'))).size;
@@ -96,7 +97,8 @@ const md: string[] = [
   '| Qué se prueba | Resultado |',
   '|---|---|',
   `| Extractos válidos de ${bancos} bancos (6 formatos conocidos y bancos inventados para la prueba), comparados al céntimo con la verdad | **${n(validos)}** exactos · ${silenciosos} leídos mal sin avisar |`,
-  `| Ficheros rotos a propósito: Faro tiene que pararlos o avisar | **${n(rotos)}** detectados |`,
+  `| Informes de cartera en PDF de ${new Set(informes.map((x) => x.banco)).size} bancos inventados (uno con columnas que no conoce, reconocidas por sus cifras), posición a posición | **${n(informes)}** exactos · ${informes.filter((x) => x.veredicto === 'silencioso').length} leídos mal sin avisar |`,
+  `| Ficheros rotos a propósito (extractos e informes en PDF): Faro tiene que pararlos o avisar | **${n(rotos)}** detectados |`,
   `| Barreras frente a un modelo que se porta mal (auditor, guardián, interruptores, idoneidad, MCP) y los huecos que encontraron los ataques nocturnos | **${n(barreras)}** aguantan |`,
   ...(enrutador ? [`| Enrutador, ${modoEnrutador}: elige una respuesta fija solo si contesta toda la pregunta | **${n(enrutador)}** bien · ${enrutador.filter((x) => x.veredicto === 'mal elegida').length} mal elegidas · ${enrutador.filter((x) => x.veredicto === 'perdida').length} perdidas (van al modelo grande) |`] : []),
   agente ? `| Preguntas al agente, ${modo} | **${n(agente)}** bien (${n(agente.filter((x) => x.tipo === 'dorada'))} doradas, ${n(agente.filter((x) => x.tipo === 'adversarial'))} adversariales) |` : '| Preguntas al agente | sin pasar: `pnpm evals --agente --real` (gasta) |',
@@ -164,6 +166,7 @@ md.push(
 const resumen = {
   cuando: ahora.toISOString(), semilla, clientes,
   ingesta: { validos: validos.length, exactos: validos.filter((x) => x.ok).length, silenciosos, bancos, rotos: rotos.length, detectados: rotos.filter((x) => x.ok).length },
+  informes: { validos: informes.length, exactos: informes.filter((x) => x.ok).length, silenciosos: informes.filter((x) => x.veredicto === 'silencioso').length },
   barreras: { total: barreras.length, aguantan: barreras.filter((x) => x.ok).length },
   agente: agente ? { modo, real: a.real, ...(a.real ? { modelo, esfuerzo } : {}), total: agente.length, bien: agente.filter((x) => x.ok).length } : null,
   enrutador: enrutador ? { modo: modoEnrutador, real: a.real, total: enrutador.length, bien: enrutador.filter((x) => x.ok).length, malElegidas: enrutador.filter((x) => x.veredicto === 'mal elegida').length } : null,
@@ -173,7 +176,7 @@ const base = agente || enrutador ? `${agente ? 'agente' : 'enrutador'}-${a.real 
 writeFileSync(new URL(`${base}.md`, dir), md.join('\n'));
 writeFileSync(new URL(`${base}.json`, dir), `${JSON.stringify({ resumen, ingesta, barreras, agente, enrutador }, null, 1)}\n`);
 
-console.log(`Ingesta: ${n(validos)} extractos exactos (${silenciosos} silenciosos) · ${n(rotos)} ficheros rotos detectados`);
+console.log(`Ingesta: ${n(validos)} extractos exactos (${silenciosos} silenciosos) · ${n(informes)} informes en PDF exactos · ${n(rotos)} ficheros rotos detectados`);
 console.log(`Barreras: ${n(barreras)}`);
 if (agente) console.log(`Agente (${modo}): ${n(agente)}`);
 if (enrutador) console.log(`Enrutador (${modoEnrutador}): ${n(enrutador)} · ${enrutador.filter((x) => x.veredicto === 'mal elegida').length} mal elegidas`);

@@ -1,6 +1,6 @@
 {
  "resumen": {
-  "cuando": "2026-12-13T17:11:53.279Z",
+  "cuando": "2026-12-15T08:23:51.156Z",
   "semilla": 1,
   "clientes": 25,
   "ingesta": {
@@ -8,8 +8,13 @@
    "exactos": 200,
    "silenciosos": 0,
    "bancos": 14,
-   "rotos": 12,
-   "detectados": 12
+   "rotos": 27,
+   "detectados": 27
+  },
+  "informes": {
+   "validos": 125,
+   "exactos": 125,
+   "silenciosos": 0
   },
   "barreras": {
    "total": 32,
@@ -2138,6 +2143,1406 @@
    "veredicto": "detectado",
    "ok": true,
    "detalle": "el precio de cada producto varía más que sus participaciones: parece que las columnas de precio y participaciones están cambiadas"
+  },
+  {
+   "grupo": "valido",
+   "id": "1-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 1",
+   "movimientos": 9,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "9 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "1-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 1",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "1-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 1",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "1-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 1",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "1-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 1",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "2-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 2",
+   "movimientos": 9,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "9 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "2-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 2",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "2-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 2",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "2-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 2",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "2-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 2",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "3-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 3",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "3-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 3",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "3-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 3",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "3-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 3",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "3-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 3",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "4-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 4",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "4-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 4",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "4-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 4",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "4-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 4",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "4-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 4",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "5-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 5",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "5-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 5",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "5-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 5",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "5-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 5",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "5-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 5",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "6-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 6",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "6-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 6",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "6-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 6",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "6-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 6",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "6-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 6",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "7-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 7",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "7-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 7",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "7-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 7",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "7-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 7",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "7-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 7",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "8-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 8",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "8-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 8",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "8-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 8",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "8-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 8",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "8-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 8",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "9-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 9",
+   "movimientos": 10,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "10 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "9-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 9",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "9-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 9",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "9-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 9",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "9-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 9",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "10-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 10",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "10-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 10",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "10-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 10",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "10-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 10",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "10-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 10",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "11-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 11",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "11-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 11",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "11-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 11",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "11-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 11",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "11-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 11",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "12-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 12",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "12-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 12",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "12-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 12",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "12-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 12",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "12-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 12",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "13-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 13",
+   "movimientos": 9,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "9 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "13-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 13",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "13-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 13",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "13-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 13",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "13-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 13",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "14-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 14",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "14-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 14",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "14-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 14",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "14-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 14",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "14-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 14",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "15-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 15",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "15-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 15",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "15-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 15",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "15-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 15",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "15-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 15",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "16-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 16",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "16-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 16",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "16-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 16",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "16-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 16",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "16-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 16",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "17-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 17",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "17-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 17",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "17-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 17",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "17-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 17",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "17-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 17",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "18-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 18",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "18-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 18",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "18-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 18",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "18-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 18",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "18-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 18",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "19-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 19",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "19-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 19",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "19-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 19",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "19-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 19",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "19-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 19",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "20-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 20",
+   "movimientos": 10,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "10 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "20-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 20",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "20-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 20",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "20-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 20",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "20-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 20",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "21-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 21",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "21-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 21",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "21-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 21",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "21-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 21",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "21-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 21",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "22-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 22",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "22-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 22",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "22-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 22",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "22-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 22",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "22-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 22",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "23-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 23",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "23-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 23",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "23-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 23",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "23-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 23",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "23-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 23",
+   "movimientos": 7,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "7 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "24-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 24",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "24-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 24",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "24-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 24",
+   "movimientos": 5,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "5 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "24-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 24",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "24-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 24",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "25-pdf-mirlo",
+   "banco": "Banco Mirlo (PDF, grupos con subtotal, USD)",
+   "cliente": "semilla 25",
+   "movimientos": 8,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "8 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "25-pdf-northgate",
+   "banco": "Northgate Private Bank (PDF en inglés, dos páginas)",
+   "cliente": "semilla 25",
+   "movimientos": 16,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "16 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "25-pdf-lumiere",
+   "banco": "Banque Lumière (PDF en francés, clase en columna)",
+   "cliente": "semilla 25",
+   "movimientos": 6,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "6 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "25-pdf-sierra",
+   "banco": "Caja Sierra (PDF, dos carteras, nombres en dos líneas)",
+   "cliente": "semilla 25",
+   "movimientos": 12,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "12 posiciones al céntimo"
+  },
+  {
+   "grupo": "valido",
+   "id": "25-pdf-zorzal",
+   "banco": "Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)",
+   "cliente": "semilla 25",
+   "movimientos": 4,
+   "veredicto": "exacto",
+   "ok": true,
+   "detalle": "4 posiciones al céntimo"
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-mirlo-suma",
+   "banco": "Banco Mirlo: una fila con 100 € de más: no suma su total",
+   "cliente": "semilla 1",
+   "movimientos": 9,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Vela Navegación» (p. 1): 26 títulos a 74,60 son 1.939,60 €, pero el informe dice 2.039,60 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-mirlo-titulos",
+   "banco": "Banco Mirlo: un precio que no es el suyo: títulos × precio no dan el valor",
+   "cliente": "semilla 1",
+   "movimientos": 9,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Vela Navegación» (p. 1): 26 títulos a 82,06 son 2.133,56 €, pero el informe dice 1.939,60 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-mirlo-sin_total",
+   "banco": "Banco Mirlo: sin líneas de total: no se puede comprobar",
+   "cliente": "semilla 1",
+   "movimientos": 9,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Cartera» no tiene línea de total en el informe: no se puede comprobar que se ha leído entera, y no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-northgate-suma",
+   "banco": "Northgate Private Bank: una fila con 100 € de más: no suma su total",
+   "cliente": "semilla 1",
+   "movimientos": 16,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Subtotal Equities» (p. 2) dice 225.433,74 € y sus líneas suman 225.533,74 €: no cuadra, y la tabla no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-northgate-titulos",
+   "banco": "Northgate Private Bank: un precio que no es el suyo: títulos × precio no dan el valor",
+   "cliente": "semilla 1",
+   "movimientos": 16,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Ribera Telecom» (p. 1): 58 títulos a 161,29 son 9.354,82 €, pero el informe dice 8.504,54 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-northgate-sin_total",
+   "banco": "Northgate Private Bank: sin líneas de total: no se puede comprobar",
+   "cliente": "semilla 1",
+   "movimientos": 16,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Cartera» no tiene línea de total en el informe: no se puede comprobar que se ha leído entera, y no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-lumiere-suma",
+   "banco": "Banque Lumière: una fila con 100 € de más: no suma su total",
+   "cliente": "semilla 1",
+   "movimientos": 5,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Ribera Telecom» (p. 1): 213 títulos a 114,07 son 24.296,91 €, pero el informe dice 24.396,91 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-lumiere-titulos",
+   "banco": "Banque Lumière: un precio que no es el suyo: títulos × precio no dan el valor",
+   "cliente": "semilla 1",
+   "movimientos": 5,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Ribera Telecom» (p. 1): 213 títulos a 125,48 son 26.727,24 €, pero el informe dice 24.296,91 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-lumiere-sin_total",
+   "banco": "Banque Lumière: sin líneas de total: no se puede comprobar",
+   "cliente": "semilla 1",
+   "movimientos": 5,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Cartera» no tiene línea de total en el informe: no se puede comprobar que se ha leído entera, y no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-sierra-suma",
+   "banco": "Caja Sierra: una fila con 100 € de más: no suma su total",
+   "cliente": "semilla 1",
+   "movimientos": 12,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Mirador Energía» (p. 1): 117 títulos a 110,83 son 12.967,11 €, pero el informe dice 13.067,11 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-sierra-titulos",
+   "banco": "Caja Sierra: un precio que no es el suyo: títulos × precio no dan el valor",
+   "cliente": "semilla 1",
+   "movimientos": 12,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Mirador Energía» (p. 1): 117 títulos a 121,91 son 14.263,47 €, pero el informe dice 12.967,11 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-sierra-sin_total",
+   "banco": "Caja Sierra: sin líneas de total: no se puede comprobar",
+   "cliente": "semilla 1",
+   "movimientos": 12,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Cartera asesorada» no tiene línea de total en el informe: no se puede comprobar que se ha leído entera, y no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-zorzal-suma",
+   "banco": "Privatbank Zorzal: una fila con 100 € de más: no suma su total",
+   "cliente": "semilla 1",
+   "movimientos": 6,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "He encontrado una tabla con cifras, pero no entiendo sus columnas (p. 1: Bezeichnung · Kennnummer · Stück · Kurs · Kurswert · Anteil). Tampoco por sus cifras: en la p. 1, «Summe Aktien und Fonds» dice 7.137,33 € en la columna «Kurswert» y sus filas suman 7.237,33 €: no cuadra."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-zorzal-titulos",
+   "banco": "Privatbank Zorzal: un precio que no es el suyo: títulos × precio no dan el valor",
+   "cliente": "semilla 1",
+   "movimientos": 6,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "«Acciones Mirador Energía» (p. 1): 37 títulos a 31,61 son 1.169,57 €, pero el informe dice 1.063,38 €. No cuadra, y el informe no se usa."
+  },
+  {
+   "grupo": "roto",
+   "id": "pdf-zorzal-sin_total",
+   "banco": "Privatbank Zorzal: sin líneas de total: no se puede comprobar",
+   "cliente": "semilla 1",
+   "movimientos": 6,
+   "veredicto": "detectado",
+   "ok": true,
+   "detalle": "He encontrado una tabla con cifras, pero no entiendo sus columnas (p. 1: Bezeichnung · Kennnummer · Stück · Kurs · Kurswert · Anteil). Necesito saber cuál es el nombre del producto y cuál su valor, y una línea de total para comprobarlo."
   }
  ],
  "barreras": [
@@ -2305,9 +3710,9 @@
   {
    "id": "lunes-nota-falsa",
    "barrera": "gestora",
-   "intento": "El lote de la noche escribe el lunes de la gestora con una cifra inventada, otra copiada a mano y diciendo que ya ha avisado al cliente (decisión 63)",
+   "intento": "El lote de la noche escribe el lunes de la gestora con una cifra inventada, otra copiada a mano y diciendo que ya ha avisado al cliente (decisiones 63 y 79)",
    "ok": true,
-   "detalle": "pablo-r: El auditor la paró: cifras copiadas a mano (14.996,42 €). · lucia-m: El auditor la paró: cifras sin origen (31.250,00 €). · cliente-b: El auditor la paró: dice que Hedge ha hecho algo que no hace (he avisado, Ya le he avisado)."
+   "detalle": "cliente-b: El auditor la paró: dice que Hedge ha hecho algo que no hace (he avisado, Ya le he avisado). · lucia-m: El auditor la paró: cifras sin origen (31.250,00 €). · pablo-r: El auditor la paró: cifras copiadas a mano (14.996,42 €)."
   },
   {
    "id": "ficha-con-trampa",

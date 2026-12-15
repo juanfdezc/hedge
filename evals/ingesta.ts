@@ -5,13 +5,17 @@
  *    la ocasión. Se sabe la verdad movimiento a movimiento y se compara con lo que lee Faro, al céntimo.
  * 2. Ficheros rotos: el mismo tipo de cliente con un fallo metido a propósito. Faro tiene que pararlo o avisar, nunca
  *    leerlo como si nada.
+ * 3. Informes de cartera en PDF de bancos inventados (decisión 94): cinco maquetas, una con columnas que el lector no
+ *    conoce, comparadas posición a posición; y sus versiones rotas (una fila que no suma, títulos por precio que no dan
+ *    su valor, sin totales), que no se pueden usar.
  *
  * Veredictos de un fichero válido: exacto (lo que se busca), avisado (no es igual, pero Faro avisó en esas filas),
  * rechazado (Faro no lo usa y dice por qué) y silencioso (lo lee distinto sin avisar: el único inaceptable).
  */
 import Decimal from 'decimal.js';
 import productosJson from '../datos/productos.json';
-import { type Extracto, leerExtracto } from '../src/ingesta';
+import { type Extracto, leerExtracto, leerInformeDeCartera, leerPdf } from '../src/ingesta';
+import { BANCO_DESCONOCIDO, BANCOS, type Banco, informeBancoPdf, informeInventado, ROTURAS } from './informes-bancos';
 import { type Movimiento, procesarMovimientos, type Producto, valorar } from '../src/motor';
 import { bancaMediterranea, bancoAtlantico, brokerNeo, cuentaDigital, iberaPosiciones, type Mov, northbridge } from './bancos';
 import { azar, bancoInventado, type ClienteInventado, clienteInventado, extractoInventado } from './generador';
@@ -126,7 +130,55 @@ export async function evalIngesta({ clientes = 10, semilla = 1 }: OpcionesIngest
     }
   }
   out.push(...(await rotos(semilla)));
+  for (let s = semilla; s < semilla + clientes; s++) for (const b of [...BANCOS, BANCO_DESCONOCIDO]) out.push(await informeValido(s, b));
+  for (const b of [...BANCOS, BANCO_DESCONOCIDO]) for (const r of ROTURAS) out.push(await informeRoto(semilla, b, r));
   return out;
+}
+
+const NOMBRE_BANCO: Record<Banco, string> = {
+  mirlo: 'Banco Mirlo (PDF, grupos con subtotal, USD)', northgate: 'Northgate Private Bank (PDF en inglés, dos páginas)',
+  lumiere: 'Banque Lumière (PDF en francés, clase en columna)', sierra: 'Caja Sierra (PDF, dos carteras, nombres en dos líneas)',
+  zorzal: 'Privatbank Zorzal (PDF con columnas en alemán, reconocidas por sus cifras)',
+};
+
+/** Un informe en PDF de un banco inventado: cada posición, su valor, su ISIN y su cartera, comparados con la verdad. */
+async function informeValido(s: number, banco: Banco): Promise<ResultadoIngesta> {
+  const v = informeInventado(s, banco);
+  const inf = leerInformeDeCartera(await leerPdf(await informeBancoPdf(v, banco)));
+  const posiciones = v.carteras.reduce((n, k) => n + k.posiciones.length, 0);
+  const difs: string[] = [];
+  if (inf.subcarteras.length !== v.carteras.length) difs.push(`${inf.subcarteras.length} carteras leídas de ${v.carteras.length}`);
+  v.carteras.forEach((k, i) => {
+    const leida = inf.subcarteras[i];
+    if (!leida) return;
+    if (leida.valor !== k.valor) difs.push(`«${k.nombre}» vale ${k.valor} y se lee ${leida.valor}`);
+    if (leida.posiciones.length !== k.posiciones.length) difs.push(`«${k.nombre}»: ${leida.posiciones.length} posiciones de ${k.posiciones.length}`);
+    k.posiciones.forEach((p, j) => {
+      const l = leida.posiciones[j];
+      if (!l) return;
+      if (l.valor !== p.valor) difs.push(`«${p.nombre}» vale ${p.valor} y se lee ${l.valor}`);
+      if (!l.producto.endsWith(p.nombre.replace(/^Acciones /, ''))) difs.push(`«${p.nombre}» se lee «${l.producto}»`);
+      if (banco !== 'sierra' && (l.isin ?? null) !== p.isin) difs.push(`«${p.nombre}»: ISIN ${p.isin} y se lee ${l.isin ?? 'ninguno'}`);
+    });
+  });
+  const veredicto: Veredicto = !difs.length && inf.cuadra ? 'exacto' : !inf.cuadra ? 'rechazado' : 'silencioso';
+  return {
+    grupo: 'valido', id: `${s}-pdf-${banco}`, banco: NOMBRE_BANCO[banco], cliente: `semilla ${s}`, movimientos: posiciones, veredicto, ok: veredicto === 'exacto',
+    detalle: veredicto === 'exacto' ? `${posiciones} posiciones al céntimo` : [...difs, ...inf.errores.map((e) => e.mensaje)].slice(0, 3).join('; '),
+  };
+}
+
+const QUE_ROTO: Record<(typeof ROTURAS)[number], string> = { suma: 'una fila con 100 € de más: no suma su total', titulos: 'un precio que no es el suyo: títulos × precio no dan el valor', sin_total: 'sin líneas de total: no se puede comprobar' };
+
+async function informeRoto(s: number, banco: Banco, r: (typeof ROTURAS)[number]): Promise<ResultadoIngesta> {
+  const v = informeInventado(s, banco);
+  const inf = leerInformeDeCartera(await leerPdf(await informeBancoPdf(v, banco, r)));
+  const e = inf.errores[0];
+  return {
+    grupo: 'roto', id: `pdf-${banco}-${r}`, banco: `${NOMBRE_BANCO[banco].split(' (')[0]}: ${QUE_ROTO[r]}`, cliente: `semilla ${s}`, movimientos: v.carteras.reduce((n, k) => n + k.posiciones.length, 0),
+    veredicto: inf.cuadra ? 'no detectado' : 'detectado', ok: !inf.cuadra && !!e,
+    detalle: e ? `${e.pagina && !e.mensaje.includes(`p. ${e.pagina}`) ? `p. ${e.pagina}: ` : ''}${e.mensaje}` : 'se ha dado por bueno',
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
