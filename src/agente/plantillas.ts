@@ -19,7 +19,7 @@ import { APERTURA, type Novedades } from './prompt';
  * dice siempre lo mismo. Pasan por el mismo guardián (servicio y controles del gestor) y por el mismo auditor de cifras.
  * Lo que el cliente escribe con sus palabras va al modelo, que puede encadenar herramientas y razonar.
  */
-export const VERSION_PLANTILLAS = '2026-12-14.f24';
+export const VERSION_PLANTILLAS = '2026-12-15.f25';
 export const MODELO_PLANTILLA = 'sin modelo (respuesta fija)';
 
 /** Un botón del chat. Con `plantilla`, lo responde el carril sin modelo; sin ella, la pregunta va a Claude. */
@@ -1063,12 +1063,12 @@ const INFORME: Plantilla = {
       partes.push(`Aquí tienes el informe del ${p.nombre ?? 'periodo'}, del ${fecha(p.desde)} al ${fecha(p.hasta)}${p.incompleto ? ' (el último día con datos)' : ''}.`);
       const aportado = Number(p.aportado) === 0 ? 'no hubo aportaciones ni retiradas' : `${p.aportado.startsWith('-') ? 'retiraste' : 'aportaste'} ${eur(p.aportado)} en neto`;
       partes.push(`Tu cartera pasó de ${eur(p.valorInicial)} a ${eur(p.valorFinal)}; ${aportado}, y el resultado del trimestre fue de ${eur(p.resultado, true)}.`);
-      partes.push('En el PDF tienes además cómo ha ido desde que empezaste, tu reparto, tus productos y lo que te cuestan. Cada cifra lleva un número que te lleva a su nota: de dónde sale y cómo se calcula.');
+      partes.push('En el PDF tienes además cómo ha ido desde que empezaste, tu reparto, tus productos y lo que te cuestan.');
     } else {
       const total = r.valorTotal ?? r.carteras[0]?.valor;
       const f = r.carteras.map((k: Obj) => k.fechaDatos).filter(Boolean).sort().at(-1);
       partes.push(`Aquí tienes el informe con la foto de ${r.carteras.length > 1 ? 'tus carteras' : 'tu cartera'}${f ? ` a ${fecha(f)}` : ''}${total ? `: ${eur(total)} en total` : ''}.`);
-      partes.push('El banco solo manda esa foto, sin los movimientos, así que no lleva trimestre ni impuestos. Cada cifra lleva un número que te lleva a su nota: de dónde sale.');
+      partes.push('El banco solo manda esa foto, sin los movimientos, así que no lleva trimestre ni impuestos.');
     }
     partes.push(`[Descargar el informe (PDF)](${ENLACE_INFORME})`);
     return partes.join('\n\n');

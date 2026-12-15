@@ -114,13 +114,26 @@ describe('informe: el tipo de servicio manda', () => {
 });
 
 describe('informe en PDF', () => {
-  it('es un PDF con una nota enlazada por cifra y el texto en WinAnsi', async () => {
+  it('el del cliente no dice de dónde sale cada cifra: sin anexo ni enlaces (decisión 91)', async () => {
     const inf = await preparar('lucia-m', { nombre: 'Lucía M.' });
     const pdf = await informePdf(inf);
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe('%PDF-');
     const crudo = new TextDecoder('latin1').decode(pdf);
+    // pdfkit siempre escribe un /Dests vacío: lo que no tiene que haber son destinos ni enlaces.
+    expect(crudo).not.toContain('(nota-');
+    expect(crudo).not.toMatch(/\/S \/GoTo/);
+    expect(textoDelInforme(inf)).not.toMatch(/su nota|páginas del final/);
+    // Lo mismo dos veces, los mismos bytes (salvo el identificador del fichero): se puede guardar y comparar.
+    expect((await informePdf(inf)).length).toBe(pdf.length);
+  });
+
+  it('el de la gestora sí: una nota enlazada por cifra y el texto en WinAnsi', async () => {
+    const inf = await preparar('lucia-m', { para: 'gestora', nombre: 'Lucía M.' });
+    const pdf = await informePdf(inf);
+    const crudo = new TextDecoder('latin1').decode(pdf);
     expect(crudo).toContain('/Dests');
     expect((crudo.match(/\/S \/GoTo/g) ?? []).length).toBeGreaterThan(60);
+    expect(textoDelInforme(inf)).toMatch(/su nota en las páginas del final/);
     // Lo mismo dos veces, los mismos bytes (salvo el identificador del fichero): se puede guardar y comparar.
     expect((await informePdf(inf)).length).toBe(pdf.length);
   });
@@ -128,7 +141,7 @@ describe('informe en PDF', () => {
   it('con las tipografías de la web incrustadas: van dentro del PDF, con el signo menos de verdad y los mismos bytes', async () => {
     const fuentes = await fuentesInforme();
     expect(fuentes).toBeDefined();
-    const inf = await preparar('lucia-m', { nombre: 'Lucía M.' });
+    const inf = await preparar('lucia-m', { para: 'gestora', nombre: 'Lucía M.' });
     const pdf = await informePdf(inf, { fuentes });
     const crudo = new TextDecoder('latin1').decode(pdf);
     expect(crudo).toMatch(/\+HindMadurai-Regular/);

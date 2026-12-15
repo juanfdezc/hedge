@@ -6,7 +6,9 @@ import type { Bloque, Celda, Informe, Nota, Valor } from './tipos';
  * Pinta el informe en PDF (A4). No decide nada: todo lo que se lee viene de `prepararInforme`, ya auditado.
  * Con `fuentes` (las de la web, libres, en `datos/fuentes/`), la tipografía va incrustada y se ve igual en cualquier lector.
  * Sin ellas, salen las estándar del PDF (Helvetica), que solo tienen WinAnsi: por eso el texto pasa por `winAnsi`.
- * Las cifras no llevan ningún número al lado: cada una es un enlace a su nota del anexo, que va por secciones.
+ * Las cifras no llevan ningún número al lado. En la versión de la gestora, cada una es un enlace a su nota del anexo, que va
+ * por secciones; la del cliente no lleva anexo ni enlaces: de dónde sale cada cifra no es asunto suyo (lo pidió el usuario,
+ * decisión 91), y sigue en el recibo de cada respuesta del chat.
  */
 
 const C = {
@@ -52,13 +54,14 @@ export async function informePdf(inf: Informe, op: { fuentes?: FuentesInforme } 
     }
   } else for (const [nombre, estandar] of Object.entries(ESTANDAR)) doc.registerFont(nombre, estandar);
 
-  const p = new Pintor(doc, !!op.fuentes);
+  const conNotas = inf.para === 'gestora';
+  const p = new Pintor(doc, !!op.fuentes, conNotas);
   p.portada(inf);
   for (const s of inf.secciones) {
     p.seccion(s.titulo, s.subtitulo);
     for (const b of s.bloques) p.bloque(b);
   }
-  p.notas(gruposDeNotas(inf), inf.para === 'gestora');
+  if (conNotas) p.notas(gruposDeNotas(inf), true);
   p.pies(inf);
   doc.end();
   await fin;
@@ -71,7 +74,8 @@ class Pintor {
   /** En las columnas de cifras, cada dígito ocupa lo mismo (la tipografía incrustada no trae cifras de ancho fijo). */
   private cifrasFijas = false;
 
-  constructor(private d: Doc, private propia = false) {
+  /** `conNotas`: cada cifra enlaza con su nota del anexo (solo la versión de la gestora). */
+  constructor(private d: Doc, private propia = false, private conNotas = true) {
     this.l = propia ? conFuentePropia : winAnsi;
   }
 
@@ -128,6 +132,7 @@ class Pintor {
 
   /** La cifra entera es el enlace a su nota del anexo: al lado no se pinta nada. */
   private enlace(n: number, x: number, y: number, w: number, s: number) {
+    if (!this.conNotas) return;
     this.d.goTo(x - 1, y - 1.5, w + 2, s + 3, `nota-${n}`);
   }
 
@@ -156,7 +161,7 @@ class Pintor {
     let y = MARGEN.arriba - 8;
     this.seto(x, y);
     this.t('HEDGE', x + 20, y + 2, { f: F.b, s: 9, c: C.acento, characterSpacing: 2 });
-    this.t(inf.para === 'gestora' ? 'Versión para la gestora' : 'Tu cartera, con cada cifra y su fuente', x + 20 + this.w('HEDGE', F.b, 9) + 14, y + 2.5, { s: 8, c: C.suave });
+    this.t(inf.para === 'gestora' ? 'Versión para la gestora' : 'Tu cartera, explicada', x + 20 + this.w('HEDGE', F.b, 9) + 14, y + 2.5, { s: 8, c: C.suave });
     y += 30;
     this.t(inf.titulo, x, y, { f: F.b, s: 24 });
     y += 31;
@@ -271,7 +276,7 @@ class Pintor {
     for (const p of partes) {
       if (typeof p === 'string') trozos.push({ txt: p, f: F.r, s: 9.5, c: C.gris });
       else {
-        trozos.push({ txt: p.texto, f: F.b, s: 9.5, c: this.tono(p), goTo: `nota-${p.nota}` });
+        trozos.push({ txt: p.texto, f: F.b, s: 9.5, c: this.tono(p), ...(this.conNotas ? { goTo: `nota-${p.nota}` } : {}) });
         // Algunos lectores (Vista Previa de macOS) pintan el «€» de las fuentes estándar más ancho de lo que mide:
         // un pelo de aire detrás para que no toque la palabra siguiente.
         if (!this.propia && p.texto.endsWith('€')) trozos.push({ txt: ' ', f: F.r, s: 5, c: C.gris });

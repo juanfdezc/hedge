@@ -5,7 +5,7 @@ import { type Cifra, type Contexto, ejecutarHerramienta, type Evidencia, Fuentes
 import { CLASES, type FichaCliente } from '../herramientas/tipos';
 import type { Bloque, Celda, Informe, Nota, Seccion, Valor } from './tipos';
 
-export const VERSION_INFORME = '2026-12-12.r1';
+export const VERSION_INFORME = '2026-12-15.r2';
 
 export interface OpcionesInforme {
   /** «AAAA-T1» … «AAAA-T4». Por defecto, el trimestre de los últimos datos. */
@@ -494,7 +494,9 @@ function seccionComoLeer(libro: Libro, para: 'cliente' | 'gestora', privada: boo
     bloques: [
       {
         tipo: 'texto', partes: [
-          'Lo ha preparado Hedge con los datos que manda tu banco. Cada cifra tiene su nota en las páginas del final, por secciones: de dónde sale y cómo se calcula. ',
+          para === 'gestora'
+            ? 'Lo ha preparado Hedge con los datos que manda el banco. Cada cifra tiene su nota en las páginas del final, por secciones: de dónde sale y cómo se calcula. '
+            : 'Lo ha preparado Hedge con los datos que manda tu banco. ',
           'Ninguna cifra la escribe un modelo de lenguaje: las calcula el motor de Hedge, que es el mismo que usa el chat. ',
           privada
             ? `Hedge no da órdenes ni hace operaciones: lo que quieras cambiar lo hablas con ${gestora ? `tu gestora, ${gestora}` : 'tu gestor'}, que decide contigo y lo hace en el banco.`
