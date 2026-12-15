@@ -850,13 +850,19 @@ El 14/12 el usuario pidió planificar cómo probarán Hedge los de GPTadvisor (w
 - **Conformidad:** `pantallas.sin_extension` y `pantallas.con_extension`, por las tres vías (36, 38 y 42 pasan, el aviso de siempre).
 - **Tests:** `tests/mcp-postgres.test.ts` (8), `tests/pantallas.test.ts` (5) y la gestora y OAuth en `tests/mcp-http.test.ts`. En total, 994 tests en 66 ficheros: con todo a la vez, los dos que recorren todos los ataques y todas las barreras (`tests/ataques.test.ts` y `tests/evals.test.ts`) pasan de sus 300 s; solos pasan en 98 s, como antes de la fase. Tipos (raíz y web) y lint, limpios.
 - **Revisado:** en la web con Postgres, un token de Lucía usado con `curl` (28.910,04 € con su fuente; Origin ajeno 403; retirado, 401); las pantallas, en un anfitrión de prueba (Cliente B, Lucía vista por la gestora, «Tu semana»).
-- **Sin hacer:** el emisor de OAuth (D4); los botones con efecto en las pantallas (D8, y probar en un asistente de verdad que el modelo no ve esa herramienta); las pantallas de la reunión, el acta y los gráficos; probarlas en Claude Desktop y claude.ai (es suyo, fase 8).
+- **Sin hacer:** el emisor de OAuth (D4: Supabase Auth, decidido el 15/12); los botones con efecto en las pantallas (probar en un asistente de verdad que el modelo no ve esa herramienta); las pantallas de la reunión, el acta y los gráficos; probarlas en Claude Desktop y claude.ai (es suyo, fase 8).
+
+**Decididas el 15/12** (Juan, en otra conversación: «me parece todo bien» y «sí, mándaselo»; lo pasó otra sesión). Van como se propusieron, salvo D8:
+- **D3:** la ingesta de ficheros subidos, en un servicio aparte (con su cuenta de servicio; se hace en la fase 7).
+- **D4:** los tokens de OAuth del MCP los emite Supabase Auth.
+- **D6:** un espacio de visitante dura 48 horas; como mucho 300 vivos (lo que ya hace la fase 5).
+- **D8:** se sigue con el protocolo de MCP Apps escrito a mano sobre el SDK 1.32.2, sin el SDK nuevo por ahora.
 
 **Lo que te espera (Juan), en corto:**
 1. **¿Vacío lo cargado el 12/12 y siembro la demo en tu proyecto?** Es un borrado: espera tu sí escrito.
 2. Aplicar en tu proyecto `espacios_de_visitante` y `accesos_por_persona` (no borran): tu sí.
 3. Poner la contraseña de `faro_app` (la pones tú).
-4. Decidir D3 (ingesta aparte), D4 (quién emite los tokens de OAuth), D6 (48 horas y 300 espacios) y D8 (el SDK de MCP Apps).
+4. ~~Decidir D3, D4, D6 y D8~~: decididas el 15/12 (arriba). Siguen esperando tu sí la fase 7 y lo de Supabase (puntos 1 a 3).
 5. Lo que gasta, si quieres: `pnpm evals --agente --real` (Opus y Sonnet) y `pnpm evals:claude-code --real` (tu suscripción).
 6. Probar Hedge en Claude Desktop o Claude Code con un token de `/conectar` (y las pantallas en Claude Desktop).
 7. Subir la rama `feat/plataforma` cuando quieras (no está subida).
