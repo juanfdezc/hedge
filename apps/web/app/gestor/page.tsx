@@ -22,7 +22,7 @@ import { apuntarCompromiso, apuntarNota, borrarNota, cambiarControl, cambiarPaus
 
 export const dynamic = 'force-dynamic';
 
-const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const hora = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 async function Interruptor({ cliente, control, activo, titulo, detalle, deshabilitado = false }: { cliente: string; control: string; activo: boolean; titulo: string; detalle: string; deshabilitado?: boolean }) {
   const dir = await directorio();
@@ -642,7 +642,7 @@ async function ResumenFuentes() {
       <b style={{ fontWeight: 600 }}>Datos de la entidad</b>
       <span style={{ fontSize: 14, color: 'var(--gris)' }}>
         {ficheros.length} {ficheros.length === 1 ? 'fichero' : 'ficheros'} en la carpeta de entrada · {mal ? `${mal} por revisar` : 'todo cargado y cuadrado'}
-        {f.ultimaSincronizacion ? ` · mirado a las ${new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : ''}
+        {f.ultimaSincronizacion ? ` · mirado a las ${new Date(f.ultimaSincronizacion).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}` : ''}
       </span>
       <span style={{ marginLeft: 'auto', fontSize: 14, color: 'var(--acento)', fontWeight: 600 }}>Ver fuentes →</span>
     </a>

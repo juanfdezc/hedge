@@ -110,7 +110,10 @@ function Linea<C extends CifraDelGrafico>({ def, valor, alCitar }: { def: DefGra
             {pts.map((p) => (
               <circle
                 key={p.j} cx={x(p.j)} cy={y(Number(p.c.valor))} r={p.j === n - 1 ? 5 : 3.5} fill="#fff" stroke={COLORES[i]} strokeWidth={2}
-                className="punto-g" onClick={() => alCitar(p.c)}
+                className="punto-g" role="button" tabIndex={0}
+                aria-label={`${def.etiquetas[p.j]} · ${s.nombre}: ${texto(p.c.valor, def.unidad)}`}
+                onClick={() => alCitar(p.c)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alCitar(p.c); } }}
               >
                 <title>{`${def.etiquetas[p.j]} · ${s.nombre}: ${texto(p.c.valor, def.unidad)}`}</title>
               </circle>

@@ -1,10 +1,23 @@
 import type { Metadata } from 'next';
-import { Geist_Mono, Hind_Madurai } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { DefinicionesMarca } from '@/components/Mascota';
 
-const texto = Hind_Madurai({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--fuente-texto' });
-const mono = Geist_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--fuente-mono' });
+// Tipografías locales (SIL OFL, en datos/fuentes/): las mismas del informe PDF, y el build no depende de Google Fonts.
+const texto = localFont({
+  src: [
+    { path: '../../../datos/fuentes/HindMadurai-Regular.ttf', weight: '400', style: 'normal' },
+    { path: '../../../datos/fuentes/HindMadurai-SemiBold.ttf', weight: '600', style: 'normal' },
+    { path: '../../../datos/fuentes/HindMadurai-SemiBold.ttf', weight: '700', style: 'normal' },
+  ],
+  variable: '--fuente-texto',
+  display: 'swap',
+});
+const mono = localFont({
+  src: [{ path: '../../../datos/fuentes/GeistMono-Regular.ttf', weight: '400', style: 'normal' }],
+  variable: '--fuente-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Hedge · habla con tu cartera',

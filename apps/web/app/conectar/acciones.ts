@@ -9,6 +9,8 @@ export type Creado = { token: string; caduca: string | null; url: string } | { e
 
 /** La dirección del MCP de esta web, como la ve quien la visita. */
 export async function direccionMcp(): Promise<string> {
+  const publica = process.env.FARO_URL_PUBLICA?.trim().replace(/\/+$/, '');
+  if (publica) return `${publica}/api/mcp`;
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost';
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https');
