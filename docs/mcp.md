@@ -72,7 +72,16 @@ claude mcp add --transport http hedge http://localhost:<puerto>/api/mcp --header
 
 El token entra como tú, con tus barreras: un cliente, sus carteras; la gestora, sus herramientas y solo sus clientes. Caduca cuando dijiste (y nunca después que tu espacio) y se retira en la misma página. La gestora por stdio: `pnpm --silent mcp --gestora marta-r`.
 
-Para claude.ai hace falta la web publicada (fase 7). Con un emisor de OAuth configurado (`FARO_OAUTH_EMISOR` y `FARO_URL_PUBLICA`), el servidor publica sus metadatos (RFC 9728) y cada 401 dice dónde están; quién emite los tokens está por decidir (D4).
+Para claude.ai hace falta la web publicada (fase 7). Con un emisor de OAuth configurado (`FARO_OAUTH_EMISOR` y `FARO_URL_PUBLICA`), el servidor publica sus metadatos (RFC 9728) y cada 401 dice dónde están; los tokens los emite Supabase Auth (D4, decisión 92).
+
+### Con tus datos, sin salir del asistente (decisión 95)
+
+Quien conecta un asistente con OAuth y aún no tiene sesión pasa por «Pruébalo con tus datos» (`/empezar`): sube su fichero, entra como ese cliente y da el permiso. Después, para que Hedge mire **otro documento** sin volver a la web, un cliente de un espacio de visitante tiene dos herramientas más:
+
+- `subir_documento`: un enlace de un solo uso (30 minutos) donde sube el extracto o el informe desde el navegador, también desde el móvil y sin entrar. Lo lee el trabajador, como en la web, y sus datos pasan a ser los de ese documento. Con `ver_estado`, cómo van (esperando, leyendo, listo o por qué no entra).
+- `copiar_posiciones`: el plan B, si no puede abrir el enlace. El asistente copia las posiciones y el total del documento; el código comprueba que suman ese total al céntimo, escribe un PDF «Copia de tu asistente - …» y lo lee como cualquier informe. Cada cifra dice que la copió su asistente.
+
+En la plantilla y en el espacio de una entidad no existen para nada útil (contestan que los documentos los pone la entidad), y la gestora no las tiene. Un permiso nuevo de OAuth del mismo asistente sustituye al anterior.
 
 ### Pantallas dentro de la conversación (MCP Apps)
 

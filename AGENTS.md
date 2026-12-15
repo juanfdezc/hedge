@@ -85,7 +85,7 @@ src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesi�
                   espacios.ts (caducar los espacios de visitante y sus originales) y ejemplos.ts (los clientes de ejemplo que sube un visitante)
 src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras; el cliente o la gestora), instrucciones.ts, http.ts (token → persona, sin estado), sesiones.ts (la sesión, en un cajón),
-                  pantallas.ts (MCP Apps: ui://hedge/cartera y ui://hedge/semana, para ver), oauth.ts (los metadatos del recurso), acta.ts (cómo trabaja el harness), nodo.ts
+                  pantallas.ts (MCP Apps: ui://hedge/cartera y ui://hedge/semana, para ver), subida.ts (traer un documento desde el asistente: el enlace de un solo uso y la copia del asistente), oauth.ts (los metadatos del recurso), acta.ts (cómo trabaja el harness), nodo.ts
 apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE), app/api/mcp, app/conectar (los tokens del MCP de cada persona) y app/api/ejemplo (subir un cliente de ejemplo);
                   lib/servidor.ts (una puerta por petición, de faro/plataforma: en ficheros, o en Postgres con FARO_DATOS=postgres),
                   lib/sesion.ts (cookie firmada con espacio y persona, y la de la visita con su espacio; el directorio de personas), lib/personas-demo.ts, lib/simulado.ts (Claude simulado), components/Chat.tsx y Panel.tsx,
