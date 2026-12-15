@@ -1,0 +1,70 @@
+# El vigía de Hedge en producción. Cada hora mira que la web contesta, que la base está (/api/listo) y que el
+# MCP pide token; una vez al día pasa la prueba de humo entera (un espacio de visitante, la conformidad MCP y lo retira).
+# Ese mismo paso mira que la copia de la base de anoche (el trabajo hedge-copia) existe y se restauró igual.
+# Si algo falla, el flujo falla y GitHub te avisa por correo. No gasta: ni modelo ni datos de nadie.
+name: Vigía
+
+on:
+  schedule:
+    # Cada hora, no cada pocos minutos: en un repo privado cada ejecución gasta al menos un minuto de los de GitHub.
+    - cron: '7 * * * *'
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+    inputs:
+      humo:
+        description: 'Pasar también la prueba de humo entera'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  WEB: https://hedge-web-967414239596.europe-west3.run.app
+
+jobs:
+  contesta:
+    name: ¿Contesta?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: La web, la base y el MCP
+        run: |
+          fallos=0
+          mirar() { # nombre, ruta, código esperado
+            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 --retry-delay 10 --retry-all-errors "$WEB$2" || echo 000)
+            if [ "$c" = "$3" ]; then echo "✓ $1 ($c)"; else echo "::error::$1: $c (esperaba $3)"; fallos=1; fi
+          }
+          mirar "La web está viva" /api/vivo 200
+          mirar "La base contesta" /api/listo 200
+          mirar "La portada" / 200
+          mirar "El MCP pide token" /api/mcp 401
+          exit $fallos
+
+  humo:
+    name: Prueba de humo
+    if: github.event.schedule == '40 5 * * *' || inputs.humo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/967414239596/locations/global/workloadIdentityPools/github/providers/faro
+          service_account: hedge-desplegar@hedge-517803.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Pasar la prueba de humo
+        run: |
+          ok=$(gcloud run jobs execute hedge-humo --project=hedge-517803 --region=europe-west3 --wait --format='value(status.succeededCount)' || true)
+          if [ "$ok" != "1" ]; then echo "::error::La prueba de humo de producción ha fallado: mira el trabajo hedge-humo en Cloud Run."; exit 1; fi
+          echo "La prueba de humo de producción pasa." >> "$GITHUB_STEP_SUMMARY"
+      - name: La copia de la base de anoche
+        run: |
+          ultimo=$(gcloud storage ls gs://hedge-517803-copias/ | grep '\.json$' | sort | tail -1)
+          if [ -z "$ultimo" ]; then echo "::error::No hay ninguna copia de la base."; exit 1; fi
+          informe=$(gcloud storage cat "$ultimo")
+          dia=$(basename "$ultimo" | sed -E 's/^hedge-([0-9-]+)T([0-9]{2})([0-9]{2})Z.*/\1 \2:\3/')
+          horas=$(( ( $(date -u +%s) - $(date -u -d "$dia" +%s) ) / 3600 ))
+          echo "Última copia: $(basename "$ultimo"), hace $horas horas. $informe" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$horas" -gt 30 ]; then echo "::error::La última copia de la base es de hace $horas horas."; exit 1; fi
+          if ! echo "$informe" | grep -q '"no_cuadran": \[\]'; then echo "::error::La última copia no se restauró igual: $informe"; exit 1; fi

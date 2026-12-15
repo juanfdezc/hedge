@@ -1,0 +1,81 @@
+# Desplegar Hedge en Cloud Run (docs/despliegue.md). Solo a mano (Actions → Desplegar → Run workflow), solo desde main
+# y solo si las pruebas de ese commit han pasado. Entra en Google Cloud sin claves guardadas (Workload Identity: el
+# proveedor solo acepta este repo y la cuenta, solo la rama main). Construye la imagen, actualiza los tres servicios y
+# pasa la prueba de humo; si falla, vuelve a la imagen de antes.
+name: Desplegar
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
+concurrency:
+  group: desplegar
+  cancel-in-progress: false
+
+env:
+  PROYECTO: hedge-517803
+  REGION: europe-west3
+  SERVICIOS: hedge-ingesta hedge-trabajo hedge-web
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ¿Pasaron las pruebas de este commit?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          r=$(gh run list -R "$GITHUB_REPOSITORY" --workflow pruebas.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq 'length')
+          if [ "$r" = "0" ]; then echo "::error::Las pruebas de $GITHUB_SHA no han pasado (o aún no han terminado). No se despliega."; exit 1; fi
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/967414239596/locations/global/workloadIdentityPools/github/providers/faro
+          service_account: hedge-desplegar@hedge-517803.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Construir la imagen
+        run: |
+          E=$(git rev-parse --short HEAD)
+          echo "ETIQUETA=$E" >> "$GITHUB_ENV"
+          echo "IMAGEN=$REGION-docker.pkg.dev/$PROYECTO/hedge/hedge:$E" >> "$GITHUB_ENV"
+          gcloud builds submit --project=$PROYECTO --region=$REGION --config=cloudbuild.yaml --substitutions=_ETIQUETA=$E \
+            --service-account=projects/$PROYECTO/serviceAccounts/hedge-construir@$PROYECTO.iam.gserviceaccount.com \
+            --gcs-source-staging-dir=gs://$PROYECTO-construir/fuente .
+
+      - name: Apuntar la imagen de antes
+        run: |
+          for s in $SERVICIOS; do
+            echo "ANTES_${s//-/_}=$(gcloud run services describe $s --project=$PROYECTO --region=$REGION --format='value(spec.template.spec.containers[0].image)')" >> "$GITHUB_ENV"
+          done
+          echo "ANTES_humo=$(gcloud run jobs describe hedge-humo --project=$PROYECTO --region=$REGION --format='value(spec.template.spec.template.spec.containers[0].image)')" >> "$GITHUB_ENV"
+
+      - name: Actualizar los servicios
+        run: |
+          for s in $SERVICIOS; do gcloud run services update $s --project=$PROYECTO --region=$REGION --image=$IMAGEN --quiet; done
+          gcloud run jobs update hedge-humo --project=$PROYECTO --region=$REGION --image=$IMAGEN --quiet
+
+      - name: Prueba de humo
+        id: humo
+        run: |
+          ok=$(gcloud run jobs execute hedge-humo --project=$PROYECTO --region=$REGION --wait --format='value(status.succeededCount)' || true)
+          if [ "$ok" != "1" ]; then echo "::error::La prueba de humo ha fallado con $IMAGEN."; exit 1; fi
+          echo "Desplegada $IMAGEN; la prueba de humo pasa." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Volver a la imagen de antes
+        if: failure() && steps.humo.outcome == 'failure'
+        run: |
+          for s in $SERVICIOS; do
+            v="ANTES_${s//-/_}"
+            gcloud run services update $s --project=$PROYECTO --region=$REGION --image="${!v}" --quiet
+          done
+          gcloud run jobs update hedge-humo --project=$PROYECTO --region=$REGION --image="$ANTES_humo" --quiet
+          echo "La prueba de humo falló: los servicios han vuelto a la imagen de antes." >> "$GITHUB_STEP_SUMMARY"
