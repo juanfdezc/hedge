@@ -161,8 +161,8 @@ export function resumirCumplimiento(rs: RespuestaApuntada[]): ResumenCumplimient
 
 // Una celda que empieza por =, +, - o @ la ejecuta Excel como fórmula: lo que escribió un cliente no puede hacerlo.
 const celda = (v: string | number | boolean) => {
-  const t = String(v).replace(/\r?\n/g, ' ');
-  const seguro = /^[=+\-@\t]/.test(t) ? `'${t}` : t;
+  const t = String(v).replace(/[\r\n]+/g, ' ');
+  const seguro = /^\s*[=+\-@\t]/.test(t) ? `'${t}` : t;
   return /[";]/.test(seguro) ? `"${seguro.replace(/"/g, '""')}"` : seguro;
 };
 

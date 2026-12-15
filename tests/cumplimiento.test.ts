@@ -137,4 +137,15 @@ describe('registro de cumplimiento (decisión 75)', () => {
     // El texto de las respuestas no va en el CSV.
     expect(csv).not.toContain('28.910,04');
   });
+
+  it('el CSV sanea retornos de carro sueltos (\\r) para no romper filas ni inyectar fórmulas', async () => {
+    const reg = new RegistroCumplimiento(null, ahora);
+    const fija = await responderPlantilla(nuevaConversacion(), 'como_voy', { datos, cliente: 'lucia-m', hoy });
+    await reg.apuntarRespuesta({ quien: { cliente: 'lucia-m' }, pregunta: '\r=HYPERLINK("http://malo.example","ver")', respuesta: fija });
+    const csv = csvCumplimiento(await reg.respuestas());
+    const filas = csv.replace(/^﻿/, '').trim().split('\r\n');
+    expect(filas).toHaveLength(2);
+    expect(filas[1]).not.toContain('\r');
+    expect(filas[1]).toMatch(/;"'\s*=HYPERLINK/);
+  });
 });

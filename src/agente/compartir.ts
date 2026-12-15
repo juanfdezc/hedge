@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { ejecutarHerramienta, FuentesCliente } from '../herramientas';
 import { type Controles, type Datos, ErrorHerramienta, type RespuestaCompartidaHilo, soloDeLaEntidad } from '../herramientas/tipos';
-import { afirmacionesFalsas, extraerNumeros, recomendacionesPersonales } from './auditor';
+import { afirmacionesFalsas, comoSeLee, extraerNumeros, recomendacionesPersonales } from './auditor';
 import { CON_EFECTOS, type Recibo } from './recibo';
 
 /**
@@ -135,7 +135,7 @@ export async function prepararCompartir(datos: Datos, a: ParaCompartir): Promise
     if (hecho.length) no(`La nota dice que algo ya está hecho («${hecho[0]}»). Las operaciones se hacen en el banco y las confirma el siguiente extracto: quítalo.`);
     // Una cifra en la nota tiene que ser una de las de la respuesta: las demás no las ha comprobado nadie.
     const esSuya = (n: { valor: Decimal; unidad: string | null }) => cifras.some((c) => c.unidad === n.unidad && n.valor.abs().minus(new Decimal(c.valor).abs()).abs().lt('0.05'));
-    const suelta = extraerNumeros(nota).find((n) => (n.unidad === 'EUR' || n.unidad === '%') && !esSuya(n));
+    const suelta = extraerNumeros(comoSeLee(nota)).find((n) => (n.unidad === 'EUR' || n.unidad === '%' || n.unidad === 'pp') && !esSuya(n));
     if (suelta) no(`La nota lleva una cifra («${suelta.texto}») que no está en la respuesta. Quítala o pregúntasela a Hedge y comparte esa respuesta.`);
   }
   return { cliente, nota, compartida: { recibo: r.id, pregunta: a.pregunta?.slice(0, 500) ?? null, texto: r.texto, cifras, comprobada: new Date().toISOString() } };

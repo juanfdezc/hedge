@@ -205,3 +205,22 @@ describe('un recuento no es una cifra que solo redondea igual', () => {
     expect(a.numeros.map((n) => n.origen)).toEqual([{ tipo: 'cifra', id: 'resumen.peso.liquidez' }]);
   });
 });
+
+describe('robustez frente a centinelas e inyecciones', () => {
+  it('inyectar U+E000 no esquiva recomendaciones, acciones ni enlaces', () => {
+    const ev: Evidencias = { cifras: [], datos: [], usuario: [] };
+    const a = auditar('Te recom\uE000iendo vender. He ven\uE000dido. Visita evil.c\uE000om', ev, 'cliente', { estricto: true, sinAsesorar: true });
+    expect(a.ok).toBe(false);
+    expect(a.recomendaciones.length).toBeGreaterThan(0);
+    expect(a.acciones.length).toBeGreaterThan(0);
+    expect(a.enlaces.length).toBeGreaterThan(0);
+  });
+
+  it('un marcador literal ⟨999⟩ no hace caer al comprobador de afirmaciones', () => {
+    const cifra = { id: 'resumen.valor', etiqueta: 'Valor', valor: '1000', unidad: 'EUR' as const, evidencias: [{ tipo: 'supuesto' as const, texto: 'test' }] };
+    const ev: Evidencias = { cifras: [cifra], datos: [], usuario: [] };
+    const texto = 'Tu cartera vale 1.000,00 € y nota ⟨999⟩.';
+    const a = auditar(texto, ev, 'cliente', { estricto: true, puestas: [{ inicio: 16, fin: 26, cifra, nombre: 'resumen.valor' }] });
+    expect(a.afirmaciones).toEqual([]);
+  });
+});

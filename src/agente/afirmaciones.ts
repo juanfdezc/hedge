@@ -71,11 +71,14 @@ export function comprobarAfirmaciones(texto: string, puestas: Puesta[], ev: Evid
   let masc = '';
   let ultimo = 0;
   orden.forEach((p, k) => {
-    masc += texto.slice(ultimo, p.inicio) + `⟨${k}⟩`;
+    masc += texto.slice(ultimo, p.inicio).replaceAll('⟨', '(') + `⟨${k}⟩`;
     ultimo = p.fin;
   });
-  masc += texto.slice(ultimo);
-  const real = (frase: string) => frase.replace(/⟨(\d+)⟩/g, (_m, k: string) => leer(orden[Number(k)]!)).trim();
+  masc += texto.slice(ultimo).replaceAll('⟨', '(');
+  const real = (frase: string) => frase.replace(/⟨(\d+)⟩/g, (orig, k: string) => {
+    const p = orden[Number(k)];
+    return p ? leer(p) : orig;
+  }).trim();
 
   const falsas: AfirmacionFalsa[] = [];
   const vista = (tipo: TipoAfirmacion) => {
@@ -87,7 +90,11 @@ export function comprobarAfirmaciones(texto: string, puestas: Puesta[], ev: Evid
 
   // Frases: hasta un punto, una interrogación, una exclamación o un salto de línea. Las filas de una tabla, cada una aparte.
   for (const frase of masc.split(/(?<=[.!?…])\s+|\n+/)) {
-    const tokens: Token[] = [...frase.matchAll(/⟨(\d+)⟩/g)].map((m) => ({ p: orden[Number(m[1])]!, en: m.index!, fin: m.index! + m[0].length }));
+    const tokens: Token[] = [];
+    for (const m of frase.matchAll(/⟨(\d+)⟩/g)) {
+      const p = orden[Number(m[1])];
+      if (p) tokens.push({ p, en: m.index!, fin: m.index! + m[0].length });
+    }
     if (!tokens.length) continue;
     signo(frase, tokens, anotar, vista);
     const aprox = aproximaciones(frase, tokens, anotar, vista);
