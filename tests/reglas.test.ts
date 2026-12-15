@@ -213,5 +213,22 @@ describe('simularVenta y valorar en casos borde (LIRPF art. 49)', () => {
     expect(v.porClase.liquidez.isNaN()).toBe(false);
     expect(v.porClase.liquidez.isZero()).toBe(true);
   });
+
+  it('simularVenta aplica la ventana de recompra de dos meses antes y dos después, y excluye compras posteriores (LIRPF art. 33.5.f)', () => {
+    const movs: Movimiento[] = [
+      { fila: 1, fecha: '2026-01-01', tipo: 'Ingreso', isin: null, producto: 'efectivo', participaciones: null, precio: null, importe: '30000', comision: '0', retencion: '0' },
+      { fila: 2, fecha: '2026-01-10', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '10', precio: '100', importe: '1000', comision: '0', retencion: '0' },
+      // Compra dentro de los 2 meses posteriores a la fecha simulada (2026-04-01 → hasta 2026-06-01).
+      { fila: 3, fecha: '2026-05-15', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '4', precio: '90', importe: '360', comision: '0', retencion: '0' },
+      // Compra fuera de los 2 meses posteriores (> 2026-06-01): no debe contar.
+      { fila: 4, fecha: '2026-07-10', tipo: 'Compra', isin: 'ETF', producto: 'ETF', participaciones: '6', precio: '90', importe: '540', comision: '0', retencion: '0' },
+    ];
+    const st = procesarMovimientos(movs, productos);
+    // Vende el primer lote (10 uds. compradas a 100 €) el 2026-04-01 a 80 € → pérdida de −200 €.
+    // Solo cuentan las 4 uds. compradas en ventana (2026-05-15) → 4/10 × (−200 €) = −80 € no computables.
+    const sim = simularVenta(st, productos, 'ETF', { unidades: 10, precio: 80, fecha: '2026-04-01', comision: 0 });
+    expect(n2(sim.resultado)).toBe(-200);
+    expect(n2(sim.perdidaNoComputable)).toBe(-80);
+  });
 });
 
