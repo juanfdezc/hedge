@@ -16,12 +16,12 @@ export type Comprobado = { ok: true; tipo: TipoSubido } | { ok: false; motivo: s
 const empieza = (b: Uint8Array, firma: number[]) => firma.every((x, i) => b[i] === x);
 
 /** Las entradas del directorio central de un zip: nombre, tamaño comprimido y sin comprimir. Null si no es un zip sano. */
-export function entradasZip(b: Uint8Array): { nombre: string; comprimido: number; tamano: number }[] | null {
+export function entradasZip(b: Uint8Array): { nombre: string; comprimido: number; tamano: number; metodo: number }[] | null {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  // El final del directorio central: en los últimos 64 KB más 22 bytes.
+  // El final del directorio central: en los últimos 64 KB más 22 bytes, comprobando que su comentario llegue justo al final.
   let fin = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65_557); i--) {
-    if (v.getUint32(i, true) === 0x06054b50) {
+    if (v.getUint32(i, true) === 0x06054b50 && i + 22 + v.getUint16(i + 20, true) === b.length) {
       fin = i;
       break;
     }
@@ -32,16 +32,17 @@ export function entradasZip(b: Uint8Array): { nombre: string; comprimido: number
   let p = v.getUint32(fin + 16, true);
   // Zip64 (más de 65.535 entradas o más de 4 GB): un extracto no lo necesita.
   if (total === 0xffff || p === 0xffffffff || tamDir === 0xffffffff || p + tamDir > fin) return null;
-  const out: { nombre: string; comprimido: number; tamano: number }[] = [];
+  const out: { nombre: string; comprimido: number; tamano: number; metodo: number }[] = [];
   for (let n = 0; n < total; n++) {
     if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) return null;
+    const metodo = v.getUint16(p + 10, true);
     const comprimido = v.getUint32(p + 20, true);
     const tamano = v.getUint32(p + 24, true);
     const largo = v.getUint16(p + 28, true);
     const extra = v.getUint16(p + 30, true);
     const comentario = v.getUint16(p + 32, true);
     if (p + 46 + largo > b.length) return null;
-    out.push({ nombre: new TextDecoder().decode(b.subarray(p + 46, p + 46 + largo)), comprimido, tamano });
+    out.push({ nombre: new TextDecoder().decode(b.subarray(p + 46, p + 46 + largo)), comprimido, tamano, metodo });
     p += 46 + largo + extra + comentario;
   }
   return out;
@@ -63,7 +64,7 @@ export function comprobarSubida(b: Uint8Array): Comprobado {
     }
     if (e.length > MAX_ENTRADAS_ZIP) return { ok: false, motivo: 'El Excel tiene demasiadas piezas dentro para ser un extracto.' };
     const total = e.reduce((s, x) => s + x.tamano, 0);
-    if (total > MAX_DESCOMPRIMIDO || e.some((x) => x.comprimido > 0 && x.tamano / x.comprimido > 400)) {
+    if (total > MAX_DESCOMPRIMIDO || e.some((x) => (x.comprimido > 0 && x.tamano / x.comprimido > 400) || (x.metodo !== 0 && x.comprimido === 0 && x.tamano > 0))) {
       return { ok: false, motivo: 'El Excel ocupa demasiado al abrirlo: no parece un extracto. No se lee.' };
     }
     return { ok: true, tipo: 'xlsx' };

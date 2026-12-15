@@ -73,7 +73,7 @@ export interface Mapeo {
   idioma: 'es' | 'en';
 }
 
-const texto = (v: Valor) => (v === null ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim());
+const texto = (v: Valor) => (v === null ? '' : v instanceof Date ? (Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10)) : String(v).trim());
 
 /** Encaja un nombre de columna con un campo: 2 si es exacto, 1 si contiene el alias como palabras. */
 function encaje(n: string): [Campo, number][] {

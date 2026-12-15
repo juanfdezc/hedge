@@ -64,7 +64,7 @@ const SALE = new Set<TipoMovimiento>(['Compra', 'Retirada', 'Comisión']);
 const articulo = (t: TipoMovimiento) => (['Venta', 'Compra', 'Retirada', 'Comisión'].includes(t) ? 'una' : 'un');
 const EUROS = new Set(['eur', 'euro', 'euros', '€', '']);
 
-const isoDe = (d: Date) => d.toISOString().slice(0, 10);
+const isoDe = (d: Date) => (Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10));
 const texto = (v: Valor) => (v === null ? '' : v instanceof Date ? isoDe(v) : String(v).trim());
 const bruto = (c: Celda): string | number | boolean | null =>
   c.sinResultado ? `=${c.formula ?? ''}` : c.valor instanceof Date ? isoDe(c.valor) : c.valor;
@@ -375,7 +375,7 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
     const divisa = normalizar(texto(celda('divisa').valor));
     if (!EUROS.has(divisa)) {
       let factor: Decimal | null = null;
-      if (eurLeido && importe && !importe.isZero()) factor = eurLeido.abs().div(importeLeido!.abs());
+      if (eurLeido && importe && !importe.isZero() && importeLeido && !importeLeido.isZero()) factor = eurLeido.abs().div(importeLeido.abs());
       else {
         const tc = num('tipo_cambio', celda('tipo_cambio').valor);
         // Convenio del BCE: unidades de divisa por euro (1 EUR = 1,08 USD).
@@ -385,7 +385,7 @@ export async function leerExtracto(contenido: Uint8Array, op: OpcionesLectura = 
         err(`importe en ${divisa.toUpperCase()} sin contravalor en euros ni tipo de cambio: Hedge necesita uno de los dos`);
         continue;
       }
-      importe = r2(importe!.mul(factor));
+      if (importe) importe = r2(importe.mul(factor));
       if (precio) precio = precio.mul(factor).toDecimalPlaces(6);
       comision = r2(comision.mul(factor));
       retencion = r2(retencion.mul(factor));
