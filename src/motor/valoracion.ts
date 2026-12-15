@@ -42,7 +42,7 @@ export function valorar(st: Estado, productos: Record<string, Producto>): Valora
     posiciones.push({ isin, nombre: p.nombre, clase: p.clase, unidades, coste, precio: ref.precio, fechaPrecio: ref.fecha, valor, latente: valor.sub(coste), peso: CERO });
   }
   const invertido = posiciones.reduce((s, p) => s.add(p.valor), CERO);
-  const total = invertido.add(st.efectivo);
+  const total = invertido.add(st.efectivo).add(st.enTransito ?? CERO);
   const porClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: total.gt(0) ? st.efectivo.div(total) : CERO };
   const importePorClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: st.efectivo };
   for (const p of posiciones) {
