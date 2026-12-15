@@ -6,11 +6,11 @@ import type { ReadableStream as WebStream } from 'node:stream/web';
  * Adaptador mínimo de Node a Request/Response: sirve en `ruta` el mismo manejador que va en Next.js.
  * Lo usan `pnpm mcp:http` y las pruebas de conformidad (decisión 64), que lo levantan en un puerto libre.
  */
-export function servirEnNode(manejador: (req: Request) => Promise<Response>, op: { ruta?: string; alFallar?: (e: unknown) => void } = {}): Server {
-  const ruta = op.ruta ?? '/mcp';
+export function servirEnNode(manejador: (req: Request) => Promise<Response>, op: { ruta?: string; rutas?: string[]; alFallar?: (e: unknown) => void } = {}): Server {
+  const rutas = op.rutas ?? [op.ruta ?? '/mcp'];
   return createServer(async (req, res) => {
     try {
-      if (new URL(req.url ?? '/', 'http://x').pathname !== ruta) return void res.writeHead(404).end();
+      if (!rutas.includes(new URL(req.url ?? '/', 'http://x').pathname)) return void res.writeHead(404).end();
       const cabeceras = new Headers();
       for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) cabeceras.set(k, Array.isArray(v) ? v.join(', ') : v);
       const conCuerpo = req.method !== 'GET' && req.method !== 'HEAD';

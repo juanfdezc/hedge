@@ -857,6 +857,7 @@ El 14/12 el usuario pidió planificar cómo probarán Hedge los de GPTadvisor (w
 - **D4:** los tokens de OAuth del MCP los emite Supabase Auth.
 - **D6:** un espacio de visitante dura 48 horas; como mucho 300 vivos (lo que ya hace la fase 5).
 - **D8:** se sigue con el protocolo de MCP Apps escrito a mano sobre el SDK 1.32.2, sin el SDK nuevo por ahora.
+- **D1 y D7 (15/12, en esta sesión):** Cloud Run en Fráncfort (`europe-west3`), proyecto de Google Cloud `hedge-517803`; local y producción primero, preproducción después. Orden que pidió: Google Cloud, después las claves, Supabase y GitHub.
 
 **Lo que te espera (Juan), en corto:**
 1. **¿Vacío lo cargado el 12/12 y siembro la demo en tu proyecto?** Es un borrado: espera tu sí escrito.

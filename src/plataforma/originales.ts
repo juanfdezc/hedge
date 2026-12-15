@@ -8,7 +8,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export interface Originales {
   /** Guarda el contenido. Si ya estaba, no hace nada. Devuelve su huella y dónde queda (lo que se apunta en la base). */
@@ -135,4 +135,19 @@ export function originalesEnStorage(op: OpcionesStorage): Originales {
       if (!r.ok && r.status !== 404 && !(r.status === 400 && /not.?found/i.test(await r.clone().text().catch(() => '')))) throw await fallo('borrar un original', r);
     },
   };
+}
+
+/**
+ * Dónde están los originales según el entorno: `FARO_ORIGINALES=storage` los lee de Supabase Storage (la web desplegada,
+ * con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, y el cubo de `FARO_ORIGINALES_CUBO`); si no, de una carpeta
+ * (`FARO_ORIGINALES`, por defecto `datos/originales` dentro de `raiz`).
+ */
+export function originalesDeEntorno(raiz: string, env: Record<string, string | undefined> = process.env): Originales {
+  if (env.FARO_ORIGINALES === 'storage') {
+    const url = env.SUPABASE_URL?.trim();
+    const clave = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    if (!url || !clave) throw new Error('FARO_ORIGINALES=storage necesita SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.');
+    return originalesEnStorage({ url, clave, ...(env.FARO_ORIGINALES_CUBO ? { cubo: env.FARO_ORIGINALES_CUBO } : {}) });
+  }
+  return originalesEnCarpeta(resolve(raiz, env.FARO_ORIGINALES ?? 'datos/originales'));
 }

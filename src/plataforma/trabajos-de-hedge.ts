@@ -6,6 +6,7 @@ import { type Escribir, TRABAJO_ESCRIBIR, type TrabajoEscribir } from '../agente
 import { ejecutarHerramienta, ejecutarHerramientaGestor } from '../herramientas';
 import { aliasDe } from '../ingesta/comun';
 import { esFallo, leerAislado, type OpcionesAislado } from '../ingesta/aislado';
+import type { Leer } from '../ingesta/servicio-lectura';
 import type { FormatoGuardado } from '../ingesta/mapeo-asistido';
 import { cajonEnPostgres } from './almacen-postgres';
 import type { Sql } from './base';
@@ -29,6 +30,8 @@ export interface OpcionesTrabajos {
   gestora?: string;
   /** Los límites del proceso que lee cada fichero subido. */
   lector?: OpcionesAislado;
+  /** Quién lee cada fichero subido: por defecto, otro proceso de esta máquina; desplegado, el servicio de ingesta (D3). */
+  leer?: Leer;
   hoy?: () => string;
   ahora?: () => Date;
 }
@@ -80,7 +83,7 @@ export function trabajosDeHedge(op: OpcionesTrabajos): Record<string, Hacer> {
       for (let n = 2; dir.usuario(alias) || (await datos.cliente(alias)); n++) alias = `${base}-${n}`;
       const porSuCuenta = ej.ficha.tipo === 'por_su_cuenta';
       const formatos = await cajonEnPostgres<FormatoGuardado>(sistema, TABLAS.formatos).todos();
-      const r = await leerAislado({
+      const r = await (op.leer ?? leerAislado)({
         fichero: ej.fichero, contenido: Buffer.from(bytes).toString('base64'), alias, nombre: ej.ficha.nombre, perfil: ej.ficha.perfil,
         servicio: ej.ficha.tipo === 'por_su_cuenta' ? 'no_asesorada' : ej.ficha.tipo, catalogo: await datos.productos(), formatos,
       }, op.lector);

@@ -15,7 +15,7 @@ import { guardarVisita, leerSesion, leerVisita } from './sesion';
  *
  * - `FARO_DATOS=ficheros` (por defecto): los ficheros de `datos/` y el estado en la memoria de este proceso. Una sola
  *   instancia; lo que recuerda la web se pierde al reiniciar. La carpeta de la entidad la lee la propia web.
- * - `FARO_DATOS=postgres`: la base de `FARO_BASE_URL` (o la local, `pnpm base lista`), con el rol `faro_app`. Las instancias
+ * - `FARO_DATOS=postgres`: la base de `FARO_BASE_URL_APP` o `FARO_BASE_URL` (o la local, `pnpm base lista`), con el rol `faro_app`. Las instancias
  *   que hagan falta; la carpeta de la entidad y la cola de trabajos las lleva `pnpm trabajos`. Cada visitante recibe su
  *   espacio (una copia de la plantilla que caduca: `FARO_ESPACIO_HORAS`, 48 por defecto, y como mucho
  *   `FARO_ESPACIOS_MAXIMO` a la vez, 300). Con `FARO_ESPACIOS=uno` o `FARO_ESPACIO`, todos en el mismo.
@@ -34,10 +34,11 @@ async function crearPlataforma(): Promise<Plataforma> {
   const limites = limitesDeEntorno();
   if (enPostgres()) {
     // Va aparte: quien usa ficheros no carga el cliente de Postgres.
-    const { conectar, direccionBase, originalesEnCarpeta, plataformaEnPostgres } = await import('faro/plataforma/postgres');
+    const { conectar, direccionApp, originalesDeEntorno, plataformaEnPostgres } = await import('faro/plataforma/postgres');
     return plataformaEnPostgres({
-      app: conectar(direccionBase(), { max: Number(process.env.FARO_BASE_CONEXIONES ?? 6), como: 'faro_app' }),
-      originales: originalesEnCarpeta(resolve(RAIZ, process.env.FARO_ORIGINALES ?? 'datos/originales')),
+      // Desplegada, entra como faro_app con su contraseña (FARO_BASE_URL_APP); los originales, en Storage (FARO_ORIGINALES=storage).
+      app: conectar(direccionApp(), { max: Number(process.env.FARO_BASE_CONEXIONES ?? 6), como: 'faro_app' }),
+      originales: originalesDeEntorno(RAIZ),
       limites,
       ...(process.env.FARO_ESPACIO ? { espacio: process.env.FARO_ESPACIO } : {}),
       porVisitante: process.env.FARO_ESPACIOS !== 'uno' && !process.env.FARO_ESPACIO,

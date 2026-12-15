@@ -11,6 +11,22 @@ const config: NextConfig = {
   devIndicators: false,
   // Dos instancias de desarrollo a la vez (para probar la web sin estado) necesitan cada una su carpeta.
   ...(process.env.FARO_NEXT_DIR ? { distDir: process.env.FARO_NEXT_DIR } : {}),
+  // Cabeceras de seguridad (docs/plataforma.md §14). El micro, solo para esta web (el dictado); la cámara y la
+  // ubicación, para nadie. La web no se mete dentro de otra (el enlace compartido tampoco).
+  poweredByHeader: false,
+  async headers() {
+    return [{
+      source: '/:ruta*',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'Permissions-Policy', value: 'microphone=(self), camera=(), geolocation=(), payment=()' },
+        // Solo cuenta por https (en local, el navegador la ignora).
+        { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+      ],
+    }];
+  },
 };
 
 export default config;

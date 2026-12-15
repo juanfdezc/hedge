@@ -9,7 +9,11 @@
  *   --sin-caducar               no borra los espacios de visitante caducados (lo hace como mucho una vez por minuto)
  *
  * Cada trabajo se hace dentro de su espacio y como la persona que lo dejó. Sin --con-modelo no gasta nada.
- * Otra base: FARO_BASE_URL. En una que no es de este ordenador no escribe sin --en-esa-base.
+ * Otra base: FARO_BASE_URL (el servicio) y FARO_BASE_URL_APP (faro_app, con su contraseña). En una que no es de este
+ * ordenador no escribe sin --en-esa-base.
+ * Desplegado (docs/plataforma.md §13): los originales en Storage (FARO_ORIGINALES=storage), cada fichero subido lo lee el
+ * servicio de ingesta (FARO_INGESTA_URL, con el token de identidad de la cuenta del trabajador; FARO_INGESTA_TOKEN=no sin
+ * él, para probarlo en local) y, si hay PORT, contesta en él a Cloud Run (`/vivo`) mientras trabaja.
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +22,10 @@ import { CarpetaEntidad } from '../src/herramientas';
 import { proponerConClaude } from '../src/ingesta';
 import { contarGasto, limitesDeEntorno, mensajeTope } from '../src/plataforma';
 import { GESTORA_DEMO } from '../src/plataforma/personas-demo';
+import { createServer } from 'node:http';
+import { leerEnServicio, tokenDeGoogle } from '../src/ingesta/servicio-lectura';
 import {
-  almacenesEn, caducarEspacios, colaDeServicio, conectar, direccionBase, entradaA, esLocal, originalesEnCarpeta, plataformaEnPostgres, sinClave, topesEn, trabajosDeHedge,
+  almacenesEn, caducarEspacios, colaDeServicio, conectar, direccionApp, direccionBase, entradaA, esLocal, originalesDeEntorno, plataformaEnPostgres, sinClave, topesEn, trabajosDeHedge,
 } from '../src/plataforma/postgres';
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
@@ -34,9 +40,12 @@ if (!esLocal(direccion) && !args.includes('--en-esa-base')) {
   process.exit(1);
 }
 
-const app = conectar(direccion, { max: 4, como: 'faro_app' });
+const app = conectar(direccionApp(), { max: 4, como: 'faro_app' });
 const servicio = conectar(direccion, { max: 2 });
-const originales = originalesEnCarpeta(resolve(raiz, process.env.FARO_ORIGINALES ?? 'datos/originales'));
+const originales = originalesDeEntorno(raiz);
+// Desplegado, lo que sube un visitante lo lee el servicio de ingesta (D3); en local, otro proceso de esta máquina.
+const urlIngesta = process.env.FARO_INGESTA_URL?.trim();
+const leer = urlIngesta ? leerEnServicio(urlIngesta, process.env.FARO_INGESTA_TOKEN === 'no' ? {} : { token: tokenDeGoogle(urlIngesta) }) : undefined;
 const limites = limitesDeEntorno();
 const conModelo = args.includes('--con-modelo');
 let escribir: Escribir | undefined;
@@ -78,7 +87,18 @@ async function plataformaEspacio(): Promise<string> {
 
 const cola = colaDeServicio(servicio);
 // Los clientes de ejemplo que suben los visitantes los escribe el servicio, por la puerta de la ingesta.
-const hacer = trabajosDeHedge({ app, servicio, originales, gestora: GESTORA_DEMO, ...(escribir ? { escribir } : {}) });
+const hacer = trabajosDeHedge({ app, servicio, originales, gestora: GESTORA_DEMO, ...(escribir ? { escribir } : {}), ...(leer ? { leer } : {}) });
+
+// En Cloud Run, un servicio tiene que contestar en su puerto: /vivo dice cuándo fue la última pasada.
+let ultimaPasada: string | null = null;
+let fallos = 0;
+const puerto = process.env.PORT ? Number(process.env.PORT) : null;
+const salud = puerto
+  ? createServer((req, res) => {
+      const vivo = req.url === '/vivo' || req.url === '/';
+      res.writeHead(vivo ? 200 : 404, { 'content-type': 'application/json' }).end(vivo ? JSON.stringify({ ok: true, ultimaPasada, fallos }) : '{}');
+    }).listen(puerto)
+  : null;
 
 let caducadoEn = 0;
 async function pasada(): Promise<void> {
@@ -113,13 +133,23 @@ const parar = () => {
 };
 process.on('SIGINT', parar);
 process.on('SIGTERM', parar);
-console.log(`Trabajador ${cola.quien} en ${sinClave(direccion)}${conModelo ? ', con modelo' : ''}.`);
+console.log(`Trabajador ${cola.quien} en ${sinClave(direccion)}${conModelo ? ', con modelo' : ''}${urlIngesta ? `, lee con ${urlIngesta}` : ''}.`);
 try {
   do {
-    await pasada();
+    try {
+      await pasada();
+      ultimaPasada = new Date().toISOString();
+      fallos = 0;
+    } catch (e) {
+      // Una pasada que falla (la base no contesta un momento) no tira al trabajador: lo intenta en la siguiente.
+      fallos++;
+      console.error('Pasada:', e instanceof Error ? e.message : e);
+      if (fallos >= 20) throw e;
+    }
     if (args.includes('--una-vez')) break;
     await new Promise((r) => setTimeout(r, Number(valor('--cada') ?? 5) * 1000));
   } while (seguir);
 } finally {
+  salud?.close();
   await Promise.all([app.end({ timeout: 2 }), servicio.end({ timeout: 2 })]);
 }

@@ -1,0 +1,27 @@
+# Lo que no entra en la imagen: lo de git, lo que se instala o compila dentro, claves y lo que guarda cada instalación.
+.git
+.github
+.claude
+.playwright-mcp
+**/node_modules
+**/.next
+**/.next-*
+coverage
+.env
+.env.*
+RELEVO.md
+tests
+docs
+*.log
+.DS_Store
+datos/originales
+datos/frases
+datos/plantillas
+datos/memoria/memoria.json
+datos/dudas
+datos/empresas
+datos/lunes
+datos/actas
+datos/sellos
+datos/cumplimiento
+datos/reuniones/actas.json

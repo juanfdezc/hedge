@@ -307,17 +307,17 @@ El ataque nocturno sigue en GitHub Actions: es una prueba, no parte del servicio
 
 ## 16. Decisiones que te pido
 
-**Decididas el 15/12** (Juan, en otra conversación, pasado por otra sesión): **D3** sí, la ingesta en un servicio aparte; **D4** Supabase Auth emite los tokens de OAuth; **D6** 48 horas y como mucho 300 espacios vivos; **D8** la alternativa: seguir con el protocolo de MCP Apps escrito a mano sobre el SDK 1.32.2, sin el SDK nuevo por ahora. D1, D2, D5 y D7 ya estaban o siguen como estaban; vaciar lo del 12/12 (D5) espera su sí en el momento.
+**Decididas el 15/12** (Juan, en otra conversación, pasado por otra sesión): **D3** sí, la ingesta en un servicio aparte; **D4** Supabase Auth emite los tokens de OAuth; **D6** 48 horas y como mucho 300 espacios vivos; **D8** la alternativa: seguir con el protocolo de MCP Apps escrito a mano sobre el SDK 1.32.2, sin el SDK nuevo por ahora. **D1 y D7, el 15/12** («acepto Fráncfort y acepto local y producción y luego preproducción»): Cloud Run en Fráncfort (`europe-west3`), en el proyecto de Google Cloud `hedge-517803`; primero local y producción, y preproducción después. D2 ya estaba; vaciar lo del 12/12 (D5) espera su sí en el momento.
 
 | # | Decisión | Propongo | Alternativa |
 |---|---|---|---|
-| D1 | Región de Cloud Run | Fráncfort, junto a la base | Madrid, con unas decenas de milisegundos más por consulta (se mediría) |
+| D1 ✅ (15/12) | Región de Cloud Run | **Elegida:** Fráncfort (`europe-west3`), junto a la base | Madrid, con unas decenas de milisegundos más por consulta (se mediría) |
 | D2 | Cómo entra la web en la base | Rol propio con RLS por espacio y conexión directa | Seguir solo con `service_role` y funciones: menos cambio, y el aislamiento depende solo del código |
 | D3 ✅ (15/12) | Leer ficheros que no son de fiar | **Elegida:** servicio `ingesta` aparte, misma imagen | Un hilo aparte dentro de la web, con límites: una pieza menos y una barrera menos |
 | D4 ✅ (15/12) | OAuth del MCP | **Elegida:** Supabase Auth, tras una prueba corta | Servidor de autorización propio |
 | D5 | Lo cargado en Supabase el 12/12 | Vaciar y sembrar la plantilla por la puerta nueva | Migrarlo en el sitio |
 | D6 ✅ (15/12) | Vida de un espacio de demo | **Elegida:** 48 horas, y como mucho 300 espacios a la vez | Otro plazo |
-| D7 | Preproducción | Un segundo proyecto de Supabase o una rama, según coste | Solo local y producción |
+| D7 ✅ (15/12) | Preproducción | Un segundo proyecto de Supabase o una rama, según coste | **Elegida, para empezar:** solo local y producción; preproducción después |
 | D8 ✅ (15/12, la alternativa) | SDK del MCP (añadida el 14/12, por §10b) | El SDK nuevo en paquetes (`@modelcontextprotocol/server`) y la 2.x de MCP Apps, al rehacer el servidor sin estado en la fase 6, tras una prueba corta | **Elegida:** seguir con el 1.32.2 y el protocolo de MCP Apps escrito a mano: menos cambio, pero las versiones nuevas de MCP Apps salen en la 2.x |
 
 ## 17. Las fases

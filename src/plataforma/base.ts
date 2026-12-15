@@ -17,6 +17,15 @@ export function direccionBase(env: Record<string, string | undefined> = process.
   return env.FARO_BASE_URL?.trim() || BASE_LOCAL;
 }
 
+/**
+ * La dirección con la que entra la web (el rol `faro_app`): `FARO_BASE_URL_APP` si la hay, o la de `FARO_BASE_URL`.
+ * Desplegada, la web entra **como** `faro_app`, con su propia contraseña: no tiene las credenciales de quien puede
+ * saltarse las políticas. En local, con la de `postgres`, se pone en ese papel al conectar.
+ */
+export function direccionApp(env: Record<string, string | undefined> = process.env): string {
+  return env.FARO_BASE_URL_APP?.trim() || direccionBase(env);
+}
+
 /** Si la dirección es de este ordenador. Lo que borra (aplicar desde cero) solo se hace en una base local. */
 export function esLocal(direccion: string): boolean {
   try {
@@ -42,8 +51,19 @@ export function sinClave(direccion: string): string {
 export function conectar(direccion: string = direccionBase(), op: { max?: number; como?: string } = {}): Sql {
   return postgres(direccion, {
     max: op.max ?? 4, prepare: false, onnotice: () => {}, idle_timeout: 5, connect_timeout: 10,
-    ...(op.como ? { connection: { options: `-c role=${op.como}` } } : {}),
+    // Si ya entra como ese rol (en el repartidor de Supabase el usuario es «rol.proyecto»), no hace falta cambiar de papel.
+    ...(op.como && !entraComo(direccion, op.como) ? { connection: { options: `-c role=${op.como}` } } : {}),
   });
+}
+
+/** Si la dirección ya entra con ese usuario. */
+export function entraComo(direccion: string, rol: string): boolean {
+  try {
+    const u = decodeURIComponent(new URL(direccion).username);
+    return u === rol || u.startsWith(`${rol}.`);
+  } catch {
+    return false;
+  }
 }
 
 export interface Migracion {

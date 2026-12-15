@@ -47,6 +47,7 @@
     "ataque": "tsx evals/ataque.ts",
     "lunes": "tsx scripts/lunes.ts",
     "trabajos": "tsx scripts/trabajos.ts",
+    "ingesta": "tsx scripts/ingesta.ts",
     "conformidad": "tsx evals/conformidad.ts"
   },
   "dependencies": {
