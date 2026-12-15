@@ -100,11 +100,13 @@ export async function planAlModelo(ctx: ContextoResuelto, prefijo: string) {
     for (const v of vendibles) {
       const falta = sobra.liquidez.neg();
       if (falta.lt(MINIMO_EUR)) break;
-      const imp = Decimal.min(falta, sobra[v.clase!], v.libre).toDecimalPlaces(0, Decimal.ROUND_UP);
+      const importe = Decimal.min(falta, sobra[v.clase!], v.libre);
+      const todo = v.libre.sub(importe).lt(MINIMO_EUR) && v.libre.eq(v.valor);
+      const imp = todo ? v.valor : Decimal.min(importe.toDecimalPlaces(0, Decimal.ROUND_UP), v.libre.toDecimalPlaces(0, Decimal.ROUND_DOWN));
       if (imp.lt(MINIMO_EUR)) continue;
       const vv = vision(v.nombre, v.clase);
       pasos.push({
-        op: { tipo: 'venta', isin: v.isin, importe: imp.toNumber() },
+        op: todo ? { tipo: 'venta', isin: v.isin, todo: true } : { tipo: 'venta', isin: v.isin, importe: imp.toNumber() },
         importe: imp, origen: v.nombre,
         porque: `Venta para la liquidez que pide el modelo, de lo que sobra (${v.clase!.replace('_', ' ')}). ${v.latente.lt(0) ? 'Está en pérdidas: no paga impuestos.' : 'Tiene ganancias: tributa la ganancia de la parte que se vende.'}${vv ? ` ${enClaro(vv)}.` : ''}`,
         ev: [...c.evidenciaPosicion(v.isin), evModelo],

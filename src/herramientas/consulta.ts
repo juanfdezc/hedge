@@ -271,7 +271,7 @@ export const rentabilidad = definir({
     const datos: Record<string, unknown> = {
       desde, hasta, dias: r.dias('dias', 'Días desde la primera aportación', diasEntre(desde, hasta), [c.aportaciones]),
       resultado: r.eur('resultado', 'Resultado (valor − aportado neto)', c.val.ganancia, ev),
-      sobreAportado: r.pct('sobre_aportado', 'Resultado sobre lo aportado neto', c.val.ganancia.div(c.val.aportadoNeto), ev, 'resultado ÷ aportado neto (no tiene en cuenta cuándo se aportó)'),
+      ...(c.val.aportadoNeto.gt(0) ? { sobreAportado: r.pct('sobre_aportado', 'Resultado sobre lo aportado neto', c.val.ganancia.div(c.val.aportadoNeto), ev, 'resultado ÷ aportado neto (no tiene en cuenta cuándo se aportó)') } : {}),
     };
     if (tir) {
       datos.tirAnual = r.pct('tir_anual', 'TIR anualizada', tir, ev, 'TIR de los ingresos, retiradas y el valor final (como XIRR de Excel)');

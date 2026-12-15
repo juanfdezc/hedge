@@ -43,10 +43,10 @@ export function valorar(st: Estado, productos: Record<string, Producto>): Valora
   }
   const invertido = posiciones.reduce((s, p) => s.add(p.valor), CERO);
   const total = invertido.add(st.efectivo);
-  const porClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: st.efectivo.div(total) };
+  const porClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: total.gt(0) ? st.efectivo.div(total) : CERO };
   const importePorClase: Record<Producto['clase'], Decimal> = { renta_variable: CERO, renta_fija: CERO, oro: CERO, alternativos: CERO, liquidez: st.efectivo };
   for (const p of posiciones) {
-    p.peso = p.valor.div(total);
+    p.peso = total.gt(0) ? p.valor.div(total) : CERO;
     porClase[p.clase] = porClase[p.clase].add(p.peso);
     importePorClase[p.clase] = importePorClase[p.clase].add(p.valor);
   }
