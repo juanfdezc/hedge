@@ -79,7 +79,7 @@ async function enCliente(ctx: ContextoGestor, alias: string, h: HerramientaAlgun
   const ficha = await fichaDe(ctx, alias);
   const e = h.entrada.parse(entrada) as { cartera?: string };
   const cartera = resolverCartera(ficha, e.cartera, h.porCartera);
-  const r = await h.ejecutar(e, { datos: ctx.datos, cliente: alias, ficha, ...(cartera ? { cartera } : {}), ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
+  const r = await h.ejecutar(e, { datos: ctx.datos, cliente: alias, ficha, subidoPor: ctx.gestor, ...(cartera ? { cartera } : {}), ...(ctx.hoy ? { hoy: ctx.hoy } : {}) });
   return { ...r, cifras: conAlias(alias, r.cifras) };
 }
 

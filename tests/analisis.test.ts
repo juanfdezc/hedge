@@ -202,4 +202,14 @@ describe('fondo_frente_indice y solapamiento_fondos', () => {
     expect(ok(await ejecutarHerramientaGestor('calendario_rentas', { cliente: 'cliente-b' }, ctx)).cifras.length).toBeGreaterThan(0);
     expect((await ejecutarHerramientaGestor('exposicion_divisas', { cliente: 'pablo-r' }, ctx)).ok).toBe(false);
   });
+
+  it('aislamiento: exposicion_divisas de la gestora nunca lee fichas privadas subidas por el cliente', async () => {
+    const datos = await DatosLocales.crear();
+    const bytes = await fichaMensual({ ...F.valor, isin: 'IE00B03HCZ61' }, DETALLE_ATALAYA);
+    const doc = (await leerDocumentoFondo('privada-lucia.pdf', bytes)).doc!;
+    await datos.fondosSubidos.guardar('lucia-m', 'privada-lucia.pdf', doc, bytes);
+    const r = ok(await ejecutarHerramientaGestor('exposicion_divisas', { cliente: 'lucia-m' }, { datos, gestor: 'marta-r', clientes: ['lucia-m'], hoy: '2026-12-13' }));
+    expect(JSON.stringify(r)).not.toContain('privada-lucia.pdf');
+    expect(JSON.stringify(r)).not.toContain('que subiste');
+  });
 });

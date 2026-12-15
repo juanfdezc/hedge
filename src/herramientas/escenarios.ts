@@ -226,7 +226,8 @@ export async function vigilar(datos: Datos, r: Registro, hipotesis: Record<strin
     const umbral = D(x.umbral);
     const cruzada = x.operador === '>' ? valor.gt(umbral) : valor.lt(umbral);
     const falta = umbral.minus(valor).abs();
-    const estado: EstadoSenal = cruzada ? 'cruzada' : falta.div(valor).lte(CERCA) ? 'cerca' : 'lejos';
+    const pct = valor.abs().gt(0) ? falta.div(valor.abs()) : null;
+    const estado: EstadoSenal = cruzada ? 'cruzada' : pct && pct.lte(CERCA) ? 'cerca' : 'lejos';
     return {
       ...base, estado, variable: x.variable, ...(x.durante ? { durante: x.durante } : {}),
       nivel: r.nivel(`${x.id}.nivel`, `${m?.nombre ?? x.variable}${supuesta !== undefined ? ' (supuesto)' : ''}`, valor, evNivel),
@@ -235,7 +236,7 @@ export async function vigilar(datos: Datos, r: Registro, hipotesis: Record<strin
       umbral: r.nivel(`${x.id}.umbral`, `Umbral de la señal «${x.riesgo}»`, umbral, evUmbral, x.calculoUmbral),
       ...(cruzada ? {} : {
         falta: r.nivel(`${x.id}.falta`, `Distancia de ${m?.nombre ?? x.variable} a su umbral`, falta, [...evNivel, ...evUmbral], '|umbral − nivel|'),
-        faltaPct: r.pct(`${x.id}.falta_pct`, `Lo que tiene que moverse ${m?.nombre ?? x.variable} para llegar a su umbral`, falta.div(valor), [...evNivel, ...evUmbral], '|umbral − nivel| ÷ nivel'),
+        ...(pct ? { faltaPct: r.pct(`${x.id}.falta_pct`, `Lo que tiene que moverse ${m?.nombre ?? x.variable} para llegar a su umbral`, pct, [...evNivel, ...evUmbral], '|umbral − nivel| ÷ nivel') } : {}),
       }),
     };
   });
