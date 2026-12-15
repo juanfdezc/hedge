@@ -122,8 +122,62 @@ async function sembrar(): Promise<void> {
   }
 }
 
+/**
+ * Comprueba la base como la verá la web: entra con la dirección de faro_app (FARO_BASE_URL_APP, o FARO_BASE_URL) y mira
+ * que no puede saltarse las políticas, que sin entrar no ve a nadie, que cada persona ve lo suyo y que una cifra sale como
+ * en local. Solo lee. Con FARO_ORIGINALES=storage, también que un original se lee de Storage. Sale con 1 si algo falla.
+ */
+async function comprobar(): Promise<void> {
+  const { direccionApp } = await import('../src/plataforma/base');
+  const { entradaA } = await import('../src/plataforma/entrada');
+  const { plataformaEnPostgres } = await import('../src/plataforma/hedge-postgres');
+  const { originalesDeEntorno, huellaDe } = await import('../src/plataforma/originales');
+  const { ejecutarHerramienta } = await import('../src/herramientas');
+  const { readFileSync } = await import('node:fs');
+  const app = conectar(direccionApp(), { max: 2, como: 'faro_app' });
+  let fallos = 0;
+  const ver = (que: string, bien: boolean, detalle = '') => {
+    if (!bien) fallos++;
+    console.log(`  ${bien ? 'bien ' : 'FALLA'}  ${que}${detalle ? ` (${detalle})` : ''}`);
+  };
+  try {
+    const [yo] = await app<{ usuario: string; papel: string; salta: boolean }[]>`
+      select session_user as usuario, current_user as papel, (select rolbypassrls from pg_roles where rolname = current_user) as salta`;
+    ver('entra como faro_app y no puede saltarse las políticas', yo!.papel === 'faro_app' && !yo!.salta, `${yo!.usuario} → ${yo!.papel}`);
+    const [sin] = await app<{ n: number }[]>`select count(*)::int as n from sec.clientes`;
+    ver('sin entrar a un espacio no ve a ningún cliente', sin!.n === 0, `${sin!.n}`);
+    const [demo] = await app<{ id: string | null }[]>`select plataforma.espacio_de_la_demo() as id`;
+    if (!demo?.id) throw new Error('No hay plantilla: siembra antes.');
+    const cuantos = (persona: string) => entradaA(app, { espacio: demo.id!, persona }).tx(async (t) => {
+      const [f] = await t<{ clientes: number; objetivos: number; alias: string[] }[]>`
+        select (select count(*)::int from sec.clientes) as clientes, (select count(*)::int from agent.objetivos) as objetivos,
+               (select coalesce(array_agg(alias), '{}') from sec.clientes) as alias`;
+      return f!;
+    });
+    const lucia = await cuantos('lucia-m');
+    ver('Lucía ve solo su ficha y sus objetivos', lucia.clientes === 1 && lucia.objetivos > 0, `${lucia.clientes} cliente, ${lucia.objetivos} objetivos`);
+    const marta = await cuantos('marta-r');
+    ver('la gestora ve a sus clientes, no a quien invierte por su cuenta, y ningún objetivo',
+      marta.clientes > 0 && !marta.alias.includes('diego-s') && marta.objetivos === 0, `${marta.clientes} clientes, ${marta.objetivos} objetivos`);
+    const p = plataformaEnPostgres({ app, originales: originalesDeEntorno(raiz), espacio: demo.id });
+    const r = await ejecutarHerramienta('resumen_cartera', {}, { datos: p.para({ espacio: demo.id, persona: 'lucia-m' }).datos, cliente: 'lucia-m' });
+    const valor = r.ok ? r.cifras.find((c) => c.id === 'resumen.lucia.valor')?.valor : undefined;
+    ver('la cartera de Lucía vale 28.910,04 €, como en local', String(valor) === '28910.04', String(valor));
+    if (process.env.FARO_ORIGINALES === 'storage') {
+      const huella = huellaDe(new Uint8Array(readFileSync(`${raiz}datos/lucia/Movimientos de la cartera.xlsx`)));
+      const leido = await originalesDeEntorno(raiz).leer(huella);
+      ver('el extracto de Lucía se lee de Storage, íntegro', !!leido && huellaDe(leido) === huella);
+    }
+  } finally {
+    await app.end({ timeout: 2 });
+  }
+  console.log(fallos ? `${fallos} comprobaciones fallan.` : 'Todo bien.');
+  if (fallos) process.exitCode = 1;
+}
+
 try {
-  if (orden === 'arrancar') await arrancar();
+  if (orden === 'comprobar') await comprobar();
+  else if (orden === 'arrancar') await arrancar();
   else if (orden === 'aplicar') await aplicar(false);
   else if (orden === 'desde-cero') await aplicar(true);
   else if (orden === 'estado') await estado();
@@ -137,7 +191,7 @@ try {
     if (estadoContenedor() === 'en_marcha') docker('stop', CONTENEDOR);
     console.log('La base local está parada.');
   } else {
-    console.log('pnpm base lista | arrancar | aplicar | desde-cero | sembrar | estado | medir | parar   (la base local de Hedge, con Docker)');
+    console.log('pnpm base lista | arrancar | aplicar | desde-cero | sembrar | estado | comprobar | medir | parar   (la base local de Hedge, con Docker)');
     process.exit(orden === 'ayuda' ? 0 : 1);
   }
 } catch (e) {
