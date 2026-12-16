@@ -83,7 +83,7 @@ describe('bucle del agente', () => {
     expect(conv.evidencias.usuario).toEqual([]);
   });
 
-  it('la petición: Opus 5.5, pensamiento adaptativo, fallback, caché y herramientas estrictas sin forzar', async () => {
+  it('la petición: Opus 5.5, pensamiento adaptativo, fallback, caché y herramientas sin strict (la API admite 20 y Hedge tiene más) y sin forzar', async () => {
     const g = guion({ texto: 'Hola.' });
     await responder(nuevaConversacion(), 'Hola', op(g.llamar));
     const p = g.peticiones[0]!;
@@ -92,7 +92,8 @@ describe('bucle del agente', () => {
     expect(p.messages[1]).toMatchObject({ role: 'system', content: expect.stringMatching(/Perfil de riesgo: moderado[\s\S]*lucia: "Cartera de Lucía", servicio asesorada \(supuesto/) });
     // El sistema fijo no lleva nada del cliente: así se cachea para todos.
     expect(JSON.stringify(p.system)).not.toMatch(/lucia|moderado|2026-12-12/i);
-    expect(p.tools!.every((t) => 'strict' in t && t.strict === true)).toBe(true);
+    expect(p.tools!.length).toBeGreaterThan(20);
+    expect(p.tools!.every((t) => !('strict' in t))).toBe(true);
   });
 
   it('si el borrador trae una cifra inventada, no llega al cliente: se reescribe', async () => {

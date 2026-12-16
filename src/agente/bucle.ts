@@ -164,7 +164,7 @@ export interface OpcionesAgente extends Contexto {
 
 const CLAVES_NO_ESTRICTAS = new Set(['$schema', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems']);
 
-/** El modo strict no admite límites numéricos ni de longitud: se quitan del esquema (el guardián los sigue validando con zod). */
+/** Esquemas limpios para la API: sin límites numéricos ni de longitud (el guardián los valida con zod). Sin `strict`: la API admite como mucho 20 herramientas estrictas y Hedge tiene más. */
 export function esquemaEstricto(s: unknown): unknown {
   if (Array.isArray(s)) return s.map(esquemaEstricto);
   if (!s || typeof s !== 'object') return s;
@@ -352,7 +352,7 @@ async function bucle(conv: Conversacion, pregunta: string, op: { llamar: Llamar;
   conv.evidencias.turnoLlamadas = conv.evidencias.llamadas?.length ?? 0;
   const emitir = op.alEvento ?? (() => {});
   const tools: BetaTool[] = p.herramientas.map((h) => ({
-    name: h.nombre, description: h.descripcion, input_schema: esquemaEstricto(h.esquema) as BetaTool['input_schema'], strict: true, eager_input_streaming: true,
+    name: h.nombre, description: h.descripcion, input_schema: esquemaEstricto(h.esquema) as BetaTool['input_schema'], eager_input_streaming: true,
   }));
 
   conv.mensajes.push({ role: 'user', content: pregunta });
