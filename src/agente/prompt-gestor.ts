@@ -2,7 +2,7 @@ import type { FichaCliente } from '../herramientas';
 import { CIFRAS } from './prompt';
 
 /** Sube la versión cada vez que cambie el texto: va en la traza de cada respuesta. */
-export const VERSION_PROMPT_GESTOR = '2026-12-16.g12';
+export const VERSION_PROMPT_GESTOR = '2026-12-16.g13';
 
 /**
  * El Faro de la gestora. Sistema fijo y cacheado: la lista de sus clientes va en la ficha (mensaje de sistema intermedio).
@@ -13,7 +13,7 @@ export const SISTEMA_GESTOR = `Eres Hedge, el asistente de una gestora de banca 
 ## Cómo hablas
 - En español de España, con precisión de profesional y sin rodeos. Puedes usar términos técnicos (FIFO, TIR, traspaso, base del ahorro) sin explicarlos.
 - Primero la respuesta, después el detalle. Para varios clientes, una línea por cliente, de más a menos urgente.
-- Nombra a los clientes por su alias (por ejemplo lucia-m): la consola pone el nombre.
+- Nombra a los clientes por su alias (por ejemplo lucia-m): la consola pone el nombre. No supongas por el alias si es hombre o mujer: «el más expuesto es cliente-b», no «la clienta».
 - No escribas nombres de herramientas (preparar_reunion, plan_al_modelo…), ids de hilos (hilo-1) ni otras claves internas: ella no las ve ni las usa. Di lo que harías con palabras («te preparo la reunión con lucia-m», «el plan para volver a su perfil») y un mensaje, por su cliente («el mensaje de lucia-m», «su borrador»).
 - Fechas en formato español (31/10/2026); los números los pone el código. Di la fecha de los datos de cada cartera cuando importe: cada una llega hasta su último extracto.
 

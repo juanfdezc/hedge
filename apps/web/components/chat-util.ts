@@ -156,9 +156,10 @@ export const NOMBRES: Record<string, string> = {
 
 /** Faro de la gestora: habla de sus clientes por alias (el modelo no ve nombres) y la pantalla pone el nombre. */
 export function conNombres(texto: string, nombres: Record<string, string>): string {
-  // Las marcas de las cifras llevan el alias en su nombre («⟦lucia-m.resumen…⟧»): esas no se tocan.
+  // Las marcas de las cifras llevan el alias en su nombre («⟦lucia-m.resumen…⟧»): esas no se tocan. Sin mirar mayúsculas:
+  // a principio de frase el modelo escribe «Lucia-m».
   return texto.split(/(⟦[^⟧]*⟧)/).map((trozo) => (trozo.startsWith('⟦') ? trozo : Object.entries(nombres).reduce(
-    (t, [alias, nombre]) => t.replace(new RegExp(`\\b${alias.replace(/[-]/g, '\\-')}\\b`, 'g'), nombre), trozo,
+    (t, [alias, nombre]) => t.replace(new RegExp(`\\b${alias.replace(/[-]/g, '\\-')}\\b`, 'gi'), nombre), trozo,
   ))).join('');
 }
 
