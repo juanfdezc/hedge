@@ -124,7 +124,7 @@ export async function espacioParaEntrar(clase: ClaseVisita): Promise<EspacioAbie
   try {
     const nuevo = await p.abrirEspacio({ vacio: clase === 'tuyo' });
     await guardarVisita(clase, nuevo.espacio, nuevo.hasta);
-    if (clase === 'ejemplo') await sembrarSemana(nuevo.espacio).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e));
+    if (clase === 'ejemplo') await sembrarSemana(nuevo.espacio, true).catch((e) => console.error('[demo] no se han podido preparar las peticiones de ejemplo:', e));
     return nuevo;
   } catch (e) {
     if (e instanceof DemasiadosEspacios) return { error: e.message };
@@ -202,11 +202,12 @@ export async function alDia(): Promise<void> {
 }
 
 /**
- * Para la demo (solo con Claude simulado y si aún no hay ningún mensaje): dos clientes piden algo a su gestora, de verdad y
- * por el guardián, cada uno como quien es. Así «Tu semana» enseña lo que es: quién la espera. Una vez por arranque.
+ * Para la demo (si aún no hay ningún mensaje): dos clientes piden algo a su gestora, de verdad y por el guardián, cada uno
+ * como quien es. Así «Tu semana» enseña lo que es: quién la espera, y la cita por videollamada deja ver dónde va su enlace.
+ * En un espacio de ejemplo, siempre (no usa el modelo); en el espacio único de la web local, solo con Claude simulado.
  */
-async function sembrarSemana(espacio: string): Promise<void> {
-  if (!simulado() || (await (await hedgeDe(GESTORA_DEMO, espacio)).datos.hilos()).length) return;
+async function sembrarSemana(espacio: string, deEjemplo = false): Promise<void> {
+  if ((!deEjemplo && !simulado()) || (await (await hedgeDe(GESTORA_DEMO, espacio)).datos.hilos()).length) return;
   const de = async (cliente: string) => ({ datos: (await hedgeDe(cliente, espacio)).datos, cliente, controles: {} });
   await ejecutarHerramienta('derivar_a_gestor', { cartera: 'lucia', motivo: 'pide_gestor', resumen: 'Quiere hablar contigo de su fondo de deuda antes de fin de año: no sabe si dejarlo como está o traspasar una parte.' }, await de('lucia-m'));
   const huecos = await ejecutarHerramienta('huecos_gestor', {}, await de('cliente-b'));

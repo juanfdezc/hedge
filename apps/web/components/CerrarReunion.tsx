@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useRef } from 'react';
 import { cerrarReunion } from '@/app/gestor/acciones';
 
 /**
@@ -11,8 +11,14 @@ export function CerrarReunion({ alias, nombre, manana }: { alias: string; nombre
   const [estado, enviar, enviando] = useActionState(cerrarReunion, null);
   // Tras un aviso, el formulario vuelve con lo que la gestora había escrito.
   const antes = (k: string, si = '') => estado?.escrito[k] ?? si;
+  // Abrirlo sin querer no obliga a escribir nada: «Cancelar» lo vacía y lo pliega.
+  const caja = useRef<HTMLDetailsElement>(null);
+  const cancelar = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.form?.reset();
+    if (caja.current) caja.current.open = false;
+  };
   return (
-    <details className="cerrar-reunion" open={estado ? true : undefined}>
+    <details ref={caja} className="cerrar-reunion" open={estado ? true : undefined}>
       <summary className="boton">Cerrar una reunión</summary>
       <form action={enviar} aria-label={`Cerrar la reunión con ${nombre}`}>
         <input type="hidden" name="cliente" value={alias} />
@@ -35,7 +41,10 @@ export function CerrarReunion({ alias, nombre, manana }: { alias: string; nombre
           ))}
         </fieldset>
         {estado?.error && <p className="cerrar-error" role="alert">{estado.error}</p>}
-        <button className="boton oscuro" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar el acta'}</button>
+        <div className="cerrar-botones">
+          <button className="boton oscuro" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar el acta'}</button>
+          <button type="button" className="boton" onClick={cancelar} disabled={enviando}>Cancelar</button>
+        </div>
       </form>
     </details>
   );

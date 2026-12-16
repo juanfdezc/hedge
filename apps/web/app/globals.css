@@ -1217,6 +1217,7 @@ a.boton { display: inline-flex; align-items: center; justify-content: center; te
 .acuerdo-fila input:first-child { flex: 1 1 220px; min-width: 0; }
 .cerrar-error { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fdecee; color: #8c1d18; font-size: 13.5px; }
 .cerrar-reunion form > .boton { align-self: flex-start; }
+.cerrar-botones { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* «Todas tus entidades» (decisión 77), en el panel del cliente. */
 .entidades-barra { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; }
