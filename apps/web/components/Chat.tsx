@@ -39,11 +39,6 @@ function RepetirCuenta({ id, gestor, compartirCon }: { id: string; gestor: boole
           <span className="punto" />{gestor ? c.resumen : enClaro(c)}
         </p>
       )}
-      {gestor && (
-        <span className="mono repetir-huella">
-          Recibo {id.slice(0, 12)} · <a href={`/api/recibo?id=${id}&descargar=1`}>descargar</a>
-        </span>
-      )}
       {!gestor && <CompartirConSello recibo={id} />}
       {gestor && compartirCon && <CompartirConCliente recibo={id} cliente={compartirCon} />}
     </div>

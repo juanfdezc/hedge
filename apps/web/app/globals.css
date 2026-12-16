@@ -1436,6 +1436,8 @@ a.tarjeta-nueva:hover { border-color: var(--acento); background: color-mix(in sr
 .cabeza-permiso { display: flex; align-items: center; gap: 10px; }
 .cabeza-permiso .sobre { font-size: 12px; color: var(--gris); letter-spacing: 0.04em; }
 .pagina-permiso h1 { font-size: 24px; line-height: 1.25; margin: 0 0 10px; }
+.enlace-boton { border: 0; background: none; padding: 0; font: inherit; color: var(--acento); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.enlace-boton:hover { color: var(--tinta); }
 .permiso-detalles { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; font-size: 14.5px; }
 .permiso-detalles li { padding: 10px 12px; border-radius: 12px; background: var(--suave); overflow-wrap: anywhere; }
 .permiso-botones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 18px 0 6px; flex-wrap: wrap; }

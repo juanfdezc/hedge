@@ -45,7 +45,7 @@ export default async function Empezar({ searchParams }: { searchParams: Promise<
         </p>
       </header>
 
-      {(await hayVolver()) && <p className="aviso-espacio" role="status">Un asistente te pide permiso para entrar en Hedge: sube tu fichero o entra como uno de tus clientes y después decides.</p>}
+      {(await hayVolver()) && <p className="aviso-espacio" role="status">Un asistente te pide permiso para entrar en Hedge: sube tu fichero o entra como uno de tus clientes (o, en «Ver un ejemplo», como un cliente de ejemplo o la gestora) y volverás a la pregunta.</p>}
       {borrado && <p className="aviso-ok" role="status">Hecho: tu espacio y lo que subiste ya no se pueden abrir, y se borran del todo en un minuto.</p>}
       {aviso && <p className="aviso-espacio" role="alert">{aviso.slice(0, 200)}</p>}
 

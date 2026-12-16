@@ -5,7 +5,7 @@ import { Mascota } from '@/components/Mascota';
 import { configOauth, idAutorizacion, leerPermiso, rutaConsentir } from '@/lib/oauth';
 import { plataforma } from '@/lib/servidor';
 import { directorio, inicioDe, leerSesion } from '@/lib/sesion';
-import { decidirPermiso } from './acciones';
+import { decidirPermiso, entrarComoOtra } from './acciones';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hedge · Dar permiso a un asistente' };
@@ -34,7 +34,11 @@ export default async function Permiso({ searchParams }: { searchParams: Promise<
       <Marco>
         <h1>Un asistente no puede entrar como cumplimiento</h1>
         <p className="gris">Quien revisa a Hedge lo hace desde su página. Para conectar un asistente, entra como un cliente o como la gestora.</p>
-        <p><Link href={inicioDe(s.rol)} className="boton-cabeza">Volver</Link></p>
+        <form action={entrarComoOtra} className="permiso-botones">
+          <input type="hidden" name="id" value={id} />
+          <Link href={inicioDe(s.rol)} className="boton-cabeza">Volver</Link>
+          <button className="boton primario">Entrar como otra persona</button>
+        </form>
       </Marco>
     );
   }
@@ -73,7 +77,10 @@ export default async function Permiso({ searchParams }: { searchParams: Promise<
         <button name="decision" value="no" className="boton-cabeza">No permitir</button>
         <button name="decision" value="permitir" className="boton primario">Permitir</button>
       </form>
-      <p className="gris permiso-pie">¿No eres {nombre}? <Link href="/empezar">Entra como otra persona</Link> y vuelve a conectar el asistente.</p>
+      <form action={entrarComoOtra} className="gris permiso-pie">
+        <input type="hidden" name="id" value={id} />
+        ¿Quieres conectarlo como otra persona (otro cliente, la gestora)? <button className="enlace-boton">Elige con quién entras</button> y volverás aquí.
+      </form>
     </Marco>
   );
 }

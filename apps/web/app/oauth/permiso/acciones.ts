@@ -3,9 +3,9 @@
 import { redirect } from 'next/navigation';
 import { decidirAutorizacion, huellaOauth, verAutorizacion } from 'faro/mcp/supabase-oauth';
 import { sustituirPermisos } from 'faro/plataforma';
-import { configOauth, idAutorizacion, leerPermiso, olvidarPermiso, secreto } from '@/lib/oauth';
+import { configOauth, guardarVolver, idAutorizacion, leerPermiso, olvidarPermiso, secreto } from '@/lib/oauth';
 import { hedge } from '@/lib/servidor';
-import { leerSesion } from '@/lib/sesion';
+import { cerrarSesion, leerSesion, leerVisita } from '@/lib/sesion';
 
 const aviso = (m: string) => `/empezar?aviso=${encodeURIComponent(m)}`;
 /** Solo se vuelve a una dirección http(s): la que dio Supabase, con el código o con el error. */
@@ -45,4 +45,19 @@ export async function decidirPermiso(f: FormData): Promise<void> {
   }
   await olvidarPermiso();
   redirect(destino);
+}
+
+/**
+ * «Entra como otra persona» con un asistente esperando (decisión 102): se cierra la sesión, se recuerda la petición del
+ * asistente y se va a elegir quién; al entrar, Hedge vuelve solo a esta pregunta, ya como esa persona. Antes el enlace
+ * llevaba a /empezar sin recordarla, y al elegir a otra persona se acababa en la web, con el asistente esperando.
+ */
+export async function entrarComoOtra(f: FormData): Promise<void> {
+  const id = idAutorizacion(f.get('id'));
+  const s = await leerSesion();
+  const ejemplo = (await leerVisita('ejemplo'))?.espacio;
+  await olvidarPermiso();
+  if (id) await guardarVolver(id);
+  await cerrarSesion();
+  redirect(s && s.espacio === ejemplo ? '/entrar' : '/empezar');
 }
