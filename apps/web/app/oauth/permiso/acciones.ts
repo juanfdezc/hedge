@@ -56,8 +56,9 @@ export async function entrarComoOtra(f: FormData): Promise<void> {
   const id = idAutorizacion(f.get('id'));
   const s = await leerSesion();
   const ejemplo = (await leerVisita('ejemplo'))?.espacio;
-  await olvidarPermiso();
+  // El permiso en curso se queda (su usuario anónimo es el que Supabase espera); al volver se pone a nombre de la otra persona.
   if (id) await guardarVolver(id);
+  else await olvidarPermiso();
   await cerrarSesion();
   redirect(s && s.espacio === ejemplo ? '/entrar' : '/empezar');
 }

@@ -85,6 +85,15 @@ export async function leerPermiso(id: string, quien: { espacio: string; persona:
   return p && p.id === id && p.espacio === quien.espacio && p.persona === quien.persona ? p : null;
 }
 
+/**
+ * El permiso en curso para esa petición, sea de quien sea: para cambiar de persona sin perder la petición. Supabase ata
+ * la petición al primer usuario anónimo que la miró, así que al elegir otra persona se reutiliza ese mismo (decisión 102).
+ */
+export async function permisoDeLaPeticion(id: string): Promise<PermisoEnCurso | null> {
+  const p = leer<PermisoEnCurso>((await cookies()).get(PERMISO)?.value);
+  return p && p.id === id ? p : null;
+}
+
 export async function olvidarPermiso() {
   (await cookies()).delete({ name: PERMISO, path: '/oauth' });
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { usuarioAnonimo } from 'faro/mcp/supabase-oauth';
 import { mensajeTope } from 'faro/plataforma';
-import { configOauth, guardarPermiso, guardarVolver, idAutorizacion, leerPermiso } from '@/lib/oauth';
+import { configOauth, guardarPermiso, guardarVolver, idAutorizacion, leerPermiso, permisoDeLaPeticion } from '@/lib/oauth';
 import { topes } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
@@ -27,6 +27,12 @@ export async function GET(req: Request) {
   if (s.rol !== 'cliente' && s.rol !== 'gestor') return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
   // Si ya hay un permiso en curso para esta misma autorización, se reutiliza sin crear otro usuario anónimo.
   if (await leerPermiso(id, { espacio: s.espacio, persona: s.usuario })) {
+    return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
+  }
+  // Ha elegido otra persona para la misma petición: el mismo usuario anónimo, ahora como ella.
+  const previo = await permisoDeLaPeticion(id);
+  if (previo) {
+    await guardarPermiso({ ...previo, espacio: s.espacio, persona: s.usuario });
     return aqui(`/oauth/permiso?authorization_id=${encodeURIComponent(id)}`);
   }
   const sitio = await (await topes()).pedir('espacio', `oauth:${s.id}`);
