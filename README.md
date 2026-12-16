@@ -15,10 +15,11 @@
   <a href="#cómo-funciona"><img src="https://img.shields.io/badge/C%C3%B3mo_funciona-0A8FBE?style=for-the-badge" alt="Cómo funciona"></a>
 </p>
 <p>
-  <img src="https://img.shields.io/badge/tests_%C2%B7_m%C3%A1s_de_1.030-06140E?style=for-the-badge&logo=vitest&logoColor=3FD39A" alt="tests · más de 1.030">
-  <img src="https://img.shields.io/badge/ataques_%C2%B7_0_de_338_pasan-06140E?style=for-the-badge&logo=owasp&logoColor=3FD39A" alt="ataques · 0 de 338 pasan">
-  <img src="https://img.shields.io/badge/MCP_%C2%B7_conforme-06140E?style=for-the-badge&logo=modelcontextprotocol&logoColor=3FD39A" alt="MCP · conforme">
-  <img src="https://img.shields.io/badge/Cloud_Run-06140E?style=for-the-badge&logo=googlecloud&logoColor=3FD39A" alt="Cloud Run">
+  <img src="https://img.shields.io/badge/Claude-06140E?style=for-the-badge&logo=claude&logoColor=D97757" alt="Claude">
+  <img src="https://img.shields.io/badge/MCP-06140E?style=for-the-badge&logo=modelcontextprotocol&logoColor=FFFFFF" alt="Model Context Protocol">
+  <img src="https://img.shields.io/badge/Next.js_16-06140E?style=for-the-badge&logo=nextdotjs&logoColor=FFFFFF" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/Supabase-06140E?style=for-the-badge&logo=supabase&logoColor=3FCF8E" alt="Supabase">
+  <img src="https://img.shields.io/badge/Google_Cloud-06140E?style=for-the-badge&logo=googlecloud&logoColor=4285F4" alt="Google Cloud">
 </p>
 
 [🌐 La web](https://hedge-web-967414239596.europe-west3.run.app) ·
@@ -474,6 +475,11 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
   <img src="https://img.shields.io/badge/oxlint-06140E?style=for-the-badge&logo=oxc&logoColor=00F7F1" alt="oxlint">
   <img src="https://img.shields.io/badge/Playwright-06140E?style=for-the-badge" alt="Playwright">
 </p>
+<p><b>🎬 Vídeo y voz</b><br>
+  <img src="https://img.shields.io/badge/ElevenLabs-06140E?style=for-the-badge&logo=elevenlabs&logoColor=FFFFFF" alt="ElevenLabs">
+  <img src="https://img.shields.io/badge/Three.js-06140E?style=for-the-badge&logo=threedotjs&logoColor=FFFFFF" alt="Three.js">
+  <img src="https://img.shields.io/badge/FFmpeg-06140E?style=for-the-badge&logo=ffmpeg&logoColor=007808" alt="FFmpeg">
+</p>
 <p><b>📊 Datos públicos</b><br>
   <img src="https://img.shields.io/badge/INE_%C2%B7_IPC-06140E?style=for-the-badge" alt="INE · IPC">
   <img src="https://img.shields.io/badge/BCE_%C2%B7_tipos_de_cambio-06140E?style=for-the-badge" alt="BCE · tipos de cambio">
@@ -500,6 +506,7 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
 | CI/CD | **GitHub Actions** con **Workload Identity Federation** (sin claves guardadas) |
 | Calidad | **Vitest 5**, **oxlint** con tipos (para las promesas sin esperar), **Docker** para la base local |
 | Voz | **Gemini Transcribe** (AI Studio o Vertex en la UE), o el dictado del navegador |
+| Vídeo de presentación | **ElevenLabs** (locución y sonido), **Three.js**, **Playwright** y **FFmpeg** (grabación real de la app y montaje) |
 | Datos públicos | INE, BCE, Fed, Banco de Inglaterra, Banco de Japón y **OpenFIGI** |
 
 </details>
