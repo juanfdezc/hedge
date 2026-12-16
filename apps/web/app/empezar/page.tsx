@@ -21,6 +21,8 @@ export default async function Empezar({ searchParams }: { searchParams: Promise<
   const personas = visita ? (await (await hedgeDe(null, visita.espacio)).personas.directorio()).todas() : [];
   const clientes = personas.filter(([, u]) => u.rol === 'cliente');
   const gestora = clientes.some(([, u]) => u.gestor) ? personas.find(([, u]) => u.rol === 'gestor') : undefined;
+  // Cumplimiento revisa lo que Hedge ha contestado en este espacio: también en el tuyo (decisión 102).
+  const cumplimiento = clientes.length ? personas.find(([, u]) => u.rol === 'cumplimiento') : undefined;
 
   return (
     <main className="pagina pagina-empezar">
@@ -71,6 +73,14 @@ export default async function Empezar({ searchParams }: { searchParams: Promise<
                     <form action={entrar}>
                       <input type="hidden" name="donde" value="tuyo" />
                       <button name="usuario" value={gestora[0]} className="boton">Verlo como su gestora, {gestora[1].nombre}</button>
+                    </form>
+                  </li>
+                )}
+                {cumplimiento && (
+                  <li>
+                    <form action={entrar}>
+                      <input type="hidden" name="donde" value="tuyo" />
+                      <button name="usuario" value={cumplimiento[0]} className="boton">Revisarlo como cumplimiento normativo, {cumplimiento[1].nombre}</button>
                     </form>
                   </li>
                 )}

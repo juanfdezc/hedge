@@ -174,7 +174,7 @@ export default async function Gestor() {
             <div className="saldo-consola">
               <div style={{ fontSize: 15, color: 'var(--gris)' }}>Hola, {u.nombre.split(' ')[0]}. Esto es lo que gestionas con Hedge</div>
               <div className="cifra-grande" style={{ fontSize: 'clamp(34px, 5vw, 48px)', marginTop: 4 }}>{t.entero}<span className="cent">{t.resto}</span></div>
-              <div style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>{clientes.length} clientes · {carteras} carteras · cada una a la fecha de sus datos</div>
+              <div style={{ fontSize: 13, color: 'var(--gris)', marginTop: 4 }}>{clientes.length} {clientes.length === 1 ? 'cliente' : 'clientes'} · {carteras} {carteras === 1 ? 'cartera' : 'carteras'} · cada una a la fecha de sus datos</div>
             </div>
             <form action={cambiarPausaGeneral} className="pausa-general">
               <button className="sw" role="switch" aria-checked={!general} aria-label={general ? 'Reactivar Hedge con todos tus clientes' : 'Pausar Hedge con todos tus clientes'}><i /></button>
