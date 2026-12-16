@@ -87,7 +87,7 @@ export default async function Cumplimiento({ searchParams }: { searchParams: Pro
             <h2 id="t-cadena">{cadena.ok ? 'El registro está entero' : `El registro se ha tocado en el apunte ${cadena.en}`}</h2>
             <p>
               {cadena.ok
-                ? `Los ${cadena.apuntes} apuntes están encadenados: cada uno guarda la huella del anterior. Si alguien quita o cambia uno, aquí se ve.`
+                ? (cadena.apuntes === 1 ? 'El apunte está guardado con su huella: si alguien lo quita o lo cambia, aquí se ve.' : `Los ${cadena.apuntes} apuntes están encadenados: cada uno guarda la huella del anterior. Si alguien quita o cambia uno, aquí se ve.`)
                 : cadena.porque === 'cambiado' ? 'Su contenido no da la huella con la que se guardó: alguien lo ha cambiado.' : 'Falta o sobra un apunte: la huella del anterior no cuadra.'}
             </p>
           </div>
