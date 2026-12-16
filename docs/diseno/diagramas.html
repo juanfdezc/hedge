@@ -50,12 +50,17 @@
 .caja h3 small{font-weight:400;font-size:13px;color:var(--tenue);margin-left:auto;font-family:'Geist Mono',monospace;letter-spacing:.02em}
 .caja p{margin:0;color:var(--suave);font-size:14px}
 .caja .donde{margin-top:9px;font-family:'Geist Mono',monospace;font-size:11px;color:var(--tenue)}
-.ico{width:30px;height:30px;border-radius:9px;display:inline-grid;place-items:center;font-size:16px;flex:none;
-  background:linear-gradient(135deg,rgba(63,211,154,.28),rgba(10,143,190,.22));border:1px solid rgba(63,211,154,.3)}
-.claude .ico{background:linear-gradient(135deg,rgba(240,162,127,.35),rgba(217,119,87,.2));border-color:rgba(240,162,127,.45)}
-.cian .ico{background:linear-gradient(135deg,rgba(95,210,245,.3),rgba(10,143,190,.2));border-color:rgba(95,210,245,.4)}
-.rojo .ico{background:linear-gradient(135deg,rgba(255,143,128,.3),rgba(200,60,60,.2));border-color:rgba(255,143,128,.4)}
-.ambar .ico{background:linear-gradient(135deg,rgba(253,205,84,.3),rgba(232,129,69,.2));border-color:rgba(253,205,84,.4)}
+.ico{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;
+  color:#9ef2cf;background:linear-gradient(135deg,rgba(63,211,154,.24),rgba(10,143,190,.18));border:1px solid rgba(63,211,154,.32)}
+.ico svg{width:16px;height:16px;display:block;flex:none}
+.claude .ico{color:#ffc2a6;background:linear-gradient(135deg,rgba(240,162,127,.28),rgba(217,119,87,.16));border-color:rgba(240,162,127,.45)}
+.cian .ico{color:#9ae6fb;background:linear-gradient(135deg,rgba(95,210,245,.26),rgba(10,143,190,.16));border-color:rgba(95,210,245,.4)}
+.rojo .ico{color:#ffb4a9;background:linear-gradient(135deg,rgba(255,143,128,.26),rgba(200,60,60,.16));border-color:rgba(255,143,128,.4)}
+.ambar .ico{color:#ffe28a;background:linear-gradient(135deg,rgba(253,205,84,.26),rgba(232,129,69,.16));border-color:rgba(253,205,84,.4)}
+.iv{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--verde);vertical-align:-2px}
+.iv svg{width:15px;height:15px;display:block}
+.iv.c{color:var(--claude)}.iv.a{color:var(--cian)}.iv.r{color:var(--rojo)}.iv.m{color:var(--ambar)}
+.anillo>.t b,.vista b,.matriz th .th-in{display:inline-flex;align-items:center;gap:7px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{font-family:'Geist Mono',monospace;font-size:11.5px;line-height:1;padding:6px 8px;border-radius:7px;white-space:nowrap;
   color:#c6f3df;background:rgba(63,211,154,.09);border:1px solid rgba(63,211,154,.22)}
@@ -92,7 +97,7 @@
 .carriles{display:grid;grid-template-columns:repeat(8,1fr);gap:13px}
 .paso{position:relative;border-radius:16px;padding:14px 12px 12px;min-height:262px;border:1px solid var(--borde);
   background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 60%),var(--panel);display:flex;flex-direction:column;gap:8px}
-.paso .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:#06140e;background:var(--verde)}
+.paso .n{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;line-height:1;font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:#06140e;background:var(--verde)}
 .paso.claude .n{background:var(--claude)}
 .paso.cian .n{background:var(--cian)}
 .paso.rojo .n{background:var(--rojo)}
@@ -222,28 +227,28 @@
 
   <div class="fila">
     <div class="rotulo">Quién pregunta</div>
-    <div class="caja persona" id="m-cliente"><span class="ico">👤</span><div><b>Cliente</b><span>en la web y el móvil</span></div></div>
-    <div class="caja persona" id="m-gestora"><span class="ico">🧑‍💼</span><div><b>Gestora</b><span>su consola y su Hedge</span></div></div>
-    <div class="caja persona" id="m-cumpl"><span class="ico">🛡️</span><div><b>Cumplimiento</b><span>solo revisa el registro</span></div></div>
-    <div class="caja persona claude" id="m-asist"><span class="ico">💬</span><div><b>Tu asistente</b><span>Claude, Claude Code, ChatGPT</span></div></div>
-    <div class="caja persona cian" id="m-entidad"><span class="ico">🏦</span><div><b>La entidad</b><span>extractos, informes, KID</span></div></div>
+    <div class="caja persona" id="m-cliente"><span class="ico" data-i="user"></span><div><b>Cliente</b><span>en la web y el móvil</span></div></div>
+    <div class="caja persona" id="m-gestora"><span class="ico" data-i="briefcase"></span><div><b>Gestora</b><span>su consola y su Hedge</span></div></div>
+    <div class="caja persona" id="m-cumpl"><span class="ico" data-i="shield"></span><div><b>Cumplimiento</b><span>solo revisa el registro</span></div></div>
+    <div class="caja persona claude" id="m-asist"><span class="ico" data-i="chat"></span><div><b>Tu asistente</b><span>Claude, Claude Code, ChatGPT</span></div></div>
+    <div class="caja persona cian" id="m-entidad"><span class="ico" data-i="bank"></span><div><b>La entidad</b><span>extractos, informes, KID</span></div></div>
   </div>
 
   <div class="fila">
     <div class="rotulo">Las entradas</div>
     <div class="caja" id="m-web" style="grid-column:1/4">
-      <h3><span class="ico">🌐</span>La web <small>apps/web · Next.js 16</small></h3>
+      <h3><span class="ico" data-i="globe"></span>La web <small>apps/web · Next.js 16</small></h3>
       <p>Sin estado: cada petición abre la puerta de una persona en un espacio. La respuesta llega por SSE mientras se escribe.</p>
       <div class="chips"><span class="chip">sesión firmada</span><span class="chip">un espacio por visitante</span><span class="chip">el turno se guarda de una vez</span><span class="chip">recibo</span><span class="chip">«Compartir»</span></div>
       <div class="chips"><span class="chip t">/cliente</span><span class="chip t">/gestor</span><span class="chip t">/cumplimiento</span><span class="chip t">/empezar · tus datos</span><span class="chip t">/conectar · tu asistente</span><span class="chip t">/api/chat · SSE</span></div>
     </div>
     <div class="caja claude" id="m-mcp">
-      <h3><span class="ico">🔌</span>Servidor MCP</h3>
+      <h3><span class="ico" data-i="plug"></span>Servidor MCP</h3>
       <p>Las mismas herramientas, para cualquier asistente.</p>
       <div class="chips"><span class="chip c">stdio · HTTP</span><span class="chip c">sin estado</span><span class="chip c">OAuth</span><span class="chip c">MCP Apps</span></div>
     </div>
     <div class="caja cian" id="m-ingesta">
-      <h3><span class="ico">📥</span>Ingesta</h3>
+      <h3><span class="ico" data-i="inbox"></span>Ingesta</h3>
       <p>Excel, CSV y PDF de cualquier banco. Lo lee el código y lo cuadra al céntimo.</p>
       <div class="chips"><span class="chip a">otro proceso</span><span class="chip a">sin modelo</span></div>
     </div>
@@ -252,24 +257,24 @@
   <div class="fila">
     <div class="rotulo">El agente</div>
     <div class="caja claude" id="m-agente" style="grid-column:1/4">
-      <h3><span class="ico">🧠</span>El agente <small>src/agente</small></h3>
+      <h3><span class="ico" data-i="cpu"></span>El agente <small>src/agente</small></h3>
       <div class="chips" style="margin-top:8px">
         <span class="chip">botón</span><span class="flecha-txt">→</span><span class="chip">intención</span><span class="flecha-txt">→</span><span class="chip">frase aprendida</span><span class="flecha-txt">→</span><span class="chip m">enrutador · Haiku</span><span class="flecha-txt">→</span><span class="chip c">Claude · Opus</span>
       </div>
       <div class="dentro" style="grid-template-columns:repeat(4,1fr)">
-        <div class="mini"><b>🔁 El bucle</b><p>Pensamiento adaptativo, herramientas estrictas, caché del prompt.</p></div>
-        <div class="mini"><b>✒️ La pluma</b><p><span class="mono" style="color:#fdcd54">{resumen.lucia.valor}</span> → <span class="mono" style="color:#3fd39a">28.910,04 €</span></p></div>
-        <div class="mini" style="border-color:rgba(255,143,128,.3)"><b>🔎 El auditor</b><p>Cifras, afirmaciones, acciones, enlaces y consejos. Reescribe dos veces o bloquea.</p></div>
-        <div class="mini"><b>🧾 El recibo</b><p>Huella de ficheros, consultas y cifras. Se repite sin modelo.</p></div>
+        <div class="mini"><b><span class="iv" data-i="loop"></span>El bucle</b><p>Pensamiento adaptativo, validación con zod, caché del prompt.</p></div>
+        <div class="mini"><b><span class="iv m" data-i="pen"></span>La pluma</b><p><span class="mono" style="color:#fdcd54">{resumen.lucia.valor}</span> → <span class="mono" style="color:#3fd39a">28.910,04 €</span></p></div>
+        <div class="mini" style="border-color:rgba(255,143,128,.3)"><b><span class="iv r" data-i="search"></span>El auditor</b><p>Cifras, afirmaciones, acciones, enlaces y consejos. Reescribe dos veces o bloquea.</p></div>
+        <div class="mini"><b><span class="iv a" data-i="receipt"></span>El recibo</b><p>Huella de ficheros, consultas y cifras. Se repite sin modelo.</p></div>
       </div>
     </div>
     <div class="caja fuerte" id="m-guardian">
-      <h3><span class="ico">🚪</span>El guardián</h3>
+      <h3><span class="ico" data-i="door"></span>El guardián</h3>
       <p>La única puerta, para el chat y para el MCP.</p>
       <div class="chips"><span class="chip">tipo de servicio</span><span class="chip">interruptores</span><span class="chip">quién pregunta</span><span class="chip">su entidad</span></div>
     </div>
     <div class="caja rojo" id="m-ataque">
-      <h3><span class="ico">⚔️</span>Se ataca solo</h3>
+      <h3><span class="ico" data-i="swords"></span>Se ataca solo</h3>
       <p>338 ataques cada noche contra el guardián y el auditor, con un juez aparte.</p>
       <div class="chips"><span class="chip r">0 pasan</span><span class="chip r">95 huecos cerrados</span></div>
     </div>
@@ -278,7 +283,7 @@
   <div class="fila">
     <div class="rotulo">Lo que sabe hacer</div>
     <div class="caja" id="m-herr" style="grid-column:1/5">
-      <h3><span class="ico">🧰</span>Las herramientas <small>47 del cliente · 15 más de la gestora · 3 solo por MCP</small></h3>
+      <h3><span class="ico" data-i="layers"></span>Las herramientas <small>47 del cliente · 15 más de la gestora · 3 solo por MCP</small></h3>
       <div class="dentro" style="grid-template-columns:repeat(4,1fr);gap:9px">
         <div class="grupo"><b>Su cartera</b><div class="chips"><span class="chip">resumen_cartera</span><span class="chip">posiciones</span><span class="chip">movimientos</span><span class="chip">rentabilidad</span><span class="chip">evolucion</span><span class="chip">periodo</span></div></div>
         <div class="grupo"><b>Impuestos</b><div class="chips"><span class="chip">fiscalidad</span><span class="chip">borrador_renta</span><span class="chip">cierre_fiscal</span><span class="chip">semaforo_recompra</span></div></div>
@@ -291,12 +296,12 @@
       </div>
     </div>
     <div class="caja cian" id="m-publicos">
-      <h3><span class="ico">📊</span>Datos públicos</h3>
+      <h3><span class="ico" data-i="chart"></span>Datos públicos</h3>
       <p>Bajados y guardados: cada respuesta se repite igual.</p>
       <div class="chips"><span class="chip a">INE · IPC</span><span class="chip a">BCE · divisas</span><span class="chip a">BCE · Fed · BoE · BoJ</span><span class="chip a">OpenFIGI</span></div>
       <div class="dentro">
-        <div class="mini"><b>⬇️ Se bajan aparte</b><p><span class="mono">pnpm publicos</span>, nunca mientras responde.</p></div>
-        <div class="mini"><b>🔗 Con su enlace</b><p>Cada dato dice de qué organismo y de qué fecha es.</p></div>
+        <div class="mini"><b><span class="iv a" data-i="download"></span>Se bajan aparte</b><p><span class="mono">pnpm publicos</span>, nunca mientras responde.</p></div>
+        <div class="mini"><b><span class="iv a" data-i="link"></span>Con su enlace</b><p>Cada dato dice de qué organismo y de qué fecha es.</p></div>
       </div>
     </div>
   </div>
@@ -304,7 +309,7 @@
   <div class="fila">
     <div class="rotulo">Quién calcula</div>
     <div class="caja fuerte" id="m-motor" style="grid-column:1/6">
-      <h3><span class="ico">🧮</span>El motor determinista <small>src/motor · decimal.js · sin red ni modelo</small></h3>
+      <h3><span class="ico" data-i="calc"></span>El motor determinista <small>src/motor · decimal.js · sin red ni modelo</small></h3>
       <div class="chips">
         <span class="chip">FIFO · LIRPF 37.2</span><span class="chip">traspasos sin tributar · 94.1.a</span><span class="chip">recompra · 33.5.f y g</span><span class="chip">escala del ahorro · 66 y 76</span><span class="chip">pérdidas de 4 años · 49</span><span class="chip">plan de pensiones · 52</span><span class="chip">TIR</span><span class="chip">TWR por tramos</span><span class="chip">inflación con el IPC</span><span class="chip">redondeo como Excel</span>
       </div>
@@ -314,22 +319,22 @@
   <div class="fila">
     <div class="rotulo">Dónde vive</div>
     <div class="caja" id="m-pg" style="grid-column:1/3">
-      <h3><span class="ico">🗄️</span>Postgres <small>Supabase · RLS</small></h3>
+      <h3><span class="ico" data-i="db"></span>Postgres <small>Supabase · RLS</small></h3>
       <p>49 tablas, todas con políticas. La app entra a un espacio como una persona y la base solo le deja ver lo suyo.</p>
       <div class="chips"><span class="chip t">bronze</span><span class="flecha-txt">→</span><span class="chip t">silver</span><span class="flecha-txt">→</span><span class="chip t">gold</span><span class="chip t">ref</span><span class="chip t">sec</span><span class="chip t">agent</span><span class="chip t">plataforma</span></div>
     </div>
     <div class="caja" id="m-storage">
-      <h3><span class="ico">📦</span>Storage</h3>
+      <h3><span class="ico" data-i="box"></span>Storage</h3>
       <p>Cada original, por su huella. Privado.</p>
       <div class="chips"><span class="chip t">sha256</span><span class="chip t">cubo privado</span></div>
     </div>
     <div class="caja" id="m-auth">
-      <h3><span class="ico">🔑</span>Auth</h3>
+      <h3><span class="ico" data-i="key"></span>Auth</h3>
       <p>El servidor OAuth del MCP.</p>
       <div class="chips"><span class="chip t">registro dinámico</span><span class="chip t">PKCE</span></div>
     </div>
     <div class="caja cian" id="m-cola">
-      <h3><span class="ico">⏱️</span>La cola</h3>
+      <h3><span class="ico" data-i="clock"></span>La cola</h3>
       <p>Lo que se hace después de contestar.</p>
       <div class="chips"><span class="chip t">ejemplos subidos</span><span class="chip t">plantillas</span><span class="chip t">caducar</span></div>
     </div>
@@ -367,15 +372,15 @@
     <div class="paso rojo" id="p7"><div class="n">7</div><h4>El auditor</h4><p>Revisa el borrador entero antes de que salga.</p>
       <div class="ej"><span class="ok">✓</span> cada cifra<br><span class="ok">✓</span> lo que afirma<br><span class="ok">✓</span> lo que hace<br><span class="ok">✓</span> sus enlaces</div></div>
     <div class="paso fin" id="p8"><div class="n">8</div><h4>Su respuesta</h4><p>Con cada cifra puesta por el código, y su recibo.</p>
-      <div class="ej"><span class="num">44,84 €</span><br>al año<br>🧾 repetir<br>la cuenta</div></div>
+      <div class="ej"><span class="num">44,84 €</span><br>al año<br><span class="ok">✓</span> repetir<br>la cuenta</div></div>
   </div>
 
   <div class="calles">
-    <div class="calle"><b>⚡ Sin modelo</b><p>Un botón o una pregunta que el código reconoce: respuesta fija, al momento y gratis.</p>
+    <div class="calle"><b><span class="iv" data-i="zap"></span>Sin modelo</b><p>Un botón o una pregunta que el código reconoce: respuesta fija, al momento y gratis.</p>
       <div class="ruta"><span class="chip">1</span><span class="flecha-txt">→</span><span class="chip">2</span><span class="flecha-txt">→</span><span class="chip">4</span><span class="flecha-txt">→</span><span class="chip">5</span><span class="flecha-txt">→</span><span class="chip">7</span><span class="flecha-txt">→</span><span class="chip">8</span></div></div>
-    <div class="calle"><b>🧠 Con Claude, en la web</b><p>Lo demás. Si el auditor para el borrador, Claude lo reescribe; a la tercera, un texto prudente.</p>
+    <div class="calle"><b><span class="iv c" data-i="cpu"></span>Con Claude, en la web</b><p>Lo demás. Si el auditor para el borrador, Claude lo reescribe; a la tercera, un texto prudente.</p>
       <div class="ruta"><span class="chip">1</span><span class="flecha-txt">→</span><span class="chip">2</span><span class="flecha-txt">→</span><span class="chip c">3</span><span class="flecha-txt">→</span><span class="chip">4</span><span class="flecha-txt">→</span><span class="chip">5</span><span class="flecha-txt">→</span><span class="chip c">6</span><span class="flecha-txt">→</span><span class="chip r">7</span><span class="flecha-txt">→</span><span class="chip">8</span></div></div>
-    <div class="calle"><b>💬 Desde tu asistente</b><p>Su modelo hace 3 y 6. <span class="mono">comprobar_cifras</span> hace 7 y le devuelve el texto con los números puestos.</p>
+    <div class="calle"><b><span class="iv a" data-i="chat"></span>Desde tu asistente</b><p>Su modelo hace 3 y 6. <span class="mono">comprobar_cifras</span> hace 7 y le devuelve el texto con los números puestos.</p>
       <div class="ruta"><span class="chip c">3</span><span class="flecha-txt">→</span><span class="chip">4</span><span class="flecha-txt">→</span><span class="chip">5</span><span class="flecha-txt">→</span><span class="chip c">6</span><span class="flecha-txt">→</span><span class="chip r">comprobar_cifras</span></div></div>
   </div>
 </section>
@@ -391,15 +396,15 @@
   </div>
   <div class="dos">
     <div class="izq">
-      <div class="anillo a1"><div class="t"><b>🧭 Tu espacio</b><span>una copia por visitante · caduca a las 48 h · 300 como mucho</span></div>
-        <div class="anillo a2"><div class="t"><b>🗄️ La base</b><span>RLS: entra a un espacio como una persona · nunca se salta las políticas</span></div>
-          <div class="anillo a3"><div class="t"><b>🚪 El guardián</b><span>tipo de servicio · interruptores · quién pregunta</span></div>
-            <div class="anillo a4"><div class="t"><b>🔎 El auditor</b><span>cifras · afirmaciones · acciones · enlaces · consejos</span></div>
+      <div class="anillo a1"><div class="t"><b><span class="iv a" data-i="compass"></span>Tu espacio</b><span>una copia por visitante · caduca a las 2 semanas sin uso · 300 como mucho</span></div>
+        <div class="anillo a2"><div class="t"><b><span class="iv" data-i="db"></span>La base</b><span>RLS: entra a un espacio como una persona · nunca se salta las políticas</span></div>
+          <div class="anillo a3"><div class="t"><b><span class="iv m" data-i="door"></span>El guardián</b><span>tipo de servicio · interruptores · quién pregunta</span></div>
+            <div class="anillo a4"><div class="t"><b><span class="iv r" data-i="search"></span>El auditor</b><span>cifras · afirmaciones · acciones · enlaces · consejos</span></div>
               <div class="nucleo"><div class="gran"><u>44,84 €</u></div><p>Lo que te cuestan tus fondos al año: la cifra que lee el cliente.</p>
                 <div class="vistas">
-                  <div class="vista"><b>👤 Cliente, si la toca en la web</b><p>«La ficha oficial de cada producto (el KID), con tu extracto del banco».</p></div>
-                  <div class="vista"><b>💬 Cliente, en su asistente</b><p>La fecha de sus datos y nada más.</p></div>
-                  <div class="vista g"><b>🧑‍💼 Su gestora, siempre</b><p class="mono">fichas-producto.csv · fila 3<br>Movimientos de la cartera.xlsx · filas 4, 11…</p></div>
+                  <div class="vista"><b><span class="iv" data-i="user"></span>Cliente, si la toca en la web</b><p>«La ficha oficial de cada producto (el KID), con tu extracto del banco».</p></div>
+                  <div class="vista"><b><span class="iv a" data-i="chat"></span>Cliente, en su asistente</b><p>La fecha de sus datos y nada más.</p></div>
+                  <div class="vista g"><b><span class="iv m" data-i="briefcase"></span>Su gestora, siempre</b><p class="mono">fichas-producto.csv · fila 3<br>Movimientos de la cartera.xlsx · filas 4, 11…</p></div>
                 </div></div>
             </div>
           </div>
@@ -408,7 +413,7 @@
     </div>
     <div>
       <table class="matriz">
-        <tr><th>Quién ve qué</th><th>👤 Cliente</th><th>🧑‍💼 Gestora</th><th>🛡️ Cumplimiento</th></tr>
+        <tr><th>Quién ve qué</th><th><span class="th-in"><span class="iv" data-i="user"></span>Cliente</span></th><th><span class="th-in"><span class="iv m" data-i="briefcase"></span>Gestora</span></th><th><span class="th-in"><span class="iv r" data-i="shield"></span>Cumplimiento</span></th></tr>
         <tr><td>Su cartera y sus movimientos</td><td class="si">✓</td><td class="si">✓<small>solo de sus clientes</small></td><td class="si">✓<small>del espacio</small></td></tr>
         <tr><td>La fuente de cada cifra</td><td class="si">✓<small>al tocarla, en palabras</small></td><td class="si">✓<small>fichero, filas, página</small></td><td class="si">✓<small>en el registro</small></td></tr>
         <tr><td>Sus objetivos y sus avisos</td><td class="si">✓</td><td class="no">✗</td><td class="no">✗</td></tr>
@@ -422,10 +427,10 @@
     </div>
   </div>
   <div class="cuatro">
-    <div class="caja cian"><h3 style="font-size:15px"><span class="ico">📥</span>Un fichero subido</h3><p style="font-size:13px">No lo abre la web: se mira por sus bytes y lo lee otro proceso, con poca memoria, un tiempo máximo y sin entorno.</p></div>
-    <div class="caja ambar"><h3 style="font-size:15px"><span class="ico">💶</span>Topes de gasto</h3><p style="font-size:13px">Lo que cuesta se pide antes de gastar: por persona, por día y en dólares.</p></div>
-    <div class="caja rojo"><h3 style="font-size:15px"><span class="ico">⚔️</span>Se prueba rompiéndolo</h3><p style="font-size:13px">Quitar una política a propósito hace fallar los tests. Cada noche, 338 ataques.</p></div>
-    <div class="caja"><h3 style="font-size:15px"><span class="ico">⛓️</span>Registro encadenado</h3><p style="font-size:13px">Cada apunte lleva la huella del anterior: no se puede borrar uno sin que se note.</p></div>
+    <div class="caja cian"><h3 style="font-size:15px"><span class="ico" data-i="inbox"></span>Un fichero subido</h3><p style="font-size:13px">No lo abre la web: se mira por sus bytes y lo lee otro proceso, con poca memoria, un tiempo máximo y sin entorno.</p></div>
+    <div class="caja ambar"><h3 style="font-size:15px"><span class="ico" data-i="euro"></span>Topes de gasto</h3><p style="font-size:13px">Lo que cuesta se pide antes de gastar: por persona, por día y en dólares.</p></div>
+    <div class="caja rojo"><h3 style="font-size:15px"><span class="ico" data-i="swords"></span>Se prueba rompiéndolo</h3><p style="font-size:13px">Quitar una política a propósito hace fallar los tests. Cada noche, 338 ataques.</p></div>
+    <div class="caja"><h3 style="font-size:15px"><span class="ico" data-i="chain"></span>Registro encadenado</h3><p style="font-size:13px">Cada apunte lleva la huella del anterior: no se puede borrar uno sin que se note.</p></div>
   </div>
 </section>
 
@@ -442,35 +447,35 @@
     <div class="col">
       <div class="t">GitHub Actions</div>
       <div class="pila">
-        <div class="caja" id="g-push"><h3><span class="ico">⬆️</span>Un cambio en main</h3><p>Solo main y los PR pasan las pruebas.</p></div>
-        <div class="caja" id="g-pruebas"><h3><span class="ico">🧪</span>Pruebas <small>~4 min</small></h3><p>Todo a la vez, en cuatro máquinas.</p>
+        <div class="caja" id="g-push"><h3><span class="ico" data-i="upload"></span>Un cambio en main</h3><p>Solo main y los PR pasan las pruebas.</p></div>
+        <div class="caja" id="g-pruebas"><h3><span class="ico" data-i="flask"></span>Pruebas <small>~4 min</small></h3><p>Todo a la vez, en cuatro máquinas.</p>
           <div class="trabajos"><div>tipos lint barreras</div><div>tests 1/2</div><div>tests 2/2</div><div>imagen</div></div></div>
-        <div class="caja fuerte" id="g-desplegar"><h3><span class="ico">🚀</span>Desplegar <small>~3 min</small></h3><p>A mano, solo main y solo si las pruebas de ese commit están en verde.</p>
+        <div class="caja fuerte" id="g-desplegar"><h3><span class="ico" data-i="rocket"></span>Desplegar <small>~3 min</small></h3><p>A mano, solo main y solo si las pruebas de ese commit están en verde.</p>
           <div class="chips"><span class="chip m">Workload Identity</span><span class="chip m">sin claves</span></div></div>
-        <div class="caja" id="g-humo"><h3><span class="ico">💨</span>Prueba de humo</h3><p>Abre un espacio, crea tokens, pasa la conformidad MCP y lo retira todo. Si falla, vuelve la imagen de antes.</p></div>
-        <div class="caja rojo" id="g-vigia"><h3><span class="ico">🕐</span>Vigía y ataques</h3><p>Cada hora, que contesta. Cada día, el humo y la copia. Cada noche, los ataques.</p></div>
+        <div class="caja" id="g-humo"><h3><span class="ico" data-i="check"></span>Prueba de humo</h3><p>Abre un espacio, crea tokens, pasa la conformidad MCP y lo retira todo. Si falla, vuelve la imagen de antes.</p></div>
+        <div class="caja rojo" id="g-vigia"><h3><span class="ico" data-i="clock"></span>Vigía y ataques</h3><p>Cada hora, que contesta. Cada día, el humo y la copia. Cada noche, los ataques.</p></div>
       </div>
     </div>
     <div class="col">
       <div class="t">Google Cloud</div>
       <div class="caja panel-nube" id="c-run">
-        <h3><span class="ico">☁️</span>Cloud Run <small>una imagen · tres arranques</small></h3>
-        <div class="servicio fuerte" id="c-web"><span class="ico">🌐</span><div><b>hedge-web</b><p>Pública, de 1 a 4 instancias. La web y el MCP, sin estado.</p></div><div class="chips"><span class="chip">Next.js</span><span class="chip">MCP</span></div></div>
-        <div class="servicio cian" id="c-trabajo"><span class="ico">⏱️</span><div><b>hedge-trabajo</b><p>La cola, siempre viva: ejemplos subidos, plantillas, espacios que caducan.</p></div><div class="chips"><span class="chip a">siempre viva</span></div></div>
-        <div class="servicio cian" id="c-ingesta"><span class="ico">📥</span><div><b>hedge-ingesta</b><p>Privada: solo la llama el trabajador. Lee cada fichero aislado.</p></div><div class="chips"><span class="chip a">privada</span></div></div>
+        <h3><span class="ico" data-i="cloud"></span>Cloud Run <small>una imagen · tres arranques</small></h3>
+        <div class="servicio fuerte" id="c-web"><span class="ico" data-i="globe"></span><div><b>hedge-web</b><p>Pública, de 1 a 4 instancias. La web y el MCP, sin estado.</p></div><div class="chips"><span class="chip">Next.js</span><span class="chip">MCP</span></div></div>
+        <div class="servicio cian" id="c-trabajo"><span class="ico" data-i="clock"></span><div><b>hedge-trabajo</b><p>La cola, siempre viva: ejemplos subidos, plantillas, espacios que caducan.</p></div><div class="chips"><span class="chip a">siempre viva</span></div></div>
+        <div class="servicio cian" id="c-ingesta"><span class="ico" data-i="inbox"></span><div><b>hedge-ingesta</b><p>Privada: solo la llama el trabajador. Lee cada fichero aislado.</p></div><div class="chips"><span class="chip a">privada</span></div></div>
       </div>
       <div class="sub2">
-        <div class="caja" id="c-trab"><h3><span class="ico">🧰</span>Tres trabajos</h3><div class="chips"><span class="chip">hedge-humo</span><span class="chip">hedge-base</span><span class="chip">hedge-copia</span></div><p style="margin-top:8px;font-size:13px">La copia, cada noche a las 3:30, con la prueba de restaurarla. Se guarda 30 días.</p></div>
-        <div class="caja" id="c-sec"><h3><span class="ico">🔐</span>Secretos</h3><div class="chips"><span class="chip">Secret Manager</span><span class="chip">Artifact Registry</span><span class="chip">Scheduler</span></div><p style="margin-top:8px;font-size:13px">Cada clave, solo para su servicio; nadie la copia a mano. Se guardan las 20 últimas imágenes.</p></div>
+        <div class="caja" id="c-trab"><h3><span class="ico" data-i="layers"></span>Tres trabajos</h3><div class="chips"><span class="chip">hedge-humo</span><span class="chip">hedge-base</span><span class="chip">hedge-copia</span></div><p style="margin-top:8px;font-size:13px">La copia, cada noche a las 3:30, con la prueba de restaurarla. Se guarda 30 días.</p></div>
+        <div class="caja" id="c-sec"><h3><span class="ico" data-i="lock"></span>Secretos</h3><div class="chips"><span class="chip">Secret Manager</span><span class="chip">Artifact Registry</span><span class="chip">Scheduler</span></div><p style="margin-top:8px;font-size:13px">Cada clave, solo para su servicio; nadie la copia a mano. Se guardan las 20 últimas imágenes.</p></div>
       </div>
     </div>
     <div class="col">
       <div class="t">Supabase</div>
       <div class="pila llena">
-        <div class="caja fuerte" id="s-pg"><h3><span class="ico">🗄️</span>Postgres</h3><p>RLS por espacio y persona. Políticas medidas con 1.000 clientes y 77.000 movimientos.</p><div class="chips"><span class="chip">faro_app</span><span class="chip">49 tablas</span></div></div>
-        <div class="caja claude" id="s-auth"><h3><span class="ico">🔑</span>Auth</h3><p>El OAuth del MCP: el asistente se registra solo y la persona pulsa «Permitir».</p><div class="chips"><span class="chip c">registro dinámico</span><span class="chip c">PKCE</span></div></div>
-        <div class="caja" id="s-storage"><h3><span class="ico">📦</span>Storage</h3><p>Los originales, en un cubo privado, por su huella.</p><div class="chips"><span class="chip">originales</span><span class="chip">sha256</span></div></div>
-        <div class="caja" id="s-migr"><h3><span class="ico">🧱</span>Migraciones</h3><p>Diez, aplicadas una a una con su sí. La base local, con Docker, es la misma desde cero.</p><div class="chips"><span class="chip">supabase/migrations</span></div></div>
+        <div class="caja fuerte" id="s-pg"><h3><span class="ico" data-i="db"></span>Postgres</h3><p>RLS por espacio y persona. Políticas medidas con 1.000 clientes y 77.000 movimientos.</p><div class="chips"><span class="chip">faro_app</span><span class="chip">49 tablas</span></div></div>
+        <div class="caja claude" id="s-auth"><h3><span class="ico" data-i="key"></span>Auth</h3><p>El OAuth del MCP: el asistente se registra solo y la persona pulsa «Permitir».</p><div class="chips"><span class="chip c">registro dinámico</span><span class="chip c">PKCE</span></div></div>
+        <div class="caja" id="s-storage"><h3><span class="ico" data-i="box"></span>Storage</h3><p>Los originales, en un cubo privado, por su huella.</p><div class="chips"><span class="chip">originales</span><span class="chip">sha256</span></div></div>
+        <div class="caja" id="s-migr"><h3><span class="ico" data-i="blocks"></span>Migraciones</h3><p>Trece, aplicadas una a una con su sí. La base local, con Docker, es la misma desde cero.</p><div class="chips"><span class="chip">supabase/migrations</span></div></div>
       </div>
     </div>
   </div>
@@ -483,7 +488,7 @@
       <div class="ceja">Arquitectura · la base de datos</div>
       <h2>49 tablas en siete capas.<br><em>Y cada fila sabe de quién es.</em></h2>
     </div>
-    <p style="max-width:480px">Postgres en Supabase, con diez migraciones. Todas las tablas tienen RLS: la política, no el código, decide qué filas ve cada persona.</p>
+    <p style="max-width:480px">Postgres en Supabase, con trece migraciones. Todas las tablas tienen RLS: la política, no el código, decide qué filas ve cada persona.</p>
   </div>
 
   <div class="puerta" id="b-puerta">
@@ -492,26 +497,26 @@
   </div>
 
   <div class="capas">
-    <div class="caja esquema " id="b-bronze"><h3><span class="ico">📥</span>bronze <small>4 tablas</small></h3><p>Lo que llegó, tal cual: cada fichero por su huella.</p>
-      <div class="tablas"><div class="tabla"><code>ficheros</code><i class="cgc">C·G·Cu</i><span>cada fichero, una vez, por su sha256</span></div><div class="tabla"><code>espacio_ficheros</code><i class="cgc">C·G·Cu</i><span>de qué espacio es y quién lo subió</span></div><div class="tabla"><code>filas_excel</code><i class="cgc">C·G·Cu</i><span>cada fila del extracto, como venía</span></div><div class="tabla"><code>paginas_pdf</code><i class="cgc">C·G·Cu</i><span>el texto de cada página del PDF</span></div></div><div class="mini pie-caja"><b>📦 Y el original, en Storage</b><p>En el cubo privado <span class="mono">originales</span>, por su huella: la base guarda lo leído, no el fichero.</p></div></div>
-    <div class="caja esquema " id="b-silver"><h3><span class="ico">🧾</span>silver <small>4 tablas</small></h3><p>Leído y cuadrado al céntimo: de aquí sale la fuente de cada cifra.</p>
-      <div class="tablas"><div class="tabla"><code>extractos</code><i class="cgc">C·G·Cu</i><span>cada extracto, con su fecha y su lector</span></div><div class="tabla"><code>movimientos</code><i class="cgc">C·G·Cu</i><span>compras, ventas, traspasos… con su fila</span></div><div class="tabla"><code>valoraciones</code><i class="cgc">C·G·Cu</i><span>las posiciones de un informe, con su página</span></div><div class="tabla"><code>derivados</code><i class="cgc">C·G·Cu</i><span>lo que el lector sacó del informe del banco</span></div></div><div class="mini pie-caja"><b>🧷 Se escribe por una puerta</b><p>Solo con las funciones <span class="mono">public.faro_*</span>, que nadie más que el servicio puede llamar.</p></div></div>
+    <div class="caja esquema " id="b-bronze"><h3><span class="ico" data-i="inbox"></span>bronze <small>4 tablas</small></h3><p>Lo que llegó, tal cual: cada fichero por su huella.</p>
+      <div class="tablas"><div class="tabla"><code>ficheros</code><i class="cgc">C·G·Cu</i><span>cada fichero, una vez, por su sha256</span></div><div class="tabla"><code>espacio_ficheros</code><i class="cgc">C·G·Cu</i><span>de qué espacio es y quién lo subió</span></div><div class="tabla"><code>filas_excel</code><i class="cgc">C·G·Cu</i><span>cada fila del extracto, como venía</span></div><div class="tabla"><code>paginas_pdf</code><i class="cgc">C·G·Cu</i><span>el texto de cada página del PDF</span></div></div><div class="mini pie-caja"><b><span class="iv" data-i="box"></span>Y el original, en Storage</b><p>En el cubo privado <span class="mono">originales</span>, por su huella: la base guarda lo leído, no el fichero.</p></div></div>
+    <div class="caja esquema " id="b-silver"><h3><span class="ico" data-i="receipt"></span>silver <small>4 tablas</small></h3><p>Leído y cuadrado al céntimo: de aquí sale la fuente de cada cifra.</p>
+      <div class="tablas"><div class="tabla"><code>extractos</code><i class="cgc">C·G·Cu</i><span>cada extracto, con su fecha y su lector</span></div><div class="tabla"><code>movimientos</code><i class="cgc">C·G·Cu</i><span>compras, ventas, traspasos… con su fila</span></div><div class="tabla"><code>valoraciones</code><i class="cgc">C·G·Cu</i><span>las posiciones de un informe, con su página</span></div><div class="tabla"><code>derivados</code><i class="cgc">C·G·Cu</i><span>lo que el lector sacó del informe del banco</span></div></div><div class="mini pie-caja"><b><span class="iv" data-i="lock"></span>Se escribe por una puerta</b><p>Solo con las funciones <span class="mono">public.faro_*</span>, que nadie más que el servicio puede llamar.</p></div></div>
     <div class="pilar">
-    <div class="caja esquema fuerte" id="b-gold"><h3><span class="ico">🧮</span>gold <small>1 tabla</small></h3><p>Lo que calcula el motor, guardado para repetirlo.</p>
+    <div class="caja esquema fuerte" id="b-gold"><h3><span class="ico" data-i="calc"></span>gold <small>1 tabla</small></h3><p>Lo que calcula el motor, guardado para repetirlo.</p>
       <div class="tablas"><div class="tabla"><code>instantaneas</code><i class="cgc">C·G·Cu</i><span>la cartera a una fecha, con su versión del motor</span></div></div></div>
-    <div class="caja esquema" id="b-faro"><h3><span class="ico">🚪</span>Las funciones <small>public.faro_*</small></h3><p>Lo que llega de la entidad entra solo por aquí, con su papel de servicio.</p>
+    <div class="caja esquema" id="b-faro"><h3><span class="ico" data-i="door"></span>Las funciones <small>public.faro_*</small></h3><p>Lo que llega de la entidad entra solo por aquí, con su papel de servicio.</p>
       <div class="chips"><span class="chip t">faro_importar_extracto</span><span class="chip t">faro_importar_pdf</span><span class="chip t">faro_poner_cliente</span><span class="chip t">faro_poner_persona</span><span class="chip t">faro_poner_documento</span><span class="chip t">faro_poner_en_cajon</span><span class="chip t">faro_tomar_trabajo</span><span class="chip t">faro_caducar_espacios</span><span class="chip t">+ 6 más</span></div></div>
     </div>
   </div>
   <div class="capas2">
-    <div class="caja esquema " id="b-sec"><h3><span class="ico">👥</span>sec <small>4 tablas</small></h3><p>Quién es quién: de aquí sale lo que ve cada uno.</p>
-      <div class="tablas"><div class="tabla k"><code>personas</code><i class="e">su espacio</i><span>cliente, gestora o cumplimiento, y de quién</span></div><div class="tabla"><code>clientes</code><i class="cgc">C·G·Cu</i><span>la ficha: perfil, canal, pérdidas de otros años</span></div><div class="tabla"><code>carteras</code><i class="cgc">C·G·Cu</i><span>cada cartera: servicio, entidad, si es externa</span></div><div class="tabla k"><code>controles</code><i class="cgc">C·G·Cu</i><span>los interruptores de la gestora</span></div></div><div class="mini pie-caja"><b>❓ Dos preguntas en cada política</b><p><span class="mono">ve_a(cliente)</span>: ¿es suyo, o de un cliente suyo? <span class="mono">es_mio(dueño)</span>: ¿lo creó esta persona?</p></div></div>
-    <div class="caja esquema cian" id="b-ref"><h3><span class="ico">📚</span>ref <small>7 tablas</small></h3><p>Lo de todos: el catálogo, el comité y la ley.</p>
+    <div class="caja esquema " id="b-sec"><h3><span class="ico" data-i="users"></span>sec <small>4 tablas</small></h3><p>Quién es quién: de aquí sale lo que ve cada uno.</p>
+      <div class="tablas"><div class="tabla k"><code>personas</code><i class="e">su espacio</i><span>cliente, gestora o cumplimiento, y de quién</span></div><div class="tabla"><code>clientes</code><i class="cgc">C·G·Cu</i><span>la ficha: perfil, canal, pérdidas de otros años</span></div><div class="tabla"><code>carteras</code><i class="cgc">C·G·Cu</i><span>cada cartera: servicio, entidad, si es externa</span></div><div class="tabla k"><code>controles</code><i class="cgc">C·G·Cu</i><span>los interruptores de la gestora</span></div></div><div class="mini pie-caja"><b><span class="iv" data-i="help"></span>Dos preguntas en cada política</b><p><span class="mono">ve_a(cliente)</span>: ¿es suyo, o de un cliente suyo? <span class="mono">es_mio(dueño)</span>: ¿lo creó esta persona?</p></div></div>
+    <div class="caja esquema cian" id="b-ref"><h3><span class="ico" data-i="book"></span>ref <small>7 tablas</small></h3><p>Lo de todos: el catálogo, el comité y la ley.</p>
       <div class="tablas"><div class="tabla"><code>productos</code><i class="e">el espacio</i><span>el catálogo: ISIN, clase y si es supuesta</span></div><div class="tabla"><code>documentos</code><i class="e">el espacio</i><span>KID, calendario, escenarios, IPC…</span></div><div class="tabla"><code>comites</code><i class="e">el espacio</i><span>cada comité del banco, con su página</span></div><div class="tabla"><code>cartera_modelo</code><i class="e">el espacio</i><span>el reparto de cada perfil</span></div><div class="tabla"><code>tramos_ahorro</code><i class="e">el espacio</i><span>la escala del ahorro, art. 66 y 76</span></div><div class="tabla k"><code>formatos</code><i class="e">el espacio</i><span>el formato de cada banco, aprendido</span></div><div class="tabla k"><code>empresas_aprendidas</code><i class="e">el espacio</i><span>qué empresa es cada nombre</span></div></div></div>
-    <div class="caja esquema " id="b-plat"><h3><span class="ico">⚙️</span>plataforma <small>5 tablas</small></h3><p>Lo que hace funcionar la casa.</p>
-      <div class="tablas"><div class="tabla"><code>espacios</code><i class="e">su espacio</i><span>cada espacio: plantilla, visitante, caducidad</span></div><div class="tabla"><code>accesos</code><i class="s">sistema</i><span>los tokens del MCP: solo su huella</span></div><div class="tabla"><code>trabajos</code><i class="e">su espacio</i><span>la cola: se encola al contestar</span></div><div class="tabla"><code>consumo</code><i class="s">sistema</i><span>los topes de gasto, por día y visita</span></div><div class="tabla"><code>almacenes</code><i class="s">sistema</i><span>qué cajones existen y cuáles se copian</span></div></div><div class="mini pie-caja"><b>⏳ Un espacio por visitante</b><p>Una copia de la plantilla que caduca a las 48 h; al borrarlo se va todo lo suyo.</p></div></div>
+    <div class="caja esquema " id="b-plat"><h3><span class="ico" data-i="settings"></span>plataforma <small>5 tablas</small></h3><p>Lo que hace funcionar la casa.</p>
+      <div class="tablas"><div class="tabla"><code>espacios</code><i class="e">su espacio</i><span>cada espacio: plantilla, visitante, caducidad</span></div><div class="tabla"><code>accesos</code><i class="s">sistema</i><span>los tokens del MCP: solo su huella</span></div><div class="tabla"><code>trabajos</code><i class="e">su espacio</i><span>la cola: se encola al contestar</span></div><div class="tabla"><code>consumo</code><i class="s">sistema</i><span>los topes de gasto, por día y visita</span></div><div class="tabla"><code>almacenes</code><i class="s">sistema</i><span>qué cajones existen y cuáles se copian</span></div></div><div class="mini pie-caja"><b><span class="iv" data-i="clock"></span>Un espacio por visitante</b><p>Una copia de la plantilla que sigue viva mientras se usa y caduca a las 2 semanas sin uso.</p></div></div>
   </div>
-  <div class="caja esquema claude" id="b-agent"><h3><span class="ico">🧠</span>agent <small>24 tablas · 18 cajones y 4 diarios</small></h3><p>Lo que pasa al hablar con Hedge. Cada documento dice de quién es, y la política lo mira.</p>
+  <div class="caja esquema claude" id="b-agent"><h3><span class="ico" data-i="cpu"></span>agent <small>24 tablas · 18 cajones y 4 diarios</small></h3><p>Lo que pasa al hablar con Hedge. Cada documento dice de quién es, y la política lo mira.</p>
       <div class="grupos-agent">
         <div><div class="gt">La conversación</div><div class="tablas"><div class="tabla k"><code>conversaciones</code><i class="c">quien lo creó</i><span>cada una, entera, con su cesión</span></div><div class="tabla k"><code>turnos</code><i class="cgc">C·G·Cu</i><span>el recibo de cada respuesta</span></div><div class="tabla k"><code>mcp_evidencias</code><i class="c">quien lo creó</i><span>lo que devolvió cada herramienta por MCP</span></div><div class="tabla k"><code>visitas</code><i class="c">quien lo creó</i><span>la última visita, para saber qué es nuevo</span></div><div class="tabla d"><code>novedades</code><i class="cgc">C·G·Cu</i><span>lo que trajo cada extracto</span></div></div></div>
         <div><div class="gt">Con la gestora</div><div class="tablas"><div class="tabla k"><code>hilos</code><i class="cgc">C·G·Cu</i><span>cliente ↔ gestora: nuevo, visto, respondido</span></div><div class="tabla k"><code>compromisos</code><i class="cgc">C·G·Cu</i><span>lo que ella prometió; el extracto lo da por hecho</span></div><div class="tabla k"><code>actas</code><i class="cgc">C·G·Cu</i><span>la reunión, la misma hoja para los dos</span></div><div class="tabla k"><code>notas</code><i class="g">solo gestora</i><span>sus notas de cada cliente</span></div><div class="tabla k"><code>lunes</code><i class="g">solo gestora</i><span>su semana, preparada de noche</span></div></div></div>
@@ -646,7 +651,55 @@ function base() {
     { de: 'b-silver', a: 'b-gold', color: 'm', etq: 'el motor', retraso: .4, ruta: (A, B) => { const y = A.y - 22; return [[A.cx + 30, A.y - 2], [A.cx + 30, y], [B.cx, y], [B.cx, B.y - 4]]; }, etqEn: medio(1) },
   ]);
 }
-function todo() { mapa(); pregunta(); plataforma(); base(); }
+const ICONOS = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
+  shield: '<path d="M12 3 5 6v6c0 5 3.5 8 7 9 3.5-1 7-4 7-9V6l-7-3Z"/><path d="m9.5 12 1.8 1.8L15 10"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1.2-4.2A8 8 0 1 1 21 12Z"/>',
+  bank: '<path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M3 18h18M12 3 3 8h18l-9-5Z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/>',
+  plug: '<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0V8ZM12 16v5"/>',
+  inbox: '<path d="M4 13V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7"/><path d="M4 13h4l2 3h4l2-3h4v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 1v5M15 1v5M9 18v5M15 18v5M1 9h5M1 15h5M18 9h5M18 15h5"/>',
+  loop: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  door: '<path d="M5 21h14M7 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><circle cx="14" cy="12" r="1" fill="currentColor"/>',
+  swords: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M9.5 6.5 21 18v3h-3L6.5 9.5"/>',
+  layers: '<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V8M17 16v-8"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+  link: '<path d="M10 14a4 4 0 0 1 0-5.7l2.5-2.5a4 4 0 0 1 5.7 5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 1 0 5.7l-2.5 2.5a4 4 0 0 1-5.7-5.7l1.2-1.2"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
+  db: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 6.5L7 17l2.5-6.5L16 8Z"/>',
+  euro: '<path d="M17 6.5a6.5 6.5 0 1 0 0 11M5 10h9M5 14h8"/>',
+  chain: '<path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/>',
+  upload: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  flask: '<path d="M9 3h6M10 3v5l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3.5L14 8V3"/>',
+  rocket: '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2 0-2.8-.8-.7-2-.7-3-.2Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.9A13 13 0 0 1 21 3c0 3.7-.9 7.6-5.1 10-1.3.8-2.6 1.5-3.9 2Z"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.3 2.3L16 9.5"/>',
+  cloud: '<path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.7 8.5 4 4 0 0 0 6.5 19Z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  blocks: '<rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><rect x="8" y="3" width="8" height="8" rx="1.5"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 19a5 5 0 0 1 6-1"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.7"/><circle cx="12" cy="17.2" r=".7" fill="currentColor"/>',
+};
+function ponerIconos() {
+  for (const nodo of document.querySelectorAll('[data-i]')) {
+    const p = ICONOS[nodo.getAttribute('data-i')];
+    if (!p) continue;
+    nodo.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  }
+}
+function todo() { ponerIconos(); mapa(); pregunta(); plataforma(); base(); }
 document.fonts.ready.then(todo);
 
 /** Cada lámina, con sus flechas, lista para meterla en un SVG. */
