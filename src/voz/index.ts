@@ -7,7 +7,8 @@
  * Dos maneras de llamarlo, con la misma petición:
  * - `gemini`: la API de Google AI Studio con su clave (`GEMINI_API_KEY`). Para probar; en el plan de pago Google no usa
  *   los datos para entrenar.
- * - `vertex`: Vertex AI en una región de la UE (`FARO_VOZ_PROYECTO`, `FARO_VOZ_REGION`), con la cuenta de servicio de
+ * - `vertex`: Google Cloud (Vertex AI, hoy «Agent Platform») en la multirregión `eu` (`FARO_VOZ_PROYECTO`, `FARO_VOZ_REGION`;
+ *   `gemini-transcribe-1` solo está en `eu` y `us`, no en una región suelta como `europe-west4`), con la cuenta de servicio de
  *   Cloud Run (el token sale del servidor de metadatos) o `GOOGLE_OAUTH_TOKEN` en local. Para producción.
  * Sin ninguna, la web usa el dictado del navegador.
  */
@@ -35,7 +36,7 @@ export function configVoz(env: Record<string, string | undefined> = process.env)
   const quiere = env.FARO_VOZ?.trim().toLowerCase();
   if (quiere === 'no') return null;
   if ((quiere === 'vertex' || (!quiere && env.FARO_VOZ_PROYECTO)) && env.FARO_VOZ_PROYECTO) {
-    return { proveedor: 'vertex', modelo, proyecto: env.FARO_VOZ_PROYECTO.trim(), region: env.FARO_VOZ_REGION?.trim() || 'europe-west4', ...(env.GOOGLE_OAUTH_TOKEN ? { token: env.GOOGLE_OAUTH_TOKEN } : {}) };
+    return { proveedor: 'vertex', modelo, proyecto: env.FARO_VOZ_PROYECTO.trim(), region: env.FARO_VOZ_REGION?.trim() || 'eu', ...(env.GOOGLE_OAUTH_TOKEN ? { token: env.GOOGLE_OAUTH_TOKEN } : {}) };
   }
   if ((quiere === 'gemini' || !quiere) && env.GEMINI_API_KEY) return { proveedor: 'gemini', modelo, clave: env.GEMINI_API_KEY };
   return null;
@@ -130,7 +131,8 @@ async function tokenVertex(cfg: ConfigVoz, f: Fetch): Promise<string> {
 /** La dirección de la petición en cada proveedor. */
 export function direccion(cfg: ConfigVoz): string {
   if (cfg.proveedor === 'vertex') {
-    const host = cfg.region === 'global' ? 'aiplatform.googleapis.com' : `${cfg.region}-aiplatform.googleapis.com`;
+    // Una multirregión (`eu`, `us`) tiene su propia dirección; una región suelta, la suya; `global`, la general.
+    const host = cfg.region === 'global' ? 'aiplatform.googleapis.com' : cfg.region === 'eu' || cfg.region === 'us' ? `aiplatform.${cfg.region}.rep.googleapis.com` : `${cfg.region}-aiplatform.googleapis.com`;
     return `https://${host}/v1/projects/${cfg.proyecto}/locations/${cfg.region}/publishers/google/models/${cfg.modelo}:generateContent`;
   }
   return `https://generativelanguage.googleapis.com/v1beta/models/${cfg.modelo}:generateContent`;

@@ -41,7 +41,7 @@ printf '%s' "$(openssl rand -base64 48)" | gcloud secrets create faro-sesion-sec
 | `faro-base-url-app` | `postgres://faro_app.<ref>:<contraseña>@<repartidor>:6543/postgres` | web y trabajador |
 | `faro-base-url` | La conexión de servicio (`postgres.<ref>`), para el trabajador: escribe lo que llega | trabajador |
 | `supabase-service-role-key` | La clave de servicio, para Storage (los originales) | web y trabajador |
-| `gemini-api-key` (si quieres voz) | La de Gemini; o mejor Vertex con la cuenta de la web | web |
+| `gemini-api-key` (no hace falta) | La voz va por Vertex con la cuenta de la web (16/12): `hedge-web` tiene `roles/aiplatform.user` y las variables `FARO_VOZ_PROYECTO=hedge-517803` y `FARO_VOZ_REGION=eu` | — |
 
 Para pegar un valor que ya tienes: `gcloud secrets create <nombre> --data-file=- --replication-policy=user-managed --locations=europe-west3` y pégalo; termina con Ctrl-D.
 

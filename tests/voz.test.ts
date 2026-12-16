@@ -9,7 +9,7 @@ describe('La voz del chat (decisión 66)', () => {
     expect(configVoz({})).toBeNull();
     expect(configVoz({ GEMINI_API_KEY: 'x', FARO_VOZ: 'no' })).toBeNull();
     expect(configVoz({ GEMINI_API_KEY: 'x' })).toEqual({ proveedor: 'gemini', modelo: 'gemini-transcribe-1', clave: 'x' });
-    expect(configVoz({ FARO_VOZ_PROYECTO: 'mi-proyecto', GEMINI_API_KEY: 'x' })).toEqual({ proveedor: 'vertex', modelo: 'gemini-transcribe-1', proyecto: 'mi-proyecto', region: 'europe-west4' });
+    expect(configVoz({ FARO_VOZ_PROYECTO: 'mi-proyecto', GEMINI_API_KEY: 'x' })).toEqual({ proveedor: 'vertex', modelo: 'gemini-transcribe-1', proyecto: 'mi-proyecto', region: 'eu' });
     expect(configVoz({ FARO_VOZ: 'gemini', FARO_VOZ_PROYECTO: 'p', GEMINI_API_KEY: 'x', FARO_VOZ_MODELO: 'otro' })?.modelo).toBe('otro');
   });
 
@@ -31,6 +31,7 @@ describe('La voz del chat (decisión 66)', () => {
     expect(v).toContain('azValor');
     expect(v).toContain('Atalaya Valor Internacional FI');
     expect(v.filter((x) => x === 'MSCI World')).toHaveLength(1);
+    expect(direccion({ proveedor: 'vertex', modelo: 'gemini-transcribe-1', proyecto: 'p', region: 'eu' })).toBe('https://aiplatform.eu.rep.googleapis.com/v1/projects/p/locations/eu/publishers/google/models/gemini-transcribe-1:generateContent');
     expect(direccion({ proveedor: 'vertex', modelo: 'gemini-transcribe-1', proyecto: 'p', region: 'europe-southwest1' })).toBe('https://europe-southwest1-aiplatform.googleapis.com/v1/projects/p/locations/europe-southwest1/publishers/google/models/gemini-transcribe-1:generateContent');
   });
 
