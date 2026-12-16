@@ -35,9 +35,27 @@ const vacias = (): Evidencias => ({ cifras: [], datos: [], usuario: [] });
 
 /** Las evidencias de una sesión: leer y apuntar lo nuevo de una vez (dos llamadas a la vez no se pisan). */
 export interface EstadoMcp {
-  leer(): Promise<Evidencias>;
+  /** Lee las evidencias de esta sesión y, opcionalmente, las de otras sesiones válidas del mismo token. */
+  leer(extra?: readonly string[]): Promise<Evidencias>;
   /** Apunta lo que devolvió una herramienta y da el nombre con el que se cita cada cifra nueva. */
   apuntar(herramienta: string, datos: unknown, cifras: Cifra[]): Promise<string[]>;
+}
+
+/** Une las evidencias de varias sesiones del mismo token conservando sus nombres de referencia. */
+function unirEvidencias(lista: Evidencias[]): Evidencias {
+  if (lista.length === 1) return lista[0]!;
+  const out: Evidencias = { cifras: [], datos: [], usuario: [], refs: {} };
+  for (const ev of lista) {
+    const base = out.cifras.length;
+    out.cifras.push(...ev.cifras);
+    out.datos.push(...ev.datos);
+    if (ev.refs) {
+      for (const [nombre, i] of Object.entries(ev.refs)) out.refs![nombre] = base + i;
+    } else if (ev.cifras.length) {
+      nombrarCifras(out, base);
+    }
+  }
+  return out;
 }
 
 /** Para un solo proceso (stdio, tests): en memoria, como siempre. */
@@ -106,9 +124,23 @@ export class SesionesMcp {
   }
 
   /** Las evidencias de una sesión que ya se sabe que es de ese token. */
-  estado(id: string): EstadoMcp {
+  estado(id: string, token?: string): EstadoMcp {
     return {
-      leer: async () => (await this.cajon.leer(id))?.evidencias ?? vacias(),
+      leer: async (extra) => {
+        const propia = (await this.cajon.leer(id))?.evidencias ?? vacias();
+        if (!extra?.length || !token) return propia;
+        const vistas = new Set<string>([id]);
+        const otras: Evidencias[] = [];
+        for (const otroId of extra) {
+          if (otras.length >= 10 || !otroId || vistas.has(otroId)) continue;
+          vistas.add(otroId);
+          const s = await this.cajon.leer(otroId);
+          if (!s || s.token !== token) continue;
+          if (this.reloj() - Date.parse(s.usada) > INACTIVA_MCP_MS) continue;
+          if (s.evidencias.cifras.length || s.evidencias.datos.length) otras.push(s.evidencias);
+        }
+        return otras.length ? unirEvidencias([...otras, propia]) : propia;
+      },
       apuntar: async (herramienta, datos, cifras) => {
         let nombres: string[] = [];
         const ahora = new Date(this.reloj()).toISOString();

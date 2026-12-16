@@ -123,6 +123,41 @@ describe('la gestora por MCP', () => {
     expect((await m(new Request(URL_MCP, { method: 'DELETE', headers: cab }))).status).toBe(200);
     expect((await m(new Request(URL_MCP, { method: 'DELETE', headers: cab }))).status).toBe(404);
   });
+
+  it('un cliente sin sesión persistente (como ChatGPT) pasa comprobar_cifras citando el id "sesion" de su propio token, pero no el de otro', async () => {
+    const PABLO = 'token-de-prueba-pablo-stateless-01';
+    const LUCIA = 'token-de-prueba-lucia-stateless-02';
+    const h = crearManejadorMcp({
+      datos: await DatosLocales.crear(),
+      tokens: { [PABLO]: { cliente: 'pablo-r' }, [LUCIA]: { cliente: 'lucia-m' } },
+    });
+    const conectar = async (token: string) => {
+      const t = new StreamableHTTPClientTransport(URL_MCP, { requestInit: { headers: { authorization: `Bearer ${token}` } }, fetch: (url, init) => h(new Request(url, init)) });
+      const c = new Client({ name: 'openai-mcp', version: '1.0.0' });
+      await c.connect(t);
+      return c;
+    };
+    const s1 = await conectar(PABLO);
+    const r = (await s1.callTool({ name: 'rentabilidad', arguments: {} })).structuredContent as { sesion?: string; cifras: { ref: string; valor: string }[] };
+    expect(r.sesion).toBeTruthy();
+    const momento = r.cifras.find((x) => x.valor === '10.68')!;
+
+    // Nueva sesión del mismo token: sin pasar sesiones, sigue aislada y da pista para pasarla.
+    const s2 = await conectar(PABLO);
+    const aislada = (await s2.callTool({ name: 'comprobar_cifras', arguments: { borrador: `El momento te dio ${momento.ref}.` } })).structuredContent as { ok: boolean; mensaje: string };
+    expect(aislada.ok).toBe(false);
+    expect(aislada.mensaje).toMatch(/sesiones/);
+
+    // Pasando el id de su propia sesión anterior, comprueba y formatea bien.
+    const ok = (await s2.callTool({ name: 'comprobar_cifras', arguments: { borrador: `El momento te dio ${momento.ref}.`, sesiones: [r.sesion!] } })).structuredContent as { ok: boolean; texto?: string };
+    expect(ok.ok).toBe(true);
+    expect(ok.texto).toBe('El momento te dio 10,68 €.');
+
+    // Otro token no puede usar el id de sesión de Pablo.
+    const otro = await conectar(LUCIA);
+    const ajena = (await otro.callTool({ name: 'comprobar_cifras', arguments: { borrador: `El momento te dio ${momento.ref}.`, sesiones: [r.sesion!] } })).structuredContent as { ok: boolean };
+    expect(ajena.ok).toBe(false);
+  });
 });
 
 describe('OAuth, la parte del recurso (RFC 9728)', () => {
