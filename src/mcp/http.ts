@@ -117,7 +117,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
   };
 
   /** Arma el servidor de esta petición y la contesta. */
-  async function atender(req: Request, acceso: Acceso, sesion: string, sesiones: SesionesMcp, pantallas: boolean): Promise<Response> {
+  async function atender(req: Request, acceso: Acceso, sesion: string, token: string, sesiones: SesionesMcp, pantallas: boolean): Promise<Response> {
     const persona = personaDe(acceso);
     let servidor;
     try {
@@ -130,7 +130,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
         ...(op.hoy ? { hoy: op.hoy } : {}),
         ...(op.acta ? { acta: op.acta } : {}),
         ...(op.alLlamar ? { alLlamar: (n: string, e: unknown, r: ResultadoHerramienta) => op.alLlamar!(persona, n, e, r) } : {}),
-        estado: sesiones.estado(sesion), sesion, sinInicio: true, pantallas,
+        estado: sesiones.estado(sesion, token), sesion, sinInicio: true, pantallas,
         ...(acceso.subir ? { subir: acceso.subir } : {}),
       });
     } catch {
@@ -196,7 +196,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
       }
       // No hay un canal abierto del servidor al asistente: Hedge no manda nada sin que se lo pidan.
       if (req.method === 'GET') return conCors(json(405, 'Este servidor no abre un canal de avisos.', { allow: 'POST, DELETE' }), origen);
-      return conCors(await atender(req, acceso, id, sesiones, s.pantallas ?? false), origen);
+      return conCors(await atender(req, acceso, id, h, sesiones, s.pantallas ?? false), origen);
     }
     if (req.method !== 'POST') return conCors(json(400, 'Falta la cabecera mcp-session-id.'), origen);
     if (Number(req.headers.get('content-length') ?? 0) > 64 * 1024) return conCors(json(413, 'El saludo es demasiado grande.'), origen);
@@ -213,7 +213,7 @@ export function crearManejadorMcp(op: OpcionesHttp): (req: Request) => Promise<R
     const nueva = randomUUID();
     // Se abre antes de contestar: el asistente puede mandar lo siguiente en cuanto tenga la respuesta.
     await sesiones.abrir({ id: nueva, token: h, persona, ...hola });
-    const r = await atender(req, acceso, nueva, sesiones, hola.pantallas);
+    const r = await atender(req, acceso, nueva, h, sesiones, hola.pantallas);
     if (!r.ok) {
       await sesiones.cerrar(nueva, h);
       return conCors(r, origen);

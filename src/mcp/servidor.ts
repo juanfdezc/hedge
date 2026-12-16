@@ -31,6 +31,7 @@ const COMPROBAR = {
   entrada: z.object({
     borrador: z.string().min(1).max(8000).describe('La respuesta que vas a enviar, con las cifras por referencia ({id})'),
     mensaje_cliente: z.string().max(4000).optional().describe('El último mensaje del cliente, literal: sus propios números también valen'),
+    sesiones: z.array(z.string().min(1).max(120)).max(10).optional().describe('Solo si tu cliente abre una sesión MCP nueva en cada herramienta (como ChatGPT): pasa aquí el campo "sesion" que devolvió cada herramienta consultada en este turno'),
   }),
 };
 
@@ -226,7 +227,8 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       avisos: r.avisos,
       // Junto a las cifras, no solo en las instrucciones del principio: un modelo pequeño lee lo último que ha recibido.
       // Hedge no ve lo que el asistente envía al final: esto es lo más cerca que puede decírselo (decisión 99).
-      ...(r.cifras.length ? { antes_de_responder: ANTES_DE_RESPONDER } : {}),
+      // `sesion` permite a clientes sin sesión persistente entre herramientas (p. ej. ChatGPT) pasarla a comprobar_cifras.
+      ...(r.cifras.length ? { sesion, antes_de_responder: ANTES_DE_RESPONDER } : {}),
     });
   });
 
@@ -265,7 +267,7 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
     if (!e.success) await apuntar({ tipo: 'llamada', t: ahora(), sesion, cliente: quien, herramienta: COMPROBAR.nombre, ok: false, motivo: 'entrada_invalida' });
     if (!e.success) return { isError: true, content: [{ type: 'text', text: e.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; ') }] };
     // El código pone los números de las referencias y audita como en el chat: lo escrito a mano en euros o porcentajes no vale.
-    const evidencias = await estado.leer();
+    const evidencias = await estado.leer(e.data.sesiones);
     const puesto = ponerCifras(e.data.borrador, evidencias);
     const a = auditar(puesto.texto, { ...evidencias, usuario: e.data.mensaje_cliente ? [e.data.mensaje_cliente] : [] }, puerta.voz, {
       puestas: puesto.puestas, desconocidas: puesto.desconocidas, estricto: true, sinAsesorar: puerta.sinAsesorar,
@@ -282,11 +284,14 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
       })();
       return { texto: n.texto, origen: de };
     });
+    const pistaSesion = !a.ok && !evidencias.cifras.length && puesto.desconocidas.length
+      ? ' Esta sesión aún no tiene cifras consultadas: si tu asistente abre una sesión nueva en cada herramienta, vuelve a llamar a comprobar_cifras pasando en "sesiones" el campo "sesion" que devolvió cada herramienta.'
+      : '';
     const salida = a.ok
       ? { ok: true, mensaje: 'Todas las cifras tienen origen. Envía este texto tal cual: ya lleva los números. No le añadas nada: si quieres decir algo más con una cifra (también un porcentaje o una proporción calculada por ti), pásalo otra vez por comprobar_cifras.', texto: puesto.texto, cifras: citadas }
       : {
           ok: false,
-          mensaje: `No envíes este borrador. ${avisoAuditor(a, puerta.voz).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES|RECOMENDACIONES): tu borrador no se ha enviado\. /g, '')}`,
+          mensaje: `No envíes este borrador. ${avisoAuditor(a, puerta.voz).replace(/AUDITOR DE (CIFRAS|ACCIONES|GRÁFICOS|ENLACES|AFIRMACIONES|RECOMENDACIONES): tu borrador no se ha enviado\. /g, '')}${pistaSesion}`,
           sin_origen: a.huerfanos.map((h) => h.texto),
           a_mano: a.aMano.map((x) => ({ texto: x.texto, escribe: x.nombre ? `{${x.nombre}}` : null })),
           referencias_que_no_existen: a.desconocidas,
@@ -301,7 +306,13 @@ export async function crearServidorMcp(op: OpcionesMcp): Promise<Server> {
         afirmaciones: a.afirmaciones.length, acciones: a.acciones.length, recomendaciones: a.recomendaciones.length,
       },
     });
-    op.alLlamar?.(COMPROBAR.nombre, { borrador: `${e.data.borrador.slice(0, 40)}…` }, { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] });
+    op.alLlamar?.(
+      COMPROBAR.nombre,
+      { borrador: `${e.data.borrador.slice(0, 40)}…` },
+      a.ok
+        ? { ok: true, herramienta: COMPROBAR.nombre, datos: salida, cifras: [], avisos: [] }
+        : { ok: false, herramienta: COMPROBAR.nombre, motivo: 'entrada_invalida', mensaje: salida.mensaje },
+    );
     return resultado(salida);
   }
 
@@ -351,7 +362,8 @@ const QUE_HACER: Record<string, string> = {
 
 /** Lo que acompaña a cada resultado con cifras. */
 export const ANTES_DE_RESPONDER =
-  'Antes de responder: escribe cada cifra por su ref (también los días), pasa el borrador por comprobar_cifras y envía el "texto" que te devuelve. ' +
+  'Antes de responder: escribe cada cifra por su ref (también los días), pasa el borrador por comprobar_cifras ' +
+  '(si tu cliente abre una sesión nueva en cada herramienta, incluye sesiones: [sesion]) y envía el "texto" que te devuelve. ' +
   'Nunca envíes un texto con «{…}» ni números copiados de "valor".';
 
 function resultado(salida: Record<string, unknown>): CallToolResult {
