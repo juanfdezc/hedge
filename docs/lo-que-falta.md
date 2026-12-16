@@ -1,6 +1,6 @@
 # Lo que falta, por fases
 
-Estado a 15/12/2026 por la noche. Producción va con la imagen `2fc8171` y la base con sus 12 migraciones; la entrega es el 17/12 a las 23:59.
+Estado a 16/12/2026. Producción va con Claude real (Opus 5.5 + enrutador Haiku 5.5 + voz con Gemini Transcribe en la UE) y la base con sus 13 migraciones; la entrega es el 17/12 a las 23:59.
 Cada fase dice qué hace falta para empezarla y cuándo está terminada.
 
 ## Fase A · Cerrar lo de hoy · **hecha**
@@ -16,32 +16,19 @@ no enseñe ninguna fuente.
 **Para terminar:** tu sí para subir a `main` y desplegar (GitHub → «Desplegar»).
 **Terminada cuando:** la prueba de humo pasa en producción y la pantalla de Lucía en claude.ai no enseña ninguna fuente.
 
-## Fase B · Probarlo como lo probará GPTadvisor
+## Fase B · Probarlo como lo probará GPTadvisor · **hecha**
 
-Lo haces tú, con tu suscripción de Claude: no gasta API.
+Probado en claude.ai y ChatGPT por OAuth, y en la web publicada (cliente y gestora). Lo que salió se cerró en producción:
+`comprobar_cifras` para asistentes sin sesión persistente (`sesiones`), cabeceras de pantallas sin argumento `cliente`
+cuando la voz es de cliente, y las herramientas sin `strict` (la API limita a 20 y Hedge tiene 46).
 
-- claude.ai y Claude Desktop: conectar Hedge por OAuth (pegar la dirección del MCP), preguntar como Lucía y como Marta R.
-  y mirar las seis pantallas (cartera, evolución, costes y el acta; de la gestora, «Tu semana» y la reunión).
-- ChatGPT: la conexión por OAuth (solo admite OAuth).
-- La web publicada, en ordenador y en el móvil: «Ver un ejemplo» y «Pruébalo con tus datos» con un extracto inventado.
-- Opcional: `pnpm conformidad --acta` con el acta de una sesión de verdad, para calificar al asistente.
+## Fase C · Claude de verdad en la web · **en producción**
 
-**Para empezar:** la fase A desplegada.
-**Terminada cuando:** cada cosa que falle está apuntada (o arreglada) y las capturas del README salen de esas pruebas.
+En marcha en `hedge-web`: crédito en Anthropic, `anthropic-api-key` y `gemini-api-key` en Secret Manager, enrutador Haiku
+encendido, voz real en la UE y tope de gasto diario (`FARO_TOPE_USD_DIA`).
 
-## Fase C · Claude de verdad en la web
-
-Gasta. Lo lanzas tú.
-
-- Crédito en la API de Anthropic y el secreto `anthropic-api-key` en Secret Manager (lo pones tú).
-- Encender el enrutador (`FARO_ENRUTADOR`) en `hedge-web` y volver a desplegar.
-- `pnpm evals --agente --real` con Opus y con Sonnet (de 4 $ a 8 $ cada uno), `pnpm ataque --real` (de 2 $ a 3 $),
-  `pnpm evals --enrutador --real` y `pnpm lunes --real` (céntimos).
-- Ajustar el prompt con lo que salga y subir `VERSION_PROMPT`.
-
-**Para empezar:** el crédito en la API.
-**Terminada cuando:** las preguntas libres de la web contestan con el modelo, sin bloqueos, y los informes de
-`evals/resultados/` están al día con modelos de verdad.
+- Pendiente opcional antes de entregar: lanzar `pnpm evals --agente --real`, `pnpm ataque --real` y `pnpm lunes --real` si
+  se quiere guardar los informes con modelos de verdad en `evals/resultados/`.
 
 ## Fase D · Pulir lo que se nota · **hecha**
 

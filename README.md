@@ -107,7 +107,7 @@ en la misma pantalla. La captura la rehace `pnpm tsx scripts/pantallas-readme.ts
 
 | Para | Entra en | Qué ves |
 |---|---|---|
-| **Ver los ejemplos** | `/entrar` → «Ver un ejemplo» | Cinco clientes, su gestora y cumplimiento. Te preparamos una copia solo para ti (se borra sola a las 48 h). |
+| **Ver los ejemplos** | `/entrar` → «Ver un ejemplo» | Cinco clientes, su gestora y cumplimiento. Te preparamos una copia solo para ti (sigue viva mientras la usas y se borra a las dos semanas sin uso). |
 | **Probar con tus datos** | `/empezar` → «Pruébalo con tus datos» | Sube el extracto (Excel o CSV) o el informe de cartera en PDF de **cualquier banco**. Lo lee el código, sin modelo, y lo cuadra al céntimo. |
 
 #### Las cuentas de la demo
@@ -122,9 +122,8 @@ en la misma pantalla. La captura la rehace `pnpm tsx scripts/pantallas-readme.ts
 | **Marta R.** | **Gestora** de los cuatro primeros | «Tu semana», hilos con sus clientes, borradores de respuesta y avisos. Nunca ve los objetivos ni las conversaciones de sus clientes. |
 | **Inés C.** | **Cumplimiento normativo** | Un registro encadenado de cada respuesta: qué se preguntó, qué consultó Hedge y qué barreras saltaron. |
 
-> Sin clave de la API de Claude, la web contesta sin modelo todo lo que reconoce: los botones, el saludo y las preguntas
-> con respuesta fija. Una pregunta libre recibe un aviso. Con `FARO_CLAUDE=simulado`, un Claude de guion lo hace todo en
-> local, sin gastar.
+> La web publicada funciona con **Claude de verdad** (Opus 5.5, enrutador con Haiku 5.5 y voz con Gemini Transcribe en la
+> UE), con tope de gasto diario. En local, `FARO_CLAUDE=simulado` usa un Claude de guion para probarlo todo sin gastar.
 
 ### 2. Desde tu asistente: Claude, ChatGPT… (MCP)
 
@@ -332,7 +331,8 @@ tipo de servicio, interruptores de la gestora y solo los datos de quien se ha co
 |---|---|
 | **Claude** (claude.ai, Desktop) | Ajustes → Conectores → Añadir conector personalizado → pega la dirección. Entras en Hedge, eliges quién eres y pulsas «Permitir» (**OAuth**, con Supabase Auth). |
 | **Claude Code** | En Hedge, «Tu asistente» (`/conectar`) crea un token: `claude mcp add --transport http hedge <dirección> --header "Authorization: Bearer hedge_…"` |
-| **ChatGPT**, Gemini CLI y otros | OAuth o el token en la cabecera, según lo que admita cada uno |
+| **ChatGPT** | Ajustes → Aplicaciones / Conectores → conector MCP personalizado con OAuth → pega la dirección, eliges quién eres y pulsas «Permitir». |
+| **Gemini CLI y otros** | OAuth o el token en la cabecera, según lo que admita cada uno |
 | **En local** | `pnpm --silent mcp --cliente lucia-m` (stdio) o `--gestora marta-r` |
 
 - **Pantallas dentro de la conversación (MCP Apps).** A un asistente que las admite, seis herramientas le dan una
@@ -343,7 +343,9 @@ tipo de servicio, interruptores de la gestora y solo los datos de quien se ha co
   proceso, y desde entonces Hedge contesta con esos datos.
 - **Fuentes.** Al cliente, en palabras («Tu extracto del banco: …»), y solo si pregunta. A la gestora, con el fichero, la
   fila o la página.
-- **Sin estado.** Cada petición arma su servidor y la sesión vive en la base: varias instancias se la reparten.
+- **Sin estado.** Cada petición arma su servidor y la sesión vive en la base: varias instancias se la reparten, y
+  `comprobar_cifras` también funciona en asistentes sin sesión persistente (como ChatGPT) comprobando las sesiones del
+  mismo token.
 - **Probado como lo haría cualquier asistente.** `pnpm conformidad` prueba el servidor por tres vías (proceso, stdio y
   HTTP, o una URL desplegada) con reglas citadas de la especificación.
 
@@ -487,7 +489,7 @@ una suscripción (`pnpm evals:claude-code --real`) están listas para lanzarse: 
 | Para | Qué |
 |---|---|
 | Lenguaje | **TypeScript 7** en todo (núcleo, web, scripts, tests), en un espacio de trabajo **pnpm** |
-| Modelo | **Claude** por el SDK de Anthropic: Opus 5.5 para conversar (pensamiento adaptativo, herramientas en modo estricto, caché del prompt, `fallbacks` de servidor), Haiku 5.5 para enrutar y la **API por lotes** para el lunes de la gestora, a mitad de precio |
+| Modelo | **Claude** por el SDK de Anthropic: Opus 5.5 para conversar (pensamiento adaptativo, validación con `zod`, caché del prompt, `fallbacks` de servidor), Haiku 5.5 para enrutar y la **API por lotes** para el lunes de la gestora, a mitad de precio |
 | Dinero | **decimal.js**: nada de `number` para euros |
 | Validación | **zod 4** (la entrada de cada herramienta y la salida estructurada del modelo) |
 | Ficheros | **ExcelJS** (xlsx), un lector de CSV propio, **unpdf** (texto y posiciones de un PDF) y **pdfkit** (el informe trimestral, con tipografías incrustadas) |
@@ -521,7 +523,7 @@ supabase/          las migraciones por capas (bronze, silver, ref, sec, gold, ag
 evals/             evals, ataques, conformidad MCP y la prueba de humo
 infra/copia/       la copia de la base de cada noche, con su prueba de restaurar
 .github/workflows/ pruebas, desplegar, vigía y ataque nocturno
-docs/              arquitectura, decisiones (97), datos, MCP, plataforma y despliegue
+docs/              arquitectura, decisiones (102), datos, MCP, plataforma y despliegue
 ```
 
 <details>
@@ -566,12 +568,10 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 ## Lo que falta
 
 Por fases, con qué hace falta para empezar cada una y cuándo está terminada:
-[`docs/lo-que-falta.md`](docs/lo-que-falta.md). En corto:
+[`docs/lo-que-falta.md`](docs/lo-que-falta.md). Para después de la entrega:
 
-- **Claude de verdad en la web publicada.** Espera a que haya crédito en la API. Hoy la web contesta sin modelo todo lo
-  que reconoce, y por MCP el modelo lo pone el asistente de cada uno.
-- **Probar las pantallas en Claude Desktop y claude.ai**, y la conexión por OAuth desde ChatGPT.
 - **Asistentes pequeños con la gestora.** Con Haiku, a veces se deja una referencia sin poner; Sonnet y Opus, no
   ([`evals/resultados/claude-code-mcp.md`](evals/resultados/claude-code-mcp.md)).
 - **PDF escaneados** (sin texto) y las secciones que no son posiciones en los informes de otros bancos.
 - **Preproducción**, y el calendario de verdad de la gestora (Microsoft Graph o Google Calendar).
+- **Botones con efecto en las pantallas del MCP** (por ejemplo, pedir cita), pasando por el guardián.
