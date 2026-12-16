@@ -11,7 +11,7 @@ import { Dictar, SubirFondo } from './Adjuntos';
 import { RespuestaCompartida } from './RespuestaCompartida';
 import {
   type AvisoGestor, type CifraCitada, type Comprobada, conNombres, cuandoFue, enClaro, type EnLista,
-  formas, leerSse, MARCA, NOMBRES, type Palabra, type Turno, turnoDeVisto, valorDe, type Visto,
+  formas, leerSse, MARCA, type Palabra, type Turno, turnoDeVisto, valorDe, type Visto,
 } from './chat-util';
 
 /**
@@ -355,7 +355,7 @@ function Aviso({ a }: { a: AvisoGestor }) {
 
 /**
  * El chat con Faro. El cliente ve la respuesta y, al tocar una cifra, de dónde sale en palabras.
- * El gestor (modo 'gestor') ve además cómo se ha hecho: consultas al motor, reescrituras del auditor y el fichero y filas de cada cifra.
+ * La gestora ve la respuesta como el cliente, sin la traza ni la lista de fuentes (las tiene en cumplimiento y en el recibo); al tocar una cifra, su fichero y sus filas.
  */
 export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bienvenida, nombres = {} }: {
   nombre: string; nota: string; sugerencias: Sugerencia[]; simulado: boolean; modo?: 'cliente' | 'gestor';
@@ -690,39 +690,9 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               <div className="entra" style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--tinta)', color: '#fff', padding: '13px 18px', borderRadius: '24px 24px 6px 24px', fontSize: 15 }}>{t.pregunta}</div>
             )}
 
-            {!gestor && !t.hecho && !t.texto && (
+            {!t.hecho && !t.texto && (
               <div className="entra" style={{ alignSelf: 'flex-start', fontSize: 14, color: 'var(--gris)', padding: '12px 16px', borderRadius: 18, background: 'var(--suave)' }}>
-                {t.apertura ? 'Hedge está mirando qué ha cambiado desde tu última visita' : 'Hedge está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span>
-              </div>
-            )}
-
-            {gestor && (t.pasos.length > 0 || (!t.hecho && !t.texto)) && !t.traza && (
-              <div className="entra" style={{ alignSelf: 'flex-start', background: 'var(--suave)', borderRadius: 22, padding: '16px 18px', minWidth: 280, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                {!t.hecho && <div style={{ fontSize: 13, color: 'var(--gris)' }}>{t.apertura ? 'Hedge está mirando qué ha cambiado desde tu última visita' : 'Hedge está mirando las carteras'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span></div>}
-                {t.pasos.map((p) => (
-                  <div key={p.id} className="mono entra" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
-                    <span style={{ width: 18, height: 18, borderRadius: '50%', flex: 'none', boxSizing: 'border-box', ...(p.ok === undefined ? { border: '2px solid var(--acento)' } : { background: p.ok ? 'var(--cian)' : 'var(--naranja)' }) }} />
-                    <span>{NOMBRES[p.nombre] ?? p.nombre}{p.ok === false ? ` · ${p.mensaje ?? 'no disponible'}` : ''}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {gestor && t.reescrituras.map((h, j) => (
-              <div key={j} className="entra mono" style={{ alignSelf: 'flex-start', fontSize: 12, padding: '8px 12px', borderRadius: 12, background: 'var(--naranja-claro)', color: 'var(--naranja)' }}>
-                El auditor ha parado {h.join(', ')}: no salen de ninguna herramienta. Hedge lo reescribe.
-              </div>
-            ))}
-
-            {gestor && t.traza && (
-              <div className="mono entra" style={{ alignSelf: 'flex-start', display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, color: t.traza.bloqueada ? 'var(--naranja)' : 'var(--cian-osc)', background: t.traza.bloqueada ? 'var(--naranja-claro)' : 'var(--cian-claro)', padding: '7px 12px', borderRadius: 12 }}>
-                <span className="punto" style={t.traza.bloqueada ? { background: 'var(--naranja)' } : undefined} />
-                {t.traza.via === 'enrutador' ? `Respuesta fija, elegida por ${t.traza.enrutador ?? 'un modelo pequeño'} · `
-                  : t.traza.via === 'aprendida' ? 'Respuesta fija, pregunta aprendida, sin modelo · '
-                    : t.traza.modelo.startsWith('sin modelo') && 'Respuesta fija, sin modelo · '}
-                {t.traza.llamadas.length} {t.traza.llamadas.length === 1 ? 'consulta' : 'consultas'} al motor · {t.cifras.length} {t.cifras.length === 1 ? 'cifra citada' : 'cifras citadas'}, todas con fuente
-                {t.traza.reescrituras > 0 && ` · ${t.traza.reescrituras} ${t.traza.reescrituras === 1 ? 'reescritura' : 'reescrituras'}`}
-                {t.traza.bloqueada && ' · respuesta bloqueada por el auditor'} · {(t.traza.ms / 1000).toFixed(1).replace('.', ',')} s
+                {t.apertura ? 'Hedge está mirando qué ha cambiado desde tu última visita' : gestor ? 'Hedge está mirando las carteras' : 'Hedge está mirando tu cartera'}<span className="p1">.</span><span className="p2">.</span><span className="p3">.</span>
               </div>
             )}
 
@@ -757,15 +727,6 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
             )}
 
             {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta key={t.recibo} id={t.recibo} gestor={gestor} compartirCon={t.compartirCon ?? null} />}
-
-            {gestor && t.hecho && t.cifras.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, maxWidth: 720 }}>
-                <span style={{ fontSize: 12, color: 'var(--gris)', marginRight: 4 }}>Fuentes:</span>
-                {t.cifras.map((c, j) => (
-                  <button key={`${c.id}-${c.valor}-${j}`} className="cita" onClick={() => setFuente(c)}><i />{conNombres(c.etiqueta, nombres)}</button>
-                ))}
-              </div>
-            )}
 
             {t.error && (
               <div className="entra" style={{ alignSelf: 'flex-start', maxWidth: 620, fontSize: 14, lineHeight: 1.5, padding: '12px 16px', borderRadius: 18, background: 'var(--naranja-claro)', color: '#7A2E0A' }}>{t.error}</div>

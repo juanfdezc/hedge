@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { hedge } from '@/lib/servidor';
 import { leerSesion } from '@/lib/sesion';
 
-export type Creado = { token: string; caduca: string | null; url: string } | { error: string } | null;
+export type Creado = { token: string; caduca: string | null; url: string; gestora: boolean } | { error: string } | null;
 
 /** La dirección del MCP de esta web, como la ve quien la visita. */
 export async function direccionMcp(): Promise<string> {
@@ -26,7 +26,7 @@ export async function crearAcceso(_antes: Creado, f: FormData): Promise<Creado> 
   const r = await (await hedge()).accesos.crear({ ...(nota ? { nota } : {}), dias });
   if (!r.ok) return { error: r.motivo };
   revalidatePath('/conectar');
-  return { token: r.acceso.token, caduca: r.acceso.caduca, url: await direccionMcp() };
+  return { token: r.acceso.token, caduca: r.acceso.caduca, url: await direccionMcp(), gestora: s.rol === 'gestor' };
 }
 
 export async function retirarAcceso(f: FormData): Promise<void> {

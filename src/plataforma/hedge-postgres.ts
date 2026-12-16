@@ -27,8 +27,11 @@ export interface OpcionesPostgres {
   espacio?: string;
   /** Cada visitante, su espacio (por defecto, sí, salvo con `espacio`). */
   porVisitante?: boolean;
-  /** Cuánto vive un espacio de visitante y cuántos puede haber a la vez (la base los acota: de 1 a 168 horas, como mucho 5.000). */
-  visitas?: { horas?: number; maximo?: number };
+  /**
+   * Cuánto vive un espacio de visitante al abrirse y cuántos puede haber a la vez (la base los acota: de 1 a 168 horas,
+   * como mucho 5.000); `seguirHoras`, hasta cuándo lo alarga cada uso (de 1 a 720; por defecto, 14 días).
+   */
+  visitas?: { horas?: number; maximo?: number; seguirHoras?: number };
   /** La carpeta de la entidad y quien escribe lo que llega (el servicio): solo el trabajador (`pnpm trabajos`), nunca la web. */
   carpeta?: { carpeta: CarpetaEntidad; servicio: Sql; gestora: string };
   ahora?: () => Date;
@@ -97,6 +100,11 @@ export function plataformaEnPostgres(op: OpcionesPostgres): Plataforma {
       cerrarTurno: (turno, c) => cerrarTurnoEnPostgres(op.app, quien, turno, { ...c, trabajos: [...(c.trabajos ?? []), ...pendientes.splice(0)] }, ahora),
       accesos: accesosEn(e),
       sesionesMcp: a.sesionesMcp(),
+      async seguirEspacio() {
+        const [f] = await e.tx((t) => t<{ hasta: Date | string | null }[]>`select plataforma.seguir_espacio(${op.visitas?.seguirHoras ?? null}::int) as hasta`);
+        if (!f?.hasta) return null;
+        return f.hasta === 'infinity' || (f.hasta instanceof Date && !Number.isFinite(f.hasta.getTime())) ? 'siempre' : new Date(f.hasta).toISOString();
+      },
     };
   }
 

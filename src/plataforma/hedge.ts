@@ -76,6 +76,11 @@ export interface Hedge {
   readonly accesos: AccesosMcp;
   /** Las sesiones del MCP de esta persona, fuera del proceso: cualquier instancia contesta cualquier petición. */
   readonly sesionesMcp: SesionesMcp;
+  /**
+   * Quien usa el espacio lo mantiene vivo (decisión 102): un espacio de visitante se alarga hasta `dias_sin_uso` días
+   * desde ahora. Devuelve hasta cuándo vive ('siempre' si no caduca), o null si ya no existe.
+   */
+  seguirEspacio(): Promise<string | null>;
 }
 
 /** Un espacio recién abierto: su id y hasta cuándo vale (ISO), o null si no caduca. */
@@ -169,7 +174,7 @@ export async function plataformaEnFicheros(op: OpcionesFicheros): Promise<Plataf
   const cumplimiento = new RegistroCumplimiento(r('cumplimiento'));
   const { FormatosLocales } = await import('../ingesta/mapeo-asistido');
   const carpeta = new CarpetaEntidad(r('entrada'), { formatos: new FormatosLocales(r('formatos')), ...op.fuentes });
-  const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento, ejemplos: new Ejemplos(cajonEnMemoria()), accesos: sinAccesos, sesionesMcp: sesionesEnMemoria() };
+  const comun = { datos, ...web, frases, escritas, sellos, lunes, cumplimiento, ejemplos: new Ejemplos(cajonEnMemoria()), accesos: sinAccesos, sesionesMcp: sesionesEnMemoria(), seguirEspacio: async () => 'siempre' };
   return {
     modo: 'ficheros',
     espacios: 'uno',

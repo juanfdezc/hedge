@@ -107,7 +107,6 @@ function TarjetaCliente({ alias, u, r }: { alias: string; u: Usuario; r: Resumen
 const Si = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const No = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 
-const HORA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 
 /** Con espacios por visitante: el suyo, hasta cuándo vale y cómo empezar de cero. Sin espacio aún, qué pasará al entrar. */
 function TuEspacio({ hasta, aviso }: { hasta: string | null; aviso?: string | undefined }) {
@@ -117,13 +116,13 @@ function TuEspacio({ hasta, aviso }: { hasta: string | null; aviso?: string | un
       {hasta ? (
         <p>
           Estos clientes son una copia solo tuya: lo que hagas (preguntas, mensajes a la gestora, citas) no lo ve ningún otro
-          visitante. Puedes entrar como el cliente y después como su gestora para ver los dos lados. Se borra sola el{' '}
-          <b>{HORA.format(new Date(hasta))}</b>.
+          visitante. Puedes entrar como el cliente y después como su gestora para ver los dos lados. Sigue mientras la uses,
+          aquí o desde tu asistente: se borra sola si pasan dos semanas sin usarla.
         </p>
       ) : (
         <p>
           Al entrar como uno de ellos, Hedge te prepara una copia de estos clientes solo para ti: puedes preguntar, escribir a la
-          gestora o pedir cita sin que lo vea ningún otro visitante. Se borra sola a los dos días.
+          gestora o pedir cita sin que lo vea ningún otro visitante. Se borra sola si pasan dos semanas sin usarla.
         </p>
       )}
       {hasta && (

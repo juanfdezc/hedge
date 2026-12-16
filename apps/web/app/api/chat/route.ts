@@ -6,7 +6,7 @@ import {
 import { CIFRA_DEL_CLIENTE, FuentesCliente, glosarioDe, terminosEn, textoEvidencia } from 'faro/herramientas';
 import { type CierreTurno, mantenerTurno } from 'faro/plataforma';
 import { alDia, gasto, hedgeDe, novedadesPara, topeDe } from '@/lib/servidor';
-import { directorio, leerSesion } from '@/lib/sesion';
+import { directorio, leerSesion, renovarCookies } from '@/lib/sesion';
 import { enrutarSimulado, escribirSimulado, llamarSimulado } from '@/lib/simulado';
 
 export const dynamic = 'force-dynamic';
@@ -202,7 +202,11 @@ function ultimaPregunta(conv: Conversacion): string | null {
 export async function GET(req: Request) {
   const s = await leerSesion();
   if (!s || s.rol === 'cumplimiento') return Response.json({ error: 'Sin sesión.' }, { status: 401 });
-  const cs = (await hedgeDe(s.usuario, s.espacio)).conversaciones;
+  const h = await hedgeDe(s.usuario, s.espacio);
+  // Abrir el chat es usar Hedge: el espacio de un visitante sigue vivo otros días desde hoy, y sus cookies con él.
+  const hasta = await h.seguirEspacio().catch(() => null);
+  if (hasta && hasta !== 'siempre') await renovarCookies(s.usuario, s.espacio, hasta);
+  const cs = h.conversaciones;
   const id = new URL(req.url).searchParams.get('id');
   const c = id ? await cs.ver(s.usuario, id) : await cs.actual(s.usuario);
   if (id && !c) return Response.json({ error: 'Esa conversación no existe.' }, { status: 404 });

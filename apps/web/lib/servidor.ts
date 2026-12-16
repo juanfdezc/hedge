@@ -17,7 +17,8 @@ import { type ClaseVisita, guardarVisita, leerSesion, leerVisita, marcaDelNavega
  *   instancia; lo que recuerda la web se pierde al reiniciar. La carpeta de la entidad la lee la propia web.
  * - `FARO_DATOS=postgres`: la base de `FARO_BASE_URL_APP` o `FARO_BASE_URL` (o la local, `pnpm base lista`), con el rol `faro_app`. Las instancias
  *   que hagan falta; la carpeta de la entidad y la cola de trabajos las lleva `pnpm trabajos`. Cada visitante recibe su
- *   espacio (una copia de la plantilla que caduca: `FARO_ESPACIO_HORAS`, 48 por defecto, y como mucho
+ *   espacio (una copia de la plantilla: vive `FARO_ESPACIO_HORAS` al abrirse, 168 por defecto, y cada uso lo alarga a
+ *   `FARO_ESPACIO_SIN_USO_HORAS` desde ese momento, 14 días por defecto; como mucho
  *   `FARO_ESPACIOS_MAXIMO` a la vez, 300). Con `FARO_ESPACIOS=uno` o `FARO_ESPACIO`, todos en el mismo.
  */
 
@@ -42,7 +43,10 @@ async function crearPlataforma(): Promise<Plataforma> {
       limites,
       ...(process.env.FARO_ESPACIO ? { espacio: process.env.FARO_ESPACIO } : {}),
       porVisitante: process.env.FARO_ESPACIOS !== 'uno' && !process.env.FARO_ESPACIO,
-      visitas: { horas: Number(process.env.FARO_ESPACIO_HORAS ?? 48), maximo: Number(process.env.FARO_ESPACIOS_MAXIMO ?? 300) },
+      visitas: {
+        horas: Number(process.env.FARO_ESPACIO_HORAS ?? 168), maximo: Number(process.env.FARO_ESPACIOS_MAXIMO ?? 300),
+        ...(process.env.FARO_ESPACIO_SIN_USO_HORAS ? { seguirHoras: Number(process.env.FARO_ESPACIO_SIN_USO_HORAS) } : {}),
+      },
     });
   }
   return plataformaEnFicheros({

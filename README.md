@@ -382,8 +382,8 @@ demo, cualquiera puede subir los suyos.
 - **Aislamiento en la base, no solo en el código.** La web entra con el rol `faro_app`, que no puede saltarse las
   políticas: en cada transacción entra a un espacio como una persona, y la base solo le deja ver lo que esa persona puede
   ver. Son 49 tablas, todas con RLS, con las políticas medidas con 1.000 clientes y 77.000 movimientos.
-- **Un espacio por visitante.** Cada uno tiene su copia de los ejemplos, o un espacio vacío para sus datos. Caduca a las
-  48 horas, y como mucho hay 300 vivos.
+- **Un espacio por visitante.** Cada uno tiene su copia de los ejemplos, o un espacio vacío para sus datos. Sigue vivo
+  mientras se usa, desde la web o desde un asistente, y se borra a las dos semanas sin usarse; como mucho hay 300 vivos.
 - **Topes de gasto.** Lo que cuesta se pide antes de gastar, por persona, por día y en dólares.
 - **La cola.** Lo que se hace después de contestar va a `pnpm trabajos`, nunca «en segundo plano».
 - **Copias de la base.** Cada noche, con la prueba de restaurarla y contar las filas tabla a tabla; se guardan 30 días.
@@ -556,7 +556,7 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
 - [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
   con `scripts/diagramas-readme.py`.
-- [`docs/decisiones.md`](docs/decisiones.md): las 101 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 102 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.

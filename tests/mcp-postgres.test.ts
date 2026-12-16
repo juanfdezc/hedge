@@ -148,12 +148,13 @@ describe.skipIf(!hay)('el MCP con accesos por persona y sesiones en la base', ()
     if (!sexto.ok) expect(sexto.motivo).toMatch(/5 accesos/);
   });
 
-  it('un acceso de un espacio de visitante caduca con su espacio', async () => {
+  it('un acceso de un espacio de visitante deja de valer con su espacio (que se alarga al usarlo: decisión 102)', async () => {
     const pv = plataformaEnPostgres({ app: b.app, visitas: { horas: 2, maximo: 50 } });
     const { espacio, hasta } = await pv.abrirEspacio();
     const r = await pv.para({ espacio, persona: 'lucia-m' }).accesos.crear({ dias: 30 });
     if (!r.ok) throw new Error(r.motivo);
-    expect(Date.parse(r.acceso.caduca!)).toBeLessThanOrEqual(Date.parse(hasta!) + 1000);
+    // Dura los días pedidos, no lo que le queda hoy a su espacio.
+    expect(Date.parse(r.acceso.caduca!)).toBeGreaterThan(Date.parse(hasta!) + 29 * 86_400_000);
     // Vale en su espacio: su Lucía, no la de la plantilla.
     const m = crearManejadorMcp({ accesos: (h) => accesoMcpDe(pv, h) });
     const { c } = await conectar(m, r.acceso.token);

@@ -10,7 +10,6 @@ import { decidirPermiso } from './acciones';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hedge · Dar permiso a un asistente' };
 
-const fecha = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 const anfitrion = (u: string) => {
   try {
     return new URL(u).host;
@@ -67,7 +66,7 @@ export default async function Permiso({ searchParams }: { searchParams: Promise<
       <ul className="permiso-detalles">
         <li><span className="gris">Volverás a</span> <b>{anfitrion(a.pedir.vuelta)}</b></li>
         {a.pedir.asistente.web ? <li><span className="gris">Su web</span> <b>{anfitrion(a.pedir.asistente.web)}</b></li> : null}
-        <li><span className="gris">Vale</span> <b>{hasta && hasta !== 'siempre' ? `hasta el ${fecha(hasta)}, cuando caduca tu espacio` : 'treinta días'}</b>; lo puedes retirar antes en «Tu asistente».</li>
+        <li><span className="gris">Vale</span> <b>treinta días</b>{hasta && hasta !== 'siempre' ? ', mientras sigas usando Hedge: si pasan dos semanas sin usarlo, se borra con todo lo de esta prueba' : ''}. Lo puedes retirar antes en «Tu asistente».</li>
       </ul>
       <form action={decidirPermiso} className="permiso-botones">
         <input type="hidden" name="id" value={id} />

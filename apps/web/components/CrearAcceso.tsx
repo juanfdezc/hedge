@@ -3,54 +3,66 @@
 import { useActionState, useState } from 'react';
 import { type Creado, crearAcceso } from '@/app/conectar/acciones';
 
-const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'sin fecha');
+const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }) : 'sin fecha');
 
-function Copiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
+/** Un botón que copia un texto y dice «Copiado» un momento. */
+export function Copiar({ texto, etiqueta = 'Copiar', primario = false }: { texto: string; etiqueta?: string; primario?: boolean }) {
   const [hecho, setHecho] = useState(false);
   return (
-    <button type="button" className="boton-cabeza" onClick={() => void navigator.clipboard?.writeText(texto).then(() => setHecho(true)).catch(() => {})}>
-      {hecho ? 'Copiado' : etiqueta}
+    <button type="button" className={primario ? 'boton primario copiar' : 'boton-cabeza copiar'}
+      onClick={() => void navigator.clipboard?.writeText(texto).then(() => { setHecho(true); setTimeout(() => setHecho(false), 1800); }).catch(() => {})}>
+      {hecho ? '✓ Copiado' : etiqueta}
     </button>
   );
 }
 
-/** Crea un token y lo enseña una vez, con cómo ponerlo en cada asistente. */
-export function CrearAcceso() {
+/** Un texto para copiar tal cual: una línea de órdenes o un trozo de configuración. */
+export function ParaCopiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
+  return (
+    <div className="para-copiar">
+      <pre className="mono">{texto}</pre>
+      <Copiar texto={texto} etiqueta={etiqueta} />
+    </div>
+  );
+}
+
+export type AsistenteConToken = 'claude-code' | 'gemini' | 'otro';
+const NOMBRE: Record<AsistenteConToken, string> = { 'claude-code': 'Claude Code', gemini: 'Gemini CLI', otro: 'Otro asistente' };
+
+/**
+ * Para los asistentes que no piden permiso por su cuenta (Claude Code, Gemini CLI…): Hedge crea una llave, la enseña una
+ * vez y da lo que hay que pegar en ese asistente, ya con la llave dentro.
+ */
+export function CrearAcceso({ asistente }: { asistente: AsistenteConToken }) {
   const [r, accion, enviando] = useActionState<Creado, FormData>(crearAcceso, null);
   if (r && 'token' in r) {
-    const claude = `claude mcp add --transport http hedge ${r.url} --header "Authorization: Bearer ${r.token}"`;
+    const pegar = asistente === 'claude-code'
+      ? `claude mcp add --transport http hedge ${r.url} --header "Authorization: Bearer ${r.token}"`
+      : asistente === 'gemini'
+        ? JSON.stringify({ mcpServers: { hedge: { httpUrl: r.url, headers: { Authorization: `Bearer ${r.token}` } } } }, null, 2)
+        : JSON.stringify({ mcpServers: { hedge: { url: r.url, headers: { Authorization: `Bearer ${r.token}` } } } }, null, 2);
     return (
       <div className="acceso-nuevo" role="status">
-        <b>Tu token</b>
-        <p className="gris">Cópialo ahora: no se vuelve a enseñar. Vale hasta el {fecha(r.caduca)}. Quien lo tenga entra como tú: no lo compartas.</p>
-        <code className="mono token-acceso">{r.token}</code>
-        <div className="botones-ejemplo"><Copiar texto={r.token} etiqueta="Copiar el token" /></div>
-        <p><b>Claude Code</b>: en una terminal,</p>
-        <code className="mono token-acceso">{claude}</code>
-        <div className="botones-ejemplo"><Copiar texto={claude} etiqueta="Copiar la orden" /></div>
-        <p className="gris">En otro asistente: la dirección <code className="mono">{r.url}</code> y la cabecera <code className="mono">Authorization: Bearer …</code> con el token.</p>
+        <ol className="pasos-conectar">
+          {asistente === 'claude-code' && <li><span>Pega esta orden en una terminal:</span><ParaCopiar texto={pegar} etiqueta="Copiar la orden" /></li>}
+          {asistente === 'gemini' && <li><span>Añádelo a <code className="mono">~/.gemini/settings.json</code> (si ya tienes <code className="mono">mcpServers</code>, solo la parte de <code className="mono">hedge</code>):</span><ParaCopiar texto={pegar} etiqueta="Copiar" /></li>}
+          {asistente === 'otro' && <li><span>En su configuración de servidores MCP (Cursor, VS Code, Windsurf…), algo así:</span><ParaCopiar texto={pegar} etiqueta="Copiar" /></li>}
+          <li><span>Abre el asistente y pregúntale por {r.gestora ? 'tus clientes' : 'tu cartera'}.</span></li>
+        </ol>
+        <p className="nota-llave">
+          <b>Va con tu llave dentro</b>, y solo se enseña ahora. Quien la tenga entra como tú: no la compartas. Vale hasta el {fecha(r.caduca)};
+          la puedes quitar cuando quieras abajo, en «Tus asistentes».
+        </p>
       </div>
     );
   }
   return (
-    <form action={accion} className="form-ejemplo">
-      <label>
-        Para qué asistente (solo para que lo reconozcas)
-        <input name="nota" maxLength={80} placeholder="Por ejemplo, Claude Code en mi portátil" />
-      </label>
-      <label>
-        Cuánto tiempo vale
-        <select name="dias" defaultValue="30">
-          <option value="1">Un día</option>
-          <option value="7">Una semana</option>
-          <option value="30">Un mes</option>
-          <option value="90">Tres meses</option>
-        </select>
-      </label>
+    <form action={accion} className="crear-llave">
+      <input type="hidden" name="nota" value={NOMBRE[asistente]} />
+      <input type="hidden" name="dias" value="30" />
+      <p className="gris">Este asistente no pide permiso por su cuenta: necesita una llave tuya. Hedge la crea y te da lo que tienes que pegar, ya con ella dentro.</p>
       {r && 'error' in r ? <p className="error-ejemplo">{r.error}</p> : null}
-      <div className="botones-ejemplo">
-        <button className="boton" disabled={enviando}>{enviando ? 'Creando…' : 'Crear un token'}</button>
-      </div>
+      <button className="boton primario" disabled={enviando}>{enviando ? 'Preparándolo…' : `Preparar ${NOMBRE[asistente]}`}</button>
     </form>
   );
 }

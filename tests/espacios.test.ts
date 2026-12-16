@@ -7,7 +7,7 @@ import { nuevaConversacion, responderPlantilla } from '../src/agente';
 import { ejecutarHerramienta } from '../src/herramientas';
 import { ejecutarHerramientaGestor } from '../src/herramientas/gestor';
 import { leerDocumentoFondo } from '../src/ingesta/fondo';
-import { DemasiadosEspacios, firmarVisita, type Hedge, leerVisitaFirmada, type Plataforma } from '../src/plataforma';
+import { DemasiadosEspacios, firmarVisita, type Hedge, huellaDeToken, leerVisitaFirmada, type Plataforma } from '../src/plataforma';
 import { abrirCompartida } from '../src/plataforma/almacenes-postgres';
 import { caducarEspacios } from '../src/plataforma/espacios';
 import { colaDeServicio } from '../src/plataforma/cola-postgres';
@@ -163,6 +163,33 @@ describe.skipIf(!hay)('un espacio por visitante, puerta por puerta', () => {
     expect((await abrirCompartida(b.app, sello.id))?.espacio).toBe(V1);
     expect((await h.sellos.ver(sello.id)).estado).toBe('vigente');
     expect((await como(V2, 'lucia-m').sellos.ver(sello.id)).estado).toBe('no_existe');
+  });
+
+  it('sigue vivo mientras se usa: la web y el asistente lo alargan, y un acceso no se corta en su fecha de hoy (decisión 102)', async () => {
+    const V = (await p.abrirEspacio()).espacio; // vive dos horas al abrirse
+    const horas = async () => Math.round((Date.parse((await p.espacioVivo(V))!) - Date.now()) / 3_600_000);
+    expect(await horas()).toBe(2);
+    // Un acceso de 30 días: ya no lleva la fecha del espacio.
+    const lucia = como(V, 'lucia-m');
+    const token = await lucia.accesos.crear({ dias: 30 });
+    if (!token.ok) throw new Error(token.motivo);
+    expect(Math.round((Date.parse(token.acceso.caduca!) - Date.now()) / 86_400_000)).toBe(30);
+    // Usarlo desde el asistente alarga el espacio a dos semanas desde ahora.
+    expect(await p.accesoMcp(huellaDeToken(token.acceso.token))).toEqual({ espacio: V, persona: 'lucia-m' });
+    expect(await horas()).toBe(14 * 24);
+    // Abrir la web también (aquí, con 72 horas: no acorta lo que ya era más largo).
+    const corta = plataformaEnPostgres({ app: b.app, originales, visitas: { seguirHoras: 72 } });
+    expect(Date.parse((await corta.para({ espacio: V, persona: 'lucia-m' }).seguirEspacio())!)).toBeGreaterThan(Date.now() + 13 * 86_400_000);
+    await b.admin`update plataforma.espacios set caduca_en = now() + interval '1 hour' where id = ${V}`;
+    expect(await corta.para({ espacio: V, persona: 'lucia-m' }).seguirEspacio()).not.toBeNull();
+    expect(await horas()).toBe(72);
+    // La plantilla no caduca: no se toca. Y un espacio caducado no revive ni deja entrar a su token.
+    expect(await como(b.plantilla, 'lucia-m').seguirEspacio()).toBe('siempre');
+    await b.admin`update plataforma.espacios set caduca_en = now() - interval '1 minute' where id = ${V}`;
+    await expect(lucia.seguirEspacio()).rejects.toThrow(/no existe o ha caducado/); // ni siquiera se entra
+    expect(await p.accesoMcp(huellaDeToken(token.acceso.token))).toBeNull();
+    expect(await p.espacioVivo(V)).toBeNull();
+    expect((await caducarEspacios(b.admin, { originales })).espacios).toBe(1); // se va, y no cuenta en lo de después
   });
 
   it('no se abren más espacios de los que caben', async () => {

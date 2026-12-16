@@ -9,7 +9,6 @@ import { borrarMisDatos, entrar } from '../acciones';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hedge · Pruébalo con tus datos' };
 
-const HORA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 
 /**
  * Pruébalo con tus datos (decisión 93): el punto de partida. Un espacio tuyo, vacío, donde subes el extracto de tu banco o
@@ -86,7 +85,7 @@ export default async function Empezar({ searchParams }: { searchParams: Promise<
             <ul>
               <li><b>Solo los ves tú.</b> Van a un espacio tuyo, en servidores de la Unión Europea (Fráncfort). Ningún otro visitante lo ve.</li>
               <li><b>Los lee el código, no un modelo de IA.</b> Si después haces una pregunta libre, el asistente ve las cifras que necesita para contestarla.</li>
-              <li><b>Se borran solos</b>{visita ? <> el <b>{HORA.format(new Date(visita.hasta))}</b></> : ' a las 48 horas'}, o cuando tú quieras.</li>
+              <li><b>Se borran solos</b> si pasan dos semanas sin que uses Hedge, aquí o desde tu asistente, o cuando tú quieras.</li>
               <li><b>No subas datos de otra persona</b> sin su permiso: si es de un cliente, quita su nombre o usa uno de prueba.</li>
             </ul>
             {visita && (

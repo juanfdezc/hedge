@@ -112,6 +112,19 @@ export async function abrirSesion(usuario: Alias, espacio: string, hasta: string
   (await cookies()).set(COOKIE, codificar(usuario, espacio), opciones(segundosHasta(hasta)));
 }
 
+/**
+ * Quien usa su espacio lo mantiene vivo (decisión 102): con la fecha nueva del espacio, su sesión y la visita que apunta
+ * a ese espacio duran también hasta entonces (como mucho, `DIAS_SESION`). Solo en una ruta o una acción.
+ */
+export async function renovarCookies(usuario: Alias, espacio: string, hasta: string) {
+  const c = await cookies();
+  c.set(COOKIE, codificar(usuario, espacio), opciones(segundosHasta(hasta)));
+  for (const clase of Object.keys(VISITAS) as ClaseVisita[]) {
+    const v = leerVisitaFirmada(secreto(), c.get(VISITAS[clase])?.value);
+    if (v?.espacio === espacio) await guardarVisita(clase, espacio, hasta);
+  }
+}
+
 export async function cerrarSesion() {
   (await cookies()).delete(COOKIE);
 }

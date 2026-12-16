@@ -49,10 +49,13 @@ export function ConsolaGestora({ consola, chat, aviso }: { consola: React.ReactN
         <aside className="lado-faro" aria-label="Hedge de la gestora">{chat}</aside>
         {enBarra && (
           <button className="lanzador" onClick={abrir} aria-label="Abrir Hedge">
-            <Mascota estado="quieto" />
-            <span>
+            <span className="avatar-lanzador"><Mascota estado="quieto" /></span>
+            <span className="texto-lanzador">
               <b>Pregúntale a Hedge</b>
               <small>{aviso}</small>
+            </span>
+            <span className="flecha-lanzador" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
             </span>
           </button>
         )}

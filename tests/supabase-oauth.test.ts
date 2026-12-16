@@ -141,14 +141,14 @@ describe.skipIf(!hay)('el permiso de OAuth en la base', () => {
     await b?.cerrar();
   });
 
-  it('queda como un acceso de esa persona en su espacio: se ve en /conectar, caduca con el espacio y se retira', async () => {
+  it('queda como un acceso de esa persona en su espacio: se ve en /conectar, dura sus treinta días mientras viva el espacio (decisión 102) y se retira', async () => {
     const { espacio, hasta } = await p.abrirEspacio({ horas: 2 });
     const lucia = p.para({ espacio, persona: 'lucia-m' });
     const huella = huellaOauth('secreto', 'u-lucia');
     const r = await lucia.accesos.vincular(huella, { nota: 'ChatGPT (conectado con OAuth)', dias: 30 });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(Date.parse(r.caduca!)).toBeLessThanOrEqual(Date.parse(hasta!) + 1000);
+    expect(Date.parse(r.caduca!)).toBeGreaterThan(Date.parse(hasta!) + 29 * 86_400_000);
     expect(await p.accesoMcp(huella)).toEqual({ espacio, persona: 'lucia-m' });
     expect((await lucia.accesos.mios()).map((a) => a.nota)).toContain('ChatGPT (conectado con OAuth)');
     // Otra persona del espacio no lo ve ni lo retira.
