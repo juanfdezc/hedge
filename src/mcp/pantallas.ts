@@ -211,7 +211,7 @@ const PINTAR_CARTERA = `
   var SERVICIO = { asesorada: "Asesorada", no_asesorada: "No asesorada", discrecional: "Discrecional" };
   function pintar(s) {
     var carteras = (s.datos && s.datos.carteras) || [];
-    raiz.appendChild(cabeza(typeof entrada.cliente === "string" ? "la cartera de " + entrada.cliente + ", con la fuente de cada cifra" : GESTORA ? "la cartera, con la fuente de cada cifra" : "tu cartera"));
+    raiz.appendChild(cabeza(GESTORA ? (typeof entrada.cliente === "string" ? "la cartera de " + entrada.cliente + ", con la fuente de cada cifra" : "la cartera, con la fuente de cada cifra") : "tu cartera"));
     if (!carteras.length) { raiz.appendChild(el("p", "vacio", "No hay carteras que enseñar.")); return; }
     carteras.forEach(function (c) {
       var t = el("section", "tarjeta");
@@ -283,7 +283,7 @@ const PINTAR_EVOLUCION = `
   function corto(n) { var a = Math.abs(n); return (n < 0 ? "\\u2212" : "") + (a >= 1e6 ? (a / 1e6).toFixed(1).replace(".", ",") + " M\\u20ac" : a >= 1e3 ? Math.round(a / 1e3) + " mil \\u20ac" : Math.round(a) + " \\u20ac"); }
   function pintar(s) {
     var d = s.datos || {}, puntos = d.puntos || [];
-    raiz.appendChild(cabeza((typeof entrada.cliente === "string" ? "cómo ha ido la cartera de " + entrada.cliente : "cómo ha ido tu cartera") + ", mes a mes"));
+    raiz.appendChild(cabeza((GESTORA && typeof entrada.cliente === "string" ? "cómo ha ido la cartera de " + entrada.cliente : "cómo ha ido tu cartera") + ", mes a mes"));
     var t = el("section", "tarjeta");
     if (puntos.length < 2) { t.appendChild(el("p", "vacio", "Aún no hay meses suficientes para dibujar la línea.")); raiz.appendChild(t); return; }
     var ultimo = puntos[puntos.length - 1];
@@ -337,7 +337,7 @@ const PINTAR_EVOLUCION = `
 const PINTAR_COSTES = `
   function pintar(s) {
     var carteras = (s.datos && s.datos.carteras) || [];
-    raiz.appendChild(cabeza((typeof entrada.cliente === "string" ? "lo que le cuestan sus productos a " + entrada.cliente : "lo que te cuestan tus productos") + " al año"));
+    raiz.appendChild(cabeza((GESTORA && typeof entrada.cliente === "string" ? "lo que le cuestan sus productos a " + entrada.cliente : "lo que te cuestan tus productos") + " al año"));
     if (!carteras.length) { raiz.appendChild(el("p", "vacio", "No hay productos con ficha que enseñar.")); return; }
     carteras.forEach(function (c) {
       var t = el("section", "tarjeta");
@@ -450,7 +450,7 @@ const PINTAR_ACTA = `
   function pintar(s) {
     var d = s.datos || {}, acta = d.acta;
     if (!acta) { raiz.appendChild(cabeza("el acta de la reunión")); raiz.appendChild(el("p", "vacio", "Aún no hay ningún acta: la deja la gestora al cerrar una reunión.")); return; }
-    var de = typeof d.cliente === "string" ? d.cliente : typeof entrada.cliente === "string" ? entrada.cliente : "";
+    var de = GESTORA ? (typeof d.cliente === "string" ? d.cliente : typeof entrada.cliente === "string" ? entrada.cliente : "") : "";
     raiz.appendChild(cabeza("el acta de la reunión del " + fecha(acta.fecha) + (de ? " con " + de : "")));
     (acta.hoja || []).forEach(function (h) {
       var t = el("section", "tarjeta");

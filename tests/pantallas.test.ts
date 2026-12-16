@@ -178,13 +178,22 @@ describe('pantallas (MCP Apps)', () => {
     const pablo = await conectar({ cliente: 'pablo-r' }, true);
     expect(await pintar(de('ui://hedge/acta').html.cliente, await pablo.callTool({ name: 'acta_reunion', arguments: {} }))).toContain('Aún no hay ningún acta');
   });
+
+  it('si un asistente del cliente pasa un argumento "cliente" extra, la cabecera sigue en voz de cliente y sin mención a fuentes', async () => {
+    const pablo = await conectar({ cliente: 'pablo-r' }, true);
+    const cartera = PANTALLAS.find((x) => x.uri === 'ui://hedge/cartera')!;
+    const res = await pablo.callTool({ name: 'resumen_cartera', arguments: {} });
+    const texto = await pintar(cartera.html.cliente, res, { cliente: 'pablo' });
+    expect(texto).toContain('tu cartera');
+    expect(texto).not.toMatch(/con la fuente de cada cifra|la cartera de pablo/i);
+  });
 });
 
 /**
  * Un DOM de mentira, lo justo para que el guion de una pantalla corra: el asistente le contesta al saludo y le pasa el
  * resultado de la herramienta; se devuelve todo el texto que ha escrito.
  */
-async function pintar(html: string, resultado: unknown): Promise<string> {
+async function pintar(html: string, resultado: unknown, args?: Record<string, unknown>): Promise<string> {
   interface Nodo { hijos: Nodo[]; texto: string; className: string; style: Record<string, unknown>; attrs: Record<string, string> }
   const nodo = (): Nodo & Record<string, unknown> => {
     const n: Nodo & Record<string, unknown> = {
@@ -216,6 +225,7 @@ async function pintar(html: string, resultado: unknown): Promise<string> {
   const saludo = enviados.find((m) => m.method === 'ui/initialize')!;
   llega({ jsonrpc: '2.0', id: saludo.id, result: { hostContext: { theme: 'light' } } });
   await new Promise((r) => setTimeout(r, 0));
+  if (args) llega({ jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: args } });
   llega({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: resultado });
   const textos: string[] = [];
   const recorrer = (n: Nodo) => { if (n.texto) textos.push(n.texto); n.hijos.forEach(recorrer); };
