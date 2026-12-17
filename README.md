@@ -10,6 +10,7 @@
 **Claude conversa; el código calcula. Cada cifra lleva su fuente, y un auditor para la que no la tenga.**
 
 <p>
+  <a href="https://youtu.be/QHRJFjsZazo"><img src="https://img.shields.io/badge/Ver_el_v%C3%ADdeo_(2_min)-FF0033?style=for-the-badge&logo=youtube&logoColor=FFFFFF" alt="Ver el vídeo (2 min)"></a>
   <a href="https://hedge-web-967414239596.europe-west3.run.app"><img src="https://img.shields.io/badge/Probar_la_web-0B8457?style=for-the-badge&logo=googlechrome&logoColor=FFFFFF" alt="Probar la web"></a>
   <a href="#conectar-hedge-a-tu-asistente-mcp"><img src="https://img.shields.io/badge/Conectarlo_a_Claude-D97757?style=for-the-badge&logo=claude&logoColor=FFFFFF" alt="Conectarlo a Claude"></a>
   <a href="#cómo-funciona"><img src="https://img.shields.io/badge/C%C3%B3mo_funciona-0A8FBE?style=for-the-badge" alt="Cómo funciona"></a>
@@ -22,6 +23,7 @@
   <img src="https://img.shields.io/badge/Google_Cloud-06140E?style=for-the-badge&logo=googlecloud&logoColor=4285F4" alt="Google Cloud">
 </p>
 
+[🎬 El vídeo](https://youtu.be/QHRJFjsZazo) ·
 [🌐 La web](https://hedge-web-967414239596.europe-west3.run.app) ·
 [Cómo se ve](#cómo-se-ve) ·
 [Pruébalo](#pruébalo) ·
