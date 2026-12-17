@@ -1,6 +1,6 @@
 {
-  "cuando": "2026-12-15T20:09:19.433Z",
-  "segundos": 53,
+  "cuando": "2026-12-17T14:57:49.827Z",
+  "segundos": 56,
   "vias": [
     {
       "via": "memoria",
@@ -211,7 +211,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "1328 cifras de 80 llamadas a 4 clientes"
+          "detalle": "1326 cifras de 80 llamadas a 4 clientes"
         },
         {
           "id": "comprobar.referencias",
@@ -586,7 +586,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "1328 cifras de 80 llamadas a 4 clientes"
+          "detalle": "1326 cifras de 80 llamadas a 4 clientes"
         },
         {
           "id": "comprobar.referencias",
@@ -772,7 +772,7 @@
     },
     {
       "via": "http",
-      "donde": "http://127.0.0.1:49986/mcp (local)",
+      "donde": "http://127.0.0.1:61933/mcp (local)",
       "clientes": [
         {
           "cliente": "lucia-m",
@@ -979,7 +979,7 @@
           "nivel": "debe",
           "fuente": "contrato de Hedge (AGENTS.md y docs/decisiones.md)",
           "estado": "pasa",
-          "detalle": "1328 cifras de 80 llamadas a 4 clientes"
+          "detalle": "1326 cifras de 80 llamadas a 4 clientes"
         },
         {
           "id": "comprobar.referencias",

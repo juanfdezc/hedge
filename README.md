@@ -158,19 +158,21 @@ pnpm --silent mcp --cliente lucia-m        # el servidor MCP por stdio
 - **Antes de firmar** la propuesta del banco: lo que cambia en euros e impuestos
 - Objetivos y **vigías** («avísame si mi renta variable pasa del 80 %»)
 - Pedir **cita** con su gestora, con enlace de videollamada
-- Su **informe trimestral en PDF**
+- Su **informe trimestral en PDF** y su cartera en **Excel**, con fechas, números y filtros de verdad
+- Llevar una respuesta a su **correo**: Gmail se abre con el texto ya escrito, y enviar, lo envía él
 
 </td><td>
 
 - **Tu semana**: quién te espera y por qué, ordenado por el código
 - Los hilos con cada cliente: contestar, confirmar una cita, proponer otra hora
-- **Borradores** de respuesta auditados (Hedge nunca envía)
+- **Borradores** de respuesta auditados, que puede abrir en Gmail (Hedge nunca envía)
 - ¿A quién le afecta que suba el Brent? ¿Quién tiene Repsol?
 - Preparar la reunión y **cerrarla con acta**
 - Oportunidades fiscales de sus clientes
 - Las **señales** del comité frente al mercado
 - **Escribir a todos sus clientes** un aviso, con la barrera de recomendación
 - **Compartir** con un cliente una respuesta de su Hedge
+- La cartera de cada cliente en **Excel**, con la fuente de cada cifra
 - Interruptores por cliente: proponer, fiscalidad, pausa
 
 </td><td>
@@ -543,6 +545,7 @@ pnpm web                          # la web (FARO_CLAUDE=simulado para no gastar)
 pnpm chat --cliente lucia-m       # hablar con Hedge en la terminal (gasta)
 pnpm herramienta <cliente> <herramienta> '<json>'
 pnpm informe lucia-m --trimestre 2026-T4   # el informe trimestral en PDF
+pnpm excel lucia-m                # la cartera en Excel: resumen, posiciones, movimientos e impuestos
 pnpm recibo <recibo.json>         # repetir la cuenta de una respuesta, sin modelo
 pnpm importar --prueba <ficheros> # leer y validar Excel, CSV o PDF sin escribir nada
 pnpm --silent mcp --cliente lucia-m        # MCP por stdio (o --gestora marta-r)
@@ -565,20 +568,9 @@ pnpm publicos                     # bajar IPC, tipos de cambio y bancos centrale
 - [`docs/arquitectura.html`](docs/arquitectura.html): la arquitectura y el plan.
 - [`docs/diseno/diagramas.html`](docs/diseno/diagramas.html): las láminas de arquitectura de este README; se pasan a SVG
   con `scripts/diagramas-readme.py`.
-- [`docs/decisiones.md`](docs/decisiones.md): las 102 decisiones, cada una con su porqué.
+- [`docs/decisiones.md`](docs/decisiones.md): las 103 decisiones, cada una con su porqué.
 - [`docs/datos.md`](docs/datos.md): cómo entran los datos.
 - [`docs/mcp.md`](docs/mcp.md): el servidor MCP y cómo conectarlo.
 - [`docs/plataforma.md`](docs/plataforma.md): la plataforma, por fases.
 - [`docs/despliegue.md`](docs/despliegue.md): Google Cloud, GitHub y las copias.
 - [`AGENTS.md`](AGENTS.md) y [`CONTEXTO.md`](CONTEXTO.md): para quien siga el trabajo, persona o agente.
-
-## Lo que falta
-
-Por fases, con qué hace falta para empezar cada una y cuándo está terminada:
-[`docs/lo-que-falta.md`](docs/lo-que-falta.md). Para después de la entrega:
-
-- **Asistentes pequeños con la gestora.** Con Haiku, a veces se deja una referencia sin poner; Sonnet y Opus, no
-  ([`evals/resultados/claude-code-mcp.md`](evals/resultados/claude-code-mcp.md)).
-- **PDF escaneados** (sin texto) y las secciones que no son posiciones en los informes de otros bancos.
-- **Preproducción**, y el calendario de verdad de la gestora (Microsoft Graph o Google Calendar).
-- **Botones con efecto en las pantallas del MCP** (por ejemplo, pedir cita), pasando por el guardián.

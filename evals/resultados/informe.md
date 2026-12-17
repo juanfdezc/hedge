@@ -1,6 +1,6 @@
-# Evals de Faro · 15/12/26, 9:23
+# Evals de Faro · 17/12/26, 15:55
 
-Semilla 1 · 25 clientes inventados · 104.0 s. Se repite igual con `pnpm evals --semilla 1 --clientes 25`.
+Semilla 1 · 25 clientes inventados · 103.6 s. Se repite igual con `pnpm evals --semilla 1 --clientes 25`.
 
 | Qué se prueba | Resultado |
 |---|---|
