@@ -7,6 +7,7 @@ import { type DefGrafico, Grafico } from './Grafico';
 import { BotonesFaro } from './ConsolaGestora';
 import { Mascota } from './Mascota';
 import { BotonFuente } from './VisorFuente';
+import { EnlaceGmail } from './BotonGmail';
 import { Dictar, SubirFondo } from './Adjuntos';
 import { RespuestaCompartida } from './RespuestaCompartida';
 import {
@@ -18,7 +19,7 @@ import {
  * Repite la cuenta de una respuesta con su recibo (decisión 57): las mismas consultas al motor, los mismos ficheros del
  * banco y el mismo texto, sin modelo. La gestora ve además la huella y puede descargar el recibo.
  */
-function RepetirCuenta({ id, gestor, compartirCon }: { id: string; gestor: boolean; compartirCon?: { alias: string; nombre: string } | null }) {
+function RepetirCuenta({ id, gestor, compartirCon, pregunta, texto }: { id: string; gestor: boolean; compartirCon?: { alias: string; nombre: string } | null; pregunta: string; texto: string }) {
   const [c, setC] = useState<Comprobada | 'mirando' | 'error' | null>(null);
   const repetir = async () => {
     setC('mirando');
@@ -41,6 +42,14 @@ function RepetirCuenta({ id, gestor, compartirCon }: { id: string; gestor: boole
       )}
       {!gestor && <CompartirConSello recibo={id} />}
       {gestor && compartirCon && <CompartirConCliente recibo={id} cliente={compartirCon} />}
+      {texto && (
+        <EnlaceGmail
+          className="repetir-boton"
+          asunto={pregunta ? `Hedge · ${pregunta}` : 'Resumen de cartera · Hedge'}
+          cuerpo={texto}
+          etiqueta="Gmail"
+        />
+      )}
     </div>
   );
 }
@@ -71,6 +80,7 @@ function CompartirConSello({ recibo }: { recibo: string }) {
         <span className="compartir-enlace">
           <a href={e.url} target="_blank" rel="noreferrer" title="Abrir en otra pestaña">{e.url.replace(/^https?:\/\//, '')}</a>
           <button type="button" className="compartir-copiar" data-hecho={copiado} onClick={() => { void navigator.clipboard?.writeText(e.url).then(() => setCopiado(true)).catch(() => undefined); }}>{copiado ? 'Copiado' : 'Copiar enlace'}</button>
+          <EnlaceGmail className="compartir-copiar" asunto="Resumen comprobado de mi cartera · Hedge" cuerpo={`Te comparto esta respuesta comprobada de Hedge (caduca en 30 días):\n\n${e.url}`} etiqueta="Gmail" />
         </span>
         <button type="button" className="compartir-dejar" onClick={() => void retirar(e.id)}>Dejar de compartir</button>
       </div>
@@ -158,12 +168,12 @@ function Texto({ texto, cifras, alCitar, palabras = [], abierta = null, alPalabr
     // Enlaces [texto](https://…): solo los que ha dado una herramienta (el auditor no deja pasar otros). Se abren aparte.
     // Y uno de la propia app: el informe en PDF (/api/informe), que se descarga como un botón.
     // Y el acta de una reunión (/acta/<id>), que se abre en la misma pestaña.
-    const conEnlace = t.split(/(\[[^\]]+\]\((?:https:\/\/[^\s)]+|\/api\/informe(?:\?trimestre=\d{4}-T[1-4])?|\/acta\/acta-\d+)\))/g);
+    const conEnlace = t.split(/(\[[^\]]+\]\((?:https:\/\/[^\s)]+|\/api\/(?:informe|excel)(?:\?trimestre=\d{4}-T[1-4])?|\/acta\/acta-\d+)\))/g);
     if (conEnlace.length > 1) {
       return conEnlace.map((trozo, i) => {
-        const m = /^\[([^\]]+)\]\((https:\/\/[^\s)]+|\/api\/informe[^\s)]*|\/acta\/acta-\d+)\)$/.exec(trozo);
+        const m = /^\[([^\]]+)\]\((https:\/\/[^\s)]+|\/api\/(?:informe|excel)[^\s)]*|\/acta\/acta-\d+)\)$/.exec(trozo);
         if (m?.[2]!.startsWith('/acta/')) return <a key={`${k}-e${i}`} className="boton oscuro descarga-informe" href={m[2]}>{m[1]}</a>;
-        if (m?.[2]!.startsWith('/api/informe')) {
+        if (m?.[2]!.startsWith('/api/informe') || m?.[2]!.startsWith('/api/excel')) {
           return <a key={`${k}-e${i}`} className="boton oscuro descarga-informe" href={m[2]} download>{m[1]}</a>;
         }
         return m
@@ -721,7 +731,16 @@ export function Chat({ nombre, nota, sugerencias, simulado, modo = 'cliente', bi
               </div>
             )}
 
-            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && <RepetirCuenta key={t.recibo} id={t.recibo} gestor={gestor} compartirCon={t.compartirCon ?? null} />}
+            {t.hecho && t.recibo && t.cifras.length > 0 && !t.traza?.bloqueada && (
+              <RepetirCuenta
+                key={t.recibo}
+                id={t.recibo}
+                gestor={gestor}
+                compartirCon={t.compartirCon ?? null}
+                pregunta={t.pregunta}
+                texto={gestor ? conNombres(t.texto, nombres) : t.texto}
+              />
+            )}
 
             {t.error && (
               <div className="entra" style={{ alignSelf: 'flex-start', maxWidth: 620, fontSize: 14, lineHeight: 1.5, padding: '12px 16px', borderRadius: 18, background: 'var(--naranja-claro)', color: '#7A2E0A' }}>{t.error}</div>
