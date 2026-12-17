@@ -23,7 +23,7 @@ export function EnlaceGmail({
       href={enlaceGmail({ para, asunto, cuerpo })}
       target="_blank"
       rel="noopener noreferrer"
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
     >
       <IconoCorreo tam={className.includes('repetir-boton') ? 13 : 15} />
       {etiqueta}

@@ -369,6 +369,16 @@ RESPONSIVO = """
   .landing .escena .tel3{zoom:.72}
   .landing .escena .cristal{display:none!important}
 }
+@media (max-width:520px){
+  .landing #inicio{padding-left:14px!important;padding-right:14px!important}
+  .landing nav{gap:6px!important;padding:0 6px 0 10px!important;height:52px!important}
+  .landing nav > div:first-child{gap:6px!important}
+  .landing nav > div:first-child svg{width:28px;height:27px}
+  .landing nav > div:first-child span{font-size:20px!important}
+  .landing nav > div:nth-child(4){padding:3px!important;gap:2px!important}
+  .landing nav > div:nth-child(4) button{padding:5px!important}
+  .landing nav > a:last-child{padding:8px 11px!important;font-size:12px!important}
+}
 """
 with open(OUT / 'landing.css', 'a') as f:
     f.write(RESPONSIVO)
