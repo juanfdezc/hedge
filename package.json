@@ -44,6 +44,7 @@
     "evals": "tsx evals/ejecutar.ts",
     "evals:claude-code": "tsx evals/por-claude-code.ts",
     "informe": "tsx scripts/informe.ts",
+    "excel": "tsx scripts/excel.ts",
     "recibo": "tsx scripts/comprobar-recibo.ts",
     "ataque": "tsx evals/ataque.ts",
     "lunes": "tsx scripts/lunes.ts",

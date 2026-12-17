@@ -37,6 +37,7 @@ pnpm ejemplo                        # regenera el Excel de ejemplo de Pablo R. (
 pnpm publicos                       # baja y guarda los datos públicos: IPC (INE), tipos de cambio (BCE) y las reuniones de los bancos centrales
 pnpm herramienta <cliente> <herramienta> '<json>'   # llama a una herramienta del agente como lo haría Claude
 pnpm informe <cliente> [--trimestre 2026-T4] [--gestora]   # escribe el informe trimestral en PDF
+pnpm excel <cliente> [--gestora] [--nombre "Lucía M."]   # escribe la cartera en Excel (.xlsx), sin modelo
 pnpm recibo <recibo.json>            # repite la cuenta de una respuesta con su recibo, sin modelo
 pnpm chat --cliente lucia-m          # habla con Faro (necesita ANTHROPIC_API_KEY en .env o `ant auth login`; gasta). --sin-enrutador: sin el carril barato
 pnpm --silent mcp --cliente lucia-m  # servidor MCP por stdio (no gasta: el modelo lo pone el harness); --gestora marta-r, la gestora. Ver docs/mcp.md
@@ -83,7 +84,8 @@ src/plataforma/   el estado de la web, fuera de la web: conversaciones.ts (cesi�
                   hedge.ts (una puerta por petición: Plataforma.para({ espacio, persona }) → Hedge; en ficheros o, en hedge-postgres.ts, en la base),
                   turno.ts y turno-postgres.ts (el turno entero de una vez), trabajos.ts, cola-postgres.ts y trabajos-de-hedge.ts (la cola y su trabajador);
                   espacios.ts (caducar los espacios de visitante y sus originales) y ejemplos.ts (los clientes de ejemplo que sube un visitante)
-src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/)
+src/informe/      informe trimestral en PDF: preparar.ts (lo arma con las herramientas y lo audita), pdf.ts (lo dibuja con pdfkit) y fuentes.ts (las tipografías de datos/fuentes/);
+                  excel.ts (la cartera en .xlsx: resumen con tarjetas, posiciones, movimientos, impuestos y, para la gestora, fuentes; todo por el guardián) y marca-png.ts
 src/mcp/          servidor.ts (tools, prompt faro, comprobar_cifras; el cliente o la gestora), instrucciones.ts, http.ts (token → persona, sin estado), sesiones.ts (la sesión, en un cajón),
                   pantallas.ts (MCP Apps: ui://hedge/cartera y ui://hedge/semana, para ver), subida.ts (traer un documento desde el asistente: el enlace de un solo uso y la copia del asistente), oauth.ts (los metadatos del recurso), acta.ts (cómo trabaja el harness), nodo.ts
 apps/web/         Next.js 16: app/cliente, app/gestor y app/cumplimiento (quien revisa a Hedge), app/acta/[id] y app/sello/[id], app/api/chat (SSE), app/api/mcp, app/conectar (los tokens del MCP de cada persona) y app/api/ejemplo (subir un cliente de ejemplo);

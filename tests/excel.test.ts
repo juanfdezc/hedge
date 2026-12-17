@@ -16,12 +16,23 @@ async function leerLibro(buf: Uint8Array): Promise<ExcelJS.Workbook> {
   return wb;
 }
 
+/** La fila de una hoja cuya primera celda con contenido (la columna B: la A es un margen) dice ese texto. */
+function filaDe(ws: ExcelJS.Worksheet, texto: string): ExcelJS.Row {
+  let hallada: ExcelJS.Row | undefined;
+  ws.eachRow((row) => {
+    if (!hallada && row.getCell(2).value === texto) hallada = row;
+  });
+  if (!hallada) throw new Error(`No hay ninguna fila «${texto}» en ${ws.name}.`);
+  return hallada;
+}
+
 function todoTexto(wb: ExcelJS.Workbook): string {
   const partes: string[] = [];
   for (const ws of wb.worksheets) {
     ws.eachRow((row) => {
       row.eachCell((c) => {
-        if (c.value !== null && c.value !== undefined) partes.push(String(c.value));
+        if (c.value instanceof Date) partes.push(c.value.toISOString().slice(0, 10));
+        else if (c.value !== null && c.value !== undefined) partes.push(String(c.value));
       });
     });
   }
@@ -39,14 +50,33 @@ describe('carteraExcel', () => {
 
     const wb = await leerLibro(res.buffer);
     const wsRes = wb.getWorksheet('Resumen')!;
-    // Fila 6 es la primera cartera de datos (banner 1-2, vacío 3, sección 4, cabecera 5, datos 6)
-    expect(wsRes.getRow(6).getCell(4).value).toBe(28910.04);
-    expect(wsRes.getRow(6).getCell(5).value).toBe(24200);
-    expect(wsRes.getRow(6).getCell(6).value).toBe(4710.04);
+    // Las tarjetas de arriba: lo que vale, lo aportado, el resultado y la rentabilidad de su dinero en sus 347 días.
+    const rotulos = filaDe(wsRes, 'TU CARTERA VALE');
+    const valores = wsRes.getRow(rotulos.number + 1);
+    expect([2, 5, 8, 11].map((col) => rotulos.getCell(col).value)).toEqual(['TU CARTERA VALE', 'HAS APORTADO', 'RESULTADO', 'TU DINERO (TIR)']);
+    expect([2, 5, 8, 11].map((col) => valores.getCell(col).value)).toEqual([28910.04, 24200, 4710.04, 0.208]);
+    // La tabla de la cartera: Cartera (B-C), Servicio (D-E), Datos a (F, una fecha de verdad), Valor, Aportado y Resultado.
+    const cartera = filaDe(wsRes, 'Cartera de Lucía');
+    expect(cartera.getCell(6).value).toEqual(new Date(Date.UTC(2026, 9, 30)));
+    expect([7, 8, 9].map((col) => cartera.getCell(col).value)).toEqual([28910.04, 24200, 4710.04]);
+    // El reparto, con su barra: renta variable, 79,0 %.
+    const rv = filaDe(wsRes, 'Renta variable');
+    expect(rv.getCell(4).value).toBe(22825.26);
+    expect(rv.getCell(5).value).toBe(0.79);
+    expect(String(rv.getCell(6).value)).toMatch(/^█+$/);
 
-    // Todos los 77 movimientos de Lucía están en la pestaña Movimientos (cabecera en fila 4).
+    // Los 77 movimientos de Lucía, debajo de la banda (6 filas) y de la cabecera de la tabla, con su fecha como fecha.
     const wsMov = wb.getWorksheet('Movimientos')!;
-    expect(wsMov.rowCount).toBe(4 + 77);
+    expect(wsMov.rowCount).toBe(7 + 77);
+    expect(wsMov.getRow(8).getCell(2).value).toEqual(new Date(Date.UTC(2025, 10, 17)));
+    expect(wsMov.getRow(8).getCell(2).numFmt).toBe('dd/mm/yyyy');
+    // Las posiciones suman lo invertido, y cada hoja va sin cuadrícula y con la marca de Hedge.
+    const wsPos = wb.getWorksheet('Posiciones')!;
+    expect(filaDe(wsPos, 'Total: 5 productos').getCell(9).value).toBe(27983.04);
+    for (const ws of wb.worksheets) {
+      expect(ws.views[0]?.showGridLines).toBe(false);
+      expect(ws.getImages()).toHaveLength(1);
+    }
 
     // El Excel del cliente nunca expone nombres de fichero ni números de fila (decisión 91).
     const texto = todoTexto(wb);
@@ -60,6 +90,9 @@ describe('carteraExcel', () => {
     const wb = await leerLibro(res.buffer);
     const wsFue = wb.getWorksheet('Fuentes')!;
     expect(wsFue.rowCount).toBeGreaterThan(10);
+    // En la hoja de fuentes, el valor es un número con su formato, no un texto.
+    expect(filaDe(wsFue, 'Valor de la Cartera de Lucía').getCell(3).value).toBe(28910.04);
+    expect(wb.getWorksheet('Movimientos')!.getRow(7).getCell(11).value).toBe('Fila del extracto');
     const texto = todoTexto(wb);
     expect(texto).toMatch(/Movimientos de la cartera\.xlsx/);
   });
@@ -89,6 +122,10 @@ describe('carteraExcel', () => {
     const texto = todoTexto(wb);
     expect(texto).toContain('2060258.93');
     expect(texto).toContain('18141.76');
+    // Al cliente no le llega ningún aviso que nombre una página del PDF ni un fichero (decisión 91).
+    expect(texto).not.toMatch(/\bp\. ?\d|\.pdf|\.xlsx/i);
+    const gestora = await carteraExcel({ datos, cliente: 'cliente-b', hoy: HOY }, { para: 'gestora', nombre: 'Cliente B' });
+    expect(todoTexto(await leerLibro(gestora.buffer))).toMatch(/\.pdf/);
   });
 
   it('sanea textos peligrosos frente a inyección de fórmulas en Excel', () => {
