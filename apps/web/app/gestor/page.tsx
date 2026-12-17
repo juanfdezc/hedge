@@ -17,6 +17,7 @@ import { carpeta, controlesPropios, datos, lunesDe, novedades, pausaGeneral } fr
 import { directorio, leerSesion } from '@/lib/sesion';
 import type { Comparacion, Resumen } from '@/lib/tipos';
 import { PedirAFaro } from '@/components/PedirAFaro';
+import { BotonGmailCampo } from '@/components/BotonGmail';
 import { CerrarReunion } from '@/components/CerrarReunion';
 import { apuntarCompromiso, apuntarNota, borrarNota, cambiarControl, cambiarPausaGeneral, cerrarCompromiso, confirmarCita, marcarVisto, otraHora, responder } from './acciones';
 
@@ -339,11 +340,12 @@ async function FichaCliente({ alias, resumen, rv, general, controles: c, pausado
         {resumen && (
           <div className="informe-gestora">
             <span>
-              <b>Su informe en PDF</b>
-              <small>El mismo que descarga {cu.nombre}, y en cada nota el fichero y las filas de donde sale la cifra.</small>
+              <b>Su informe y Excel</b>
+              <small>El mismo que descarga {cu.nombre}, con el fichero y las filas de cada cifra en las notas y en el Excel.</small>
             </span>
-            <a className="boton" href={`/api/informe?cliente=${encodeURIComponent(alias)}&ver=1`} target="_blank" rel="noopener">Abrir</a>
-            <a className="boton oscuro" href={`/api/informe?cliente=${encodeURIComponent(alias)}`} download>Descargar</a>
+            <a className="boton" href={`/api/informe?cliente=${encodeURIComponent(alias)}&ver=1`} target="_blank" rel="noopener">Abrir PDF</a>
+            <a className="boton oscuro" href={`/api/informe?cliente=${encodeURIComponent(alias)}`} download>PDF</a>
+            <a className="boton" href={`/api/excel?cliente=${encodeURIComponent(alias)}`} download>Excel</a>
           </div>
         )}
         <MemoriaFicha alias={alias} m={memoria} />
@@ -545,6 +547,11 @@ async function TarjetaHilo({ h, cartera, dentro = false }: { h: Hilo; cartera: s
                   <button className="boton" formAction={otraHora} formNoValidate>Proponer otra hora</button>
                 </>
               ) : <button className="boton primario">Responder</button>}
+              <BotonGmailCampo
+                campoId={`resp-${h.id}`}
+                asunto={`Hedge · ${cu?.nombre ?? h.cliente} · ${pide}`}
+                saludo={`Hola ${cu?.nombre.split(' ')[0] ?? ''},\n\n`}
+              />
               {h.estado === 'nuevo' && <button className="boton" formAction={marcarVisto} style={{ color: 'var(--gris)' }}>Marcar como leído</button>}
             </div>
           </form>

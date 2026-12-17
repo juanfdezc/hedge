@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Fragment } from 'react';
 import { Marca } from '@/components/Mascota';
+import { EnlaceGmail } from '@/components/BotonGmail';
 import { datos } from '@/lib/servidor';
 import { directorio, inicioDe, leerSesion } from '@/lib/sesion';
 
@@ -55,11 +56,24 @@ export default async function PaginaActa({ params }: { params: Promise<{ id: str
   const cliente = dir.usuario(acta.cliente)?.nombre ?? acta.cliente;
   const gestora = dir.usuario(acta.gestor)?.nombre ?? acta.gestor;
   const nombre = cliente.split(' ')[0];
+  const lineasAcuerdos = vista.acuerdos.map((a) => `- ${a.quien === 'gestora' ? gestora : cliente}: ${a.texto}${a.para ? ` (antes del ${fecha(a.para)})` : ''} [${ESTADO[a.estado] ?? a.estado}]`);
+  const lineasCifras = vista.hoja.flatMap((h) => h.cifras.slice(0, 6).map((c) => `- ${c.etiqueta}: ${valor(c)}`));
+  const cuerpoActa = [
+    `Acta de la reunión del ${fecha(acta.fecha)} (${cliente} y ${gestora})`,
+    '',
+    'Lo que se habló:',
+    vista.resumen,
+    ...(lineasAcuerdos.length ? ['', 'Lo acordado:', ...lineasAcuerdos] : []),
+    ...(lineasCifras.length ? ['', 'Cifras principales de aquel día:', ...lineasCifras] : []),
+  ].join('\n');
   return (
     <main className="sello-pagina acta-pagina">
       <header className="sello-cabeza">
         <Marca tam={30} href={inicioDe(s.rol)} />
-        <Link className="boton" href={inicioDe(s.rol)}>Volver</Link>
+        <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <EnlaceGmail asunto={`Acta de la reunión · ${fecha(acta.fecha)}`} cuerpo={cuerpoActa} etiqueta="Enviar por Gmail" />
+          <Link className="boton" href={inicioDe(s.rol)}>Volver</Link>
+        </span>
       </header>
 
       <section className="tarjeta acta-cabeza">

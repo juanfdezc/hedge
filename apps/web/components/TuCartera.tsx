@@ -2,6 +2,7 @@
 
 import { CLASE, eur, fecha, pct } from 'faro/formato';
 import { useState } from 'react';
+import { EnlaceGmail } from './BotonGmail';
 
 export interface Capsula { clase: string; importe: string; peso: string }
 export interface Producto {
@@ -129,6 +130,7 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
           </div>
           <div className="botones-gestora">
             <a className="boton oscuro" href="/api/informe" download>Descargar PDF</a>
+            <a className="boton" href="/api/excel" download>Descargar Excel</a>
             <a className="boton" href="/api/informe?ver=1" target="_blank" rel="noopener">Abrir</a>
           </div>
         </section>
@@ -144,6 +146,11 @@ export function TuCartera({ capsulas, productos, movimientos, carteras, gestora,
           <div className="botones-gestora">
             <button className="boton oscuro" onClick={() => window.dispatchEvent(new CustomEvent('faro:preguntar', { detail: { texto: 'Quiero una cita con mi gestora', plantilla: 'cita' } }))}>Pedir cita</button>
             <button className="boton" onClick={() => escribir('Quiero decirle a mi gestora que ')}>Escribirle</button>
+            <EnlaceGmail
+              asunto="Consulta sobre mi cartera · Hedge"
+              cuerpo={`Hola ${gestora.split(' ')[0]},\n\nQuería comentarte sobre mi cartera:\n\n`}
+              etiqueta="Gmail"
+            />
           </div>
           {cita && (
             <div className="proxima-cita" data-confirmada={cita.confirmada}>
