@@ -527,14 +527,14 @@ src/agente/        el bucle con Claude, los carriles, las respuestas fijas, el a
 src/mcp/           el servidor MCP: herramientas, comprobar_cifras, sesiones, OAuth, pantallas y subidas
 src/plataforma/    Postgres detrás de la puerta: espacios, personas, conversaciones, turnos, cola y topes
 src/almacen/       las dos puertas de todo lo que se guarda: un cajón y un diario
-src/informe/       el informe trimestral en PDF
+src/informe/       el informe trimestral en PDF y la cartera en Excel
 src/lunes/         el lunes de la gestora, escrito de noche por la API por lotes
 apps/web/          la web (Next.js): cliente, gestora, cumplimiento, /empezar, /conectar, /api/mcp
 supabase/          las migraciones por capas (bronze, silver, ref, sec, gold, agent, plataforma)
 evals/             evals, ataques, conformidad MCP y la prueba de humo
 infra/copia/       la copia de la base de cada noche, con su prueba de restaurar
 .github/workflows/ pruebas, desplegar, vigía y ataque nocturno
-docs/              arquitectura, decisiones (102), datos, MCP, plataforma y despliegue
+docs/              arquitectura, decisiones (103), datos, MCP, plataforma y despliegue
 ```
 
 <details>
